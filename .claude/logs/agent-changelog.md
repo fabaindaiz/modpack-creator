@@ -5,6 +5,20 @@ introducción. Los commits de este repositorio fueron `wip` sin cuerpo: el *por 
 no quedaba en ninguna parte, y una sesión no ve lo que otra aprendió. La referencia del formato
 está al final del archivo, para que nada entre este párrafo y la primera entrada capture texto.
 
+## 2026-11-25 · s-7985ee-b992a2 — Bundle 0.0.35: el empalme
+
+**Qué.** El bundle de `.agents/` de 0.0.34 a 0.0.35, empalmado desde la home con `release.py splice --write`; `install-skills` reescribió `close`. Lo que cambia la release: el cierre hace el push en un comando aparte; las notas de una cosecha tienen secciones fijas y listan primero las fronteras; la privacidad ya no falla por caracteres tras un número, deuda técnica, un checkout de copia de trabajo, un número de release tras release/requires/cuts sin nombre de paquete delante, un hash solo de dígitos en un code span, un conteo de repetición entre llaves, ni una excepción dentro de una celda de tabla.
+**Áreas.** `.agents/` (generado), `.claude/skills/close/SKILL.md`, este registro.
+**Por qué.** El dueño pidió la actualización en la metasesión; trabajado en la rama `chore/agent-guides-0.0.35`, que el dueño fusiona.
+**Arquitectura.** ✅ Cumple: solo archivos de la release y del propio repositorio.
+**Qué salió mal en el camino.** `hatch run gate` en el worktree armó un entorno nuevo y `mypy` falló con 3 errores en `tests/test_v1_builds.py` y `tests/test_v1_knowledge.py` (`httpx` sin declarar en `requirements.txt`): es el mismo fallo de la entrada anterior, previo a este cambio.
+**Qué quedó sin hacer.** Declarar `httpx` o dejar de importarlo en esos tests (sigue abierto). Sin push.
+**No verificado.** El gate que deja entrar este commit corrió con el entorno de hatch de la copia principal contra el worktree (los cuatro pasos de `gate`, uno tras otro), así que su verde no está probado en un entorno propio.
+**Medido.** Con ese entorno: ver el resultado de cada paso en el commit; en el entorno nuevo: 3 errores de `mypy` en 2 archivos, como antes.
+**Tarjetas y chequeos.** `an-isolated-copy-is-not-the-working-checkout`: el entorno nuevo del worktree vuelve a mostrar la dependencia sin declarar.
+**Revisión.** Ninguna aparte.
+**Aprendido.** Nada nuevo. Captured: 0.
+
 ## 2026-11-25 · s-7985ee-87d23f — Bundle 0.0.34: el empalme y las 27 propuestas podadas
 
 **Qué.** El bundle de `.agents/` de 0.0.32 a 0.0.34 (con la 0.0.33), empalmado desde la home con
