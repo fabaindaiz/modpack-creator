@@ -147,6 +147,25 @@ hecho por vistazo y divulgación progresiva, sin quitar funciones (P17).
 
 ## Validaciones
 
+**Dónde vive cada una** (F0, rama `design/f0-validaciones`):
+- `tests/test_redesign_visual.py`: color, contraste, movimiento, tamaños, objetivos, foco, acento, destructivo
+  relleno, `aria-label` y el menú;
+- `tests/test_redesign_copy.py`: el glosario (`GLOSSARY`), el inglés, los errores de servicios, rayas y comillas,
+  `faint` como texto, fechas, plurales, enums crudos, mayúsculas y verbos;
+- `tests/test_redesign_actions.py`: `hx-confirm`, verbos de diálogo, el motivo de deshabilitado, los avisos en la
+  pila y la jerarquía de instalar;
+- `scripts/visual_sweep.py` (`check_redesign`): lo del barrido.
+
+Las ayudas comunes están en `tests/web_rules.py`. Cada regla que se cuenta tiene su excepción de hoy, que solo se
+achica; cada regla de sí o no que hoy falla está marcada `xfail(strict=True)` con la fase que la cumple. Fuera de F0:
+- «sin "0" crudo» va con el helper de plurales de F2;
+- P18 va con el mecanismo de deshacer de F3;
+- `SWEEP_KNOWN` espera la primera corrida con MongoDB.
+
+**Solo en el barrido**, porque necesitan una página renderizada con datos: «como mucho dos botones principales por
+página», el contraste del texto de los avisos y los placeholders tal como se pintan, y los objetivos medidos. Mientras
+`SWEEP_KNOWN` esté vacía, el barrido los informa sin fallar.
+
 **Estáticas, sin navegador** (pytest, en el gate):
 - la matriz de contraste completa desde los tokens, con transparencia compuesta y hover;
 - en cada tema, `line` distinto de `line-soft`, y `raised` más clara que `surface` en oscuro;

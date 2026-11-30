@@ -77,6 +77,22 @@ las páginas con status distinto de 200, desborde horizontal o errores de consol
 código distinto de 0 si hay alguna. Las capturas quedan en `salida` (por defecto un directorio
 temporal que imprime). Se corre a mano: no va en CI ni en `hatch run gate`.
 
+Para la ronda de rediseño, el barrido corre además siete contextos como operador (`check_redesign` en
+`scripts/visual_sweep.py`):
+- a 360 px táctil (objetivos de 44 px) y a 1280 (de 28), en claro y oscuro;
+- una vez en claro, a 1280: con movimiento reducido, con colores forzados y con el texto al 200 %. Este último
+  salta el chequeo de CSP y lo dice en su informe.
+
+En cada página mide:
+- los objetivos chicos y los vecinos a menos de 8 px;
+- los botones principales de más;
+- el contraste calculado;
+- el foco al recorrer con Tab: visible, con contraste de 3:1 y sin quedar tapado;
+- el corrimiento al cargar.
+
+Un conteo por encima de `SWEEP_KNOWN` sale como «nuevo». Mientras esa lista esté vacía, los conteos solo se informan
+en `report.json`.
+
 ```bash
 hatch run visual:playwright install chromium   # solo la primera vez
 ./scripts/visual-sweep.sh

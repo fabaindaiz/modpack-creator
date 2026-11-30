@@ -25,8 +25,28 @@ tiene 18 principios, cinco fases y sus validaciones:
 **Decidida el 2026-11-30** (d-7985ee-2b9e31, d-7985ee-9352c3): el dueño respondió D1 a D15 una por turno; D11 (la
 densidad) queda para F4. P18 es nueva: una acción muy destructiva confirma y además ofrece deshacer.
 
-**Para seguir:** el plan de F0 (`docs/superpowers/plans/2026-11-30-rediseno-f0-validaciones.md`), test primero. F0
-no necesita MongoDB. Cada fase termina con el gate, el barrido y la revisión en contexto limpio; test-mongo, cuando
+**F0 hecha** en la rama `design/f0-validaciones` (plan `docs/superpowers/plans/2026-11-30-rediseno-f0-validaciones.md`,
+sin merge ni push). Tests en `tests/test_redesign_visual.py`, `tests/test_redesign_copy.py` y
+`tests/test_redesign_actions.py`, sobre `tests/web_rules.py`, y las medidas nuevas del barrido. **Falta de F0:**
+`SWEEP_KNOWN`, con la primera corrida del barrido con MongoDB, cuando el dueño la pida.
+
+**Notas para las fases que siguen:**
+- **F1:**
+  - Cuatro copias a mano del botón de cerrar aviso, fuera del macro `notice`
+    (`modpacks/_mods.html` dos, `modpacks/_undo_notice.html`, `notes/_archived.html`), y la estrella de los builds.
+    Ahora las cuentan `TOUCH_TARGET_BASELINE` y `FOCUS_OUTSIDE_MACROS_BASELINE`; conviene pasarlas al macro.
+  - Bajo su umbral también están:
+    - `control/surface` (1,55 y 1,75);
+    - el foco `faint` de los botones secundarios (2,4 y 2,6 en claro);
+    - `placeholder` en claro.
+- **F2:**
+  - Las 21 fechas del inventario pasan por `ui.when`, que es lo que F2 cambia.
+  - Las llamadas a `ago(...)` en Python (por ejemplo `routers/web/modpacks.py`, «creado hace…») no las cuenta
+    `DATE_BASELINE`: el helper único de fechas de F2 las debe absorber.
+- **F3:** un control `disabled` cuenta como «con motivo» si lleva `aria-describedby` (`DISABLED_RAW_BASELINE`, decisión
+  del agente). Si F3 muestra el motivo de otra forma, la regla cambia con él.
+
+**Para seguir:** el plan de F1, test primero. Cada fase termina con el gate, el barrido y la revisión en contexto limpio; test-mongo, cuando
 el dueño lo pida. Los textos nuevos de la spec esperan la aprobación del dueño en la fase que los introduce. Los
 cinco pendientes de código (cursores de actividad, secretos del aviso de 64 KiB, `force-recreate`, 401/403,
 opcionales de `env_template`) siguen como tanda aparte, fuera de la ronda.

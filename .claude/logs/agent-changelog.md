@@ -26,8 +26,43 @@ familias de términos, unos 33 errores en inglés en el panel y 7 confirmaciones
 - Un comando de shell llevó un heredoc vacío a `python3 -`, contra «un comando nunca espera stdin»; no colgó porque
   el heredoc estaba vacío.
 
-**Sin hacer.** El plan de F0 y todo el código; D11 queda para F4. La rama no está publicada. **Sin verificar:** nada
-visible cambió; el gate corre sin MongoDB.
+**F0 ejecutada** en la rama `design/f0-validaciones`, con hasta tres agentes en paralelo, como pidió el dueño. El
+orden fue la tarea 1, luego la 5, luego la 2, la 3 y la 4. Los agentes no hicieron commits: el orquestador corrió el
+gate sobre el árbol completo e hizo un commit por tarea.
+- Tests en `tests/test_redesign_visual.py`, `tests/test_redesign_copy.py` y `tests/test_redesign_actions.py`, sobre
+  `tests/web_rules.py`.
+- Medidas nuevas del barrido en `check_redesign`.
+- Gate: 1542 tests pasan, 558 se saltan (sin MongoDB) y 8 dan `xfail`.
+- La revisión en contexto limpio encontró 13 problemas, y tres agentes los arreglaron en paralelo, con test primero.
+  Los principales:
+  - el foco `faint` y `placeholder` no estaban en la matriz de contraste;
+  - el extractor perdía literales de una palabra y los atributos `hx-confirm` y `data-label`;
+  - la regla de D1 no miraba la insignia de acento;
+  - el zoom al 200 % se contaba como salto al cargar;
+  - un test bloqueaba el llenado de `SWEEP_KNOWN`;
+  - los `xfail` no tenían `raises=AssertionError`.
+- Lo que solo puede medir el barrido quedó escrito así en la spec.
+- Las cifras se cotejaron con el inventario:
+  - `hx-confirm` 7 de 7;
+  - contraste: los 4 pares previstos, más `control/surface`;
+  - `text-xs` 172.
+- Las diferencias quedaron explicadas en los informes:
+  - fechas 1 contra 21, porque las 21 pasan por `ui.when`;
+  - plurales 17 contra 29;
+  - errores en inglés 38 contra unos 33.
+
+**Qué salió mal (F0).**
+- Un agente escribió sus scripts de prueba con heredocs y corrió una vez `python3 -`, contra la regla de stdin
+  que su encargo repetía. No colgó, porque el stdin estaba vacío.
+- Es la segunda vez en la sesión (la primera fue del orquestador). La regla está en `AGENTS.md` y en cada
+  encargo, y aun así se rompe: candidata a un chequeo, no a más texto.
+
+**Sin hacer.**
+- `SWEEP_KNOWN`: espera la primera corrida del barrido con MongoDB.
+- D11 queda para F4.
+- Ninguna rama está publicada.
+
+**Sin verificar.** Las medidas del barrido no corrieron en un navegador. Nada visible cambió.
 
 ## 2026-11-30 · s-7985ee-51100a — Cierre local: merge de 0.0.35, httpx2 en los tests y traspaso
 
