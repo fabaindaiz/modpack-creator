@@ -22,8 +22,20 @@ s-7985ee-202bbc), cinco ítems del roadmap y su decisión pendiente (ahora la 8)
 commits se armaron sobre `main` sin checkout (un índice aparte y `commit-tree`), y el gate corrió sobre una copia
 exportada del árbol en `$TMPDIR`, en un repositorio desechable con la identidad del dueño (la auditoría revisa los
 autores). La primera corrida falló por correr fuera de git y la segunda por un autor ficticio; la tercera, verde.
-**Qué quedó sin hacer.** El push y quitar los dos worktrees de otras sesiones los hace el dueño (el sandbox no lee
-la clave SSH ni deja escribir `.git/worktrees`); los comandos están en el roadmap, «Dónde estamos».
+**Qué quedó sin hacer.** Nada local: el dueño corrió con `!` el push (`5613d6b` en `origin/main`), quitó el
+worktree de 0.0.35 y el registro del de 0.0.34, sacó `main` y borró `feat/ronda-3` y las entradas sobrantes de
+`.git/config`; el sandbox no deja escribir `.git/worktrees` ni `.git/config`, y desde él el push falla al leer la
+clave SSH. Este equipo quedó en `main`, igual a `origin/main`, sin otras ramas ni worktrees. Las ramas viejas siguen
+en `origin` (i-7985ee-559112, del dueño).
+**Cierre (`/close`).** Todo lo pedido, hecho: cerrar el trabajo local, el merge y dejarlo listo para otro equipo
+(el push, por el dueño). Rulings: los tests usan `httpx2` en vez de declarar `httpx` (no cambia el stack; si el dueño
+prefiere declararlo, es una línea de `requirements.txt`); los registros rescatados van marcados «sin revisar si sigue
+vigente» en vez de revisarlos uno por uno. Fricciones contadas con `bundle.py count`: el sandbox frente a git suma un
+segundo incidente (el 2026-10-30, `checkout`; hoy, `.git/worktrees` y `.git/config`), ahora en el roadmap como una
+sola fricción; el push con la clave SSH, la tercera entrada que lo nombra (esta vez el `!` del dueño sí salió). Las
+dos memorias «solo de esta máquina» que lista `memory-diff` ya están en `AGENTS.md` con otras palabras (las
+decisiones del dueño con todas sus opciones; leer la documentación primaria antes de cambiar algo importante). Los
+datos de uso no se guardaron: el sandbox niega su carpeta. Sin producción ni dispositivos.
 **No verificado.** El gate en un entorno de hatch nuevo: se simuló uno sin `httpx` bloqueando el módulo (los tests
 de `main` fallaron al cargarse y los corregidos pasaron); los tests de MongoDB se saltaron (el código no cambió desde
 el test-mongo de 2010 verdes del 2026-10-30).

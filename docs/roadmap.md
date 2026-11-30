@@ -12,8 +12,8 @@ y tokens, con en qué se apoya (bundle 0.0.30); `close` la compara después con 
 
 **2026-11-30, cierre del equipo local (s-7985ee-51100a): todo en `main`.** `main` tiene O8 completo, la cosecha,
 el bundle 0.0.35, los tests con `httpx2` (un entorno nuevo ya pasa `mypy`) y lo rescatado de la rama local
-`chore/harvest-2026-10-05` (cinco ítems abajo y la decisión 8). Ninguna rama local tiene trabajo que no esté en
-`main`. **Para seguir, desde otro equipo:** `git clone` (o `git pull` en `main`); hatch con Python 3.12 (`hatch run
+`chore/harvest-2026-10-05` (cinco ítems abajo y la decisión 8), en `origin/main`. El equipo anterior quedó en
+`main`, sin otras ramas ni worktrees. **Para seguir, desde otro equipo:** `git clone` (o `git pull` en `main`); hatch con Python 3.12 (`hatch run
 gate` arma el entorno desde `requirements.txt`); podman o Docker con su VM para `./scripts/test-mongo.sh` y el
 barrido; `npm ci` y `hatch run visual:playwright install chromium` para el barrido y la demo; `.env.yaml` solo para
 desplegar. El primer paso: `./scripts/test-mongo.sh` en verde en el equipo nuevo. Después, lo pendiente del cierre del
@@ -1406,11 +1406,14 @@ Fricción vista al menos dos veces, con su costo.
 - **El push va a mano:** el sandbox niega SSH, así que el dueño corrió cada push del período (4). Costo:
   un mensaje por push; es el límite del sandbox, no del repositorio. El 2026-10-30, otra vez: con el host
   permitido tampoco sale, porque el sandbox no deja leer `~/.ssh/id_*`.
-- **`git checkout` entre ramas dentro del sandbox** (2026-10-30, primer incidente): una rama que cambia
-  archivos de `.agents/` (el bundle) no se puede sacar, porque el sandbox no deja escribir ahí; el checkout
-  falla a mitad y deja la copia de trabajo a medias (91 archivos), también con `!`. Se recupera con `git
-  restore --staged --worktree .` (lo corre el dueño). Un merge de avance rápido no lo necesita: `git fetch .
-  <rama>:main`.
+- **Git dentro del sandbox** (dos incidentes contados): el 2026-10-30, `git checkout` entre ramas que difieren en
+  `.agents/` (el bundle) falla a mitad, porque el sandbox no deja escribir ahí, y deja la copia de trabajo a medias
+  (91 archivos), también con `!` ese día. Se recupera con `git restore --staged --worktree .` (lo corre el dueño).
+  El 2026-11-30, `git worktree remove`/`prune` y borrar el `[branch]` de `.git/config` fallan (no deja escribir
+  `.git/worktrees` ni `.git/config`); el dueño los corrió con `!`. Lo que sí sale dentro: un merge de avance rápido
+  sin checkout (`git fetch . <rama>:main`) y un commit sobre otra rama sin sacarla (un índice aparte, `git
+  commit-tree` y `git update-ref`). Costo: unos mensajes del dueño por cierre; es la configuración del sandbox
+  (decisión del dueño), no del repositorio.
 - **Un script envoltorio y el worktree de un delegado quedan dentro del sandbox** (2026-10-13):
   `test-mongo.sh` llamado desde otro script no queda exento, y el worktree de un delegado no puede
   crear su entorno de hatch. Los rojos del delegado se vieron en el árbol principal, commit por commit.
