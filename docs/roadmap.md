@@ -10,6 +10,16 @@ y tokens, con en qué se apoya (bundle 0.0.30); `close` la compara después con 
 
 ## Dónde estamos
 
+**2026-11-30, cierre del equipo local (s-7985ee-51100a): todo en `main`.** `main` tiene O8 completo, la cosecha,
+el bundle 0.0.35, los tests con `httpx2` (un entorno nuevo ya pasa `mypy`) y lo rescatado de la rama local
+`chore/harvest-2026-10-05` (cinco ítems abajo y la decisión 8). Ninguna rama local tiene trabajo que no esté en
+`main`. **Para seguir, desde otro equipo:** `git clone` (o `git pull` en `main`); hatch con Python 3.12 (`hatch run
+gate` arma el entorno desde `requirements.txt`); podman o Docker con su VM para `./scripts/test-mongo.sh` y el
+barrido; `npm ci` y `hatch run visual:playwright install chromium` para el barrido y la demo; `.env.yaml` solo para
+desplegar. El primer paso: `./scripts/test-mongo.sh` en verde en el equipo nuevo. Después, lo pendiente del cierre del
+2026-10-30 (abajo), desde su punto 2. Las ramas viejas ya fusionadas siguen en `origin` (i-7985ee-559112: borrarlas
+es decisión del dueño).
+
 **2026-10-30, cierre (s-7985ee-520ea2): todo `feat/ronda-3` mergeado en `main` en local** (avance rápido, `8ad961f`), **sin push**: el sandbox no lee la clave SSH, así que el dueño corre `git push origin main feat/ronda-3` desde su terminal. O8 completo (tres tandas, los pendientes y los menores), con test-mongo en verde (2010). **Para seguir, en orden:** 1) el push; 2) **para el dueño:** los textos visibles nuevos (entrada del 2026-10-30 del registro) y si el resultado de una importación muestra los pins `busy`; 3) antes de desplegar, la versión de MongoDB de producción (el índice `live_pair` pide 6.0 o más, `docs/runbooks/desplegar-panel.md`) y la versión con la que sale (0.3.2 salvo que el dueño autorice otra); 4) los menores que quedan (abajo); 5) un segundo user-walk de O9 en contexto limpio. **En otra máquina:** podman (o Docker) con su VM encendida para test-mongo y el barrido; hatch con Python 3.12; `npm ci` y el Chromium de Playwright para el barrido y la demo; `.env.yaml` no hace falta para nada de esto. Para un merge dentro del sandbox, sin checkout: `git fetch . feat/ronda-3:main`.
 
 **2026-10-26, lo que quedaba sin decisión, hecho y revisado en `feat/ronda-3`** (sin push ni merge;
@@ -1263,6 +1273,28 @@ Una clave `ptlc_` de un usuario **no admin**, subusuario de cada servidor con lo
 detectar una restauración (d-7985ee-894b2c); sin él, cada escaneo sería completo. La clave de un root admin pasa también la Application API
 (`research/2026-10-operacion-pterodactyl.md` §1).
 
+### El despliegue no recrea el contenedor de la API tras reconstruir la imagen — Planeada · i-7985ee-8fdbdc (rescatado el 2026-11-30 de la rama local `chore/harvest-2026-10-05`; sin revisar si sigue vigente)
+- **Qué pasó:** en el deploy local del 2026-10-05, con podman-compose, `up -d` dejó corriendo el
+  contenedor de la API con la imagen vieja después de `docker build`: el panel siguió mostrando la
+  versión anterior hasta forzar la recreación. El comando terminó bien; solo lo delató mirar el
+  panel.
+- **Lo que cuesta:** `./scripts/update.sh` (git pull + build + run) probablemente reporta un
+  despliegue exitoso con la versión vieja corriendo, también en producción. Sin verificar.
+- **Opciones:** `--force-recreate` en `run.sh`/`update.sh` (lo que se ofreció), o comparar después
+  del `up` el id de imagen del contenedor que corre con el recién construido y fallar si difieren.
+  **Chequeo:** reconstruir con un cambio visible, correr `update.sh` y comprobar la versión que
+  responde. Ninguna se aplicó: el script no cambió.
+
+### La lista de servidores pide reintentar ante una credencial rechazada — Planeada · i-7985ee-b3f343 (rescatado el 2026-11-30 de la rama local `chore/harvest-2026-10-05`; sin revisar si sigue vigente)
+- **Qué pasó:** en el deploy local del 2026-10-04 la clave del panel era primero de una IP no
+  permitida (403) y después una `ptla_` (401 en la Client API). La API arrancó sana
+  (`/health/ready` 200) y la lista de servidores decía "vuelve a intentarlo en un momento"
+  (`servers/list.html`), como si fuera una caída pasajera. El diagnóstico tomó varias idas y
+  vueltas con el dueño.
+- **Qué falta:** ese aviso distingue 401/403 ("el panel rechazó la credencial"), como ya lo hace
+  `upstream_message`; y un chequeo al arrancar del prefijo de `PTERODACTYL_TOKEN` (`ptlc_`), que
+  falle nombrando la variable. **Chequeo:** arrancar con una clave `ptla_` y ver el fallo.
+
 ### Tests contra un MongoDB real en CI — Hecha (2026-10-01) · i-7985ee-ade111
 - **En qué quedó:** `services: mongo` (`mongo:8.0`) en el job `gate` y el fixture `mongo` de
   `tests/conftest.py`, que inicializa Beanie sobre bases con prefijo propio y las borra
@@ -1404,6 +1436,26 @@ Fricción vista al menos dos veces, con su costo.
 - **Los datos de uso no se guardan:** `bundle.py usage` escribe en una carpeta que el sandbox niega
   (3 cierres, el último el 2026-10-22); propuesto al bundle en la cosecha del 2026-10-21.
 
+### La plantilla de configuración no lista las variables opcionales — Planeada · i-7985ee-200672 (rescatado el 2026-11-30 de la rama local `chore/harvest-2026-10-05`; sin revisar si sigue vigente)
+- **Qué pasó:** al reordenar `.env.default` el 2026-10-04, cruzada con todo `getenv` del código,
+  faltaban unas diez variables de unas treinta, todas opcionales. El audit `env_template` solo exige
+  las obligatorias (`getenv` sin default), así que estuvo verde mientras la plantilla se desviaba.
+- **Qué falta:** que `env_template` exija también cada variable con default, idealmente con su
+  default. **Chequeo:** quitar una opcional de la plantilla y ver el audit en rojo. Como la
+  plantilla la edita el dueño (i-7985ee-a900ec), cada variable nueva vuelve a pasar por él.
+
+### Ramas ya fusionadas que quedan vivas — Planeada · i-7985ee-559112 (rescatado el 2026-11-30 de la rama local `chore/harvest-2026-10-05`; sin revisar si sigue vigente)
+- `fase-0`, local y en `origin`, está fusionada en `main` desde el 2026-10-01 y sigue ahí. Cuesta
+  poco, pero confunde al leer `git branch -a`. Borrarla es decisión del dueño (no se borra una rama
+  sin que lo pida).
+
+### Conteo por plan de tareas, rondas de corrección y hallazgos de la revisión final — Planeada · i-7985ee-b87c1d (rescatado el 2026-11-30 de la rama local `chore/harvest-2026-10-05`; sin revisar si sigue vigente)
+- El registro del controlador (`.superpowers/sdd/`) se borra al terminar cada plan, y con él las
+  cifras: cuántas tareas tuvieron rondas de corrección y cuántos hallazgos por severidad encontró la
+  revisión final. Pasó en los cuatro planes del panel. Sin eso no se puede medir lo que cuesta el
+  proceso (fila 6 de la evaluación del 2026-10-04). Qué falta: una línea por plan en la entrada del
+  registro de cambios, antes de borrar el registro del controlador.
+
 ## Decisiones pendientes del dueño
 
 Salen de la evaluación del 2026-10-04 (`.agents/evaluation-2026-10-04-5e58c1.md`); ninguna se
@@ -1423,6 +1475,23 @@ aplica sin su respuesta.
 6. Aprobar en el próximo release las 7 propuestas de la cosecha.
 7. La cosecha del 2026-10-21 (bundle 0.0.32) dejó 12 propuestas más en `.agents/proposals/`, elegidas
    por el dueño una por una; esperan el próximo release del home.
+
+8. **Probar sobre el deploy real, o poder dar excepciones a "un permiso denegado no se esquiva"**
+   (pedido del dueño del 2026-10-04 (rescatado el 2026-11-30 de la rama local `chore/harvest-2026-10-05`; sin revisar si sigue vigente), a mitad de turno, que quedó sin respuesta: "usa el real o
+   modifica las instrucciones para que yo pueda generar excepciones"). Ese día el modo automático
+   rechazó entrar al deploy local aun después de la autorización en el chat: una autorización
+   escrita en la conversación no llega a la capa de permisos. Opciones:
+   - (a) **Recomendada:** las pruebas siguen en una instancia descartable (configuración falsa,
+     Modrinth real, Pterodactyl simulado), y para validar en el deploy real el dueño entra con su
+     navegador o genera la cookie él. No cambia ninguna regla; cuesta unos minutos del dueño por
+     validación.
+   - (b) Una excepción la escribe el dueño en `.claude/settings.local.json` (no versionado), acotada
+     a un comando y retirada al terminar, y `AGENTS.md` dice que solo eso es una excepción, nunca
+     una frase en el chat. Unos 15 minutos; el riesgo es una excepción que queda puesta.
+   - (c) Un login de prueba solo para el deploy local (una ruta activada por una variable). Es
+     código, y una puerta así puede llegar a producción por error.
+   - (d) Nada: se queda como está.
+   En ningún caso un agente lee `.env.yaml` (d-7985ee-57db37).
 
 ## Cerradas por medición
 
