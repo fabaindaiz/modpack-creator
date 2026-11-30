@@ -42,6 +42,38 @@ def test_the_sweep_visits_the_knowledge_base() -> None:
     assert {"knowledge", "knowledge-entry", "knowledge-suspicion"} <= set(sweep.pages(IDS))
 
 
+def test_the_sweep_measures_the_redesign_rules() -> None:
+    """F0 of the redesign round: what only a browser can measure (targets, neighbours, primaries, the contrast of
+    the computed colours, the focus walk and the layout shift) runs on every page, after the sweep's own contexts."""
+    import inspect
+    for measure in ("small_targets", "crowded", "primaries", "low_contrast"):
+        assert measure in sweep.MEASURE_JS
+    assert "elementFromPoint" in sweep.FOCUS_WALK_JS
+    redesign = inspect.getsource(sweep.check_redesign)
+    for step in ("MEASURE_JS", "walk_focus(", "layout_shift(", "pages(ids)"):
+        assert step in redesign
+    shoot = inspect.getsource(sweep.shoot)
+    assert "check_redesign(" in shoot
+    assert shoot.index("check_redesign(") < shoot.index("check_jobs_in_place(")  # jobs change what it would see
+    assert sweep.SWEEP_KNOWN == {}  # filled from the first run with MongoDB, never by hand
+
+
+def test_the_text_zoom_context_says_it_skips_the_csp_check() -> None:
+    """Text at 200 % is a style tag the panel's CSP refuses: its context bypasses the CSP, so it must say that
+    a CSP violation there goes unseen."""
+    import inspect
+    redesign = inspect.getsource(sweep.check_redesign)
+    assert "bypass_csp=True" in redesign
+    assert "html{font-size:200%}" in redesign
+    assert "CSP" in sweep.TEXT_ZOOM_NOTE
+    assert "TEXT_ZOOM_NOTE" in redesign
+
+
+def test_targets_use_the_minimum_of_their_context() -> None:
+    """D6: 44 × 44 on touch (360 px), 28 × 28 on a desktop pointer (1280 px)."""
+    assert sweep.TARGET_MIN == {360: 44, 1280: 28}
+
+
 class Clicked(BaseException):  # past the check's own `except Exception`
     pass
 

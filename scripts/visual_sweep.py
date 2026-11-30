@@ -11,6 +11,7 @@ import asyncio
 import hashlib
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -494,6 +495,277 @@ def pages(ids: dict[str, str]) -> dict[str, str]:
              "knowledge-suspicion": f"/conocimiento/{ids['suspicion']}"}
 
 
+# F0 of the redesign round (spec 2026-11-30-rediseno-panel-design, «En el barrido»): what only a browser can
+# measure. D6: a target is 44 × 44 on touch and 28 × 28 with a desktop pointer.
+TARGET_MIN = {360: 44, 1280: 28}
+PRIMARY_MAX = 2  # at most two primary buttons visible on a page
+# Today's counts per "<context>:<page>:<measure>". A count above its entry is reported «nuevo» as a problem.
+# Empty until the first run with MongoDB copies the report's counts here: until then everything is reported
+# (each entry's "measures") and nothing fails.
+SWEEP_KNOWN: dict[str, int] = {}
+TEXT_ZOOM = "light-text-200-1280"
+TEXT_ZOOM_NOTE = ("texto al 200 %: este contexto salta el chequeo de CSP (bypass_csp, para inyectar el estilo), "
+                  "así que una violación de CSP aquí no se ve; la miden los demás contextos")
+DETAIL_LIMIT = 25  # items of each list kept in the report
+MACROS = Path(__file__).resolve().parent.parent / "src" / "web" / "templates" / "_macros.html"
+
+# Shared by MEASURE_JS and FOCUS_WALK_JS. Computed colours come in any notation (rgb, oklch, color(srgb …)):
+# a 1×1 canvas turns each into sRGB bytes, converted and clipped to the gamut as the browser paints it.
+_COLOUR_HELPERS = """
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1;
+    const paint = canvas.getContext('2d', {willReadFrequently: true});
+    const parsed = new Map();
+    const rgba = (css) => {
+        if (!parsed.has(css)) {
+            paint.clearRect(0, 0, 1, 1);
+            paint.fillStyle = 'rgba(0, 0, 0, 0)';
+            paint.fillStyle = css;
+            paint.fillRect(0, 0, 1, 1);
+            const [r, g, b, a] = paint.getImageData(0, 0, 1, 1).data;
+            parsed.set(css, [r, g, b, a / 255]);
+        }
+        return parsed.get(css);
+    };
+    const over = (top, bottom) => {
+        const alpha = top[3] + bottom[3] * (1 - top[3]);
+        if (alpha === 0) return [0, 0, 0, 0];
+        const mix = (i) => (top[i] * top[3] + bottom[i] * bottom[3] * (1 - top[3])) / alpha;
+        return [mix(0), mix(1), mix(2), alpha];
+    };
+    // What is painted behind an element: its own background and its parents', composed up to the first
+    // opaque one (white past the root; the panel's body paints bg-surface). Background images are not seen.
+    const background = (el) => {
+        const layers = [];
+        for (let node = el; node && node.nodeType === 1; node = node.parentElement) {
+            const colour = rgba(getComputedStyle(node).backgroundColor);
+            if (colour[3] > 0) layers.push(colour);
+            if (colour[3] >= 1) break;
+        }
+        let result = [255, 255, 255, 1];
+        for (let i = layers.length - 1; i >= 0; i--) result = over(layers[i], result);
+        return result;
+    };
+    const luminance = ([r, g, b]) => {
+        const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+        return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+    };
+    // WCAG's ratio, the foreground composed over its background first (a translucent colour is not its opaque self).
+    const contrast = (fg, bg) => {
+        const [hi, lo] = [luminance(over(fg, bg)), luminance(bg)].sort((x, y) => y - x);
+        return (hi + 0.05) / (lo + 0.05);
+    };
+    // Rendered and bigger than a pixel (a .sr-only text is 1×1 and clipped).
+    const visible = (el) => {
+        const box = el.getBoundingClientRect();
+        if (box.width <= 1 || box.height <= 1) return false;
+        return el.checkVisibility ? el.checkVisibility({opacityProperty: true, visibilityProperty: true}) : true;
+    };
+    // A readable name for the report, not a selector to query: the tag, its id or two classes, its text.
+    const describe = (el) => {
+        let name = el.tagName.toLowerCase();
+        if (el.id) return name + '#' + el.id;
+        const classes = [...el.classList].slice(0, 2);
+        if (classes.length) name += '.' + classes.join('.');
+        const text = (el.innerText || el.value || el.getAttribute('aria-label') || '').trim().replace(/\\s+/g, ' ').slice(0, 30);
+        return text ? name + ' «' + text + '»' : name;
+    };
+"""
+
+# Measured once per page, after it settles: targets under the context's minimum, neighbours closer than 8 px,
+# the visible primary buttons, and text under 4.5:1 against the background it is really painted on.
+MEASURE_JS = """({min, primary}) => {""" + _COLOUR_HELPERS + """
+    const TARGETS = 'a, button, select, input:not([type=hidden]), summary, [role=button]';
+    const targets = [...document.querySelectorAll(TARGETS)].filter(visible).map((el) => {
+        const box = el.getBoundingClientRect();
+        return {el, w: box.width, h: box.height, top: box.top + scrollY, bottom: box.bottom + scrollY,
+                left: box.left + scrollX, right: box.right + scrollX};
+    });
+    const small_targets = targets.filter((t) => t.w < min || t.h < min)
+        .map((t) => ({selector: describe(t.el), w: Math.round(t.w), h: Math.round(t.h)}));
+    // Sorted by top, each target is compared with the ones that start less than 8 px under its bottom.
+    // One inside the other (a link in a summary) are not neighbours.
+    const crowded = [];
+    const byTop = [...targets].sort((a, b) => a.top - b.top);
+    for (let i = 0; i < byTop.length; i++) {
+        const a = byTop[i];
+        for (let j = i + 1; j < byTop.length && byTop[j].top < a.bottom + 8; j++) {
+            const b = byTop[j];
+            if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
+            const dx = Math.max(0, b.left - a.right, a.left - b.right);
+            const dy = Math.max(0, b.top - a.bottom, a.top - b.bottom);
+            const gap = Math.hypot(dx, dy);
+            if (gap < 8) crowded.push({a: describe(a.el), b: describe(b.el), gap: Math.round(gap)});
+        }
+    }
+    const primaries = [...document.querySelectorAll('button, a')]
+        .filter((el) => el.classList.contains(primary) && visible(el)).length;
+    // Every element with text of its own, once.
+    const low_contrast = [];
+    const seen = new Set();
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const el = node.parentElement;
+        if (!el || seen.has(el) || !node.textContent.trim()) continue;
+        seen.add(el);
+        if (!visible(el)) continue;
+        const ratio = contrast(rgba(getComputedStyle(el).color), background(el));
+        if (ratio < 4.5) low_contrast.push({selector: describe(el), ratio: Math.round(ratio * 100) / 100});
+    }
+    return {small_targets, crowded, primaries, low_contrast};
+}"""
+
+# One step of the Tab walk, on document.activeElement: its problems, as lines for the report.
+FOCUS_WALK_JS = """() => {""" + _COLOUR_HELPERS + """
+    const el = document.activeElement;
+    if (!el || el === document.body || el === document.documentElement) return [];
+    // A transition (of the outline's colour, say) would be read halfway: jump to where it ends.
+    for (const animation of el.getAnimations()) animation.finish();
+    const style = getComputedStyle(el);
+    const name = describe(el);
+    const problems = [];
+    // The indicator: an outline, or a ring (a box-shadow layer with a spread). An inset layer is not one:
+    // the secondary button's inset ring is there with or without focus.
+    let indicator = null;
+    let inside = false;
+    if (style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) >= 1) {
+        indicator = rgba(style.outlineColor);
+        inside = parseFloat(style.outlineOffset) < 0;
+    } else if (style.boxShadow !== 'none') {
+        for (const layer of style.boxShadow.split(/,(?![^(]*\\))/)) {
+            if (/\\binset\\b/.test(layer)) continue;
+            const colour = layer.match(/(?:rgba?|hsla?|oklch|oklab|lab|lch|color)\\([^)]*\\)|#[0-9a-f]+/i);
+            const lengths = layer.replace(colour ? colour[0] : '', '').match(/-?[\\d.]+px/g) || [];
+            if (colour && parseFloat(lengths[3] || '0') >= 1) { indicator = rgba(colour[0]); break; }
+        }
+    }
+    if (!indicator || indicator[3] === 0) {
+        problems.push(name + ': el foco no tiene contorno visible');
+    } else {
+        // An outline is drawn outside the element (on its parent's background) unless its offset is negative.
+        const ratio = contrast(indicator, background(inside ? el : (el.parentElement || el)));
+        if (ratio < 3) problems.push(name + ': el contorno del foco tiene ' + ratio.toFixed(2) + ':1 contra su fondo');
+    }
+    // Covered: what is at its centre belongs to a position: fixed element (a notice) that does not hold it.
+    const box = el.getBoundingClientRect();
+    const x = box.left + box.width / 2, y = box.top + box.height / 2;
+    if (x >= 0 && y >= 0 && x < innerWidth && y < innerHeight) {
+        const hit = document.elementFromPoint(x, y);
+        if (hit && hit !== el && !el.contains(hit)) {
+            for (let node = hit; node && node.nodeType === 1; node = node.parentElement) {
+                if (getComputedStyle(node).position === 'fixed') {
+                    if (!node.contains(el)) problems.push(name + ': lo tapa ' + describe(node));
+                    break;
+                }
+            }
+        }
+    }
+    return problems;
+}"""
+
+# Added to every document before its scripts: the page's layout shifts add up while it loads and its lazy
+# fragments and htmx indicators come and go. A shift right after input (a click, a key) is not counted.
+LAYOUT_SHIFT_INIT = """window.__sweepShift = 0;
+try {
+    new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) {
+            if (!entry.hadRecentInput) window.__sweepShift += entry.value;
+        }
+    }).observe({type: 'layout-shift', buffered: true});
+} catch (e) {}"""
+
+
+def walk_focus(page: Any, steps: int = 40) -> list[str]:
+    """Press Tab `steps` times; each focus without a visible indicator, with one under 3:1 against its
+    background, or covered by a fixed element, is a problem (once each)."""
+    problems: list[str] = []
+    for _ in range(steps):
+        page.keyboard.press("Tab")
+        for problem in page.evaluate(FOCUS_WALK_JS):
+            if problem not in problems:
+                problems.append(problem)
+    return problems
+
+
+def layout_shift(page: Any) -> float:
+    """The sum of the page's layout shifts so far (LAYOUT_SHIFT_INIT must be one of its init scripts)."""
+    return float(page.evaluate("window.__sweepShift || 0"))
+
+
+def primary_class() -> str:
+    """The first class of the primary button (`BUTTON_KINDS["primary"]` in _macros.html): what MEASURE_JS counts."""
+    found = re.search(r'"primary":\s*"([^"]+)"', MACROS.read_text())
+    if not found:
+        raise RuntimeError(f"{MACROS} no define BUTTON_KINDS['primary']")
+    return found.group(1).split()[0]
+
+
+def _new_counts(where: str, counts: dict[str, int]) -> list[str]:
+    """The counts above their known value, as «nuevo» problems. With SWEEP_KNOWN empty (no baseline yet),
+    none: the counts are only reported."""
+    if not SWEEP_KNOWN:
+        return []
+    return [f"nuevo: {measure} {count} (conocido {SWEEP_KNOWN.get(f'{where}:{measure}', 0)})"
+            for measure, count in counts.items() if count > SWEEP_KNOWN.get(f"{where}:{measure}", 0)]
+
+
+def check_redesign(browser: Any, base: str, out: Path, ids: dict[str, str],
+                   cookies: dict[str, str]) -> dict[str, dict[str, Any]]:
+    """The redesign round's measures (F0), as the operator, on every page of `pages(ids)`: always at 360 on touch
+    and at 1280, light and dark; once, in light at 1280, with reduced motion, with forced colours and with text at
+    200 %. Each page: MEASURE_JS, the layout shift, a capture with the context's name, then the Tab walk."""
+    contexts: list[tuple[str, str, int, dict[str, Any]]] = []
+    for scheme in ("light", "dark"):
+        contexts.append((f"{scheme}-touch-360", scheme, 360, dict(has_touch=True, is_mobile=True)))
+        contexts.append((f"{scheme}-desktop-1280", scheme, 1280, {}))
+    contexts += [("light-reduced-motion-1280", "light", 1280, dict(reduced_motion="reduce")),
+                 ("light-forced-colors-1280", "light", 1280, dict(forced_colors="active")),
+                 # The 200 % is a style tag, which the panel's CSP refuses: this context bypasses it (TEXT_ZOOM_NOTE).
+                 (TEXT_ZOOM, "light", 1280, dict(bypass_csp=True))]
+    primary = primary_class()
+    report: dict[str, dict[str, Any]] = {}
+    for context, scheme, width, options in contexts:
+        ctx = browser.new_context(viewport={"width": width, "height": 900}, color_scheme=scheme, **options)
+        ctx.add_cookies([{"name": "session", "value": cookies["operator"], "url": base}])
+        ctx.route("https://cdn.modrinth.com/**", lambda route: route.fulfill(status=200, content_type="image/png", body=PNG))
+        ctx.add_init_script(CSP_LISTENER)
+        ctx.add_init_script(LAYOUT_SHIFT_INIT)
+        page = ctx.new_page()
+        errors: list[str] = []
+        page.on("console", lambda m, errors=errors: errors.append(m.text) if m.type == "error" else None)
+        try:
+            for name, path in pages(ids).items():
+                response = page.goto(base + path)
+                if context == TEXT_ZOOM:
+                    page.add_style_tag(content="html{font-size:200%}")
+                    page.evaluate("window.__sweepShift = 0")  # the zoom's own reflow is not the page's shift
+                page.wait_for_load_state("networkidle")
+                page.wait_for_timeout(300)
+                shift = layout_shift(page)
+                found = page.evaluate(MEASURE_JS, {"min": TARGET_MIN[width], "primary": primary})
+                overflow = _overflow(page)
+                key = f"redesign-{context}-{name}"
+                page.screenshot(path=str(out / f"{key}.png"), full_page=width != 1280 or name != "modpack")
+                focus = walk_focus(page)
+                # Every measure is a count, so SWEEP_KNOWN compares them all; the shift in thousandths.
+                counts = {"small_targets": len(found["small_targets"]), "crowded": len(found["crowded"]),
+                          "primaries_over": max(0, found["primaries"] - PRIMARY_MAX),
+                          "low_contrast": len(found["low_contrast"]), "focus": len(focus),
+                          "layout_shift_milli": round(shift * 1000), "overflow_px": overflow}
+                entry = _report(response, errors, _new_counts(f"{context}:{name}", counts))
+                entry["measures"] = counts
+                entry["details"] = {"small_targets": found["small_targets"][:DETAIL_LIMIT],
+                                    "crowded": found["crowded"][:DETAIL_LIMIT], "primaries": found["primaries"],
+                                    "low_contrast": found["low_contrast"][:DETAIL_LIMIT],
+                                    "focus": focus[:DETAIL_LIMIT]}
+                if context == TEXT_ZOOM:
+                    entry["note"] = TEXT_ZOOM_NOTE
+                report[key] = entry
+        finally:
+            ctx.close()
+    return report
+
+
 def shoot(base: str, out: Path, ids: dict[str, str], cookies: dict[str, str]) -> dict[str, dict[str, Any]]:
     # Imported here: playwright lives only in the `visual` hatch env, not in the gate's.
     from playwright.sync_api import sync_playwright
@@ -570,6 +842,7 @@ def shoot(base: str, out: Path, ids: dict[str, str], cookies: dict[str, str]) ->
                                 report.update(check_problem_actions(page, base, out, ids, f"{who}-{scheme}-{width}", errors))
                                 report.update(check_row_selects(page, base, out, ids, f"{who}-{scheme}-{width}", errors))
                         ctx.close()
+            report.update(check_redesign(browser, base, out, ids, cookies))
             report.update(check_jobs_in_place(browser, base, out, ids, cookies))
         finally:
             browser.close()
@@ -1351,6 +1624,9 @@ def main() -> int:
     bad = {k: v for k, v in report.items()
            if v["status"] != 200 or v["overflow_px"] > 0 or v["console_errors"] or v.get("problems")}
     print(f"{len(report)} capturas; {len(bad)} con problemas")
+    if not SWEEP_KNOWN:
+        print("  las medidas del rediseño (redesign-*) no tienen línea base: SWEEP_KNOWN está vacío; "
+              "sus conteos están en report.json, en \"measures\"")
     for key, value in bad.items():
         print(f"  {key}: {json.dumps(value, ensure_ascii=False)}")
     return 1 if bad else 0
