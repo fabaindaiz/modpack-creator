@@ -1,0 +1,487 @@
+"""The redesign's visual rules (plan 2026-11-30-rediseno-f0-validaciones, task 2; spec
+2026-11-30-rediseno-panel-design, P1 to P8, D1, D6, D7, D13).
+
+Each rule passes with today's panel and fails with any new problem. A countable rule keeps today's
+exceptions in a constant, checked with `ratchet`: a new violation fails, and an exception that no
+longer happens fails too, so whoever fixes it shrinks the constant in the same commit. A yes-or-no
+rule that fails today is `xfail(strict=True)`: the day it passes, the test fails until the mark goes.
+Each countable rule is a pure function (`count_*`), so `test_each_visual_rule_sees_a_planted_violation`
+can prove it bites."""
+import html
+import math
+import re
+from collections import Counter
+from collections.abc import Mapping
+from pathlib import Path
+
+import pytest
+
+from tests.web_rules import (APP_CSS, JINJA_COMMENT, ROOT, STRING_LITERAL, TEMPLATES, contrast, parse_colour,
+                             ratchet, tokens, web_sources)
+
+APP_JS = ROOT / "src/web/static/app.js"
+MACROS = TEMPLATES / "_macros.html"
+BASE = TEMPLATES / "base.html"
+ROW_SELECTS = TEMPLATES / "modpacks/_row_selects.html"
+
+# --- Today's exceptions (F0): each phase empties its part, none grows them. ----------------------
+
+# "<theme>:<text>/<background>" pairs under their threshold today (F1, P3). The inventory names the
+# first four; `control` on `surface` is a pair the inventory did not measure, and fails the same way.
+CONTRAST_BASELINE: frozenset[str] = frozenset({
+    "dark:on-danger/danger-solid", "dark:on-danger/danger-solid-hover",
+    "light:control/raised", "dark:control/raised",
+    "light:control/surface", "dark:control/surface",
+})
+# Motion outside `motion-safe:` per file (F1, P6): the chevrons that rotate, and app.js's smooth scroll.
+MOTION_BASELINE: dict[str, int] = {"_macros.html": 2, "modpacks/_mods.html": 2, "static/app.js": 1}
+# The smallest text in px today: `text-xs`, Tailwind's 12 px (F1, D7).
+SMALLEST_TEXT_TODAY = 12
+# Control macros without `focus-visible:outline` (P8): the notice's close button.
+FOCUS_BASELINE: frozenset[str] = frozenset({"notice"})
+# `ui.button(..., "danger")` outside a dialog per file (F3, D13).
+DANGER_FILL_BASELINE: dict[str, int] = {"servers/_dry_run.html": 3, "servers/_update.html": 5}
+# An aria-label that leaves out its element's visible text, or one on a span/div without a role (P8).
+ARIA_BASELINE: dict[str, int] = {"modpacks/build.html": 1, "servers/_import.html": 1}
+
+
+def source_key(path: Path) -> str:
+    """A file as the exceptions name it: relative to the templates, or to src/web."""
+    return str(path.relative_to(TEMPLATES if path.is_relative_to(TEMPLATES) else ROOT / "src/web"))
+
+
+def templates() -> list[Path]:
+    return sorted(TEMPLATES.rglob("*.html"))
+
+
+def blank(text: str) -> str:
+    return re.sub(r"[^\n]", " ", text)
+
+
+def without_comments(text: str) -> str:
+    """The template with its Jinja and HTML comments blanked (offsets and lines kept)."""
+    text = JINJA_COMMENT.sub(lambda m: blank(m.group()), text)
+    return re.sub(r"<!--.*?-->", lambda m: blank(m.group()), text, flags=re.S)
+
+
+def balanced(text: str, start: int) -> tuple[str, int]:
+    """The text between the parenthesis or brace at `start` and its match, and the match's offset."""
+    pairs = {"(": ")", "[": "]", "{": "}"}
+    depth, quote, index = 0, "", start
+    while index < len(text):
+        char = text[index]
+        if quote:
+            if char == "\\":
+                index += 1
+            elif char == quote:
+                quote = ""
+        elif char in "\"'":
+            quote = char
+        elif char in pairs:
+            depth += 1
+        elif char in pairs.values():
+            depth -= 1
+            if depth == 0:
+                return text[start + 1:index], index
+        index += 1
+    return text[start + 1:], len(text)
+
+
+def split_arguments(arguments: str) -> list[str]:
+    """A call's arguments split on the commas at depth zero."""
+    parts, depth, quote, current = [], 0, "", ""
+    for char in arguments:
+        if quote:
+            quote = "" if char == quote else quote
+        elif char in "\"'":
+            quote = char
+        elif char in "([{":
+            depth += 1
+        elif char in ")]}":
+            depth -= 1
+        elif char == "," and depth == 0:
+            parts.append(current.strip())
+            current = ""
+            continue
+        current += char
+    if current.strip():
+        parts.append(current.strip())
+    return parts
+
+
+def literals(expression: str) -> list[str]:
+    return [m.group(1) if m.group(1) is not None else m.group(2) for m in STRING_LITERAL.finditer(expression)]
+
+
+BUTTON_CALL = re.compile(r"(?<![\w.])(?:ui\.)?button\(")
+
+
+def button_calls(text: str) -> list[tuple[int, list[str]]]:
+    """(offset, arguments) of each `ui.button(...)` call of a template."""
+    calls = []
+    for found in BUTTON_CALL.finditer(text):
+        arguments, _ = balanced(text, found.end() - 1)
+        calls.append((found.start(), split_arguments(arguments)))
+    return calls
+
+
+def macro_body(text: str, name: str) -> str:
+    start = re.search(r"\{%-?\s*macro\s+" + re.escape(name) + r"\(", text)
+    assert start, f"no está el macro {name}"
+    end = text.index("endmacro", start.end())
+    return text[start.start():end]
+
+
+# --- Theme sizes ---------------------------------------------------------------------------------
+
+DEFAULT_TEXT_PX = {"xs": 12.0, "sm": 14.0, "base": 16.0, "lg": 18.0, "xl": 20.0, "2xl": 24.0, "3xl": 30.0}
+
+
+def px(number: str, unit: str) -> float:
+    return float(number) * (16 if unit == "rem" else 1)
+
+
+def text_size(name: str, css: str | None = None) -> float:
+    """The px of `text-<name>`: the `--text-<name>` of app.css's @theme, or Tailwind's default."""
+    found = re.search(rf"--text-{re.escape(name)}:\s*([\d.]+)(rem|px)\s*;", APP_CSS.read_text() if css is None else css)
+    return px(found.group(1), found.group(2)) if found else DEFAULT_TEXT_PX[name]
+
+
+ARBITRARY_TEXT = re.compile(r"(?<![\w-])text-\[([\d.]+)(px|rem)\]")
+TEXT_XS = re.compile(r"(?<![\w-])text-xs(?![\w-])")
+
+
+def small_text_sizes(text: str) -> list[float]:
+    """The px of every text size class of a source: `text-xs` and each `text-[N(px|rem)]`."""
+    xs = text_size("xs")
+    return [xs] * len(TEXT_XS.findall(text)) + [px(n, u) for n, u in ARBITRARY_TEXT.findall(text)]
+
+
+def count_small_text(text: str) -> int:
+    """Text sizes under 13 px (D7)."""
+    return sum(1 for size in small_text_sizes(text) if size < 13)
+
+
+# --- Rules -----------------------------------------------------------------------------------------
+
+def contrast_pairs() -> list[tuple[str, str, float]]:
+    """(text, background, threshold) of the matrix, in each theme."""
+    pairs = [(t, b, 4.5) for t in ("ink", "ink-soft", "muted", "link") for b in ("surface", "raised")]
+    pairs += [("on-primary", b, 4.5) for b in ("primary", "primary-hover")]
+    pairs += [("on-danger", b, 4.5) for b in ("danger-solid", "danger-solid-hover")]
+    pairs += [(t, f"{tone}-soft", 4.5) for tone in ("success", "warning", "danger", "info")
+              for t in (tone, f"{tone}-ink")]
+    pairs += [("control", b, 3.0) for b in ("raised", "surface")]
+    pairs += [("accent", b, 3.0) for b in ("surface", "raised")]
+    return pairs
+
+
+def failing_pairs(palette: Mapping[str, str], theme: str) -> set[str]:
+    """The pairs under their threshold; a translucent background is composited over `raised`."""
+    raised = parse_colour(palette["raised"])
+    failing = set()
+    for text, background, threshold in contrast_pairs():
+        ratio = contrast(parse_colour(palette[text], under=raised), parse_colour(palette[background], under=raised))
+        if ratio < threshold:
+            failing.add(f"{theme}:{text}/{background}")
+    return failing
+
+
+MOTION_CLASS = re.compile(
+    r"(?<![\w\[\]:-])((?:[\w\[\]&>=()*.@/-]+:)*)(-?(?:transition(?:-[\w\[\]-]+)?|animate-[\w\[\]-]+"
+    r"|duration-[\w\[\]]+|rotate-[\w\[\]-]+))(?![\w\[\]-])")
+SMOOTH_SCROLL = re.compile(r"""behavior\s*:\s*["']smooth["']""")
+
+
+def count_motion(text: str) -> int:
+    """Motion classes without `motion-safe:` (or `motion-reduce:`), plus `behavior: "smooth"` (P6)."""
+    text = without_comments(text)
+    classes = sum(1 for variants, _ in MOTION_CLASS.findall(text)
+                  if "motion-safe:" not in variants and "motion-reduce:" not in variants)
+    return classes + len(SMOOTH_SCROLL.findall(text))
+
+
+def dialog_spans(text: str) -> list[tuple[int, int]]:
+    """The spans of each `<dialog>` element and each `{% call ui.confirm_dialog %}` block."""
+    spans = [(m.start(), m.end()) for m in re.finditer(r"<dialog\b.*?</dialog\s*>", text, re.S)]
+    stack: list[tuple[int, bool]] = []
+    for tag in re.finditer(r"\{%-?\s*(call\b[^%]*|endcall)\s*-?%\}", text):
+        if tag.group(1).startswith("call"):
+            stack.append((tag.start(), "confirm_dialog" in tag.group(1)))
+        elif stack:
+            start, is_dialog = stack.pop()
+            if is_dialog:
+                spans.append((start, tag.end()))
+    return spans
+
+
+def count_danger_fill(text: str) -> int:
+    """`ui.button` calls with the `danger` kind outside a dialog (D13)."""
+    text = without_comments(text)
+    spans = dialog_spans(text)
+    return sum(1 for offset, arguments in button_calls(text)
+               if any(re.fullmatch(r"""(?:kind\s*=\s*)?["']danger["']""", a) for a in arguments)
+               and not any(start <= offset < end for start, end in spans))
+
+
+TAG = re.compile(r"""<([a-zA-Z][\w-]*)((?:[^>"']|"[^"]*"|'[^']*')*)>""")
+ATTRIBUTE = re.compile(r"""\s([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')""")
+INTERACTIVE = {"a", "button", "summary", "label"}
+WIDGET_ROLES = {"button", "link", "tab", "menuitem", "checkbox", "radio", "switch", "option"}
+JINJA = re.compile(r"\{\{.*?\}\}|\{%.*?%\}", re.S)
+HOLE = "\x00"
+
+
+def normal(text: str) -> str:
+    return " ".join(text.split()).casefold()
+
+
+def wording(text: str) -> list[str]:
+    """The pieces of a text a person reads as words: split on Jinja holes and tags, with a letter."""
+    text = html.unescape(re.sub(r"<[^>]*>", HOLE, text))
+    return [normal(piece) for piece in text.split(HOLE) if re.search(r"[^\W\d_]", piece)]
+
+
+def label_misses(label_pieces: list[str], visible: list[str]) -> bool:
+    """A label with literal text that does not contain some visible piece (a label all made of
+    expressions cannot be judged here, and passes)."""
+    pieces = [normal(p) for p in label_pieces if p.strip()]
+    return bool(pieces) and any(not any(v in p for p in pieces) for v in visible)
+
+
+def count_aria_problems(text: str) -> int:
+    """aria-labels that leave out their control's visible text, and aria-labels on a span or a div
+    without a role (P8)."""
+    text = without_comments(text)
+    problems = 0
+    for _, arguments in button_calls(text):
+        label = literals(arguments[0]) if arguments and re.fullmatch(r"""["'][^"']*["']""", arguments[0]) else []
+        aria = re.search(r"""["']aria-label["']\s*:\s*""", ", ".join(arguments))
+        if label and aria:
+            expression = split_arguments(", ".join(arguments)[aria.end():])[0].rstrip("}").strip()
+            problems += label_misses(literals(expression), wording(label[0]))
+    holed = JINJA.sub(lambda m: HOLE * len(m.group()), text)
+    for tag in TAG.finditer(holed):
+        name = tag.group(1).lower()
+        attributes = {m.group(1): m.group(2) if m.group(2) is not None else m.group(3)
+                      for m in ATTRIBUTE.finditer(tag.group(2))}
+        if "aria-label" not in attributes:
+            continue
+        role = attributes.get("role")
+        if name in {"span", "div"} and not role:
+            problems += 1
+            continue
+        if name not in INTERACTIVE and role not in WIDGET_ROLES:
+            continue
+        close = re.compile(rf"<(/?){name}\b[^>]*>", re.I)
+        depth, end = 1, len(holed)
+        for found in close.finditer(holed, tag.end()):
+            depth += -1 if found.group(1) else 1
+            if depth == 0:
+                end = found.start()
+                break
+        visible = wording(holed[tag.end():end])
+        problems += label_misses(attributes["aria-label"].split(HOLE), visible)
+    return problems
+
+
+def control_snippets() -> dict[str, str]:
+    """The markup of each control macro (and of the notice's close button, and the row selects)."""
+    macros = MACROS.read_text()
+    snippets = {name: macro_body(macros, name) for name in ("button", "link_button", "next_step", "help_toggle")}
+    close = re.search(r"<button\b[^>]*data-notice-close[^>]*>", macro_body(macros, "notice"))
+    assert close, "el aviso ya no tiene su botón de cerrar"
+    snippets["notice"] = close.group()
+    select = re.search(r"\{%\s*set\s+SELECT\s*=\s*(\"[^\"]*\"|'[^']*')", ROW_SELECTS.read_text())
+    assert select, "no está el SELECT de _row_selects.html"
+    snippets["SELECT"] = select.group(1)
+    return snippets
+
+
+def without_focus(snippets: Mapping[str, str]) -> set[str]:
+    return {name for name, markup in snippets.items() if "focus-visible:outline" not in markup}
+
+
+def oklch_hue(value: str) -> float:
+    """The OKLCH hue of a token: read from an oklch() value, computed from a hex one."""
+    found = re.match(r"oklch\(\s*[\d.]+%?\s+[\d.]+\s+([\d.]+)", value.strip())
+    if found:
+        return float(found.group(1))
+    hex_colour = parse_colour(value.split("/")[0].strip() if value.startswith("oklch") else value[:7])
+    red, green, blue = (int(hex_colour[i:i + 2], 16) / 255 for i in (1, 3, 5))
+    r, g, b = (c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in (red, green, blue))
+    l_ = (0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b) ** (1 / 3)
+    m_ = (0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b) ** (1 / 3)
+    s_ = (0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b) ** (1 / 3)
+    a = 1.9779984951 * l_ - 2.4285922050 * m_ + 0.4505937099 * s_
+    b_ = 0.0259040371 * l_ + 0.7827717662 * m_ - 0.8086757660 * s_
+    return math.degrees(math.atan2(b_, a)) % 360
+
+
+def count_accent_clashes(palette: Mapping[str, str]) -> int:
+    """Pairs of (accent or primary, a status tone) whose OKLCH hues are under 30° apart (D1)."""
+    clashes = 0
+    for mark in ("accent", "primary"):
+        for status in ("success", "warning", "danger", "info"):
+            gap = abs(oklch_hue(palette[mark]) - oklch_hue(palette[status])) % 360
+            clashes += min(gap, 360 - gap) < 30
+    return clashes
+
+
+CUE_FAMILIES = {
+    "fondo": re.compile(r"^bg-"),
+    "peso": re.compile(r"^font-(?:semibold|bold|extrabold|black)$"),
+    "subrayado": re.compile(r"^(?:underline|decoration-)"),
+    "borde o marca": re.compile(r"^(?:border|ring|shadow-\[inset|before:|after:|outline-)"),
+}
+
+
+def current_section_cues(base: str) -> set[str]:
+    """The families (background, weight, underline, border or mark) of the classes the menu's
+    current link has and the others do not: the true branch of its `key == nav_active` switch, and
+    any `aria-[current=page]:` / `aria-current:` class."""
+    link = re.search(r"<a\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*aria-current=\"page\"(?:[^>\"']|\"[^\"]*\"|'[^']*')*>", base)
+    assert link, "el menú de base.html ya no marca la sección actual con aria-current"
+    tag = link.group()
+    switch = re.search(r"'([^']*)'\s+if\s+key\s*==\s*nav_active\s+else\s+'([^']*)'", tag)
+    active = set(switch.group(1).split()) - set(switch.group(2).split()) if switch else set()
+    for cls in re.findall(r"aria-(?:\[current=page\]|current):([^\s\"']+)", tag):
+        active.add(cls)
+    return {family for family, pattern in CUE_FAMILIES.items()
+            if any(pattern.search(cls) for cls in active if ":" not in cls or cls.startswith(("before:", "after:")))}
+
+
+# --- Tests -----------------------------------------------------------------------------------------
+
+def test_the_contrast_matrix() -> None:
+    """P3: text 4.5:1 and what is not text (a control's ring, the focus) 3:1, in both themes."""
+    found = failing_pairs(tokens(dark=False), "light") | failing_pairs(tokens(dark=True), "dark")
+    problems = ratchet(Counter(found), dict.fromkeys(CONTRAST_BASELINE, 1), "CONTRAST_BASELINE")
+    assert not problems, "\n".join(problems)
+
+
+@pytest.mark.xfail(strict=True, reason="F1, P4")
+def test_dark_borders_have_two_weights() -> None:
+    dark = tokens(dark=True)
+    assert dark["line"] != dark["line-soft"], "en oscuro, line y line-soft son el mismo color"
+    assert dark["subtle"] != dark["line"], "en oscuro, subtle y line son el mismo color"
+
+
+def test_a_raised_surface_is_lighter_in_dark() -> None:
+    dark = tokens(dark=True)
+    black = "#000000"
+    assert contrast(parse_colour(dark["raised"]), black) > contrast(parse_colour(dark["surface"]), black), \
+        "en oscuro, raised debe ser más clara que surface (P4)"
+
+
+@pytest.mark.xfail(strict=True, reason="F1, P6")
+def test_the_panel_honours_reduced_motion_and_more_contrast() -> None:
+    css = APP_CSS.read_text()
+    assert re.search(r"@media\s*\(\s*prefers-reduced-motion:\s*reduce\s*\)", css), "falta prefers-reduced-motion"
+    assert re.search(r"@media\s*\(\s*prefers-contrast:\s*more\s*\)", css), "falta prefers-contrast: more"
+
+
+def test_motion_only_inside_motion_safe() -> None:
+    found = Counter({source_key(path): n for path in [*web_sources(), APP_JS]
+                     if (n := count_motion(path.read_text()))})
+    problems = ratchet(found, MOTION_BASELINE, "MOTION_BASELINE")
+    assert not problems, "\n".join(problems)
+
+
+def test_no_text_under_13px() -> None:
+    sizes = [size for path in [*web_sources(), APP_JS] for size in small_text_sizes(path.read_text())]
+    smallest = min(sizes, default=13.0)
+    assert smallest >= SMALLEST_TEXT_TODAY, \
+        f"hay texto de {smallest} px, más chico que SMALLEST_TEXT_TODAY ({SMALLEST_TEXT_TODAY} px)"
+    assert smallest <= SMALLEST_TEXT_TODAY, (
+        f"el texto más chico ya es de {smallest} px: sube SMALLEST_TEXT_TODAY, y si llega a 13 bórrala "
+        "y deja el umbral de 13 px (D7)")
+
+
+def body_text_px() -> float:
+    """The body's size: the text size class on base.html's <body>, else `text-sm`, the one the
+    pages' content uses."""
+    body = re.search(r"<body\b[^>]*class=\"([^\"]*)\"", BASE.read_text())
+    sizes = [cls[5:] for cls in (body.group(1).split() if body else []) if cls[5:] in DEFAULT_TEXT_PX
+             and cls.startswith("text-")]
+    return text_size(sizes[0] if sizes else "sm")
+
+
+@pytest.mark.xfail(strict=True, reason="F1, D7")
+def test_body_and_h2_sizes() -> None:
+    body = body_text_px()
+    section = macro_body(MACROS.read_text(), "section")
+    h2_sizes = [text_size(cls[5:]) for classes in re.findall(r"<h2\b[^>]*class=\"([^\"]*)\"", section)
+                for cls in classes.split() if cls.startswith("text-") and cls[5:] in DEFAULT_TEXT_PX]
+    assert h2_sizes, "el H2 de section no tiene un tamaño de texto"
+    assert body == 15, f"el cuerpo mide {body} px; D7 pide 15"
+    assert all(size > body for size in h2_sizes), f"el H2 de section ({h2_sizes} px) no es mayor que el cuerpo"
+
+
+@pytest.mark.xfail(strict=True, reason="F1, D6")
+def test_control_macros_carry_the_touch_target() -> None:
+    assert re.search(r"\.touch-target\b", APP_CSS.read_text()), "app.css no define .touch-target"
+    snippets = control_snippets()
+    missing = [name for name in ("button", "link_button", "next_step", "help_toggle", "notice")
+               if not re.search(r"(?<![\w-])touch-target(?![\w-])", snippets[name])]
+    assert not missing, f"sin touch-target: {missing}"
+
+
+def test_every_control_macro_has_a_visible_focus() -> None:
+    found = without_focus(control_snippets())
+    problems = ratchet(Counter(found), dict.fromkeys(FOCUS_BASELINE, 1), "FOCUS_BASELINE")
+    assert not problems, "\n".join(problems)
+
+
+@pytest.mark.xfail(strict=True, reason="F1, D1")
+def test_the_accent_is_not_a_status_colour() -> None:
+    clashes = count_accent_clashes(tokens(dark=False)) + count_accent_clashes(tokens(dark=True))
+    assert clashes == 0, f"{clashes} pares de acento o primary a menos de 30° de un color de estado"
+
+
+def test_no_filled_danger_outside_a_dialog() -> None:
+    found = Counter({source_key(path): n for path in templates() if (n := count_danger_fill(path.read_text()))})
+    problems = ratchet(found, DANGER_FILL_BASELINE, "DANGER_FILL_BASELINE")
+    assert not problems, "\n".join(problems)
+
+
+def test_aria_labels_contain_the_visible_text() -> None:
+    found = Counter({source_key(path): n for path in templates() if (n := count_aria_problems(path.read_text()))})
+    problems = ratchet(found, ARIA_BASELINE, "ARIA_BASELINE")
+    assert not problems, "\n".join(problems)
+
+
+@pytest.mark.xfail(strict=True, reason="F1, P5")
+def test_the_current_section_has_two_cues() -> None:
+    cues = current_section_cues(BASE.read_text())
+    assert len(cues) >= 2, f"la sección actual del menú se marca solo con {sorted(cues)}"
+
+
+# --- The rules bite --------------------------------------------------------------------------------
+
+LIGHT = tokens(dark=False)
+
+
+@pytest.mark.parametrize("rule,count", [
+    ("motion", lambda: count_motion('<button class="transition">x</button>')),
+    ("motion, behavior smooth", lambda: count_motion("el.scrollIntoView({ behavior: 'smooth' });")),
+    ("motion, dentro de motion-safe no cuenta",
+     lambda: 1 + count_motion('<span class="motion-safe:transition md:motion-safe:rotate-90"></span>')),
+    ("texto chico", lambda: count_small_text('<p class="text-[11px]">x</p>')),
+    ("texto chico en rem", lambda: count_small_text('<p class="text-[0.75rem]">x</p>')),
+    ("danger relleno", lambda: count_danger_fill('{{ ui.button("X", kind="danger") }}')),
+    ("danger relleno, dentro de un diálogo no cuenta", lambda: 1 + count_danger_fill(
+        '{% call ui.confirm_dialog("d", "T") %}{{ ui.button("X", kind="danger") }}{% endcall %}'
+        '<dialog>{{ ui.button("Y", kind="danger") }}</dialog>')),
+    ("aria-label sin el texto visible", lambda: count_aria_problems('<button aria-label="Cerrar aviso">Quitar</button>')),
+    ("aria-label en un ui.button", lambda: count_aria_problems(
+        '{{ ui.button("Es este", attrs={"aria-label": "Es " ~ title}) }}')),
+    ("aria-label en un span", lambda: count_aria_problems('<span aria-label="Destacado">★</span>')),
+    ("contraste", lambda: int("light:on-danger/danger-solid" in failing_pairs(
+        {**LIGHT, "on-danger": LIGHT["danger-solid"]}, "light"))),
+    ("foco", lambda: len(without_focus({"button": '<button class="focus-visible:outline-2">', "otro": "<a>"}))),
+    ("acento", lambda: count_accent_clashes({**LIGHT, "accent": LIGHT["info"], "primary": "#4f46e5"})),
+])
+def test_each_visual_rule_sees_a_planted_violation(rule: str, count: object) -> None:
+    assert callable(count)
+    assert count() == 1, f"la regla «{rule}» no ve la violación sembrada (o ve de más)"
