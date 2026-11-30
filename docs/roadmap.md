@@ -10,11 +10,11 @@ y tokens, con en qué se apoya (bundle 0.0.30); `close` la compara después con 
 
 ## Dónde estamos
 
-**2026-11-30, ronda de rediseño del panel (i-7985ee-722527), en diseño en la rama `design/ronda-rediseno`.** El
+**2026-11-30, ronda de rediseño del panel (i-7985ee-722527), decidida en la rama `design/ronda-rediseno`.** El
 dueño la pidió con los estándares y la guía de textos de su otro proyecto y las HIG de Apple
 (`docs/research/2026-11-30-apple-hig-panel.md`). El inventario del panel está en
 `docs/research/2026-11-30-inventario-rediseno-panel.md`. La spec, `docs/superpowers/specs/2026-11-30-rediseno-panel-design.md`,
-tiene 17 principios, cinco fases y sus validaciones:
+tiene 18 principios, cinco fases y sus validaciones:
 - F0: validaciones primero, con listas de excepciones que se vacían;
 - F1: fundamentos visuales;
 - F2: lenguaje;
@@ -22,9 +22,14 @@ tiene 17 principios, cinco fases y sus validaciones:
 - F4: densidad de las cinco pantallas más cargadas;
 - F5: navegación angosta.
 
-**Para seguir:** las 13 decisiones del dueño (D1 a D14 de la spec), una por turno; después, el plan de F0. F0 no
-necesita MongoDB. Cada fase termina con el gate, el barrido y la revisión en contexto limpio; test-mongo, cuando el
-dueño lo pida.
+**Decidida el 2026-11-30** (d-7985ee-2b9e31, d-7985ee-9352c3): el dueño respondió D1 a D15 una por turno; D11 (la
+densidad) queda para F4. P18 es nueva: una acción muy destructiva confirma y además ofrece deshacer.
+
+**Para seguir:** el plan de F0 (`docs/superpowers/plans/2026-11-30-rediseno-f0-validaciones.md`), test primero. F0
+no necesita MongoDB. Cada fase termina con el gate, el barrido y la revisión en contexto limpio; test-mongo, cuando
+el dueño lo pida. Los textos nuevos de la spec esperan la aprobación del dueño en la fase que los introduce. Los
+cinco pendientes de código (cursores de actividad, secretos del aviso de 64 KiB, `force-recreate`, 401/403,
+opcionales de `env_template`) siguen como tanda aparte, fuera de la ronda.
 
 **2026-11-30, cierre del equipo local (s-7985ee-51100a): todo en `main`.** `main` tiene O8 completo, la cosecha,
 el bundle 0.0.35, los tests con `httpx2` (un entorno nuevo ya pasa `mypy`) y lo rescatado de la rama local

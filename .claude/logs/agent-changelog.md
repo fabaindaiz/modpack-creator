@@ -5,6 +5,30 @@ introducción. Los commits de este repositorio fueron `wip` sin cuerpo: el *por 
 no quedaba en ninguna parte, y una sesión no ve lo que otra aprendió. La referencia del formato
 está al final del archivo, para que nada entre este párrafo y la primera entrada capture texto.
 
+## 2026-11-30 · s-7985ee-e371a8 — Ronda de rediseño del panel: HIG, inventario, spec y las decisiones del dueño
+
+**Qué.** El dueño pidió una ronda de rediseño con los estándares y la guía de textos de otro proyecto suyo y las HIG
+de Apple, con un roadmap de lo visual y de las interfaces que incluya validaciones, y las pruebas preparadas sin
+arrancar MongoDB. Quedaron:
+- la lectura de las HIG (`docs/research/2026-11-30-apple-hig-panel.md`);
+- el inventario del panel, de dos agentes (`docs/research/2026-11-30-inventario-rediseno-panel.md`);
+- la spec con 18 principios, las fases F0 a F5 y sus validaciones (`docs/superpowers/specs/2026-11-30-rediseno-panel-design.md`);
+- las decisiones del dueño, una por turno (d-7985ee-2b9e31), y las del agente (d-7985ee-9352c3).
+
+**Por qué.** El inventario midió contraste bajo AA (el destructivo en oscuro, 3,82:1), 63 botones de 24 px, 11
+familias de términos, unos 33 errores en inglés en el panel y 7 confirmaciones nativas, entre otros.
+
+**Qué salió mal.**
+- D4: la primera respuesta del dueño («solo las tres locales») se corrigió a mitad de turno con una regla nueva (P18:
+  lo muy destructivo confirma y además ofrece deshacer). La lista de opciones no la ofrecía: confirmar y deshacer se
+  presentaron como alternativas, no como combinables.
+- D15 (la forma de los verbos) no estaba en el inventario de decisiones; apareció al responder D12.
+- Un comando de shell llevó un heredoc vacío a `python3 -`, contra «un comando nunca espera stdin»; no colgó porque
+  el heredoc estaba vacío.
+
+**Sin hacer.** El plan de F0 y todo el código; D11 queda para F4. La rama no está publicada. **Sin verificar:** nada
+visible cambió; el gate corre sin MongoDB.
+
 ## 2026-11-30 · s-7985ee-51100a — Cierre local: merge de 0.0.35, httpx2 en los tests y traspaso
 
 **Qué.** El dueño pidió cerrar todo el trabajo local de este equipo, hacer merge y dejarlo listo para seguir desde
