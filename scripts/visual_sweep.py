@@ -499,13 +499,26 @@ def pages(ids: dict[str, str]) -> dict[str, str]:
 # measure. D6: a target is 44 × 44 on touch and 28 × 28 with a desktop pointer.
 TARGET_MIN = {360: 44, 1280: 28}
 PRIMARY_MAX = 2  # at most two primary buttons visible on a page
-# Today's counts per "<context>:<page>:<measure>". A count above its entry is reported «nuevo» as a problem.
+# Today's counts per "<context>:<page>:<measure>". A count above its entry is reported «nuevo» as a problem; one
+# below it, «bajó» (printed, not failed): the entry shrinks in the same commit.
 # Empty until the first run with MongoDB copies the report's counts here: until then everything is reported
 # (each entry's "measures") and nothing fails.
 SWEEP_KNOWN: dict[str, int] = {}
 TEXT_ZOOM = "light-text-200-1280"
 TEXT_ZOOM_NOTE = ("texto al 200 %: este contexto salta el chequeo de CSP (bypass_csp, para inyectar el estilo), "
                   "así que una violación de CSP aquí no se ve; la miden los demás contextos")
+# The 200 %, an init script: set on the root as soon as it exists, so the first paint is already zoomed and the
+# zoom's own reflow is never counted as the page's layout shift.
+TEXT_ZOOM_INIT = """(() => {
+    const zoom = () => {
+        if (!document.documentElement) return false;
+        document.documentElement.style.fontSize = '200%';
+        return true;
+    };
+    if (zoom()) return;
+    new MutationObserver((records, observer) => { if (zoom()) observer.disconnect(); })
+        .observe(document, {childList: true});
+})();"""
 DETAIL_LIMIT = 25  # items of each list kept in the report
 MACROS = Path(__file__).resolve().parent.parent / "src" / "web" / "templates" / "_macros.html"
 
@@ -533,24 +546,27 @@ _COLOUR_HELPERS = """
         const mix = (i) => (top[i] * top[3] + bottom[i] * bottom[3] * (1 - top[3])) / alpha;
         return [mix(0), mix(1), mix(2), alpha];
     };
-    // What is painted behind an element: its own background and its parents', composed up to the first
-    // opaque one (white past the root; the panel's body paints bg-surface). Background images are not seen.
-    const background = (el) => {
-        const layers = [];
+    // A colour painted inside `el` (over its background), as it reaches the screen: composed over each
+    // background from `el` up, and faded by each one's `opacity` (a group: what it holds, then the fade), over
+    // white past the root (the panel's body paints bg-surface). Background images are not seen.
+    const painted = (el, top) => {
+        let result = top;
         for (let node = el; node && node.nodeType === 1; node = node.parentElement) {
-            const colour = rgba(getComputedStyle(node).backgroundColor);
-            if (colour[3] > 0) layers.push(colour);
-            if (colour[3] >= 1) break;
+            const style = getComputedStyle(node);
+            result = over(result, rgba(style.backgroundColor));
+            const fade = parseFloat(style.opacity);
+            if (fade < 1) result = [result[0], result[1], result[2], result[3] * fade];
         }
-        let result = [255, 255, 255, 1];
-        for (let i = layers.length - 1; i >= 0; i--) result = over(layers[i], result);
-        return result;
+        return over(result, [255, 255, 255, 1]);
     };
+    // What is painted behind an element's content: its own background and its parents', as painted.
+    const background = (el) => painted(el, [0, 0, 0, 0]);
     const luminance = ([r, g, b]) => {
         const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
         return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
     };
-    // WCAG's ratio, the foreground composed over its background first (a translucent colour is not its opaque self).
+    // WCAG's ratio, the foreground composed over its background first (a translucent colour is not its opaque
+    // self). With `painted` both come opaque, faded by opacity already.
     const contrast = (fg, bg) => {
         const [hi, lo] = [luminance(over(fg, bg)), luminance(bg)].sort((x, y) => y - x);
         return (hi + 0.05) / (lo + 0.05);
@@ -609,7 +625,7 @@ MEASURE_JS = """({min, primary}) => {""" + _COLOUR_HELPERS + """
         if (!el || seen.has(el) || !node.textContent.trim()) continue;
         seen.add(el);
         if (!visible(el)) continue;
-        const ratio = contrast(rgba(getComputedStyle(el).color), background(el));
+        const ratio = contrast(painted(el, rgba(getComputedStyle(el).color)), background(el));
         if (ratio < 4.5) low_contrast.push({selector: describe(el), ratio: Math.round(ratio * 100) / 100});
     }
     return {small_targets, crowded, primaries, low_contrast};
@@ -626,9 +642,14 @@ FOCUS_WALK_JS = """() => {""" + _COLOUR_HELPERS + """
     const problems = [];
     // The indicator: an outline, or a ring (a box-shadow layer with a spread). An inset layer is not one:
     // the secondary button's inset ring is there with or without focus.
+    // `outline-style: auto` is Chromium's own two-tone ring (dark and light): seen on any background, so it has
+    // no single colour to measure.
     let indicator = null;
     let inside = false;
-    if (style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) >= 1) {
+    const auto = style.outlineStyle === 'auto';
+    if (auto) {
+        indicator = [0, 0, 0, 1];
+    } else if (style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) >= 1) {
         indicator = rgba(style.outlineColor);
         inside = parseFloat(style.outlineOffset) < 0;
     } else if (style.boxShadow !== 'none') {
@@ -641,9 +662,14 @@ FOCUS_WALK_JS = """() => {""" + _COLOUR_HELPERS + """
     }
     if (!indicator || indicator[3] === 0) {
         problems.push(name + ': el foco no tiene contorno visible');
-    } else {
-        // An outline is drawn outside the element (on its parent's background) unless its offset is negative.
-        const ratio = contrast(indicator, background(inside ? el : (el.parentElement || el)));
+    } else if (!auto) {
+        // An outline is drawn outside the element (on its parent's background) unless its offset is negative;
+        // either way it is the element's, so faded by its opacity.
+        const parent = el.parentElement || el;
+        const fade = parseFloat(style.opacity);
+        const ring = inside ? painted(el, indicator)
+            : painted(parent, [indicator[0], indicator[1], indicator[2], indicator[3] * fade]);
+        const ratio = contrast(ring, background(inside ? el : parent));
         if (ratio < 3) problems.push(name + ': el contorno del foco tiene ' + ratio.toFixed(2) + ':1 contra su fondo');
     }
     // Covered: what is at its centre belongs to a position: fixed element (a notice) that does not hold it.
@@ -709,6 +735,13 @@ def _new_counts(where: str, counts: dict[str, int]) -> list[str]:
             for measure, count in counts.items() if count > SWEEP_KNOWN.get(f"{where}:{measure}", 0)]
 
 
+def _lower_counts(where: str, counts: dict[str, int]) -> list[str]:
+    """The counts below their known value: reported, not failed, so SWEEP_KNOWN is shrunk like the static
+    ratchets. With SWEEP_KNOWN empty, none."""
+    return [f"bajó: {where}:{measure} {count} (conocido {SWEEP_KNOWN[f'{where}:{measure}']}): achica SWEEP_KNOWN"
+            for measure, count in counts.items() if count < SWEEP_KNOWN.get(f"{where}:{measure}", 0)]
+
+
 def check_redesign(browser: Any, base: str, out: Path, ids: dict[str, str],
                    cookies: dict[str, str]) -> dict[str, dict[str, Any]]:
     """The redesign round's measures (F0), as the operator, on every page of `pages(ids)`: always at 360 on touch
@@ -720,7 +753,8 @@ def check_redesign(browser: Any, base: str, out: Path, ids: dict[str, str],
         contexts.append((f"{scheme}-desktop-1280", scheme, 1280, {}))
     contexts += [("light-reduced-motion-1280", "light", 1280, dict(reduced_motion="reduce")),
                  ("light-forced-colors-1280", "light", 1280, dict(forced_colors="active")),
-                 # The 200 % is a style tag, which the panel's CSP refuses: this context bypasses it (TEXT_ZOOM_NOTE).
+                 # The 200 % is injected before the page's own CSP could refuse it: this context bypasses the CSP
+                 # (TEXT_ZOOM_NOTE).
                  (TEXT_ZOOM, "light", 1280, dict(bypass_csp=True))]
     primary = primary_class()
     report: dict[str, dict[str, Any]] = {}
@@ -729,6 +763,8 @@ def check_redesign(browser: Any, base: str, out: Path, ids: dict[str, str],
         ctx.add_cookies([{"name": "session", "value": cookies["operator"], "url": base}])
         ctx.route("https://cdn.modrinth.com/**", lambda route: route.fulfill(status=200, content_type="image/png", body=PNG))
         ctx.add_init_script(CSP_LISTENER)
+        if context == TEXT_ZOOM:
+            ctx.add_init_script(TEXT_ZOOM_INIT)
         ctx.add_init_script(LAYOUT_SHIFT_INIT)
         page = ctx.new_page()
         errors: list[str] = []
@@ -736,9 +772,6 @@ def check_redesign(browser: Any, base: str, out: Path, ids: dict[str, str],
         try:
             for name, path in pages(ids).items():
                 response = page.goto(base + path)
-                if context == TEXT_ZOOM:
-                    page.add_style_tag(content="html{font-size:200%}")
-                    page.evaluate("window.__sweepShift = 0")  # the zoom's own reflow is not the page's shift
                 page.wait_for_load_state("networkidle")
                 page.wait_for_timeout(300)
                 shift = layout_shift(page)
@@ -754,6 +787,7 @@ def check_redesign(browser: Any, base: str, out: Path, ids: dict[str, str],
                           "layout_shift_milli": round(shift * 1000), "overflow_px": overflow}
                 entry = _report(response, errors, _new_counts(f"{context}:{name}", counts))
                 entry["measures"] = counts
+                entry["lowered"] = _lower_counts(f"{context}:{name}", counts)
                 entry["details"] = {"small_targets": found["small_targets"][:DETAIL_LIMIT],
                                     "crowded": found["crowded"][:DETAIL_LIMIT], "primaries": found["primaries"],
                                     "low_contrast": found["low_contrast"][:DETAIL_LIMIT],
@@ -1629,6 +1663,12 @@ def main() -> int:
               "sus conteos están en report.json, en \"measures\"")
     for key, value in bad.items():
         print(f"  {key}: {json.dumps(value, ensure_ascii=False)}")
+    # Below the baseline: not a failure, but SWEEP_KNOWN shrinks in the same commit.
+    lowered = [line for value in report.values() for line in value.get("lowered", [])]
+    if lowered:
+        print(f"{len(lowered)} medidas bajaron de SWEEP_KNOWN:")
+        for line in lowered:
+            print(f"  {line}")
     return 1 if bad else 0
 
 

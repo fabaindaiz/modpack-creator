@@ -3,8 +3,9 @@
 - `ratchet`: the exceptions' ratchet, as `LAYERING_BASELINE` in scripts/audit.py: a new violation
   fails, and an exception that no longer happens fails too, so whoever fixes it shrinks the list in
   the same commit.
-- `visible_strings`: the text a person reads, from a template (text between tags, Jinja literals,
-  title/aria-label/placeholder/alt) or from Python (string constants that are not docstrings).
+- `visible_strings`: the text a person reads, from a template (text between tags, printed Jinja
+  literals, and the attributes of VISIBLE_ATTRIBUTES) or from Python (string constants that are not
+  docstrings).
 - `parse_colour`, `contrast`, `tokens`: the palette's tokens as #rrggbb, oklch and alpha included,
   for WCAG contrast."""
 import ast
@@ -36,8 +37,14 @@ def ratchet(found: Counter[str], baseline: Mapping[str, int], name: str) -> list
 
 # --- Visible text -------------------------------------------------------------------------------
 
-VISIBLE_ATTRIBUTES = {"title", "aria-label", "placeholder", "alt"}
-SKIPPED_ATTRIBUTE = re.compile(r"""\s((?:class|id|href|name|hx-[\w:-]+|data-[\w-]+)\s*=\s*(?:"[^"]*"|'[^']*'))""")
+# Read by a person too: `hx-confirm`/`hx-prompt` through the browser's dialog, `data-label` through
+# CSS `content: attr(data-label)` on narrow tables, and the `data-loading`/`data-progress*` texts that
+# app.js writes into the button.
+VISIBLE_ATTRIBUTES = {"title", "aria-label", "placeholder", "alt", "hx-confirm", "hx-prompt", "data-label",
+                      "data-loading", "data-progress", "data-progress-from"}
+SKIPPED_ATTRIBUTE = re.compile(
+    r"""\s((?!(?:hx-confirm|hx-prompt|data-label|data-loading|data-progress|data-progress-from)\s*=)"""
+    r"""(?:class|id|href|name|hx-[\w:-]+|data-[\w-]+)\s*=\s*(?:"[^"]*"|'[^']*'))""")
 JINJA_COMMENT = re.compile(r"\{#.*?#\}", re.S)
 SCRIPT = re.compile(r"<(script|style)\b.*?</\1\s*>", re.S | re.I)
 JINJA_TAG = re.compile(r"\{\{.*?\}\}|\{%.*?%\}", re.S)
@@ -65,9 +72,122 @@ def is_markup(literal: str) -> bool:
     stripped = literal.strip()
     if not stripped or stripped.startswith("/") or IDENTIFIER.match(stripped) or FILE_PATH.match(stripped):
         return True
-    parts = stripped.split()
-    return all(CLASS_TOKEN.match(part) and (re.search(r"[-:\[]", part) or part in SINGLE_UTILITIES)
-               for part in parts)
+    return is_class_list(stripped)
+
+
+def is_class_list(literal: str) -> bool:
+    parts = literal.split()
+    return bool(parts) and all(CLASS_TOKEN.match(part) and (re.search(r"[-:\[]", part) or part in SINGLE_UTILITIES)
+                               for part in parts)
+
+
+# The macro arguments a person reads, by position and by keyword (src/web/templates/_macros.html).
+# Any other call (`.get("key")`, `selectattr("done")`, `ui.icon("trash")`) takes names, not text.
+VISIBLE_ARGUMENTS = {"badge": {0}, "table": {0}, "button": {0}, "link_button": {0}, "next_step": {0},
+                     "notice": {0}, "success": {0}, "confirm_dialog": {1}, "page_header": {0, 1}, "section": {0}}
+VISIBLE_KEYWORDS = {"text", "label", "title", "subtitle", "message", "empty", "caption", "headers",
+                    "confirm_label", "detail", "disabled_reason", "loading"}
+JINJA_WORDS = {"if", "else", "elif", "and", "or", "not", "in", "is", "set", "for"}
+COMPARED_BEFORE = re.compile(r"(?:==|!=|<|>|\bin|\bis|\bnot)\s*$")
+COMPARED_AFTER = re.compile(r"\s*(?:==|!=|<|>|\bin\b|\bnot\s+in\b|\bis\b)")
+ATTRIBUTE_KEY = re.compile(r"^(?:class|id|href|name|role|type|value|target|for|(?:hx|data|aria)-[\w:-]+)$")
+
+
+def _opener(masked: str, position: int) -> int:
+    """The index of the innermost bracket left open before `position`, or -1."""
+    depth = 0
+    for index in range(position - 1, -1, -1):
+        if masked[index] in ")]}":
+            depth += 1
+        elif masked[index] in "([{":
+            if depth == 0:
+                return index
+            depth -= 1
+    return -1
+
+
+def _commas(masked: str, start: int, end: int) -> list[int]:
+    """The offsets of the commas between `start` and `end` that sit at the depth of `start`."""
+    depth, found = 0, []
+    for index in range(start, end):
+        char = masked[index]
+        if char in "([{":
+            depth += 1
+        elif char in ")]}":
+            depth -= 1
+        elif char == "," and depth == 0:
+            found.append(index)
+    return found
+
+
+def _closer(masked: str, opener: int) -> int:
+    depth = 0
+    for index in range(opener, len(masked)):
+        if masked[index] in "([{":
+            depth += 1
+        elif masked[index] in ")]}":
+            depth -= 1
+            if depth == 0:
+                return index
+    return len(masked)
+
+
+def hidden_attribute_value(expression: str, masked: str, position: int) -> bool:
+    """Whether `position` is in a dict value whose key is a hidden attribute: `{"hx-swap": "outerHTML"}`
+    passed as `attrs` or spread on a tag is markup, `{"hx-confirm": "¿Quitar…?"}` is text."""
+    opener = _opener(masked, position)
+    if opener < 0 or masked[opener] != "{":
+        return False
+    commas = _commas(masked, opener + 1, position)
+    key = re.match(r"""\s*["']([^"']*)["']\s*:""", expression[(commas[-1] + 1) if commas else opener + 1:position])
+    return key is not None and bool(ATTRIBUTE_KEY.match(key.group(1))) and key.group(1) not in VISIBLE_ATTRIBUTES
+
+
+def is_printed(expression: str, masked: str, start: int, end: int) -> bool:
+    """Whether the one-word literal at `start:end` of a Jinja `expression` is printed: a branch of a
+    conditional, a dict value, a visible macro argument, or what a `set` keeps. A dict key, a
+    comparison operand, a member of a collection, a subscript, an argument of any other call and the
+    value of an attribute's key (`{"hx-target": "this"}`) are names. `masked` is the expression
+    with the contents of its literals blanked."""
+    if re.match(r"\s*:", masked[end:]) or COMPARED_BEFORE.search(masked[:start]) or COMPARED_AFTER.match(masked, end):
+        return False
+    position, in_collection = start, False
+    while True:
+        opener = _opener(masked, position)
+        commas = _commas(masked, opener + 1, position)
+        head_start = (commas[-1] + 1) if commas else opener + 1
+        head = masked[head_start:position]
+        if keyword := re.match(r"\s*(\w+)\s*=(?!=)", head):
+            return keyword.group(1) in VISIBLE_KEYWORDS
+        if hidden_attribute_value(expression, masked, position):
+            return False
+        if opener < 0:
+            # `{% set nav_active = "audit" %}` keeps a name; `{% set x = "a" if y else "b" %}` text.
+            alone = re.match(r"\s*set\s+\w+\s*=\s*$", head) and not masked[end:].strip()
+            return not in_collection and not alone
+        preceding = masked[:opener].rstrip()
+        name = re.split(r"[^\w.]", preceding)[-1]
+        called = name not in JINJA_WORDS and (bool(name) or preceding.endswith((")", "]")))
+        if masked[opener] == "(" and called:
+            return len(commas) in VISIBLE_ARGUMENTS.get(name.rsplit(".", 1)[-1], set())
+        if masked[opener] == "[" and called or re.search(r"\bin$", preceding):
+            return False
+        if masked[opener] == "[" or (masked[opener] == "(" and _commas(masked, opener + 1, _closer(masked, opener))):
+            in_collection = True
+        position = opener
+
+
+OPEN_ATTRIBUTE = re.compile(r"""([\w:.@-]+)\s*=\s*"[^"]*$""")
+
+
+def hidden_at(markup: str, offset: int) -> bool:
+    """Whether `offset` sits inside a tag but not in a visible attribute (title, aria-label…).
+    `markup` is the template with its Jinja tags blanked, so a `>` inside an expression is not seen."""
+    opened, closed = markup.rfind("<", 0, offset), markup.rfind(">", 0, offset)
+    if opened <= closed:
+        return False
+    attribute = OPEN_ATTRIBUTE.search(markup, opened, offset)
+    return attribute is None or attribute.group(1).lower() not in VISIBLE_ATTRIBUTES
 
 
 def line_of(text: str, offset: int) -> int:
@@ -82,7 +202,8 @@ class _VisibleText(HTMLParser):
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         line = self.getpos()[0]
         for attribute, value in attrs:
-            if attribute in VISIBLE_ATTRIBUTES and value and not is_markup(value):
+            # Whatever a visible attribute holds is read, a single word too (`data-label="sha512"`).
+            if attribute in VISIBLE_ATTRIBUTES and value and value.strip():
                 self.found.append((line, " ".join(value.split())))
 
     def handle_data(self, data: str) -> None:
@@ -96,15 +217,25 @@ def _template_strings(source: str) -> list[tuple[int, str]]:
     text = JINJA_COMMENT.sub(lambda m: blank(m.group()), source)
     text = SCRIPT.sub(lambda m: blank(m.group()), text)
     literals: list[tuple[int, str]] = []  # (offset, literal)
+    markup = JINJA_TAG.sub(lambda m: blank(m.group()), text)
     for tag in JINJA_TAG.finditer(text):
+        if hidden_at(markup, tag.start()):  # `role="{{ 'alert' if … }}"`, `aria-pressed="{{ 'true' … }}"`
+            continue
+        masked = STRING_LITERAL.sub(lambda m: m.group()[0] + " " * (len(m.group()) - 2) + m.group()[0], tag.group())
+        masked = re.sub(r"^\{[{%]-?|-?[}%]\}$", lambda m: " " * len(m.group()), masked)
         for literal in STRING_LITERAL.finditer(tag.group()):
             value = literal.group(1) if literal.group(1) is not None else literal.group(2)
+            one_word = IDENTIFIER.match(value.strip()) and not FILE_PATH.match(value.strip()) \
+                and not is_class_list(value)
+            if is_markup(value) and not (one_word and is_printed(tag.group(), masked, literal.start(), literal.end())) \
+                    or hidden_attribute_value(tag.group(), masked, literal.start()):
+                continue
             literals.append((tag.start() + literal.start(), value))
-    text = JINJA_TAG.sub(lambda m: blank(m.group()), text)
+    text = markup
     skipped = [match.span(1) for match in SKIPPED_ATTRIBUTE.finditer(text)]
     text = SKIPPED_ATTRIBUTE.sub(lambda m: m.group()[:m.start(1) - m.start()] + blank(m.group(1)), text)
     found = [(line_of(text, offset), " ".join(value.split())) for offset, value in literals
-             if not is_markup(value) and not any(start <= offset < end for start, end in skipped)]
+             if not any(start <= offset < end for start, end in skipped)]
     parser = _VisibleText()
     parser.feed(text)
     parser.close()

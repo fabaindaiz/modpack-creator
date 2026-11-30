@@ -7,13 +7,14 @@ today's exceptions (tests/web_rules.py `ratchet`): a new problem fails, and an e
 longer happens fails too until it is shrunk. F2 empties these lists. The service messages of
 `/v1` stay English (d-7985ee-9352c3): only `src/services/` and `src/routers/web/` are read."""
 import ast
+import html
 import re
 from collections import Counter
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
 from tests.web_rules import (
-    JINJA_COMMENT, JINJA_TAG, ROOT, SCRIPT, VISIBLE_ATTRIBUTES, blank, is_markup, ratchet, visible_strings,
+    JINJA_COMMENT, JINJA_TAG, ROOT, SCRIPT, STRING_LITERAL, blank, hidden_at, is_markup, ratchet, visible_strings,
     web_sources,
 )
 
@@ -29,6 +30,8 @@ GLOSSARY: dict[str, re.Pattern[str]] = {
     "pin": re.compile(r"\bpin(?:es|s)?\b", re.I),
     "de prueba": re.compile(r"\bbuilds? de prueba\b", re.I),
     "traer": re.compile(r"\btraer (?:los mods|del panel|de modrinth)\b", re.I),
+    # `#actualizar` is an href fragment (`_builds.html`, `detail.html`), counted on purpose: D2 named
+    # the server's section «Instalar», so its anchor is renamed with it.
     "actualizar un servidor": re.compile(r"#actualizar\b|\bactualizar el servidor\b", re.I),
     "jar": re.compile(r"\bjars?\b", re.I),
     "desactivado": re.compile(r"\bdesactivad[oa]s?\b(?! en Prism)", re.I),
@@ -36,7 +39,7 @@ GLOSSARY: dict[str, re.Pattern[str]] = {
     "loader secundario": re.compile(r"\bloaders? secundarios?\b", re.I),
 }
 
-# On 2026-11-30: 187 in 69 keys. F2 empties it.
+# On 2026-11-30: 195 in 70 keys. F2 empties it.
 GLOSSARY_BASELINE: dict[str, int] = {
     "src/routers/web/modpacks.py::desactivado": 1,
     "src/routers/web/modpacks.py::loader secundario": 1,
@@ -76,11 +79,11 @@ GLOSSARY_BASELINE: dict[str, int] = {
     "src/web/templates/modpacks/_pending.html::desactivado": 1,
     "src/web/templates/modpacks/_pending.html::pack": 1,
     "src/web/templates/modpacks/_pending.html::traer": 1,
-    "src/web/templates/modpacks/_problem.html::pack": 3,
+    "src/web/templates/modpacks/_problem.html::pack": 4,
     "src/web/templates/modpacks/_resolution.html::pack": 1,
     "src/web/templates/modpacks/_resolution.html::traer": 2,
     "src/web/templates/modpacks/_row_selects.html::desactivado": 1,
-    "src/web/templates/modpacks/_row_selects.html::pack": 2,
+    "src/web/templates/modpacks/_row_selects.html::pack": 3,
     "src/web/templates/modpacks/_suggestions.html::pack": 3,
     "src/web/templates/modpacks/_suggestions.html::traer": 1,
     "src/web/templates/modpacks/detail.html::actualizar un servidor": 1,
@@ -101,17 +104,18 @@ GLOSSARY_BASELINE: dict[str, int] = {
     "src/web/templates/servers/_import.html::pack": 1,
     "src/web/templates/servers/_new_modpack.html::jar": 3,
     "src/web/templates/servers/_new_modpack_done.html::traer": 1,
+    "src/web/templates/servers/_preview_body.html::jar": 2,
     "src/web/templates/servers/_preview_body.html::pack": 2,
     "src/web/templates/servers/_update.html::backup": 10,
     "src/web/templates/servers/_update.html::jar": 4,
     "src/web/templates/servers/_update.html::rollback": 6,
-    "src/web/templates/servers/detail.html::jar": 2,
+    "src/web/templates/servers/detail.html::jar": 6,
     "src/web/templates/servers/detail.html::traer": 3,
 }
 
 ENGLISH = {"slug", "changelog", "lock", "worker", "hash", "sha512", "overrides", "issues", "rollback", "backup"}
 ENGLISH_WORD = re.compile(r"\b(?:" + "|".join(sorted(ENGLISH)) + r")\b", re.I)
-# On 2026-11-30: 47 in 22 files. F2 empties it.
+# On 2026-11-30: 49 in 23 files. F2 empties it.
 ENGLISH_BASELINE: dict[str, int] = {
     "src/routers/web/modpacks.py": 1,
     "src/web/audit_labels.py": 1,
@@ -124,6 +128,7 @@ ENGLISH_BASELINE: dict[str, int] = {
     "src/web/templates/modpacks/_channels.html": 1,
     "src/web/templates/modpacks/_import_form.html": 1,
     "src/web/templates/modpacks/_import_result.html": 1,
+    "src/web/templates/modpacks/_local_files.html": 2,
     "src/web/templates/modpacks/_mods.html": 2,
     "src/web/templates/modpacks/_replacements.html": 2,
     "src/web/templates/modpacks/_resolution.html": 1,
@@ -139,9 +144,10 @@ ENGLISH_BASELINE: dict[str, int] = {
 
 # Function words of an English sentence. "no" and "a" are Spanish too, so a message needs one of the
 # others to count: «No se puede volver a …» is not English.
-ENGLISH_FUNCTION_WORDS = {"the", "is", "has", "not", "requires", "must", "cannot", "no", "to", "of", "a", "an"}
+ENGLISH_FUNCTION_WORDS = {"the", "is", "has", "not", "requires", "must", "cannot", "no", "to", "of", "a", "an",
+                          "does", "did", "found", "was", "were", "be", "been"}
 SHARED_WITH_SPANISH = {"no", "a"}
-# On 2026-11-30: 38 in 10 files. F2 empties it.
+# On 2026-11-30: 41 in 10 files. F2 empties it.
 ENGLISH_ERRORS_BASELINE: dict[str, int] = {
     "src/routers/web/activity.py": 1,
     "src/routers/web/servers.py": 2,
@@ -150,8 +156,8 @@ ENGLISH_ERRORS_BASELINE: dict[str, int] = {
     "src/services/modpack.py": 4,
     "src/services/modpack_import.py": 1,
     "src/services/pterodactyl.py": 7,
-    "src/services/update.py": 17,
-    "src/services/update_check.py": 3,
+    "src/services/update.py": 19,
+    "src/services/update_check.py": 4,
     "src/services/users.py": 1,
 }
 
@@ -192,11 +198,22 @@ FAINT_TEXT_BASELINE: dict[str, int] = {
     "src/web/templates/servers/_dry_run.html": 2,
     "src/web/templates/servers/list.html": 1,
 }
-# On 2026-11-30: 1 in 1 file. F2 empties it.
+# On 2026-11-30: 7 in 5 files (6 of them `| ago`). F2 empties it.
 DATE_BASELINE: dict[str, int] = {
+    "src/web/templates/_job_progress.html": 2,
+    "src/web/templates/modpacks/_resolution.html": 1,
     "src/web/templates/modpacks/_versions.html": 1,
+    "src/web/templates/servers/_preview_body.html": 1,
+    "src/web/templates/servers/list.html": 2,
 }
-# On 2026-11-30: 17 in 13 files. F2 empties it.
+# On 2026-11-30: 18 in 13 files, one per word picked by hand. F2 empties it. The inventory's «29
+# plurales armados a mano» (docs/research/2026-11-30-inventario-rediseno-panel.md) lists no places;
+# searching the panel for `== 1`, `!= 1`, `> 1 else`, `(s)`, `(es)`, `'s' if`, `"es" if` and plural
+# helpers finds these 18 and no other form. The rest of that figure, as far as the tree shows, are
+# the 5 `> 1` guards that hide a count instead of picking a word (`_job_progress.html:12-13`,
+# `_job_row.html:20`, `_bridge_dialog.html:19`, `_builds.html:126`) and the Python `len(…) == 1`
+# that picks a list's shape (`modpacks.py:108`, `:692`): 25, with nothing found for the last 4.
+# None of those is a plural to route through the helper, so they stay out.
 PLURAL_BASELINE: dict[str, int] = {
     "src/routers/web/modpacks.py": 1,
     "src/web/templates/activity/audit.html": 1,
@@ -205,7 +222,7 @@ PLURAL_BASELINE: dict[str, int] = {
     "src/web/templates/modpacks/_changes.html": 1,
     "src/web/templates/modpacks/_pending.html": 1,
     "src/web/templates/modpacks/_pin_confirm.html": 1,
-    "src/web/templates/modpacks/_problem.html": 1,
+    "src/web/templates/modpacks/_problem.html": 2,
     "src/web/templates/modpacks/_resolution.html": 1,
     "src/web/templates/servers/_compare.html": 1,
     "src/web/templates/servers/_link_confirm.html": 1,
@@ -229,12 +246,13 @@ RAW_ENUM_BASELINE: dict[str, int] = {
     "src/web/templates/servers/_import.html": 1,
     "src/web/templates/servers/_link_bundle.html": 1,
 }
-# On 2026-11-30: 27 in 15 files. F2 empties it.
+# On 2026-11-30: 28 in 16 files. F2 empties it.
 CASE_BASELINE: dict[str, int] = {
     "src/web/templates/_macros.html": 2,
     "src/web/templates/modpacks/_bridges.html": 1,
     "src/web/templates/modpacks/_builds.html": 1,
     "src/web/templates/modpacks/_changes.html": 2,
+    "src/web/templates/modpacks/_local_files.html": 1,
     "src/web/templates/modpacks/_mods.html": 7,
     "src/web/templates/modpacks/_problem.html": 1,
     "src/web/templates/modpacks/_row_selects.html": 2,
@@ -285,23 +303,12 @@ def templates() -> list[Path]:
 # --- Template structure ---------------------------------------------------------------------------
 
 PRINT = re.compile(r"\{\{(.*?)\}\}", re.S)
-OPEN_ATTRIBUTE = re.compile(r"""([\w:.@-]+)\s*=\s*"[^"]*$""")
 
 
 def without_comments(source: str) -> str:
     """A template with its Jinja comments, scripts and styles blanked; offsets and lines stay."""
     text = JINJA_COMMENT.sub(lambda m: blank(m.group()), source)
     return SCRIPT.sub(lambda m: blank(m.group()), text)
-
-
-def hidden_at(markup: str, offset: int) -> bool:
-    """Whether `offset` sits inside a tag but not in a visible attribute (title, aria-label…).
-    `markup` is the template with its Jinja tags blanked, so a `>` inside an expression is not seen."""
-    opened, closed = markup.rfind("<", 0, offset), markup.rfind(">", 0, offset)
-    if opened <= closed:
-        return False
-    attribute = OPEN_ATTRIBUTE.search(markup, opened, offset)
-    return attribute is None or attribute.group(1).lower() not in VISIBLE_ATTRIBUTES
 
 
 def printed_expressions(source: str) -> list[str]:
@@ -426,13 +433,13 @@ def count_faint_text(source: str) -> int:
 
 
 WHEN_MACRO = re.compile(r"\{%-?\s*macro when\(.*?\{%-?\s*endmacro", re.S)
-TEMPLATE_DATE = re.compile(r"\.strftime\(|\.isoformat\(\)")
+TEMPLATE_DATE = re.compile(r"\.strftime\(|\.isoformat\(\)|\|\s*ago\b")
 
 
 def count_dates(source: str, python: bool = False) -> int:
-    """Dates formatted outside `ui.when`. In a template, a call in a hidden attribute (a cursor in
-    `hx-get`) is not a date a person reads; in Python, `isoformat()` is serialisation, so only
-    `strftime` counts."""
+    """Dates formatted outside `ui.when`, the relative `| ago` included: D3 sends every date through
+    one place. In a template, a call in a hidden attribute (a cursor in `hx-get`) is not a date a
+    person reads; in Python, `isoformat()` is serialisation, so only `strftime` counts."""
     if python:
         return sum(isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
                    and node.func.attr == "strftime" for node in ast.walk(ast.parse(source)))
@@ -441,10 +448,14 @@ def count_dates(source: str, python: bool = False) -> int:
     return sum(not hidden_at(markup, match.start()) for match in TEMPLATE_DATE.finditer(text))
 
 
-# In a template, any equality with 1 picks a form (`{% set one = n == 1 %}` too), and so does
-# `"usan" if n > 1 else "usa"`; `(s)` and `(es)` are plurals left to the reader. A bare `> 1` is not
-# counted: `{% if total > 1 %}: 2 de 5` hides a count, it does not pick a word.
-TEMPLATE_PLURAL = re.compile(r"(?:==|!=)\s*1\b(?![.\d])|>\s*1\s+else\b|\((?:e?s)\)")
+# In a template, each word picked by a test against one counts: `"jar" if n == 1 else "jars"`,
+# `"usan" if n > 1 else "usa"`, `{% if n == 1 %}…{% else %}…`, and every `"vino" if one else …` after
+# `{% set one = n == 1 %}`; `(s)` and `(es)` are plurals left to the reader. A bare `> 1` guard is
+# not counted: `{% if total > 1 %}: 2 de 5` hides a count, it does not pick a word.
+ONE_TEST = re.compile(r"(?:==|!=)\s*1\b(?![.\d])|>\s*1\s*$")
+ONE_FLAG = re.compile(r"\{%-?\s*set\s+(\w+)\s*=([^%]*?)-?%\}")
+WORD_CHOICE = re.compile(r"""(?:"[^"]*"|'[^']*')\s*\)?\s+if\s+(.+?)\s+else\b""", re.S)
+IF_STATEMENT = re.compile(r"\{%-?\s*(?:el)?if\s+(.+?)\s*-?%\}", re.S)
 HAND_PLURAL = re.compile(r"\((?:e?s)\)")
 
 
@@ -463,7 +474,21 @@ def count_plurals(source: str, python: bool = False) -> int:
     if python:
         return sum(isinstance(node, ast.IfExp) and picks_a_word(node) for node in ast.walk(ast.parse(source))) \
             + sum(len(HAND_PLURAL.findall(text)) for text in python_texts(source))
-    return len(TEMPLATE_PLURAL.findall(without_comments(source)))
+    text = without_comments(source)
+    count = len(HAND_PLURAL.findall(text))
+    flags: set[str] = set()  # the names set to a test against one, as `one`
+
+    def against_one(test: str) -> bool:
+        return bool(ONE_TEST.search(test.strip())) or test.strip() in flags
+
+    for tag in JINJA_TAG.finditer(text):
+        flag = ONE_FLAG.fullmatch(tag.group())
+        if flag and ONE_TEST.search(flag.group(2).strip()) and not WORD_CHOICE.search(flag.group(2)):
+            flags.add(flag.group(1))
+        count += sum(against_one(test) for test in WORD_CHOICE.findall(tag.group()))
+        if (statement := IF_STATEMENT.fullmatch(tag.group())) and not re.search(r">\s*1\s*$", statement.group(1)):
+            count += against_one(statement.group(1))
+    return count
 
 
 ENUM_REFERENCE = re.compile(r"\b[a-z_]\w*(?:\.\w+)*\.(?:kind|status|state|side|loader|mode)(?:\.value)?\b")
@@ -511,15 +536,24 @@ BADGE_LABEL = re.compile(r"""\bui\.badge\(\s*(?:"([^"]*)"|'([^']*)')""")
 UPPERCASE_CLASS = re.compile(r"\buppercase\b")
 
 
+# A table's headers: `ui.table([...])` and `ui.card_list(headers=[...])`.
+TABLE_HEADERS = re.compile(r"""\b(?:ui\.table\(\s*|headers\s*=\s*)\[([^\]]*)\]""")
+
+
 def count_lowercase_labels(source: str) -> int:
-    """Badges whose literal label starts in lower case, and text forced to capitals by `uppercase`."""
+    """Badges and table headers whose literal label starts in lower case, and text forced to
+    capitals by `uppercase`."""
     text = without_comments(source)
     labels: list[str] = [m.group(1) if m.group(1) is not None else m.group(2) for m in BADGE_LABEL.finditer(text)]
+    labels += [m.group(1) if m.group(1) is not None else m.group(2)
+               for headers in TABLE_HEADERS.finditer(text) for m in STRING_LITERAL.finditer(headers.group(1))]
     lower = sum(1 for label in labels if label and label[0].islower())
     return lower + len(UPPERCASE_CLASS.findall(text))
 
 
 BUTTON_LABEL = re.compile(r"""\bui\.(?:button|link_button|next_step)\(\s*(?:"([^"]*)"|'([^']*)')""")
+CONFIRM_LABEL = re.compile(r"""\bconfirm_label\s*=\s*(?:"([^"]*)"|'([^']*)')""")
+RAW_BUTTON = re.compile(r"""<button\b((?:[^>"']|"[^"]*"|'[^']*')*)>(.*?)</button\s*>""", re.S | re.I)
 
 
 def is_infinitive(label: str) -> bool:
@@ -527,10 +561,28 @@ def is_infinitive(label: str) -> bool:
     return bool(words) and words[0] not in IMPERATIVES and bool(INFINITIVE.search(words[0]))
 
 
+def raw_button_labels(source: str) -> list[str]:
+    """The literal text of each `<button>` written by hand, its Jinja and inner tags left out. A
+    button of only a glyph (`&times;`, named by `aria-label`) or only printed text has none, and a
+    `role="tab"` names a view, not an action."""
+    markup = JINJA_TAG.sub(lambda m: blank(m.group()), without_comments(source))
+    labels = []
+    for button in RAW_BUTTON.finditer(markup):
+        if re.search(r"""\brole\s*=\s*["']tab["']""", button.group(1)):
+            continue
+        label = " ".join(html.unescape(re.sub(r"<[^>]*>", " ", button.group(2))).split())
+        if re.search(r"[^\W\d_]", label):
+            labels.append(label)
+    return labels
+
+
 def count_non_infinitive_buttons(source: str) -> int:
+    """Button labels that do not start with an infinitive: the macros' first argument, a confirm
+    dialog's `confirm_label` and a hand-written `<button>`'s text."""
     text = without_comments(source)
-    labels = [m.group(1) if m.group(1) is not None else m.group(2) for m in BUTTON_LABEL.finditer(text)]
-    return sum(not is_infinitive(label) for label in labels)
+    labels = [m.group(1) if m.group(1) is not None else m.group(2)
+              for pattern in (BUTTON_LABEL, CONFIRM_LABEL) for m in pattern.finditer(text)]
+    return sum(not is_infinitive(label) for label in labels + raw_button_labels(source))
 
 
 # --- The tests ------------------------------------------------------------------------------------
@@ -647,6 +699,34 @@ def test_each_copy_rule_sees_a_planted_violation() -> None:
         "sustantivo": count_non_infinitive_buttons('{{ ui.link_button("Historial", "/h") }}'),
     }
     assert all(n == 1 for n in planted_counts.values()), planted_counts
+
+
+def test_the_copy_rules_see_what_review_found_missing() -> None:
+    """Misses found by review on today's tree: short English errors, `| ago` dates, raw buttons and
+    confirm labels, table headers, and each word chosen by hand after a `set one = …`."""
+    misses = {
+        "no encontrado": count_english_errors("raise BundleError(f\"Bundle '{x}' not found\")"),
+        "no llegó": count_english_errors('raise RuntimeError("it did not reach running")'),
+        "no guarda": count_english_errors('raise ValueError("staging does not hold what was uploaded")'),
+        "ago": count_dates("<p>Lista del panel de {{ panel.fetched_at | ago }}</p>"),
+        "ago en un aviso": count_dates('{{ ui.notice("Lista de " ~ (panel.fetched_at | ago), "warning") }}'),
+        "botón crudo": count_non_infinitive_buttons('<button type="button" class="x">Guardado</button>'),
+        "confirm_label": count_non_infinitive_buttons('{% call ui.confirm_dialog("d", "¿Borrar?", '
+                                                      'confirm_label="Borra") %}{% endcall %}'),
+        "encabezado": count_lowercase_labels('{% call ui.table(["Archivo", "sha512"]) %}{% endcall %}'),
+        "encabezado de card_list": count_lowercase_labels('{% call ui.card_list(headers=["Servidor", "estado"]) %}'),
+        "plural por bloque": count_plurals("{% if n == 1 %}mod{% else %}mods{% endif %}"),
+        "plural con > 1": count_plurals('{{ "usan" if n > 1 else "usa" }}'),
+    }
+    assert all(n == 1 for n in misses.values()), misses
+    assert count_plurals('{% set one = n == 1 %}{{ "vino" if one else "vinieron" }} '
+                         '{{ "vuelve" if one else "vuelven" }}') == 2
+    assert count_dates('<li hx-get="/h?t={{ at | ago }}">Ver más</li>') == 0
+    assert count_non_infinitive_buttons('<button>&times;</button><button>Deshacer</button>'
+                                        '<button role="tab" aria-selected="true">Nativos</button>'
+                                        '<button>{{ label }}</button>') == 0
+    assert count_lowercase_labels('{% call ui.table(["Build", ""]) %}{% endcall %}') == 0
+    assert count_english_errors('raise ValueError("No se encontró el modpack")') == 0
 
 
 def test_the_copy_rules_spare_what_is_not_a_violation() -> None:

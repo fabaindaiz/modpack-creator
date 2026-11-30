@@ -208,11 +208,61 @@ def render_macro(call: str) -> str:
     return templates.env.from_string('{% import "_macros.html" as ui %}' + call).render()
 
 
-@pytest.mark.xfail(strict=True, reason="F3, P15")
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="F3, P15")
 def test_a_disabled_reason_is_visible() -> None:
     html = render_macro('{{ ui.button("Instalar", disabled_reason="Falta un build") }}')
     assert "Falta un build" in sighted_text(html), \
         f"El motivo de un control deshabilitado se ve, no solo en title ni sr-only (P15): {html}"
+
+
+# Raw `disabled` attributes written in a template (outside ui.button, whose disabled_reason the test above
+# covers) with no visible reason tied to them, today. F3 gives each its reason in sight, tied with
+# aria-describedby, or the button macro's disabled_reason.
+DISABLED_RAW_BASELINE = {
+    "src/web/templates/knowledge/_exists.html": 1,
+    "src/web/templates/modpacks/import.html": 2,
+    "src/web/templates/servers/_link_bundle.html": 1,
+    "src/web/templates/servers/_new_modpack.html": 1,
+}
+QUOTED = re.compile(r"\"[^\"]*\"|'[^']*'")
+DISABLED_ATTRIBUTE = re.compile(r"(?<![\w.:-])disabled(?![\w:-])")
+TAG_NAME = re.compile(r"<([a-zA-Z][\w-]*)")
+
+
+def count_raw_disabled(source: str) -> int:
+    """Tags with a `disabled` attribute of their own (written or behind a Jinja `if`) and no visible reason
+    tied to them (`aria-describedby`). Not counted: an <option> (its text is what is seen: a placeholder), the
+    button macro (its `disabled_reason`), and what is not the attribute (`disabled:` classes, `hx-disabled-elt`,
+    `aria-disabled`, a value like `report.disabled`)."""
+    count = 0
+    for tag in TAG.finditer(without_comments(source)):
+        text = tag.group()
+        name = TAG_NAME.match(text)
+        if (name and name.group(1).lower() == "option") or "disabled_reason" in text or "aria-describedby" in text:
+            continue
+        if DISABLED_ATTRIBUTE.search(QUOTED.sub("", text)):
+            count += 1
+    return count
+
+
+def test_count_raw_disabled_on_planted_templates() -> None:
+    assert count_raw_disabled('<input type="radio" name="d"{% if not bundles %} disabled{% endif %}> Reemplazar') == 1
+    assert count_raw_disabled('<select name="into"\n  {% if not bundles %} disabled{% endif %}\n  class="x">') == 1
+    assert count_raw_disabled('<button disabled>Instalar</button>') == 1
+    assert count_raw_disabled('<input class="disabled:opacity-50" hx-disabled-elt="this" aria-disabled="true">') == 0
+    assert count_raw_disabled('{% if report.disabled %}<p>Desactivados: {{ report.disabled }}</p>{% endif %}') == 0
+    assert count_raw_disabled('<option value="" disabled selected>Por decidir</option>') == 0
+    assert count_raw_disabled('<input disabled aria-describedby="why"><p id="why">Falta un pack</p>') == 0
+    assert count_raw_disabled('<button{%- if disabled_reason %} disabled title="{{ disabled_reason }}"{% endif %}>') == 0
+    assert count_raw_disabled('{# <input disabled> #}<!-- <input disabled> -->') == 0
+
+
+def test_a_raw_disabled_shows_its_reason() -> None:
+    found = Counter({relative(path): n for path in sorted(TEMPLATES.rglob("*.html"))
+                     if (n := count_raw_disabled(path.read_text()))})
+    problems = ratchet(found, DISABLED_RAW_BASELINE, "DISABLED_RAW_BASELINE")
+    assert not problems, "Un control deshabilitado dice por qué, a la vista y unido con aria-describedby, o usa " \
+                         "ui.button con disabled_reason (P15). " + "; ".join(problems)
 
 
 # --- D5: the stack of notices only for what is global ------------------------------------------
@@ -318,7 +368,7 @@ def test_install_problems_on_planted_templates() -> None:
     assert len(problems) == 3, problems
 
 
-@pytest.mark.xfail(strict=True, reason="F3, D13")
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="F3, D13")
 def test_install_is_not_the_primary() -> None:
     problems = install_problems((TEMPLATES / "servers/_update.html").read_text())
     assert not problems, "«Simular instalación» es el principal y el rojo relleno solo va en el botón final " \

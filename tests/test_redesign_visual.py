@@ -26,28 +26,56 @@ ROW_SELECTS = TEMPLATES / "modpacks/_row_selects.html"
 
 # --- Today's exceptions (F0): each phase empties its part, none grows them. ----------------------
 
-# "<theme>:<text>/<background>" pairs under their threshold today (F1, P3). The inventory names the
-# first four; `control` on `surface` is a pair the inventory did not measure, and fails the same way.
+# "<theme>:<text>/<background>" pairs under their threshold today (F1, P3); a `-soft` background is
+# translucent in dark, so it is measured composited over each base, "@surface" and "@raised". The
+# inventory names the first four; `control` on `surface` is a pair the inventory did not measure,
+# and fails the same way. The focus ring's colour is measured as what it is (3:1 against what lies
+# behind it): secondary and ghost use `outline-faint` (2.43 on surface, 2.61 on raised in light);
+# `placeholder` as text (4.5:1).
 CONTRAST_BASELINE: frozenset[str] = frozenset({
     "dark:on-danger/danger-solid", "dark:on-danger/danger-solid-hover",
     "light:control/raised", "dark:control/raised",
     "light:control/surface", "dark:control/surface",
+    "light:faint/raised", "light:faint/surface",
+    "light:placeholder/raised", "light:placeholder/surface",
 })
 # Motion outside `motion-safe:` per file (F1, P6): the chevrons that rotate, and app.js's smooth scroll.
-MOTION_BASELINE: dict[str, int] = {"_macros.html": 2, "modpacks/_mods.html": 2, "static/app.js": 1}
+MOTION_BASELINE: dict[str, int] = {
+    "src/web/templates/_macros.html": 2, "src/web/templates/modpacks/_mods.html": 2, "src/web/static/app.js": 1,
+}
 # The smallest text in px today: `text-xs`, Tailwind's 12 px (F1, D7).
 SMALLEST_TEXT_TODAY = 12
 # Control macros without `focus-visible:outline` (P8): the notice's close button.
 FOCUS_BASELINE: frozenset[str] = frozenset({"notice"})
-# `ui.button(..., "danger")` outside a dialog per file (F3, D13).
-DANGER_FILL_BASELINE: dict[str, int] = {"servers/_dry_run.html": 3, "servers/_update.html": 5}
+# Icon-only buttons and links outside the control macros, compact selects, and checkboxes outside a
+# <label>, without the `touch-target` class, per file (F1, D6): the copied «×» closes, the build's
+# star, the row's two selects, and the pin's select.
+TOUCH_TARGET_BASELINE: dict[str, int] = {
+    "src/web/templates/modpacks/_builds.html": 1, "src/web/templates/modpacks/_mods.html": 2,
+    "src/web/templates/modpacks/_row_selects.html": 2, "src/web/templates/modpacks/_undo_notice.html": 1,
+    "src/web/templates/modpacks/_versions.html": 1, "src/web/templates/notes/_archived.html": 1,
+}
+# Icon-only buttons and links outside the control macros without a `focus-visible:` class (F1, P8):
+# the copied «×» closes and the build's star.
+FOCUS_OUTSIDE_MACROS_BASELINE: dict[str, int] = {
+    "src/web/templates/modpacks/_builds.html": 1, "src/web/templates/modpacks/_mods.html": 2,
+    "src/web/templates/modpacks/_undo_notice.html": 1, "src/web/templates/notes/_archived.html": 1,
+}
+# Filled danger outside a dialog per file (F3, D13): `ui.button`/`ui.link_button` with the `danger`
+# kind, and a raw `bg-danger-solid`.
+DANGER_FILL_BASELINE: dict[str, int] = {
+    "src/web/templates/servers/_dry_run.html": 3, "src/web/templates/servers/_update.html": 5,
+}
 # An aria-label that leaves out its element's visible text, or one on a span/div without a role (P8).
-ARIA_BASELINE: dict[str, int] = {"modpacks/build.html": 1, "servers/_import.html": 1}
+ARIA_BASELINE: dict[str, int] = {
+    "src/web/templates/modpacks/build.html": 1, "src/web/templates/servers/_import.html": 1,
+}
 
 
 def source_key(path: Path) -> str:
-    """A file as the exceptions name it: relative to the templates, or to src/web."""
-    return str(path.relative_to(TEMPLATES if path.is_relative_to(TEMPLATES) else ROOT / "src/web"))
+    """A file as the exceptions name it: relative to the repository's root, as the copy and action
+    rules name it."""
+    return path.relative_to(ROOT).as_posix()
 
 
 def templates() -> list[Path]:
@@ -164,26 +192,55 @@ def count_small_text(text: str) -> int:
 
 # --- Rules -----------------------------------------------------------------------------------------
 
-def contrast_pairs() -> list[tuple[str, str, float]]:
-    """(text, background, threshold) of the matrix, in each theme."""
-    pairs = [(t, b, 4.5) for t in ("ink", "ink-soft", "muted", "link") for b in ("surface", "raised")]
+def jinja_dict(text: str, name: str) -> dict[str, str]:
+    """The string entries of a `{% set NAME = {"key": "value", ...} %}` of a template."""
+    found = re.search(r"\{%-?\s*set\s+" + re.escape(name) + r"\s*=\s*\{(.*?)\}\s*-?%\}", text, re.S)
+    assert found, f"no está el diccionario {name}"
+    return {key: value for key, value in re.findall(r"""["']([\w-]+)["']\s*:\s*["']([^"']*)["']""", found.group(1))}
+
+
+FOCUS_COLOUR = re.compile(r"(?<![\w-])focus-visible:outline-([a-z][\w-]*)(?![\w-])")
+
+
+def focus_colours(markup: str) -> set[str]:
+    """The colour tokens of the `focus-visible:outline-<token>` classes of some markup (not the
+    width, `outline-2`, nor the offset)."""
+    return {name for name in FOCUS_COLOUR.findall(markup) if not name.startswith(("offset", "none", "dashed",
+                                                                                   "dotted", "double", "solid"))}
+
+
+def control_focus_colours() -> set[str]:
+    """The focus colours of every BUTTON_KINDS entry and of the other control macros."""
+    kinds = jinja_dict(MACROS.read_text(), "BUTTON_KINDS")
+    return focus_colours(" ".join([*kinds.values(), *control_snippets().values()]))
+
+
+def contrast_pairs(focus: set[str] | frozenset[str] = frozenset()) -> list[tuple[str, str, float]]:
+    """(text, background, threshold) of the matrix, in each theme; `focus`, the focus rings' colours,
+    each at 3:1 against `surface` and `raised`, what lies behind the offset ring."""
+    pairs = [(t, b, 4.5) for t in ("ink", "ink-soft", "muted", "link", "placeholder") for b in ("surface", "raised")]
     pairs += [("on-primary", b, 4.5) for b in ("primary", "primary-hover")]
     pairs += [("on-danger", b, 4.5) for b in ("danger-solid", "danger-solid-hover")]
     pairs += [(t, f"{tone}-soft", 4.5) for tone in ("success", "warning", "danger", "info")
               for t in (tone, f"{tone}-ink")]
     pairs += [("control", b, 3.0) for b in ("raised", "surface")]
-    pairs += [("accent", b, 3.0) for b in ("surface", "raised")]
+    pairs += [(mark, b, 3.0) for mark in sorted({"accent", *focus}) for b in ("surface", "raised")]
     return pairs
 
 
-def failing_pairs(palette: Mapping[str, str], theme: str) -> set[str]:
-    """The pairs under their threshold; a translucent background is composited over `raised`."""
-    raised = parse_colour(palette["raised"])
+def failing_pairs(palette: Mapping[str, str], theme: str,
+                  focus: set[str] | frozenset[str] = frozenset()) -> set[str]:
+    """The pairs under their threshold. A `-soft` background (translucent in dark) is composited over
+    `surface` and over `raised`, and named with "@surface" or "@raised"; a translucent text over its
+    background."""
     failing = set()
-    for text, background, threshold in contrast_pairs():
-        ratio = contrast(parse_colour(palette[text], under=raised), parse_colour(palette[background], under=raised))
-        if ratio < threshold:
-            failing.add(f"{theme}:{text}/{background}")
+    for text, background, threshold in contrast_pairs(focus):
+        bases = ("surface", "raised") if background.endswith("-soft") else (None,)
+        for base in bases:
+            under = parse_colour(palette[base or "raised"])
+            behind = parse_colour(palette[background], under=under)
+            if contrast(parse_colour(palette[text], under=behind), behind) < threshold:
+                failing.add(f"{theme}:{text}/{background}" + (f"@{base}" if base else ""))
     return failing
 
 
@@ -215,13 +272,40 @@ def dialog_spans(text: str) -> list[tuple[int, int]]:
     return spans
 
 
+LINK_BUTTON_CALL = re.compile(r"(?<![\w.])(?:ui\.)?link_button\(")
+DANGER_SOLID = re.compile(r"(?<![\w:-])bg-danger-solid(?![\w-])")
+BUTTON_KINDS_SET = re.compile(r"\{%-?\s*set\s+BUTTON_KINDS\s*=.*?%\}", re.S)
+
+
+def kind_argument(arguments: list[str], position: int) -> str | None:
+    """The `kind` of a call: its keyword, else its positional argument at `position`."""
+    for argument in arguments:
+        if found := re.fullmatch(r"kind\s*=\s*(.+)", argument, re.S):
+            return found.group(1).strip()
+    positional = [a for a in arguments if not re.match(r"\w+\s*=(?!=)", a)]
+    return positional[position] if len(positional) > position else None
+
+
 def count_danger_fill(text: str) -> int:
-    """`ui.button` calls with the `danger` kind outside a dialog (D13)."""
+    """Filled danger outside a dialog (D13): `ui.button` (kind second) and `ui.link_button` (kind
+    third) with the `danger` kind, and a raw `bg-danger-solid` class (BUTTON_KINDS, the definition
+    the macros share, aside)."""
     text = without_comments(text)
+    text = BUTTON_KINDS_SET.sub(lambda m: blank(m.group()), text)
     spans = dialog_spans(text)
-    return sum(1 for offset, arguments in button_calls(text)
-               if any(re.fullmatch(r"""(?:kind\s*=\s*)?["']danger["']""", a) for a in arguments)
-               and not any(start <= offset < end for start, end in spans))
+
+    def outside(offset: int) -> bool:
+        return not any(start <= offset < end for start, end in spans)
+
+    def is_danger(kind: str | None) -> bool:
+        return kind is not None and re.fullmatch(r"""["']danger["']""", kind) is not None
+
+    calls = [(offset, kind_argument(arguments, 1)) for offset, arguments in button_calls(text)]
+    for found in LINK_BUTTON_CALL.finditer(text):
+        arguments, _ = balanced(text, found.end() - 1)
+        calls.append((found.start(), kind_argument(split_arguments(arguments), 2)))
+    filled = sum(1 for offset, kind in calls if is_danger(kind) and outside(offset))
+    return filled + sum(1 for found in DANGER_SOLID.finditer(text) if outside(found.start()))
 
 
 TAG = re.compile(r"""<([a-zA-Z][\w-]*)((?:[^>"']|"[^"]*"|'[^']*')*)>""")
@@ -282,6 +366,103 @@ def count_aria_problems(text: str) -> int:
                 break
         visible = wording(holed[tag.end():end])
         problems += label_misses(attributes["aria-label"].split(HOLE), visible)
+    return problems
+
+
+CONTROL_MACROS = ("button", "link_button", "next_step", "help_toggle", "notice")
+STRING_SET = re.compile(r"""\{%-?\s*set\s+(\w+)\s*=\s*(?:"([^"]*)"|'([^']*)')\s*-?%\}""")
+SCREEN_READER_ONLY = re.compile(r"""<(\w+)\b[^>]*class="[^"]*\bsr-only\b[^"]*"[^>]*>.*?</\1\s*>""", re.S)
+COMPACT = re.compile(r"(?<![\w:-])(?:text-xs|py-0|py-0\.5|py-px)(?![\w.-])")
+
+
+def outside_control_macros(text: str) -> str:
+    """The template with the bodies of the five control macros blanked: their own tests cover them."""
+    for name in CONTROL_MACROS:
+        start = re.search(r"\{%-?\s*macro\s+" + re.escape(name) + r"\(", text)
+        if start:
+            end = text.index("endmacro", start.end())
+            text = text[:start.start()] + blank(text[start.start():end]) + text[end:]
+    return text
+
+
+def reads_as_icon(content: str) -> bool:
+    """Content a sighted person sees no word in: a symbol, an entity, an SVG or `ui.icon` (a Jinja
+    expression with no literal could be words, so it is not judged an icon)."""
+    content = SCREEN_READER_ONLY.sub(" ", content)
+    has_icon = bool(re.search(r"<svg\b|\bicon\(", content))
+
+    def expression(found: re.Match[str]) -> str:
+        if found.group().startswith("{%") or re.search(r"\bicon\(", found.group()):
+            return " "
+        pieces = literals(found.group())
+        return " ".join(pieces) if pieces else "x"
+
+    content = html.unescape(re.sub(r"<[^>]*>", " ", JINJA.sub(expression, content)))
+    return not re.search(r"[^\W_]", content) and (bool(content.strip()) or has_icon)
+
+
+def small_controls(text: str) -> list[tuple[str, str]]:
+    """(kind, classes) of each small control of a template outside the control macros: an icon-only
+    `<button>` or `<a>` ("icon"), a compact `<select>` (text-xs or a py-0 step), and a checkbox or
+    radio outside a `<label>`. `classes` is the tag with its `{% set NAME = "..." %}` classes added."""
+    text = outside_control_macros(without_comments(text))
+    sets = {m.group(1): m.group(2) if m.group(2) is not None else m.group(3) for m in STRING_SET.finditer(text)}
+    holed = JINJA.sub(lambda m: HOLE * len(m.group()), text)
+    found = []
+    for tag in TAG.finditer(holed):
+        name = tag.group(1).lower()
+        original = text[tag.start():tag.end()]
+        classes = original + " " + " ".join(value for key, value in sets.items() if re.search(rf"\b{key}\b", original))
+        if name in {"button", "a"}:
+            close = re.compile(rf"<(/?){name}\b[^>]*>", re.I)
+            depth, end = 1, len(holed)
+            for match in close.finditer(holed, tag.end()):
+                depth += -1 if match.group(1) else 1
+                if depth == 0:
+                    end = match.start()
+                    break
+            if reads_as_icon(text[tag.end():end]):
+                found.append(("icon", classes))
+        elif name == "select" and COMPACT.search(classes):
+            found.append(("select", classes))
+        elif name == "input" and re.search(r"""\stype\s*=\s*["'](?:checkbox|radio)["']""", original):
+            opened = len(re.findall(r"<label\b", holed[:tag.start()], re.I))
+            closed = len(re.findall(r"</label\s*>", holed[:tag.start()], re.I))
+            if opened <= closed:
+                found.append(("check", classes))
+    return found
+
+
+def count_without_touch_target(text: str) -> int:
+    """Small controls outside the control macros without the `touch-target` class (D6)."""
+    return sum(1 for _, classes in small_controls(text)
+               if not re.search(r"(?<![\w-])touch-target(?![\w-])", classes))
+
+
+def count_icon_without_focus(text: str) -> int:
+    """Icon-only buttons and links outside the control macros without a `focus-visible:` class (P8)."""
+    return sum(1 for kind, classes in small_controls(text) if kind == "icon" and "focus-visible:" not in classes)
+
+
+STATUS_CLASS = re.compile(r"(?<![\w-])(?:[\w-]+:)*[\w]+-(?:success|warning|danger|info)(?:-[\w]+)?(?:/\d+)?(?![\w-])")
+
+
+def accent_status_classes(macros: str) -> list[str]:
+    """The status-colour classes (success, warning, danger, info) of the accent badge tone and of the
+    tone the `works` verdict uses (D1: the accent is never a status colour)."""
+    tones = jinja_dict(macros, "BADGE_TONES")
+    works = re.search(r"""["']works["']\s*:\s*\(\s*["'][^"']*["']\s*,\s*["']([\w-]+)["']""", macros)
+    names = {"accent", works.group(1) if works else "accent"}
+    return [cls for name in sorted(names) for cls in tones.get(name, "").split() if STATUS_CLASS.fullmatch(cls)]
+
+
+def border_weight_problems(palette: Mapping[str, str]) -> list[str]:
+    """P4: two weights of border in a theme (line ≠ line-soft), and the well apart from the line."""
+    problems = []
+    if parse_colour(palette["line"], under=palette["raised"]) == parse_colour(palette["line-soft"], under=palette["raised"]):
+        problems.append("line y line-soft son el mismo color")
+    if parse_colour(palette["subtle"], under=palette["raised"]) == parse_colour(palette["line"], under=palette["raised"]):
+        problems.append("subtle y line son el mismo color")
     return problems
 
 
@@ -355,16 +536,21 @@ def current_section_cues(base: str) -> set[str]:
 
 def test_the_contrast_matrix() -> None:
     """P3: text 4.5:1 and what is not text (a control's ring, the focus) 3:1, in both themes."""
-    found = failing_pairs(tokens(dark=False), "light") | failing_pairs(tokens(dark=True), "dark")
+    focus = control_focus_colours()
+    assert focus, "no se encontró ningún color de foco en BUTTON_KINDS ni en los macros de control"
+    found = failing_pairs(tokens(dark=False), "light", focus) | failing_pairs(tokens(dark=True), "dark", focus)
     problems = ratchet(Counter(found), dict.fromkeys(CONTRAST_BASELINE, 1), "CONTRAST_BASELINE")
     assert not problems, "\n".join(problems)
 
 
-@pytest.mark.xfail(strict=True, reason="F1, P4")
-def test_dark_borders_have_two_weights() -> None:
-    dark = tokens(dark=True)
-    assert dark["line"] != dark["line-soft"], "en oscuro, line y line-soft son el mismo color"
-    assert dark["subtle"] != dark["line"], "en oscuro, subtle y line son el mismo color"
+@pytest.mark.parametrize("dark", [
+    pytest.param(False, id="claro"),
+    pytest.param(True, id="oscuro", marks=pytest.mark.xfail(strict=True, raises=AssertionError, reason="F1, P4")),
+])
+def test_borders_have_two_weights(dark: bool) -> None:
+    """P4, in each theme: line ≠ line-soft, and subtle ≠ line."""
+    problems = border_weight_problems(tokens(dark=dark))
+    assert not problems, f"en {'oscuro' if dark else 'claro'}: " + "; ".join(problems)
 
 
 def test_a_raised_surface_is_lighter_in_dark() -> None:
@@ -374,7 +560,7 @@ def test_a_raised_surface_is_lighter_in_dark() -> None:
         "en oscuro, raised debe ser más clara que surface (P4)"
 
 
-@pytest.mark.xfail(strict=True, reason="F1, P6")
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="F1, P6")
 def test_the_panel_honours_reduced_motion_and_more_contrast() -> None:
     css = APP_CSS.read_text()
     assert re.search(r"@media\s*\(\s*prefers-reduced-motion:\s*reduce\s*\)", css), "falta prefers-reduced-motion"
@@ -407,7 +593,7 @@ def body_text_px() -> float:
     return text_size(sizes[0] if sizes else "sm")
 
 
-@pytest.mark.xfail(strict=True, reason="F1, D7")
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="F1, D7")
 def test_body_and_h2_sizes() -> None:
     body = body_text_px()
     section = macro_body(MACROS.read_text(), "section")
@@ -418,7 +604,7 @@ def test_body_and_h2_sizes() -> None:
     assert all(size > body for size in h2_sizes), f"el H2 de section ({h2_sizes} px) no es mayor que el cuerpo"
 
 
-@pytest.mark.xfail(strict=True, reason="F1, D6")
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="F1, D6")
 def test_control_macros_carry_the_touch_target() -> None:
     assert re.search(r"\.touch-target\b", APP_CSS.read_text()), "app.css no define .touch-target"
     snippets = control_snippets()
@@ -433,10 +619,27 @@ def test_every_control_macro_has_a_visible_focus() -> None:
     assert not problems, "\n".join(problems)
 
 
-@pytest.mark.xfail(strict=True, reason="F1, D1")
+def test_small_controls_carry_the_touch_target() -> None:
+    """D6 beyond the control macros: icon-only buttons and links, compact selects, and checkboxes
+    outside a label."""
+    found = Counter({source_key(path): n for path in templates() if (n := count_without_touch_target(path.read_text()))})
+    problems = ratchet(found, TOUCH_TARGET_BASELINE, "TOUCH_TARGET_BASELINE")
+    assert not problems, "\n".join(problems)
+
+
+def test_icon_controls_outside_the_macros_have_a_visible_focus() -> None:
+    found = Counter({source_key(path): n for path in templates() if (n := count_icon_without_focus(path.read_text()))})
+    problems = ratchet(found, FOCUS_OUTSIDE_MACROS_BASELINE, "FOCUS_OUTSIDE_MACROS_BASELINE")
+    assert not problems, "\n".join(problems)
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="F1, D1")
 def test_the_accent_is_not_a_status_colour() -> None:
     clashes = count_accent_clashes(tokens(dark=False)) + count_accent_clashes(tokens(dark=True))
-    assert clashes == 0, f"{clashes} pares de acento o primary a menos de 30° de un color de estado"
+    borrowed = accent_status_classes(MACROS.read_text())
+    problems = [f"{clashes} pares de acento o primary a menos de 30° de un color de estado"] if clashes else []
+    problems += [f"el tono accent (y el veredicto «works») usa colores de estado: {borrowed}"] if borrowed else []
+    assert not problems, "; ".join(problems)
 
 
 def test_no_filled_danger_outside_a_dialog() -> None:
@@ -451,7 +654,7 @@ def test_aria_labels_contain_the_visible_text() -> None:
     assert not problems, "\n".join(problems)
 
 
-@pytest.mark.xfail(strict=True, reason="F1, P5")
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="F1, P5")
 def test_the_current_section_has_two_cues() -> None:
     cues = current_section_cues(BASE.read_text())
     assert len(cues) >= 2, f"la sección actual del menú se marca solo con {sorted(cues)}"
@@ -481,6 +684,47 @@ LIGHT = tokens(dark=False)
         {**LIGHT, "on-danger": LIGHT["danger-solid"]}, "light"))),
     ("foco", lambda: len(without_focus({"button": '<button class="focus-visible:outline-2">', "otro": "<a>"}))),
     ("acento", lambda: count_accent_clashes({**LIGHT, "accent": LIGHT["info"], "primary": "#4f46e5"})),
+    ("danger relleno, posicional", lambda: count_danger_fill('{{ ui.button("X", "danger") }}')),
+    ("danger relleno, link_button", lambda: count_danger_fill('{{ ui.link_button("X", "/x", "danger") }}')),
+    ("danger relleno, link_button con kind=", lambda: count_danger_fill(
+        '{{ ui.link_button("X", "/x", kind="danger", small=True) }}{{ ui.link_button("Y", "/y") }}')),
+    ("danger relleno, bg-danger-solid crudo", lambda: count_danger_fill(
+        '<button class="bg-danger-solid hover:bg-danger-solid-hover">X</button>')),
+    ("danger relleno, ni BUTTON_KINDS ni un diálogo cuentan", lambda: 1 + count_danger_fill(
+        '{% set BUTTON_KINDS = {"danger": "bg-danger-solid"} %}<dialog><a class="bg-danger-solid">X</a></dialog>')),
+    ("contraste del foco", lambda: int("light:faint/raised" in failing_pairs(
+        {**LIGHT, "faint": LIGHT["raised"]}, "light", {"faint"}))),
+    ("colores de foco", lambda: len(focus_colours(
+        "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-faint"))),
+    ("contraste del placeholder", lambda: int("light:placeholder/surface" in failing_pairs(
+        {**LIGHT, "placeholder": LIGHT["surface"]}, "light"))),
+    ("contraste de un -soft compuesto sobre surface", lambda: sum(key in failing_pairs(
+        {**LIGHT, "surface": "#000000", "info-soft": "#ffffff00", "info": "#595959"}, "light")
+        for key in ("light:info/info-soft@surface", "light:info/info-soft@raised"))),
+    ("área de toque, × suelto", lambda: count_without_touch_target(
+        '<button type="button" aria-label="Cerrar aviso">&times;</button>')),
+    ("área de toque, con la clase o con texto no cuenta", lambda: 1 + count_without_touch_target(
+        '<button class="touch-target">&times;</button><button>Guardar</button><a href="/">{{ label }}</a>')),
+    ("área de toque, estrella de Jinja", lambda: count_without_touch_target(
+        '<button>{{ "★" if starred else "☆" }}</button>')),
+    ("área de toque, ícono SVG", lambda: count_without_touch_target(
+        '<a href="/x">{{ ui.icon("x") }}<span class="sr-only">Cerrar</span></a>')),
+    ("área de toque, select compacto por variable", lambda: count_without_touch_target(
+        '{% set S = "rounded-md py-0.5 text-xs " %}<select class="{{ S ~ tone }}"></select>'
+        '<select class="py-1.5 text-sm"></select>')),
+    ("área de toque, checkbox fuera de un label", lambda: count_without_touch_target(
+        '<input type="checkbox" name="a"><label><input type="checkbox" name="b"> B</label>')),
+    ("área de toque, dentro de un macro de control no cuenta", lambda: 1 + count_without_touch_target(
+        '{% macro notice(m) %}<button>&times;</button>{% endmacro %}')),
+    ("foco fuera de los macros", lambda: count_icon_without_focus(
+        '<button class="rounded">&times;</button><button class="focus-visible:outline-2">&times;</button>'
+        '<button>Guardar</button>')),
+    ("acento con color de estado", lambda: len(accent_status_classes(
+        '{% set BADGE_TONES = {"accent": "bg-accent-soft text-success"} %}'))),
+    ("acento, el tono del veredicto works", lambda: len(accent_status_classes(
+        '{% set BADGE_TONES = {"accent": "text-accent", "good": "ring-info/20"} %}'
+        '{% set VERDICTS = {"works": ("✔", "good", "funcionó")} %}'))),
+    ("bordes de un solo peso", lambda: len(border_weight_problems({**LIGHT, "line-soft": LIGHT["line"]}))),
 ])
 def test_each_visual_rule_sees_a_planted_violation(rule: str, count: object) -> None:
     assert callable(count)

@@ -2,6 +2,7 @@
 database: the sweep itself runs by hand (scripts/visual-sweep.sh). The token migration
 (d-7985ee-cc655d) asked it to also show «Cómo funciona», an open «?», a card's pin origins and a full
 scan's reason; this keeps those in the sweep, with data that makes each of them appear."""
+import re
 from typing import Any
 
 import scripts.visual_sweep as sweep
@@ -55,18 +56,71 @@ def test_the_sweep_measures_the_redesign_rules() -> None:
     shoot = inspect.getsource(sweep.shoot)
     assert "check_redesign(" in shoot
     assert shoot.index("check_redesign(") < shoot.index("check_jobs_in_place(")  # jobs change what it would see
-    assert sweep.SWEEP_KNOWN == {}  # filled from the first run with MongoDB, never by hand
+
+
+def test_sweep_known_keys_are_context_page_measure() -> None:
+    """SWEEP_KNOWN is filled from the first run's report: each key «<context>:<page>:<measure>» names a redesign
+    context, a page of `pages()` and a measure the sweep counts, and each value is a count."""
+    measures = {"small_targets", "crowded", "primaries_over", "low_contrast", "focus", "layout_shift_milli",
+                "overflow_px"}
+    for key, value in sweep.SWEEP_KNOWN.items():
+        parts = key.split(":")
+        assert len(parts) == 3, f"{key}: la clave es <contexto>:<página>:<medida>"
+        context, page, measure = parts
+        assert re.fullmatch(r"(light|dark)-[a-z0-9-]+-(360|1280)", context), key
+        assert page in sweep.pages(IDS), key
+        assert measure in measures, key
+        assert type(value) is int and value >= 0, key
+
+
+def test_counts_above_the_baseline_are_new_and_below_it_are_reported(monkeypatch: Any) -> None:
+    """A count over its SWEEP_KNOWN entry is a «nuevo» problem; one under it is reported (it does not fail), so
+    the baseline is shrunk like the static ratchets."""
+    monkeypatch.setattr(sweep, "SWEEP_KNOWN", {"light-desktop-1280:home:crowded": 3,
+                                               "light-desktop-1280:home:focus": 2})
+    counts = {"crowded": 1, "focus": 4, "low_contrast": 0}
+    new = sweep._new_counts("light-desktop-1280:home", counts)
+    assert len(new) == 1 and new[0].startswith("nuevo: focus 4")
+    lower = sweep._lower_counts("light-desktop-1280:home", counts)
+    assert lower == ["bajó: light-desktop-1280:home:crowded 1 (conocido 3): achica SWEEP_KNOWN"]
+    import inspect
+    assert "_lower_counts(" in inspect.getsource(sweep.check_redesign)
+    main = inspect.getsource(sweep.main)
+    assert '"lowered"' in main
+    assert "lowered" not in main[main.index("bad ="):main.index("print(", main.index("bad ="))]  # reported, not failed
+
+
+def test_without_a_baseline_nothing_is_new_nor_lower(monkeypatch: Any) -> None:
+    monkeypatch.setattr(sweep, "SWEEP_KNOWN", {})
+    assert sweep._new_counts("x:y", {"crowded": 9}) == [] == sweep._lower_counts("x:y", {"crowded": 9})
 
 
 def test_the_text_zoom_context_says_it_skips_the_csp_check() -> None:
-    """Text at 200 % is a style tag the panel's CSP refuses: its context bypasses the CSP, so it must say that
-    a CSP violation there goes unseen."""
+    """Text at 200 % is injected before the first paint (an init script, which needs the CSP bypassed): the zoom's
+    own reflow is never a layout shift, and the context says a CSP violation there goes unseen."""
     import inspect
     redesign = inspect.getsource(sweep.check_redesign)
     assert "bypass_csp=True" in redesign
-    assert "html{font-size:200%}" in redesign
+    assert "add_init_script(TEXT_ZOOM_INIT)" in redesign
+    assert "200%" in sweep.TEXT_ZOOM_INIT and "documentElement" in sweep.TEXT_ZOOM_INIT
+    assert "add_style_tag" not in redesign  # added after load, its reflow counted as the page's shift
+    assert "__sweepShift = 0" not in redesign
     assert "CSP" in sweep.TEXT_ZOOM_NOTE
     assert "TEXT_ZOOM_NOTE" in redesign
+
+
+def test_the_focus_walk_takes_chromium_s_auto_outline_as_visible() -> None:
+    """`outline-style: auto` is Chromium's default two-tone ring: visible on any background, no ratio to measure."""
+    assert "outlineStyle === 'auto'" in sweep.FOCUS_WALK_JS
+
+
+def test_the_colours_are_measured_as_painted_with_opacity() -> None:
+    """`opacity` (a «×» at opacity-70, a disabled button at 50 %) fades the text and backgrounds it covers: the
+    contrast is measured on the colours composed through every ancestor's opacity."""
+    helpers = sweep._COLOUR_HELPERS
+    assert ".opacity" in helpers and "const painted" in helpers
+    assert "painted(el, rgba(getComputedStyle(el).color))" in sweep.MEASURE_JS
+    assert "painted(" in sweep.FOCUS_WALK_JS
 
 
 def test_targets_use_the_minimum_of_their_context() -> None:

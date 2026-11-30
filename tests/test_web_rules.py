@@ -54,6 +54,44 @@ def test_visible_strings_skips_scripts_and_tailwind_literals(tmp_path: Path) -> 
     assert visible_strings(path) == [(2, "Listo"), (3, "Abrir"), (4, "Ver")]
 
 
+def test_visible_strings_reads_printed_one_word_literals(tmp_path: Path) -> None:
+    """A one-word literal is text where it is printed: a branch, a dict value, a badge or table
+    argument (servers/_preview_body.html, modpacks/_row_selects.html, modpacks/_local_files.html)."""
+    path = write(tmp_path, "t.html", '<p>{{ "jar" if count == 1 else "jars" }}</p>\n'
+                                     '{% set short = {"pack": "pack", "admin": "a mano"}.get(x) %}\n'
+                                     '{% call ui.table(["Archivo", "sha512"], empty="vacío") %}{% endcall %}\n'
+                                     '{{ ui.badge("fijado", "info") }}{{ ui.button("Guardar", kind="secondary") }}')
+    texts = [text for _, text in visible_strings(path)]
+    for wanted in ("jar", "jars", "sha512", "fijado", "vacío", "a mano"):
+        assert wanted in texts, (wanted, texts)
+    assert texts.count("pack") == 1, texts
+    assert not {"admin", "info", "secondary"} & set(texts), texts
+
+
+def test_visible_strings_keeps_keys_comparisons_and_hidden_arguments_out(tmp_path: Path) -> None:
+    path = write(tmp_path, "t.html", '{% if job.status == "queued" or "done" != x %}{% endif %}'
+                                     '{% if x in ("pin", "pack") %}{% endif %}{% for a in ["jar"] %}{% endfor %}'
+                                     '{{ job.payload.get("bundle_id") }}{{ ui.icon("trash") }}{{ row["pack"] }}'
+                                     '{% set nav_active = "audit" %}{% set NAV = [("home", "/", "Inicio")] %}'
+                                     '{{ steps | selectattr("done") | list }}'
+                                     '{{ ui.button("Guardar", kind="danger" if bad else "secondary", type="submit") }}'
+                                     '<div role="{{ \'alert\' if bad else \'status\' }}" '
+                                     'aria-pressed="{{ \'true\' if on else \'false\' }}">'
+                                     '{% set poll = {"hx-target": "this", "hx-swap": "outerHTML"} %}</div>')
+    assert [text for _, text in visible_strings(path)] == ["Inicio", "Guardar"]
+
+
+def test_visible_strings_reads_confirms_prompts_and_data_labels(tmp_path: Path) -> None:
+    path = write(tmp_path, "t.html", '<form hx-post="/x" hx-confirm="¿Borrar {{ name }} del pack?" hx-prompt="Motivo">'
+                                     '<td data-label="sha512" data-vista="puente">a</td>'
+                                     '<a data-loading="Cargando…">b</a>'
+                                     '<button data-progress="Subiendo…" data-progress-from="Antes">c</button></form>')
+    texts = [text for _, text in visible_strings(path)]
+    for wanted in ("¿Borrar del pack?", "Motivo", "sha512", "Cargando…", "Subiendo…", "Antes"):
+        assert wanted in texts, (wanted, texts)
+    assert "puente" not in texts and "/x" not in texts, texts
+
+
 def test_visible_strings_reads_python_constants_but_not_docstrings(tmp_path: Path) -> None:
     path = write(tmp_path, "m.py", '"""Module docstring."""\n'
                                    'LABEL = "Instalar"\n'
