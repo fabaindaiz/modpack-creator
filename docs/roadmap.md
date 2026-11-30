@@ -10,6 +10,22 @@ y tokens, con en qué se apoya (bundle 0.0.30); `close` la compara después con 
 
 ## Dónde estamos
 
+**2026-11-30, ronda de rediseño del panel (i-7985ee-722527), en diseño en la rama `design/ronda-rediseno`.** El
+dueño la pidió con los estándares y la guía de textos de su otro proyecto y las HIG de Apple
+(`docs/research/2026-11-30-apple-hig-panel.md`). El inventario del panel está en
+`docs/research/2026-11-30-inventario-rediseno-panel.md`. La spec, `docs/superpowers/specs/2026-11-30-rediseno-panel-design.md`,
+tiene 17 principios, cinco fases y sus validaciones:
+- F0: validaciones primero, con listas de excepciones que se vacían;
+- F1: fundamentos visuales;
+- F2: lenguaje;
+- F3: interacciones;
+- F4: densidad de las cinco pantallas más cargadas;
+- F5: navegación angosta.
+
+**Para seguir:** las 13 decisiones del dueño (D1 a D14 de la spec), una por turno; después, el plan de F0. F0 no
+necesita MongoDB. Cada fase termina con el gate, el barrido y la revisión en contexto limpio; test-mongo, cuando el
+dueño lo pida.
+
 **2026-11-30, cierre del equipo local (s-7985ee-51100a): todo en `main`.** `main` tiene O8 completo, la cosecha,
 el bundle 0.0.35, los tests con `httpx2` (un entorno nuevo ya pasa `mypy`) y lo rescatado de la rama local
 `chore/harvest-2026-10-05` (cinco ítems abajo y la decisión 8), en `origin/main`. El equipo anterior quedó en
