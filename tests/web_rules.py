@@ -1,0 +1,221 @@
+"""Shared helpers for the redesign's rules (plan 2026-11-30-rediseno-f0-validaciones, task 1).
+
+- `ratchet`: the exceptions' ratchet, as `LAYERING_BASELINE` in scripts/audit.py: a new violation
+  fails, and an exception that no longer happens fails too, so whoever fixes it shrinks the list in
+  the same commit.
+- `visible_strings`: the text a person reads, from a template (text between tags, Jinja literals,
+  title/aria-label/placeholder/alt) or from Python (string constants that are not docstrings).
+- `parse_colour`, `contrast`, `tokens`: the palette's tokens as #rrggbb, oklch and alpha included,
+  for WCAG contrast."""
+import ast
+import math
+import re
+from collections import Counter
+from collections.abc import Mapping
+from html.parser import HTMLParser
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+TEMPLATES = ROOT / "src/web/templates"
+APP_CSS = ROOT / "src/web/assets/app.css"
+
+
+def ratchet(found: Counter[str], baseline: Mapping[str, int], name: str) -> list[str]:
+    """One problem per key whose count exceeds its exception, and one per exception whose count fell."""
+    problems = []
+    for key in sorted(found):
+        allowed = baseline.get(key, 0)
+        if found[key] > allowed:
+            problems.append(f"{name}: nuevo: {key} tiene {found[key]}, la excepción permite {allowed}")
+    for key in sorted(baseline):
+        if found.get(key, 0) < baseline[key]:
+            problems.append(f"{name}: {key} bajó de {baseline[key]} a {found.get(key, 0)}; "
+                            "achica la excepción en el mismo commit")
+    return problems
+
+
+# --- Visible text -------------------------------------------------------------------------------
+
+VISIBLE_ATTRIBUTES = {"title", "aria-label", "placeholder", "alt"}
+SKIPPED_ATTRIBUTE = re.compile(r"""\s((?:class|id|href|name|hx-[\w:-]+|data-[\w-]+)\s*=\s*(?:"[^"]*"|'[^']*'))""")
+JINJA_COMMENT = re.compile(r"\{#.*?#\}", re.S)
+SCRIPT = re.compile(r"<(script|style)\b.*?</\1\s*>", re.S | re.I)
+JINJA_TAG = re.compile(r"\{\{.*?\}\}|\{%.*?%\}", re.S)
+STRING_LITERAL = re.compile(r'"((?:[^"\\]|\\.)*)"|\'((?:[^\'\\]|\\.)*)\'', re.S)
+IDENTIFIER = re.compile(r"^[a-z_][a-z0-9_.-]*$")
+# A template or asset path, as in {% include "knowledge/_warning.html" %}: not text either.
+FILE_PATH = re.compile(r"^[\w./-]+\.(?:html|py|css|js|svg|txt|json|woff2)$")
+CLASS_TOKEN = re.compile(r"^!?[a-z0-9:\[\]&>=()./%_#*@-]+$")
+# Tailwind utilities that are a single word, without a dash: a literal of only these is a class list.
+SINGLE_UTILITIES = {
+    "flex", "grid", "hidden", "block", "inline", "contents", "table", "truncate", "relative", "absolute", "fixed",
+    "sticky", "static", "underline", "italic", "uppercase", "lowercase", "capitalize", "border", "rounded", "shadow",
+    "grow", "shrink", "container", "invisible", "visible", "group", "peer", "outline", "ring", "transition", "prose",
+    "isolate", "collapse", "antialiased", "ordinal", "resize", "filter", "blur", "grayscale", "invert", "sepia",
+}
+
+
+def blank(text: str) -> str:
+    """The text with every character but newlines turned into a space: offsets and lines stay."""
+    return re.sub(r"[^\n]", " ", text)
+
+
+def is_markup(literal: str) -> bool:
+    """A literal that is not text: empty, a route, an identifier, or a list of Tailwind classes."""
+    stripped = literal.strip()
+    if not stripped or stripped.startswith("/") or IDENTIFIER.match(stripped) or FILE_PATH.match(stripped):
+        return True
+    parts = stripped.split()
+    return all(CLASS_TOKEN.match(part) and (re.search(r"[-:\[]", part) or part in SINGLE_UTILITIES)
+               for part in parts)
+
+
+def line_of(text: str, offset: int) -> int:
+    return text.count("\n", 0, offset) + 1
+
+
+class _VisibleText(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.found: list[tuple[int, str]] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        line = self.getpos()[0]
+        for attribute, value in attrs:
+            if attribute in VISIBLE_ATTRIBUTES and value and not is_markup(value):
+                self.found.append((line, " ".join(value.split())))
+
+    def handle_data(self, data: str) -> None:
+        if not data.strip():
+            return
+        line = self.getpos()[0] + data[:len(data) - len(data.lstrip())].count("\n")
+        self.found.append((line, " ".join(data.split())))
+
+
+def _template_strings(source: str) -> list[tuple[int, str]]:
+    text = JINJA_COMMENT.sub(lambda m: blank(m.group()), source)
+    text = SCRIPT.sub(lambda m: blank(m.group()), text)
+    literals: list[tuple[int, str]] = []  # (offset, literal)
+    for tag in JINJA_TAG.finditer(text):
+        for literal in STRING_LITERAL.finditer(tag.group()):
+            value = literal.group(1) if literal.group(1) is not None else literal.group(2)
+            literals.append((tag.start() + literal.start(), value))
+    text = JINJA_TAG.sub(lambda m: blank(m.group()), text)
+    skipped = [match.span(1) for match in SKIPPED_ATTRIBUTE.finditer(text)]
+    text = SKIPPED_ATTRIBUTE.sub(lambda m: m.group()[:m.start(1) - m.start()] + blank(m.group(1)), text)
+    found = [(line_of(text, offset), " ".join(value.split())) for offset, value in literals
+             if not is_markup(value) and not any(start <= offset < end for start, end in skipped)]
+    parser = _VisibleText()
+    parser.feed(text)
+    parser.close()
+    found.extend(parser.found)
+    return sorted(found, key=lambda item: item[0])
+
+
+def _docstrings(tree: ast.Module) -> set[int]:
+    """The ids of the docstring nodes of a module, its classes and its functions."""
+    ids = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and node.body:
+            first = node.body[0]
+            if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant) \
+                    and isinstance(first.value.value, str):
+                ids.add(id(first.value))
+    return ids
+
+
+def _python_strings(source: str) -> list[tuple[int, str]]:
+    tree = ast.parse(source)
+    skipped = _docstrings(tree)
+    found = [(node.lineno, " ".join(node.value.split())) for node in ast.walk(tree)
+             if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in skipped
+             and not is_markup(node.value)]
+    return sorted(found, key=lambda item: item[0])
+
+
+def visible_strings(path: Path) -> list[tuple[int, str]]:
+    """(line, text) for each piece of text a person can read in a template or a Python module."""
+    source = path.read_text()
+    return _python_strings(source) if path.suffix == ".py" else _template_strings(source)
+
+
+def web_sources() -> list[Path]:
+    """The panel's templates, plus the Python of src/web and src/routers/web."""
+    return sorted([*TEMPLATES.rglob("*.html"), *(ROOT / "src/web").glob("*.py"),
+                   *(ROOT / "src/routers/web").glob("*.py")])
+
+
+# --- Colours ------------------------------------------------------------------------------------
+
+HEX = re.compile(r"^#([0-9a-fA-F]{6})([0-9a-fA-F]{2})?$")
+OKLCH = re.compile(r"^oklch\(\s*([\d.]+)(%?)\s+([\d.]+)\s+([\d.]+)(?:deg)?\s*(?:/\s*([\d.]+)(%?))?\s*\)$")
+
+
+def _rgb(hex_colour: str) -> tuple[float, float, float]:
+    return (int(hex_colour[1:3], 16) / 255, int(hex_colour[3:5], 16) / 255, int(hex_colour[5:7], 16) / 255)
+
+
+def _hex(red: float, green: float, blue: float) -> str:
+    return "#" + "".join(f"{round(min(max(c, 0.0), 1.0) * 255):02x}" for c in (red, green, blue))
+
+
+def _oklch_to_srgb(lightness: float, chroma: float, hue: float) -> tuple[float, float, float]:
+    """OKLCH to gamma-encoded sRGB with Ottosson's matrices, clipped per channel as browsers do."""
+    a, b = chroma * math.cos(math.radians(hue)), chroma * math.sin(math.radians(hue))
+    l_ = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3
+    m_ = (lightness - 0.1055613458 * a - 0.0638541728 * b) ** 3
+    s_ = (lightness - 0.0894841775 * a - 1.2914855480 * b) ** 3
+    linear = (4.0767416621 * l_ - 3.3077115913 * m_ + 0.2309699292 * s_,
+              -1.2684380046 * l_ + 2.6097574011 * m_ - 0.3413193965 * s_,
+              -0.0041960863 * l_ - 0.7034186147 * m_ + 1.7076147010 * s_)
+
+    def gamma(channel: float) -> float:
+        channel = min(max(channel, 0.0), 1.0)
+        return 12.92 * channel if channel <= 0.0031308 else 1.055 * channel ** (1 / 2.4) - 0.055
+
+    red, green, blue = (gamma(c) for c in linear)
+    return red, green, blue
+
+
+def parse_colour(value: str, under: str | None = None) -> str:
+    """#rrggbb from #rrggbb, #rrggbbaa, oklch(L% C H) or oklch(L% C H / a); with alpha, composited
+    over `under` (an opaque colour), and without `under` alpha raises ValueError."""
+    value = value.strip()
+    alpha = 1.0
+    if found := HEX.match(value):
+        colour = _rgb("#" + found.group(1).lower())
+        if found.group(2):
+            alpha = int(found.group(2), 16) / 255
+    elif found := OKLCH.match(value):
+        lightness = float(found.group(1)) / (100 if found.group(2) else 1)
+        colour = _oklch_to_srgb(lightness, float(found.group(3)), float(found.group(4)))
+        if found.group(5) is not None:
+            alpha = float(found.group(5)) / (100 if found.group(6) else 1)
+    else:
+        raise ValueError(f"colour not understood: {value}")
+    if alpha < 1:
+        if under is None:
+            raise ValueError(f"{value} has alpha {alpha}: pass the colour it sits on as under=")
+        below = _rgb(parse_colour(under))
+        colour = (colour[0] * alpha + below[0] * (1 - alpha), colour[1] * alpha + below[1] * (1 - alpha),
+                  colour[2] * alpha + below[2] * (1 - alpha))
+    return _hex(*colour)
+
+
+def contrast(a: str, b: str) -> float:
+    """WCAG 2.x contrast ratio of two #rrggbb colours."""
+    def luminance(hex_colour: str) -> float:
+        channels = [int(hex_colour[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        r, g, bl = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+        return 0.2126 * r + 0.7152 * g + 0.0722 * bl
+    high, low = sorted((luminance(a), luminance(b)), reverse=True)
+    return (high + 0.05) / (low + 0.05)
+
+
+def tokens(dark: bool) -> dict[str, str]:
+    """The semantic tokens of app.css's light :root block, or of its dark one, name to value."""
+    text = APP_CSS.read_text()
+    start = text.index("@media (prefers-color-scheme: dark)") if dark else text.index(":root {")
+    body = text[text.index("{", text.index(":root", start)) + 1:]
+    body = body[:body.index("}")]
+    return dict(re.findall(r"--([\w-]+):\s*([^;]+);", body))

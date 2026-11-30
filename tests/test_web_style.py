@@ -10,6 +10,7 @@ import pytest
 from src import web
 from tests._actors import EDITOR
 from tests.test_web_base import client
+from tests.web_rules import contrast, tokens
 
 ROOT = Path(__file__).resolve().parent.parent
 APP_CSS = ROOT / "src/web/assets/app.css"
@@ -154,16 +155,6 @@ def test_controls_take_the_owner_s_radii() -> None:
     assert "rounded-xl" in macros[macros.index("{% macro card_list("):]  # 12px cards
 
 
-def contrast(a: str, b: str) -> float:
-    """WCAG 2.x contrast ratio of two #rrggbb colours."""
-    def luminance(hex_colour: str) -> float:
-        channels = [int(hex_colour[i:i + 2], 16) / 255 for i in (1, 3, 5)]
-        r, g, bl = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
-        return 0.2126 * r + 0.7152 * g + 0.0722 * bl
-    high, low = sorted((luminance(a), luminance(b)), reverse=True)
-    return (high + 0.05) / (low + 0.05)
-
-
 def colour(token: str) -> str:
     found = re.search(rf"{re.escape(token)}:\s*(#[0-9a-f]{{6}});", css())
     assert found is not None, token
@@ -210,16 +201,8 @@ def test_the_raw_colour_check_sees_a_raw_class() -> None:
         assert RAW_COLOUR.findall(f'class="px-2 {token}"') == [], token
 
 
-def scheme_block(dark: bool) -> dict[str, str]:
-    text = css()
-    start = text.index("@media (prefers-color-scheme: dark)") if dark else text.index(":root {")
-    body = text[text.index("{", text.index(":root", start)) + 1:]
-    body = body[:body.index("}")]
-    return dict(re.findall(r"--([\w-]+):\s*([^;]+);", body))
-
-
 def test_every_semantic_token_has_a_light_and_a_dark_value_and_a_class() -> None:
-    light, dark = scheme_block(False), scheme_block(True)
+    light, dark = tokens(False), tokens(True)
     assert set(light) == set(dark), set(light) ^ set(dark)
     inline = css()[css().index("@theme inline"):]
     for name in light:
@@ -228,8 +211,8 @@ def test_every_semantic_token_has_a_light_and_a_dark_value_and_a_class() -> None
 
 def test_body_text_takes_the_palette_s_text_colours() -> None:
     """Review of batch B, minor 6: the body was zinc-900/100, not the palette's #16181c / #e6e8eb."""
-    assert scheme_block(False)["ink"] == "#16181c"
-    assert scheme_block(True)["ink"] == "#e6e8eb"
+    assert tokens(False)["ink"] == "#16181c"
+    assert tokens(True)["ink"] == "#e6e8eb"
     base = (TEMPLATES / "base.html").read_text()
     body = re.search(r'<body class="([^"]+)"', base)
     assert body is not None and {"bg-surface", "text-ink"} <= set(body.group(1).split())
@@ -237,10 +220,10 @@ def test_body_text_takes_the_palette_s_text_colours() -> None:
 
 @pytest.mark.parametrize("dark", [False, True])
 def test_the_text_tokens_read_on_the_surfaces(dark: bool) -> None:
-    tokens = scheme_block(dark)
+    palette = tokens(dark)
     for text in ("ink", "ink-soft", "muted"):
         for background in ("surface", "raised"):
-            assert contrast(tokens[text], tokens[background]) >= 4.5, (text, background, dark)
+            assert contrast(palette[text], palette[background]) >= 4.5, (text, background, dark)
 
 
 def test_notices_and_alerts_take_the_panel_s_corners() -> None:
