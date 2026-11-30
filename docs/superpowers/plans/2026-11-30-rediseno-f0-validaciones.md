@@ -324,4 +324,4 @@ lo escribe el plan de F3, con la lista de acciones de los grupos globales y del 
 
 ## Estado
 
-- [ ] Tarea 1 · [ ] Tarea 2 · [ ] Tarea 3 · [ ] Tarea 4 · [ ] Tarea 5 (sin `SWEEP_KNOWN`) · [ ] Tarea 6
+- [x] Tarea 1 · [x] Tarea 2 · [x] Tarea 3 · [x] Tarea 4 · [x] Tarea 5 (sin `SWEEP_KNOWN`) · [x] Tarea 6 (2026-11-30, 23476c9..1e0f355; revisión en contexto limpio con 13 hallazgos arreglados)
