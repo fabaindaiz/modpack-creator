@@ -129,10 +129,11 @@
    a success badge shows a check before its text (P2), hidden in indigo; a verdict that already starts
    with «✔» keeps only that one. Its 13 px text sits in a 20 px line plus 2 px above and below (about
    5 px of room each side) and 8 px at the sides, on one line always (owner, 2026-12-01: «el estado
-   tiene muy poco espacio»). #}
-{% macro badge(text, tone="neutral", title=None, icon_name=None) %}
+   tiene muy poco espacio»). `wrap=True`, only for a text too long for a phone, lets it take two lines,
+   with corners that suit them. #}
+{% macro badge(text, tone="neutral", title=None, icon_name=None, wrap=False) %}
 {% set check = tone == "success" and not icon_name and not (text | string).startswith("✔") %}
-<span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs leading-5 font-medium whitespace-nowrap ring-1 ring-inset {{ 'gap-1 ' if icon_name or check else '' }}{{ BADGE_TONES[tone] }}"
+<span class="inline-flex items-center {{ 'rounded-lg whitespace-normal' if wrap else 'rounded-full whitespace-nowrap' }} px-2 py-0.5 text-xs leading-5 font-medium ring-1 ring-inset {{ 'gap-1 ' if icon_name or check else '' }}{{ BADGE_TONES[tone] }}"
   {%- if title %} title="{{ title }}"{% endif %}>{% if icon_name %}{{ icon(icon_name, "size-3.5") }}{% elif check %}{{ ok_check("size-3.5") }}{% endif %}{{ text }}</span>
 {% endmacro %}
 
@@ -322,9 +323,10 @@
   {% if headers %}
   <li aria-hidden="true" class="hidden gap-2 bg-tint px-3 py-2 sm:flex">
     <span class="invisible text-xs">▸</span>
-    {# A heading takes the lines it needs, never an ellipsis (HIG typography; owner, 2026-12-01). #}
+    {# A heading takes the lines it needs, never an ellipsis (HIG typography; owner, 2026-12-01), and
+       breaks a word only where Spanish hyphenates it (`<html lang="es">`), not anywhere («PEDI/DO»). #}
     <div class="grid min-w-0 flex-1 items-start gap-x-3 text-xs font-semibold tracking-wide text-muted uppercase {{ cols }}">
-      {% for header in headers %}<span class="min-w-0 break-words">{{ header }}</span>{% endfor %}
+      {% for header in headers %}<span class="min-w-0 hyphens-auto wrap-normal">{{ header }}</span>{% endfor %}
     </div>
   </li>
   {% endif %}

@@ -565,6 +565,25 @@
       button.disabled = false;
       button.removeAttribute('data-busy');
     });
+    // The «Menú» a section was chosen from would come back open: it is closed, as on a fresh page.
+    document.querySelectorAll('header nav details[open]').forEach(function (menu) {
+      menu.removeAttribute('open');
+    });
+  });
+  // Escape inside the open «Menú» closes it and returns to its button.
+  document.addEventListener('keydown', function (evt) {
+    if (evt.key !== 'Escape' || !(evt.target instanceof Element)) {
+      return;
+    }
+    var menu = evt.target.closest('header nav details[open]');
+    if (!menu) {
+      return;
+    }
+    menu.removeAttribute('open');
+    var summary = menu.querySelector('summary');
+    if (summary) {
+      summary.focus();
+    }
   });
 
   // On a narrow screen the section nav scrolls sideways: keep the current section in view.

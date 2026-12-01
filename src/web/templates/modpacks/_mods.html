@@ -96,7 +96,7 @@
                 {% if bridge_label %}{{ ui.badge("vía " ~ bridge_label[0] ~ " (" ~ bridge_label[1] ~ ")", "info") }}{% endif %}
                 {% if row.native %}{{ ui.badge("no preferible", "warning", title="Hay una versión nativa de este mod") }}{% endif %}
                 {% if row.server_risky %}{{ ui.badge("servidor: probar antes", "warning", title="Connector tiene fallos conocidos en servidor dedicado: simula antes de instalar") }}{% endif %}
-                {% if row.off_tags %}{{ ui.badge("versión del pack, fuera de las etiquetas de Modrinth", "warning", title="El pack trae esta versión aunque Modrinth no la marca para esta versión de Minecraft o este loader: se usa igual") }}{% endif %}
+                {% if row.off_tags %}{{ ui.badge("versión del pack, fuera de las etiquetas de Modrinth", "warning", wrap=True, title="El pack trae esta versión aunque Modrinth no la marca para esta versión de Minecraft o este loader: se usa igual") }}{% endif %}
               </div>
               <p class="text-xs break-words text-muted">
                 {%- if not in_pack %}dependencia de

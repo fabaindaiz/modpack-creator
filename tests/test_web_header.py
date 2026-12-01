@@ -63,12 +63,93 @@ def test_the_person_s_name_is_an_icon_under_sm_with_the_name_for_a_screen_reader
     assert "truncate" not in name.group(1).split(), "el nombre se trunca también en angosto"
 
 
-def test_the_operator_badge_is_its_shield_under_sm() -> None:
+ROLE_TITLES = {OPERATOR: "Puede escribir en los servidores", EDITOR: "No escribe en los servidores: eso requiere operador"}
+ROLE_LABELS = {OPERATOR: "Operador", EDITOR: "Editor"}
+
+
+def top_row(bar: str) -> str:
+    """The bar without its narrow «Menú» (the row the name, the jobs, the role and «Salir» share)."""
+    return bar.replace(narrow_menu(bar), "")
+
+
+def test_under_sm_the_role_leaves_the_top_row_and_stays_as_it_was_from_sm() -> None:
+    # At 360 px an editor with a job did not fit one row (~362 px of 328): the role moves to «Menú» (P19).
+    for actor in (OPERATOR, EDITOR):
+        row = top_row(header(client(actor).get("/").text))
+        found = re.search(r'<span class="([^"]*)">\s*<span\b[^>]*title="' + re.escape(ROLE_TITLES[actor]) + r'"[^>]*>(.*?)</span>\s*</span>', row, re.S)
+        assert found, f"la insignia «{ROLE_LABELS[actor]}» no está en la fila de arriba dentro de un envoltorio"
+        assert "max-sm:hidden" in found.group(1).split(), "la insignia del rol sigue en la fila de arriba bajo sm:"
+        visible = " ".join(re.sub(r"<[^>]+>", " ", found.group(2)).split())
+        assert visible == ROLE_LABELS[actor], visible
+        if actor is OPERATOR:
+            assert "shield" in used_icons(found.group(2))
+
+
+def test_the_menu_panel_shows_the_name_and_the_role_first() -> None:
+    for actor in (OPERATOR, EDITOR):
+        menu = narrow_menu(header(client(actor).get("/").text))
+        panel = menu.split("</summary>", 1)[1]
+        first = re.search(r"<div\b[^>]*>(.*?)</div>\s*<ul\b", panel, re.S)
+        assert first and panel.lstrip().startswith("<div"), "el panel del menú no empieza con la persona"
+        assert actor.name in first.group(1)
+        badge = re.search(r'<span\b[^>]*title="' + re.escape(ROLE_TITLES[actor]) + r'"[^>]*>(.*?)</span>\s*$', first.group(1).strip(), re.S)
+        assert badge, f"el menú no muestra el rol «{ROLE_LABELS[actor]}»"
+        # Visible, not only in `title` (P19): no sr-only on the label.
+        assert "sr-only" not in badge.group(1)
+        assert " ".join(re.sub(r"<[^>]+>", " ", badge.group(1)).split()) == ROLE_LABELS[actor]
+
+
+def test_the_person_link_keeps_its_touch_target_under_sm() -> None:
+    # At 360 px it measured 28 × 44: `min-w-0` let it shrink.
+    bar = header(client(EDITOR).get("/").text)
+    tag = opening(bar, r'<a\b[^>]*href="/ajustes"[^>]*>')
+    classes = set(classes_of(tag))
+    assert {"max-sm:shrink-0", "max-sm:pointer-coarse:min-w-11", "sm:min-w-0", "sm:max-w-[12rem]"} <= classes, classes
+    assert "min-w-0" not in classes
+
+
+def test_the_right_group_wraps_from_sm_instead_of_overflowing() -> None:
+    # With text at 200 % on a desktop the page overflowed 88 px: HIG, wrap rather than overflow.
     bar = header(client(OPERATOR).get("/").text)
-    badge = re.search(r'<span\b[^>]*title="Puede escribir en los servidores"[^>]*>.*?Operador.*?</span>\s*</span>', bar, re.S)
-    assert badge, "no está la insignia «Operador»"
-    assert "shield" in used_icons(badge.group())
-    assert re.search(r'<span class="max-sm:sr-only">Operador</span>', badge.group()), "«Operador» no pasa a sr-only bajo sm:"
+    group = opening(bar, r'<div class="[^"]*ml-auto[^"]*">')
+    classes = set(classes_of(group))
+    assert {"max-sm:shrink-0", "max-sm:whitespace-nowrap", "sm:flex-wrap"} <= classes, classes
+    assert not classes & {"shrink-0", "whitespace-nowrap"}, "el grupo no se parte en ningún ancho"
+
+
+def test_the_page_says_it_is_in_spanish() -> None:
+    # Hyphenation (`hyphens-auto`) needs the language.
+    assert re.search(r'<html lang="es"', client(EDITOR).get("/").text)
+
+
+def test_the_jobs_list_stays_on_screen_under_sm() -> None:
+    from tests.test_web_jobs import HTMX, job, setup
+
+    test_client, _, jobs = setup()
+    jobs.mine = [job()]
+    text = test_client.get("/trabajos/mios", headers=HTMX).text
+    details = set(classes_of(opening(text, r"<details\b[^>]*>")))
+    assert "sm:relative" in details and "relative" not in details, "bajo sm: la lista se ancla al resumen"
+    listed = set(classes_of(opening(text, r'<ul id="my-jobs-list"[^>]*>')))
+    assert {"absolute", "max-sm:inset-x-4", "max-sm:top-full", "sm:right-0", "sm:w-80"} <= listed, listed
+    assert not listed & {"right-0", "w-80"}
+    # It anchors to the header's row, the positioned ancestor under sm:.
+    row = opening(header(client(EDITOR).get("/").text), r"<header\b[^>]*>\s*<div\b[^>]*>")
+    inner = re.search(r"<div\b[^>]*>", row)
+    assert inner and "max-sm:relative" in classes_of(inner.group())
+
+
+def test_app_js_closes_the_menu_on_back_and_on_escape() -> None:
+    from pathlib import Path
+
+    js = (Path(__file__).resolve().parent.parent / "src/web/static/app.js").read_text()
+    show = js[js.index("addEventListener('pageshow'"):]
+    show = show[:show.index("\n  });")]
+    assert 'header nav details[open]' in show and "removeAttribute('open')" in show, \
+        "volver atrás deja el «Menú» abierto"
+    keys = re.search(r"addEventListener\('keydown', function \(evt\) \{(.*?)\n  \}\);", js, re.S)
+    assert keys and "'Escape'" in keys.group(1) and 'header nav details[open]' in keys.group(1)
+    assert "removeAttribute('open')" in keys.group(1) and "summary" in keys.group(1) and ".focus()" in keys.group(1)
 
 
 def test_logout_is_its_icon_under_sm() -> None:

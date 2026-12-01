@@ -99,7 +99,12 @@ def test_no_heading_truncates() -> None:
     assert heading
     spans = re.findall(r'<span class="([^"]*)">(?:Último escaneo|Estado)</span>', heading.group(0))
     assert len(spans) == 2
-    assert all("truncate" not in classes.split() and "break-words" in classes.split() for classes in spans)
+    # Spanish hyphenation, not a break anywhere («PEDI/DO» between 640 and ~720 px): `<html lang="es">`.
+    for classes in spans:
+        tokens = classes.split()
+        assert "truncate" not in tokens
+        assert {"hyphens-auto", "wrap-normal"} <= set(tokens), tokens
+        assert not {"break-words", "break-all", "wrap-anywhere", "wrap-break-word"} & set(tokens), tokens
     assert "items-start" in heading.group(0)
     for path in sorted(TEMPLATES.rglob("*.html")):
         for tag in re.findall(r"<th\b[^>]*>", path.read_text()):
@@ -231,6 +236,20 @@ def test_a_badge_has_room_around_its_text_and_never_splits() -> None:
     assert classes
     for needed in ("px-2", "py-0.5", "leading-5", "whitespace-nowrap"):
         assert needed in classes.group(1).split(), f"the badge lacks {needed}"
+
+
+def test_a_badge_may_wrap_when_asked_and_the_long_pack_version_badge_does() -> None:
+    html = templates.env.from_string('{% import "_macros.html" as ui %}{{ ui.badge("Una insignia larga", "warning", wrap=True) }}').render()
+    classes = re.search(r'<span class="([^"]*)"', html)
+    assert classes
+    tokens = set(classes.group(1).split())
+    assert {"whitespace-normal", "rounded-lg"} <= tokens and not {"whitespace-nowrap", "rounded-full"} & tokens, tokens
+    # The ~52 characters at 360 px overflowed (owner's text, kept; a shorter one is on the F2 list).
+    mods = (TEMPLATES / "modpacks" / "_mods.html").read_text()
+    call = re.search(r'ui\.badge\("versión del pack, fuera de las etiquetas de Modrinth"[^}]*\}\}', mods)
+    assert call and "wrap=True" in call.group(), "la insignia larga no se parte"
+    others = re.findall(r"ui\.badge\([^}]*wrap=True", mods)
+    assert len(others) == 1, "otra insignia usa wrap"
 
 
 def test_the_job_kind_column_fits_its_longest_word() -> None:

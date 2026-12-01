@@ -1071,10 +1071,8 @@ def test_status_badges_take_the_success_tone() -> None:
 def test_the_operator_badge_is_neutral_with_an_icon() -> None:
     """D1: «Operador» is no longer green; a neutral badge with an icon from icons.txt."""
     base = BASE.read_text()
-    # Its text is `operator_label`, «Operador» in a span that is sr-only under `sm:` (tests/test_web_header.py).
-    label = re.search(r"\{%\s*set operator_label\s*%\}(.*?)\{%\s*endset\s*%\}", base, re.S)
-    assert label and re.sub(r"<[^>]+>", "", label.group(1)).strip() == "Operador", "base.html ya no tiene la insignia «Operador»"
-    call = re.search(r"""ui\.badge(\()\s*operator_label\b""", base)
+    # Visible wherever it shows: from `sm:` in the bar, under it in «Menú» (tests/test_web_header.py).
+    call = re.search(r"""ui\.badge(\()\s*"Operador\"""", base)
     assert call, "base.html ya no tiene la insignia «Operador»"
     arguments = split_arguments(balanced(base, call.start(1))[0])
     assert literal_tone(arguments) == "neutral", f"«Operador» usa el tono {literal_tone(arguments)}"

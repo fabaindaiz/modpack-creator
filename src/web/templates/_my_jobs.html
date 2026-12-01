@@ -5,7 +5,7 @@
 {% import "_macros.html" as ui %}
 {% macro job_list() %}
 <ul id="my-jobs-list" hx-get="/trabajos/mios?lista=1" hx-trigger="every 3s" hx-swap="outerHTML"
-  class="absolute right-0 z-20 mt-2 w-80 max-w-[calc(100vw-2rem)] space-y-3 rounded-xl border border-line bg-raised p-3 text-sm shadow-lg">
+  class="absolute z-20 mt-2 space-y-3 max-sm:inset-x-4 max-sm:top-full sm:right-0 sm:w-80 sm:max-w-[calc(100vw-2rem)] rounded-xl border border-line bg-raised p-3 text-sm shadow-lg">
   {% for job in jobs %}
   {% set href = "/modpacks/" ~ job.payload.bundle_id if job.payload.get("bundle_id") else ("/servers/" ~ job.payload.server_id if job.payload.get("server_id") else "/jobs/" ~ job.id) %}
   <li class="space-y-1">
@@ -20,7 +20,9 @@
 {% elif jobs %}
 {# Below `sm:` (owner, 2026-12-01, the bar at 360 px) the icon and the count, «en curso» for a screen
    reader and in `title`, and no ▶: it took a line of its own. #}
-<details class="relative">
+{# Under `sm:` the list hangs from the header's row (`max-sm:relative` in base.html), 1 rem from each
+   side: from the summary, ~120 px from the right edge, it was cut off on the left at 360 px. #}
+<details class="sm:relative">
   <summary class="touch-target cursor-pointer rounded-md bg-info/15 px-2.5 py-1 text-xs font-medium whitespace-nowrap text-info-ink max-sm:flex max-sm:list-none max-sm:items-center max-sm:justify-center max-sm:gap-1 max-sm:px-2 max-sm:[&::-webkit-details-marker]:hidden">{{ ui.icon("list-checks", "size-4 sm:hidden") }}<span id="my-jobs-count" title="{{ jobs | length }} en curso">{{ jobs | length }}<span class="max-sm:sr-only"> en curso</span></span></summary>
   {{ job_list() }}
 </details>

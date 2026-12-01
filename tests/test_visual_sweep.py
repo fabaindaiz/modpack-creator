@@ -304,8 +304,11 @@ def test_the_redesign_contexts_are_a_module_constant() -> None:
     names = [name for name, _, _, _ in sweep.REDESIGN_CONTEXTS]
     assert names == ["light-touch-360", "light-desktop-1280", "dark-touch-360", "dark-desktop-1280",
                      "light-reduced-motion-1280", "light-forced-colors-1280", sweep.TEXT_ZOOM,
-                     "light-green-desktop-1280", "dark-green-touch-360"]
+                     "light-green-desktop-1280", "dark-green-touch-360", "light-editor-touch-360"]
     assert "in REDESIGN_CONTEXTS:" in inspect.getsource(sweep.check_redesign)
+    # The editor's bar differs from the operator's (its role, the jobs it starts): measured at 360 on touch, as the
+    # F1 review found it could wrap there.
+    assert 'cookies["editor" if "-editor-" in context else "operator"]' in inspect.getsource(sweep.check_redesign)
 
 
 def test_sweep_known_covers_every_context_and_page() -> None:
@@ -336,12 +339,17 @@ def test_truncated_counts_cut_text_that_does_not_fit() -> None:
     # Skipped unless it cuts with an ellipsis or clamps its lines, is visible and does not fit.
     assert "if (style.textOverflow !== 'ellipsis' && !(clamp !== '' && clamp !== 'none')) continue;" in truncated
     assert "if (!visible(el)) continue;" in truncated
-    assert ("if (!(el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)) continue;"
-            in truncated)
-    # The exemption: the element's own title (not an ancestor's) equal to its full text, whitespace collapsed.
+    # An ellipsis cuts across, a clamp cuts down: each is checked on its own axis (F1 review: a 24 px badge inside a
+    # one-line `truncate` overflowed its height with no ellipsis shown).
+    assert "const clamped = clamp !== '' && clamp !== 'none';" in truncated
+    assert "const cut = clamped ? el.scrollHeight > el.clientHeight + 1 : el.scrollWidth > el.clientWidth + 1;" in truncated
+    assert "if (!cut) continue;" in truncated
+    # The exemption: its own title, or that of the link or button it sits in (the person's name in the header), equal
+    # to its full text, whitespace collapsed.
     assert "const full = el.textContent.trim().replace(/\\s+/g, ' ');" in truncated
-    assert "if (full && (el.getAttribute('title') || '').trim().replace(/\\s+/g, ' ') === full) continue;" in truncated
-    assert "closest('[title]')" not in truncated
+    assert "const holder = el.closest('[title]');" in truncated
+    assert ("if (full && holder && (holder.getAttribute('title') || '').trim().replace(/\\s+/g, ' ') === full) continue;"
+            in truncated)
     for field in ("selector: describe(el)", "text: full.slice(0, 60)", "scrollWidth: el.scrollWidth",
                   "clientWidth: el.clientWidth"):
         assert field in truncated, field
@@ -373,7 +381,7 @@ def test_the_redesign_counts_and_details_carry_truncated_and_wrapped_labels() ->
     import inspect
     redesign = inspect.getsource(sweep.check_redesign)
     assert '"truncated": len(found["truncated"])' in redesign
-    assert '"wrapped_labels": len(found["wrapped_labels"])' in redesign
+    assert '"wrapped_labels": 0 if context == TEXT_ZOOM else len(found["wrapped_labels"])' in redesign
     assert '"truncated": found["truncated"][:DETAIL_LIMIT]' in redesign
     assert '"wrapped_labels": found["wrapped_labels"][:DETAIL_LIMIT]' in redesign
 
@@ -398,3 +406,11 @@ def test_the_layout_shift_has_a_margin_for_run_to_run_noise(monkeypatch: Any) ->
     assert sweep._new_counts("c:p", {"layout_shift_milli": 59, "crowded": 3}) == []
     assert sweep._new_counts("c:p", {"layout_shift_milli": 60, "crowded": 3}) != []
     assert sweep._new_counts("c:p", {"layout_shift_milli": 0, "crowded": 4}) != []
+
+
+def test_labels_may_wrap_with_text_at_200_percent() -> None:
+    """HIG typography: at large text sizes, let labels use the lines they need and stack. With text at 200 % a
+    button that wraps is right, so wrapped_labels is not counted in that context (fifth F1 sweep, 2026-12-01)."""
+    import inspect
+    source = inspect.getsource(sweep.check_redesign)
+    assert '"wrapped_labels": 0 if context == TEXT_ZOOM else len(found["wrapped_labels"])' in source

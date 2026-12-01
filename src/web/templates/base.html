@@ -30,7 +30,8 @@
   {% set current = namespace(label="") %}
   {% for key, href, label, icon in NAV %}{% if key == nav_active %}{% set current.label = label %}{% endif %}{% endfor %}
   <header class="border-b border-line bg-raised">
-    <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-x-3 gap-y-1 px-4 py-1 sm:gap-x-6 sm:gap-y-2 sm:px-6 sm:py-2">
+    {# `max-sm:relative`: under `sm:` the jobs dropdown hangs from this row, across it, not from its summary. #}
+    <div class="mx-auto flex max-w-7xl flex-wrap max-sm:relative items-center gap-x-3 gap-y-1 px-4 py-1 sm:gap-x-6 sm:gap-y-2 sm:px-6 sm:py-2">
       <a href="/" class="touch-target flex shrink-0 items-center gap-2 font-semibold tracking-tight whitespace-nowrap">
         <span class="inline-block size-3 rounded-sm bg-accent" aria-hidden="true"></span>
         Modpack Creator
@@ -47,20 +48,20 @@
           {% endfor %}
         </ul>
       </nav>
-      <div class="ml-auto flex min-w-0 shrink-0 items-center gap-1 text-sm whitespace-nowrap sm:gap-2">
+      {# One row under `sm:` (nothing shrinks or wraps); from `sm:` it wraps rather than overflow when the
+         text is large (HIG; with text at 200 % it overflowed 88 px). #}
+      <div class="ml-auto flex min-w-0 items-center gap-1 text-sm max-sm:shrink-0 max-sm:whitespace-nowrap sm:flex-wrap sm:justify-end sm:gap-2">
         {# The person's open jobs (E8): loaded with the page, and again when an action starts or the last one ends. #}
         <div id="my-jobs" hx-get="/trabajos/mios" hx-trigger="load, job-started from:body, my-jobs-done from:body" hx-swap="innerHTML"></div>
         {# The person's name opens «Ajustes» (owner, 2026-12-01): not in the menu, it is theirs, not a section. #}
-        {# Below `sm:` an icon, the name for a screen reader and in `title`. From `sm:` truncated inside:
-           `overflow:hidden` on the link itself would clip its `.touch-target::after` (D6). #}
-        <a href="/ajustes" class="touch-target flex min-w-0 items-center justify-center gap-1.5 rounded-lg px-1 text-ink-soft hover:bg-subtle hover:text-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:max-w-[12rem]" title="{{ actor.name }}"
+        {# Below `sm:` an icon, the name for a screen reader and in `title`, never narrower than its target
+           (it measured 28 × 44). From `sm:` truncated inside: `overflow:hidden` on the link itself would
+           clip its `.touch-target::after` (D6). #}
+        <a href="/ajustes" class="touch-target flex items-center justify-center gap-1.5 rounded-lg px-1 text-ink-soft hover:bg-subtle hover:text-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus max-sm:shrink-0 max-sm:pointer-coarse:min-w-11 sm:max-w-[12rem] sm:min-w-0" title="{{ actor.name }}"
           {%- if nav_active == "settings" %} aria-current="page"{% endif %}>{{ ui.icon("circle-user", "size-5 sm:hidden") }}<span class="max-sm:sr-only sm:truncate">{{ actor.name }}</span></a>
-        {% if actor.is_operator %}
-        {% set operator_label %}<span class="max-sm:sr-only">Operador</span>{% endset %}
-        {{ ui.badge(operator_label, "neutral", title="Puede escribir en los servidores", icon_name="shield") }}
-        {% else %}
-        {{ ui.badge("Editor", "neutral", title="No escribe en los servidores: eso requiere operador") }}
-        {% endif %}
+        {# The role, from `sm:`; under it, the first line of «Menú» (P19: readable on a phone, not only in `title`). #}
+        {% set role_badge %}{% if actor.is_operator %}{{ ui.badge("Operador", "neutral", title="Puede escribir en los servidores", icon_name="shield") }}{% else %}{{ ui.badge("Editor", "neutral", title="No escribe en los servidores: eso requiere operador") }}{% endif %}{% endset %}
+        <span class="max-sm:hidden">{{ role_badge }}</span>
         <a href="/v1/logout" title="Salir" class="touch-target inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1 text-muted hover:bg-subtle hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">{{ ui.icon("log-out") }}<span class="max-sm:sr-only">Salir</span></a>
       </div>
       {# D9: below `sm:` the seven sections open from «Menú», a <details> (no script), as a list of 44 px rows:
@@ -70,6 +71,7 @@
         <details class="group">
           <summary class="touch-target flex cursor-pointer list-none items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-medium whitespace-nowrap text-ink group-open:bg-subtle hover:bg-subtle [&::-webkit-details-marker]:hidden">{{ ui.icon("menu") }}Menú
             {%- if current.label %}<span class="font-normal text-muted"> · {{ current.label }}</span>{% endif %}</summary>
+          <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 px-2.5 py-1.5"><span class="min-w-0 font-medium break-words text-ink">{{ actor.name }}</span>{{ role_badge }}</div>
           <ul class="mt-1 flex flex-col gap-0.5 pb-1">
             {% for key, href, label, icon in NAV %}
             <li>
