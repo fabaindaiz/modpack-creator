@@ -230,7 +230,7 @@ Safari, y un teléfono real.
 | D4 | Confirmar o deshacer | Tres grupos (P18): **locales** (quitar un mod, soltar una fijación, quitar una regla de reemplazo) solo deshacer; **globales** (descartar una dependencia en todos los modpacks, recomendar el último estable) diálogo propio con verbo **y** deshacer; **del servidor** (instalar, restaurar el respaldo, ejecutar de verdad) siguen pidiendo el nombre, y el resultado ofrece el camino de vuelta («Volver al build anterior…») o el diálogo dice «Esto no se puede deshacer». «Crear build» deja de confirmar. El dueño eligió primero «solo las tres locales» y lo corrigió con la regla P18 |
 | D5 | Avisos y errores | Errores bajo su campo; resultados y «[Deshacer]» en la sección que cambió; sin avisos solo informativos; la pila de arriba a la derecha solo para lo global |
 | D10 | Cancelar un trabajo | Escaneos, importaciones y búsquedas; una instalación no se cancela |
-| D9 | Menú angosto | Un botón «Menú» con `<details>` que despliega las 7 secciones en lista vertical de 44 px |
+| D9 | Menú angosto | Un botón «Menú» con `<details>` que despliega las 7 secciones en lista vertical de 44 px. El dueño lo adelantó de F5 a F1 (2026-12-01), al ver el encabezado a 360 px; en angosto, además, la fila de arriba usa íconos con su nombre accesible (`docs/research/2026-12-01-hig-barra-y-tablas.md`) |
 | D11 | Densidad de las cinco pantallas | Diferida a F4: user-walk y bocetos por pantalla |
 | D16 | Detalles técnicos | Un ajuste «Detalles técnicos», apagado por defecto, en una cookie; con él apagado siguen en el «ver más» de cada fila (P19) |
 | D17 | Fechas absolutas | Un ajuste «Fechas», «Relativas» por defecto o «Fecha y hora»; con relativas, la absoluta en el «ver más» (P19) |
