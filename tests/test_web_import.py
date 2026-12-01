@@ -99,7 +99,7 @@ def test_the_pack_links_to_the_import_page_instead_of_its_own_form() -> None:
     text = client.get(f"/modpacks/{BUNDLE_ID}").text
     section = text[text.index('id="import-section"'):]
     section = section[:section.index("</section>")] if "</section>" in section else section[:2000]
-    assert f'href="/modpacks/importar?en={BUNDLE_ID}"' in section and "Reemplazar con otro pack" in visible(section)
+    assert f'href="/modpacks/importar?en={BUNDLE_ID}"' in section and "Reemplazar con otro modpack" in visible(section)  # D2
     assert 'name="archivo"' not in section and 'name="ref"' not in section
     assert "lo que agregaste a mano se queda" in visible(section)
 
@@ -119,7 +119,7 @@ def test_an_uploaded_mrpack_queues_its_import_and_shows_it_until_the_report() ->
     assert "No están en Modrinth (2)" in shown and "mods/privado.jar" in shown and "overrides/mods/propio.jar" in shown
     assert "Súbelos al servidor a mano; al importar el servidor quedan como archivos locales." in shown
     assert "Marcados «En el servidor»: 0 · Aceptan beta: 1" in shown  # B5: P1 was marked off, P3 takes betas
-    assert "Overrides sin importar: 37 archivos" in shown and "config/ (31)" in shown and "kubejs/ (6)" in shown
+    assert "Configuraciones sin importar: 37 archivos" in shown  # F2: no «Overrides» and "config/ (31)" in shown and "kubejs/ (6)" in shown
     assert f'href="/modpacks/{BUNDLE_ID}"' in response.text
 
 
@@ -222,11 +222,11 @@ def test_the_form_and_the_report_speak_of_prism() -> None:
     assert "Archivo .mrpack o zip de Prism" in page
     assert ".mrpack hasta 50 MiB. El zip de Prism hasta 1 GiB: los mundos no se leen; exportarlo sin saves/ sube más rápido." in page
     assert 'accept=".mrpack,.zip"' in client.get("/modpacks/importar").text
-    assert "Reemplazar con otro pack" in client.get(f"/modpacks/{BUNDLE_ID}").text
+    assert "Reemplazar con otro modpack" in client.get(f"/modpacks/{BUNDLE_ID}").text
     fake.report.disabled = 3
     fake.job.status, fake.job.active = "done", False
     shown = " ".join(visible(client.get(f"/modpacks/importar/{fake.job.id}", headers=HTMX).text).split())
-    assert "Desactivados en Prism: 3 (quedan «Desactivado»)" in shown
+    assert "Desactivados en Prism: 3 (quedan «Solo en el cliente»)" in shown  # D2: the panel's state
 
 
 def test_an_upload_that_does_not_fit_the_temporary_disk_is_refused_before_reading_it() -> None:
@@ -298,7 +298,7 @@ def test_the_report_lists_what_is_only_on_curseforge_by_its_ids() -> None:
     fake.job.status, fake.job.active = "done", False
     text = client.get(f"/modpacks/importar/{fake.job.id}", headers=HTMX).text
     shown = " ".join(visible(text).split())
-    assert "Solo en CurseForge (1)" in shown and "proyecto 238222, archivo 4567890" in shown
+    assert "Solo en CurseForge (1)" in shown and "Proyecto 238222, archivo 4567890" in shown
     assert 'href="https://www.curseforge.com/projects/238222"' in text
 
 
@@ -309,9 +309,9 @@ def test_the_report_says_what_was_pinned_to_the_packs_version_and_what_is_outsid
     fake.report.offered = ["P4"]
     fake.job.status, fake.job.active = "done", False
     shown = " ".join(visible(client.get(f"/modpacks/importar/{fake.job.id}", headers=HTMX).text).split())
-    assert "Fijados a la versión del pack: 3 mods" in shown
+    assert "Fijados a la versión del modpack: 3 mods" in shown  # D2
     assert "1 fuera de las etiquetas de Modrinth: se usan igual y quedan marcados en la lista de mods" in shown
-    assert "1 con otra versión elegida o que bajaría: la versión del pack queda ofrecida en su tarjeta" in shown
+    assert "1 con otra versión elegida o que bajaría: la versión del modpack queda ofrecida en su tarjeta" in shown
 
 
 def test_a_report_without_pins_says_nothing_of_them() -> None:
@@ -356,7 +356,7 @@ def test_the_import_page_creates_a_pack_or_replaces_the_content_of_one() -> None
     target = target[:target.index("</fieldset>")]
     new, replace = (re.search(rf'<input [^>]*value="{v}"[^>]*>', target).group(0) for v in ("nuevo", "reemplazar"))  # type: ignore[union-attr]
     assert 'name="destino"' in new and "checked" in new and "checked" not in replace
-    assert f'<option value="{BUNDLE_ID}"' in target and "Crear un pack nuevo" in visible(target)
+    assert f'<option value="{BUNDLE_ID}"' in target and "Crear un modpack nuevo" in visible(target)
     forms = re.findall(r'<form [^>]*hx-post="/modpacks/importar"[^>]*>', text)
     assert forms and all('hx-include="#import-target"' in f for f in forms)
     chosen = client.get("/modpacks/importar", params={"en": str(BUNDLE_ID)}).text

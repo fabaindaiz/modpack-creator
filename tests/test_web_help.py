@@ -30,7 +30,8 @@ def helps(text: str) -> dict[str, str]:
 def test_every_section_of_a_modpack_page_has_its_help() -> None:
     client, _, _ = modpacks_page.setup()
     found = helps(client.get(f"/modpacks/{BUNDLE_ID}").text)
-    for topic in ("Mods", "Builds", "Contenido del pack", "Canales", "Loaders secundarios", "Archivos locales"):
+    # D2's glossary (F2): «Contenido del modpack», and «Puentes» for the secondary loaders.
+    for topic in ("Mods", "Builds", "Contenido del modpack", "Canales", "Puentes", "Archivos locales"):
         assert topic in found, topic
     assert found["Builds"].startswith(HELP["builds"][0])
 
@@ -42,7 +43,8 @@ def test_the_modpack_list_and_the_updates_page_have_their_help() -> None:
     checks.latest_check = updates_page.check([updates_page.update("A", "Sodium"),
                                              updates_page.update("C", "Lithium", pinned=True)])
     found = helps(client.get(f"/modpacks/{BUNDLE_ID}/actualizaciones").text)
-    assert {"Revisión", "Con versión nueva", "Fijadas"} <= set(found)
+    # D2: «buscar actualizaciones», not «revisión».
+    assert {"Búsqueda de actualizaciones", "Con versión nueva", "Fijadas"} <= set(found)
 
 
 def test_the_server_pages_have_their_help() -> None:
@@ -70,7 +72,7 @@ def test_every_help_names_an_anchor_of_the_how_it_works_page() -> None:
 
 @pytest.mark.parametrize("title", [
     "Qué es un modpack", "Qué es un build", "Qué es resolver", "Qué es fijar una versión", "Los orígenes de una versión fijada",
-    "Qué es un puente", "Vincular un servidor", "Qué es escanear", "Qué es instalar", "Qué es un rollback",
+    "Qué es un puente", "Vincular un servidor", "Qué es escanear", "Qué es instalar", "Cómo se deshace una instalación",
     "Una sesión típica"])
 def test_how_it_works_explains_each_concept(title: str) -> None:
     response = base_client(EDITOR).get("/como-funciona")
@@ -114,7 +116,7 @@ def test_the_origins_help_names_the_servers_origin() -> None:
     shown = " ".join(visible(client.get("/como-funciona").text).split())
     assert ("servidor : la que tiene instalada un servidor vinculado, si difiere de la fijada (una por servidor; "
             "se ve al escanearlo y nunca se pone en uso sola);") in shown  # visible() spaces the <strong>
-    assert ("la del pack importado, la elegida a mano, la que tiene instalada cada servidor vinculado o la que "
+    assert ("la del modpack importado, la elegida a mano, la que tiene instalada cada servidor vinculado o la que "
             "elegiría la resolución") in HELP["origenes"][0]
 
 
@@ -122,19 +124,20 @@ def test_how_it_works_says_what_a_test_build_is() -> None:
     """O8 B1, the owner's accepted text (2026-10-26, «claros y cortos», then «un poco más largo y claro»)."""
     client, _, _ = modpacks_page.setup()
     shown = " ".join(visible(client.get("/como-funciona").text).split())
-    assert 'Una prueba es un build para probar un cambio sin comprometer el pack.' in shown
-    assert 'Cambia el pack (fija o agrega un mod) y pulsa «Construir como prueba».' in shown
+    # F2 task 6, D2: «modpack» for «pack»; the sentences are otherwise the accepted ones.
+    assert 'Una prueba es un build para probar un cambio sin comprometer el modpack.' in shown
+    assert 'Cambia el modpack (fija o agrega un mod) y pulsa «Construir como prueba».' in shown
     assert 'Instálala en un servidor de pruebas. Mientras no la apruebes, no es el último build ni sube el piso de versiones.' in shown
-    assert 'Si funcionó, pulsa «Aprobar». Si falló, deshaz el cambio en el pack: la prueba queda marcada y no cuenta.' in shown
+    assert 'Si funcionó, pulsa «Aprobar». Si falló, deshaz el cambio en el modpack: la prueba queda marcada y no cuenta.' in shown
 
 
 def test_how_it_works_says_what_the_knowledge_base_is() -> None:
     """K-Q5 of d-7985ee-57d185: the owner's text, as accepted."""
     text = base_client(EDITOR).get("/como-funciona").text
-    for sentence in ("La base de conocimiento guarda las combinaciones que fallan: dos mods que no funcionan juntos, o una versión que falla sola. Vale para todos los packs.",
+    for sentence in ("La base de conocimiento guarda las combinaciones que fallan: dos mods que no funcionan juntos, o una versión que falla sola. Vale para todos los modpacks.",
                      "Al comparar un build que funcionó con uno que falló, pulsa «Marcar como sospechoso» junto al mod que crees culpable.",
                      "Un operador la confirma o la descarta. Mientras sea sospecha, solo se ve aquí y al comparar.",
-                     "Confirmada, avisa en cualquier pack que tenga esa combinación, también al actualizar. Solo avisa: nunca cambia ni bloquea nada.",
+                     "Confirmada, avisa en cualquier modpack que tenga esa combinación, también al actualizar. Solo avisa: nunca cambia ni bloquea nada.",
                      "Cuando una versión nueva lo arregla, anótala en «Arreglado en»: deja de avisar a quien ya la tiene."):
         assert sentence in text
     assert 'href="#conocimiento"' in text  # the page's index links it, as every section
@@ -146,8 +149,8 @@ def test_the_owner_s_help_texts_of_2026_10_30() -> None:
     have their «?»."""
     assert HELP["modpacks"][0] == ("Cada modpack es una lista de mods para una versión de Minecraft y un loader. "
                                    "Ábrelo para agregar mods y crear builds: se resuelve solo.")
-    assert HELP["con-version-nueva"][0] == "Mods con una versión más nueva para este pack. Para usarla, crea un build nuevo."
-    assert HELP["conocimiento"] == ("Las combinaciones de mods que fallan, en todos los packs. Se marcan al comparar dos "
+    assert HELP["con-version-nueva"][0] == "Mods con una versión más nueva para este modpack. Para usarla, crea un build nuevo."
+    assert HELP["conocimiento"] == ("Las combinaciones de mods que fallan, en todos los modpacks. Se marcan al comparar dos "
                                     "builds y un operador las confirma. Solo avisan: nunca cambian ni bloquean nada.",
                                     "conocimiento")
     assert HELP["notas-build"] == ("Anota si este build funcionó, falló o tuvo problemas, con lo que viste y el error si "

@@ -134,7 +134,7 @@ def test_the_pack_page_has_the_banner_the_refresh_button_and_reloads_on_job_even
     modpack.bundle.modrinth_checked_at = datetime.now(timezone.utc) - timedelta(minutes=3)
     text = client.get(f"/modpacks/{BUNDLE_ID}").text
     assert f'hx-get="/modpacks/{BUNDLE_ID}/trabajo"' in text and "job-started from:body" in text
-    assert f'hx-post="/modpacks/{BUNDLE_ID}/catalogo"' in text and "Traer de Modrinth" in text
+    assert f'hx-post="/modpacks/{BUNDLE_ID}/catalogo"' in text and "Consultar Modrinth" in text  # D2
     assert f"Revisado en Modrinth el {when_utc(modpack.bundle.modrinth_checked_at)}" in " ".join(visible(text).split())
     assert 'hx-trigger="job-finished from:body, job-started from:body"' in text
 

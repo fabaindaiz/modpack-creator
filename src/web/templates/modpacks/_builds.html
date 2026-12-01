@@ -14,9 +14,9 @@
         hx-post="/modpacks/{{ bundle_id }}/builds/{{ build.number }}/destacar" hx-vals='{"estado": "{{ 'no' if build.starred else 'si' }}"}'
         hx-target="#builds" hx-swap="outerHTML">{{ "★" if build.starred else "☆" }}</button>
       <a href="/modpacks/{{ bundle_id }}/builds/{{ build.number }}" class="font-medium tabular-nums text-link hover:underline">#{{ build.number }}</a>
-      {% if build.test %}{{ ui.badge("Prueba", "warning") }}{% endif %}
+      {% if build.test %}{{ ui.badge("Sin aprobar", "warning") }}{% endif %}
       {% if bundle.recommended_build == build.number %}{{ ui.badge("Recomendado", "accent") }}{% endif %}
-      {% if build.stable %}{{ ui.badge("estable", "accent") }}{% endif %}
+      {% if build.stable %}{{ ui.badge("Estable", "accent") }}{% endif %}
       {# What its notes say (O8 tanda 2, T5): the newest verdict and how many say it. #}
       {% set said = view.verdicts.get(build.number) %}
       {% if said %}{{ ui.verdict(said[0], said[1]) }}{% endif %}
@@ -24,7 +24,7 @@
       {# Its name (O8 B2), edited in place. #}
       {# When and how big, under it: two columns fit the pack's side column (visual sweep, 2026-10-26). The
          date is a button: 8 px from the star and «#N» above and «Nombrar» below (F2 sweep, `crowded`). #}
-      <p class="my-2 text-xs text-muted">{{ ui.when(build.created_at, article=False) }} · {{ build.lock.entries | length }} archivos</p>
+      <p class="my-2 text-xs text-muted">{{ ui.when(build.created_at, article=False) }} · {{ ui.count(build.lock.entries | length, "archivo", "archivos", "Sin archivos") }}</p>
       <details class="whitespace-normal">
         <summary class="touch-target cursor-pointer text-xs text-link">{{ "Renombrar" if build.name else "Nombrar" }}</summary>
         <form hx-post="/modpacks/{{ bundle_id }}/builds/{{ build.number }}/nombre" hx-target="#builds" hx-swap="outerHTML" class="mt-1 flex flex-wrap gap-1">
@@ -59,7 +59,7 @@
         {# The build before it that exists (user-walk W20). #}
         {{ ui.link_button("Comparar con el anterior", "/modpacks/" ~ bundle_id ~ "/builds/compare?de=" ~ view.previous[build.number] ~ "&a=" ~ build.number, small=True) }}
         {% endif %}
-        {{ ui.link_button(".mrpack", "/modpacks/" ~ bundle_id ~ "/builds/" ~ build.number ~ "/mrpack", small=True) }}
+        {{ ui.link_button("Descargar .mrpack", "/modpacks/" ~ bundle_id ~ "/builds/" ~ build.number ~ "/mrpack", small=True) }}
       </div>
     </td>
   </tr>
@@ -69,13 +69,13 @@
     {% if ready %}
     <p class="flex items-start gap-1.5 text-sm font-medium text-success-ink">{{ ui.ok_check("mt-0.5") }}No quedan mods por decidir: ya puedes crear el build.</p>
     {% else %}
-    <p class="text-sm text-muted">Crear build vuelve a resolver y congela ese lock; no cambia después.</p>
+    <p class="text-sm text-muted">Crear build vuelve a resolver y guarda la lista de archivos; no cambia después.</p>
     {% endif %}
     <div class="flex flex-wrap gap-2">
       {{ ui.button("Decidir y crear build…" if pending else "Crear build", icon_name="hammer", attrs={"id": "build-create",
         "hx-post": "/modpacks/" ~ bundle_id ~ "/builds", "hx-target": "#builds", "hx-swap": "outerHTML"}) }}
       {# A test build (O8 B1): never the latest nor the recommended until approved. #}
-      {{ ui.button("Construir como prueba", kind="secondary", attrs={
+      {{ ui.button("Crear build sin aprobar", kind="secondary", attrs={
         "hx-post": "/modpacks/" ~ bundle_id ~ "/builds", "hx-vals": '{"prueba": "1"}', "hx-target": "#builds", "hx-swap": "outerHTML"}) }}
     </div>
   </div>
@@ -96,11 +96,11 @@
   {% call ui.confirm_dialog("recommend-stable", "Recomendar el build " ~ last.number, "Recomendar", "secondary",
       {"hx-post": "/modpacks/" ~ bundle_id ~ "/builds/" ~ last.number ~ "/recommend", "hx-target": "#builds", "hx-swap": "outerHTML"}) %}
   <p>Pasa a ser el que se instala por defecto y el piso de versiones.</p>
-  {% if in_force and last.number < in_force %}<p class="text-warning">Es volver atrás: el build {{ last.number }} es anterior al recomendado ({{ in_force }}).</p>{% endif %}
+  {% if in_force and last.number < in_force %}<p class="text-warning">El build {{ last.number }} es anterior al recomendado ({{ in_force }}).</p>{% endif %}
   {% endcall %}
   {% endif %}
   {% if not builds %}
-  <p class="text-sm text-muted">Todavía no hay builds.</p>
+  <p class="text-sm text-muted">Sin builds. Crea uno con «Crear build».</p>
   {% else %}
   {# «Solo destacados» is a filter of the moment, never remembered (O8 B3). #}
   <label class="flex items-center gap-2 text-sm">
@@ -113,11 +113,11 @@
   {% for build in view.shown %}{{ build_row(build) }}{% endfor %}
   {% endcall %}
   {% else %}
-  <p class="text-sm text-muted">Ningún build destacado.</p>
+  <p class="text-sm text-muted">Sin builds destacados. Destaca uno con su ☆.</p>
   {% endif %}
   {% if view.folded %}
   <details data-folded-builds>
-    <summary class="touch-target cursor-pointer text-sm font-medium text-link">{{ view.folded | length }} {{ "build anterior" if view.folded | length == 1 else "builds anteriores" }}</summary>
+    <summary class="touch-target cursor-pointer text-sm font-medium text-link">{{ ui.count(view.folded | length, "build anterior", "builds anteriores", "Sin builds anteriores") }}</summary>
     {% call ui.table(["Build", ""], caption="Builds anteriores") %}
     {% for build in view.folded %}{{ build_row(build) }}{% endfor %}
     {% endcall %}

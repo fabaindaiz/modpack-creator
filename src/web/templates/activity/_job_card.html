@@ -16,7 +16,8 @@
 {% else %}
 <div id="job-detail-{{ job.id }}" aria-live="polite"><p class="text-xs text-muted">Cargando el detalle…</p></div>
 <div class="flex flex-wrap items-center justify-between gap-2">
-  <p class="min-w-0 font-mono text-xs break-all text-muted">trabajo {{ job.id }}{% if server_id %} · servidor {{ server_id }}{% endif %}</p>
+  {# The ids are for the «Ver más» of the row (D16, P19); with «Detalles técnicos» on they are in line. #}
+  <div class="min-w-0">{% call ui.more("job-ids-" ~ job.id) %}<p class="font-mono break-all">trabajo {{ job.id }}{% if server_id %} · servidor {{ server_id }}{% endif %}</p>{% endcall %}</div>
   {{ ui.link_button("Abrir página", "/jobs/" ~ job.id, small=True) }}
 </div>
 {% endif %}

@@ -1005,11 +1005,11 @@ ACCENT_USES: dict[str, str] = {
     "home.html:\"#\" ~ bundle.recommended_build": "marca",
     "modpacks/list.html:\"#\" ~ bundle.recommended_build": "marca",
     "modpacks/build.html:\"Recomendado\"": "marca",
-    "modpacks/build.html:\"estable\"": "marca",
+    "modpacks/build.html:\"Estable\"": "marca",  # D12, F2: capital at the start
     "modpacks/_builds.html:\"Recomendado\"": "marca",
-    "modpacks/_builds.html:\"estable\"": "marca",
+    "modpacks/_builds.html:\"Estable\"": "marca",
     "modpacks/_mods.html:En el servidor": "estado",  # SIDE["include"], beside «Por decidir» (warning)
-    "modpacks/_mods.html:\"en uso\"": "marca",  # which origin of a pin the pack takes: a choice
+    "modpacks/_mods.html:\"En uso\"": "marca",  # which origin of a pin the pack takes: a choice
     "modpacks/_mods.html:\"Ya está\"": "estado",  # the search hit is already in the pack: a result
     "modpacks/_search.html:\"Ya está\"": "estado",
     "servers/detail.html:\"Coincide\"": "estado",

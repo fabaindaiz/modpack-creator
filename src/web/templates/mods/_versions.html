@@ -12,7 +12,7 @@
   {% else %}
   <div class="flex flex-wrap items-center justify-between gap-2">
     {% if partial %}
-    <p class="text-xs text-muted">Lista parcial: las que se bajaron para tus packs, las más nuevas primero (hasta 50).</p>
+    <p class="text-xs text-muted">Lista parcial: las que se bajaron para tus modpacks, las más nuevas primero (hasta 50).</p>
     {{ ui.button("Cargar todas desde Modrinth", kind="secondary", small=True, attrs=load_all) }}
     {% else %}
     <p class="text-xs text-muted">Todas las de Modrinth: {{ versions | length }} versiones, las más nuevas primero.</p>
@@ -24,7 +24,7 @@
   {% for version in versions %}
   <tr>
     <td data-label="Versión" class="font-mono text-xs break-all">{{ version.version_number }}</td>
-    <td data-label="Canal">{{ version.channel }}</td>
+    <td data-label="Canal">{{ {"release": "Estable", "beta": "Beta", "alpha": "Alpha"}.get(version.channel, version.channel) }}</td>
     <td data-label="Publicada" class="text-xs">{{ ui.when(version.published, article=False) }}</td>
     <td data-label="Minecraft" class="text-xs break-words">{{ version.game_versions | join(", ") }}</td>
     <td data-label="Loaders" class="text-xs break-words">{{ version.loaders | join(", ") }}</td>

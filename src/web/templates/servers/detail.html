@@ -11,7 +11,7 @@
 
 {% block content %}
 {% call ui.page_header(server.name, server.node ~ " · " ~ (server.status or "sin estado especial")) %}
-{{ ui.link_button("Servidores", "/servers") }}
+{{ ui.link_button("Ver servidores", "/servers") }}
 {{ ui.button("Recargar desde el panel", kind="secondary", attrs={"hx-post": "/servers/" ~ server_id ~ "/refresh"}) }}
 {% endcall %}
 
@@ -32,7 +32,7 @@
   <div id="server-summary" class="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-line bg-raised px-4 py-3 text-sm">
     {% if bundle %}
     <span>Modpack: <a href="/modpacks/{{ bundle.id }}" class="font-medium hover:underline">{{ bundle.name }}</a></span>
-    <span>Instalado: {% if installed_build is not none %}<span class="tabular-nums">build {{ installed_build }}</span>{% else %}<span class="text-muted">sin actualización terminada desde el panel</span>{% endif %}</span>
+    <span>Instalado: {% if installed_build is not none %}<span class="tabular-nums">build {{ installed_build }}</span>{% else %}<span class="text-muted">sin instalación terminada desde el panel</span>{% endif %}</span>
     <span>Recomendado: {% if bundle.recommended_build %}<span class="tabular-nums">build {{ bundle.recommended_build }}</span>{% else %}<span class="text-muted">ninguno</span>{% endif %}</span>
     {% elif server.bundle_id %}
     <span class="text-muted">Modpack desconocido</span>
@@ -41,7 +41,7 @@
     {% endif %}
     <span>Último escaneo: {% if scan %}{{ ui.when(scan.scanned_at, article=False) }}{% else %}<span class="text-muted">Sin escaneo</span>{% endif %}</span>
     {% if comparison %}
-    {% if comparison.in_sync %}{{ ui.badge("Coincide", "success") }}{% else %}{{ ui.badge(differences ~ (" diferencia" if differences == 1 else " diferencias"), "warning") }}{% endif %}
+    {% if comparison.in_sync %}{{ ui.badge("Coincide", "success") }}{% else %}{{ ui.badge(plural(differences, "diferencia", "diferencias", "Sin diferencias"), "warning") }}{% endif %}
     {% endif %}
   </div>
 
@@ -58,10 +58,10 @@
       {% call ui.section("Último escaneo", id="escaneo", help="ultimo-escaneo") %}
       <div class="space-y-3 rounded-xl border border-line bg-raised p-4 text-sm">
         {% if scan %}
-        <p>{{ ui.when(scan.scanned_at, article=False) }} · {{ scan.files | length }} archivos{% if scan.full %} · completo{% endif %}</p>
+        <p>{{ ui.when(scan.scanned_at, article=False) }} · {{ plural(scan.files | length, "archivo", "archivos", "Sin archivos") }}{% if scan.full %} · completo{% endif %}</p>
         {% if scan.full and scan_reason %}<p class="text-muted">{{ scan_reason }}</p>{% endif %}
         {% else %}
-        <p class="text-muted">Sin escaneo.</p>
+        <p class="text-muted">Sin escaneo: usa «Escanear ahora».</p>
         {% endif %}
         {{ ui.button("Escanear ahora", kind="secondary", attrs={"hx-post": "/servers/" ~ server_id ~ "/scan", "hx-target": "#scan-job", "hx-swap": "innerHTML"}) }}
       </div>
@@ -90,30 +90,30 @@
         without a comparison: a bundle without builds can still be filled by importing. Jars too
         large to read count as unexplained, but importing only lists them.
       #}
-      {% call ui.section("Traer los mods del servidor", id="importar", help="importar-servidor") %}
+      {% call ui.section("Importar los mods del servidor", id="importar", help="importar-servidor") %}
       <div class="space-y-3 rounded-xl border border-line bg-raised p-4 text-sm">
         {% set importable = (to_import.foreign | reject("in", to_import.too_large) | list) if to_import else [] %}
         {% if not server.bundle_id %}
         {% set import_reason = "el servidor está sin modpack" %}
-        <p class="text-muted">Vincula el servidor a un modpack, o crea uno, para traer sus jars.</p>
+        <p class="text-muted">Vincula el servidor a un modpack, o crea uno, para importar sus archivos.</p>
         {% elif to_import is not none and not to_import.foreign %}
-        {% set import_reason = "no hay nada que traer" %}
-        <p class="text-muted">No hay nada que traer: el modpack ya explica todos los jars del último escaneo.
+        {% set import_reason = "no hay nada que importar" %}
+        <p class="text-muted">No hay nada que importar: el modpack ya explica todos los archivos del último escaneo.
           {%- if to_import.in_pack %} El build no incluye {{ to_import.in_pack | length }} de ellos: crea un build nuevo.{% endif %}</p>
         {% elif to_import is not none and not importable %}
-        {% set import_reason = "demasiado grandes para traer" %}
-        <p class="text-muted">{{ to_import.too_large | length }} {{ "jar" if to_import.too_large | length == 1 else "jars" }} del último escaneo {{ "es demasiado grande" if to_import.too_large | length == 1 else "son demasiado grandes" }} para leerlos: no se pueden traer al modpack.</p>
+        {% set import_reason = "demasiado grandes para importar" %}
+        <p class="text-muted">{{ plural(to_import.too_large | length, "archivo del último escaneo es demasiado grande para leerlo: no se puede importar al modpack.", "archivos del último escaneo son demasiado grandes para leerlos: no se pueden importar al modpack.", "Sin archivos") }}</p>
         {% else %}
         {% set import_reason = reason %}
         <p class="text-muted">
-          {%- if importable %}{{ importable | length }} {{ "jar" if importable | length == 1 else "jars" }} del último escaneo que el modpack no explica. {% endif -%}
-          {%- if not scan %}Traerlos escanea el servidor primero. {% endif -%}
-          Se traen al modpack: los que Modrinth reconoce se agregan; los demás esperan tu decisión. Solo lee el servidor.</p>
+          {%- if importable %}{{ plural(importable | length, "archivo del último escaneo que el modpack no explica", "archivos del último escaneo que el modpack no explica", "Sin archivos") }}. {% endif -%}
+          {%- if not scan %}Importarlos escanea el servidor primero. {% endif -%}
+          Se importan al modpack: los que Modrinth reconoce se agregan; los demás esperan tu decisión. Solo lee el servidor.</p>
         {% endif %}
         {% if import_reason %}
-        {{ ui.button("Traer los mods", disabled_reason=import_reason) }}
+        {{ ui.button("Importar los mods", disabled_reason=import_reason) }}
         {% else %}
-        {{ ui.button("Traer los mods", attrs={"hx-post": "/servers/" ~ server_id ~ "/import", "hx-target": "#import-job", "hx-swap": "innerHTML"}) }}
+        {{ ui.button("Importar los mods", attrs={"hx-post": "/servers/" ~ server_id ~ "/import", "hx-target": "#import-job", "hx-swap": "innerHTML"}) }}
         {% endif %}
         {% if pending_import and pending_import.candidates %}
         {% with result=pending_import, next_bundle_id=server.bundle_id, pending_only=true %}{% include "servers/_import.html" %}{% endwith %}

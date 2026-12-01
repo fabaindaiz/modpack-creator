@@ -8,5 +8,15 @@
 </div>
 {% elif failed is defined and failed %}
 {% import "_macros.html" as ui %}
-<p class="break-words rounded-xl border border-danger-line bg-danger-soft p-4 text-sm text-danger-ink" role="alert">{{ ui.JOB_KIND.get(failed.kind, failed.kind) }} falló: {{ failed.error or "sin detalle" }}</p>
+{# The stored error through the panel's catalog (F2): its text, and the original under «Ver detalle». #}
+{% set text, detail = failed.error | job_error if failed.error else ("sin detalle", "") %}
+<div class="break-words rounded-xl border border-danger-line bg-danger-soft p-4 text-sm text-danger-ink" role="alert">
+  <p>{{ ui.JOB_KIND.get(failed.kind, failed.kind) }} falló: {{ text }}</p>
+  {% if detail %}
+  <details class="mt-1 text-xs">
+    <summary class="touch-target cursor-pointer">Ver detalle</summary>
+    <p class="mt-1 break-words font-mono">{{ detail }}</p>
+  </details>
+  {% endif %}
+</div>
 {% endif %}

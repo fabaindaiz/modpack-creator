@@ -34,7 +34,7 @@
         {%- if errors["import-ref"] %} aria-invalid="true" aria-describedby="import-ref-error"{% endif %}
         placeholder="https://modrinth.com/modpack/…" class="{{ FIELD }}">
       {% if errors["import-ref"] %}<div class="mt-1">{{ ui.field_error("import-ref", errors["import-ref"]) }}</div>{% endif %}
-      <p class="mt-1 text-xs text-muted">La URL, el slug o el id. Sin versión, se usa la más nueva.</p>
+      <p class="mt-1 text-xs text-muted">La URL, el nombre corto o el id. Sin versión, se usa la más nueva.</p>
     </div>
     {{ ui.button("Importar de Modrinth", type="submit") }}
   </form>

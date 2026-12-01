@@ -13,6 +13,7 @@ from src.model.pterodactyl import ImportResult, PterodactylServer
 from src.model.users import Actor
 from src.model.utils import MinecraftLoaders
 from src.web import JOB_STARTED, MODRINTH_REF, WebRoute, get_web_actor, render
+from src.web.messages import translate
 
 logger = logging.getLogger("modpack.web")
 router = APIRouter(route_class=WebRoute, default_response_class=HTMLResponse)
@@ -21,8 +22,8 @@ CONFIRM_MESSAGE = "Escribe el nombre exacto del servidor"
 RELINKED_MESSAGE = "El servidor cambió de modpack; vuelve a cargar la página"
 ALREADY_LINKED_MESSAGE = "Este servidor ya tiene modpack: vuelve a cargar la página"
 NEW_MODPACK_FIELDS_MESSAGE = "Escribe el nombre del modpack y su versión de Minecraft"
-STALE_B_MESSAGE = ("La reversión con A ya terminó; vuelve a cargar la página para confirmar B con el nombre "
-                   "del servidor.")
+STALE_B_MESSAGE = ("«Volver al build anterior» ya terminó; vuelve a cargar la página para confirmar «Restaurar el "
+                   "respaldo» con el nombre del servidor.")
 
 # The success the server's page says after a redirect, by its fixed query flag (`?vinculado=1`):
 # the page shows these texts, never anything taken from the query.
@@ -60,7 +61,7 @@ async def preview_context(modpackService: ModpackService, modrinthService: Modri
     except HTTPException as error:
         if error.status_code not in (404, 409):
             raise
-        return {"preview_note": str(error.detail)}
+        return {"preview_note": translate(str(error.detail))[0]}
     changes = preview.changes
     titles = await _titles(modrinthService, [c.project_id for c in changes.added + changes.removed + changes.changed])
     return {"preview": preview, "titles": titles}
@@ -157,7 +158,7 @@ async def server_detail(
     if server.bundle_id is None:
         compare_note = "El servidor no tiene modpack: vincúlalo para compararlo con un build."
     elif bundle is not None and bundle.latest_build is None and bundle.recommended_build is None and against is None:
-        compare_note = "Este modpack solo tiene builds de prueba: apruébalo para compararlo." if tests \
+        compare_note = "Este modpack solo tiene builds sin aprobar: apruébalo para compararlo." if tests \
             else "Este modpack todavía no tiene builds: crea uno para comparar."
     elif scan is None:
         compare_note = "Todavía no hay escaneo para comparar."
@@ -167,7 +168,7 @@ async def server_detail(
         except HTTPException as error:
             if error.status_code not in (404, 409):
                 raise
-            compare_note = str(error.detail)
+            compare_note = translate(str(error.detail))[0]
     # What the last import job left for a person to decide (T1, S3): it outlives a reload.
     pending_import = await pterodactylService.import_pending(server_id) if server.bundle_id else None
     titles = await _titles(modrinthService, (_comparison_ids(comparison) if comparison else [])

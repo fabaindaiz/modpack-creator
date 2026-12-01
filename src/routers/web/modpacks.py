@@ -30,6 +30,7 @@ from src.library.upload_budget import UploadBudget, UploadBusy
 from src.web import (ABSOLUTE, BUNDLE_REF, JOB_STARTED, MODRINTH_REF, WebRoute, active_bridge, dates_of, get_web_actor,
                      render, when_html)
 from src.web.forms import comes_from, form_with_error
+from src.web.messages import translate
 
 logger = logging.getLogger("modpack.web")
 # The event a pack hears when its last job ended: it reloads.
@@ -293,7 +294,7 @@ async def _test_mark(request: Request) -> bool:
     return request.query_params.get("prueba") == "1" or (await request.form()).get("prueba") == "1"
 
 # What the decision dialog says when it is sent with every mod left "Por decidir".
-NOTHING_DECIDED = "Elige «En el servidor» o «Desactivado» para al menos un mod."
+NOTHING_DECIDED = "Elige «En el servidor» o «Solo en el cliente» para al menos un mod."
 
 def _dialog(request: Request, actor: Actor, lock: Lock, **context: Any) -> Response:
     """The build dialog, into #build-dialog, from a fresh lock (spec §1): its problems first, each a
@@ -602,7 +603,8 @@ async def modpack_search(
         raw = await modrinthService.search(text, bundle.version, opened.guest if opened else loader, SEARCH_LIMIT)
     except QuotaExceeded as error:
         # Not a failure of Modrinth: no requests left this minute, and it says for how long (E5).
-        return show([], str(error.detail))
+        # Through the panel's catalog (F2): a Spanish wait passes as it is, English never reaches the page.
+        return show([], translate(str(error.detail))[0])
     except Exception:
         logger.warning("Modrinth search failed for bundle %s", bundle_id, exc_info=True)
         return show([], True)
@@ -654,7 +656,7 @@ async def project_add(
             message = ADD_REF_EMPTY if not typed else ADD_REF_INVALID
             return form_with_error(request, "modpacks/_add_ref_form.html", actor, "add-ref-form",
                                    bundle_id=bundle_id, error=message, value=typed[:200])
-        raise HTTP_422_UNPROCESSABLE_ENTITY("Eso no es un slug ni un id de Modrinth")
+        raise HTTP_422_UNPROCESSABLE_ENTITY("Eso no es un nombre corto ni un id de Modrinth")
     if len(refs) > 1 and not confirm_bridge:
         raise HTTP_422_UNPROCESSABLE_ENTITY("Varios mods se agregan juntos solo al confirmar lo que entra con un puente")
     main = refs[0]
@@ -761,7 +763,7 @@ async def modpack_channels(
     if not chosen:
         raise HTTP_422_UNPROCESSABLE_ENTITY("Elige al menos un canal")
     if not chosen <= set(CHANNELS):
-        raise HTTP_422_UNPROCESSABLE_ENTITY("Los canales son release, beta y alpha")
+        raise HTTP_422_UNPROCESSABLE_ENTITY("Los canales son estable, beta y alpha")
     before = (await modpackService.bundle_get(bundle_id)).channels
     updated = await modpackService.bundle_update(
         bundle_id, ModpackBundlePatch(channels=[c for c in CHANNELS if c in chosen]), actor)
@@ -839,7 +841,7 @@ async def modpack_bridges(
         "builds_oob": True, "builds": builds, "view": await _builds_view(modpackService, updated, builds),
         "pending": pending, "ready": ready,
         # Saved on change (O9 D12): the notice undoes it.
-        "undo_values": list(before), "undo_name": "bridge", "undo_said": "Loaders secundarios guardados",
+        "undo_values": list(before), "undo_name": "bridge", "undo_said": "Puentes guardados",
         "undo_action": f"/modpacks/{bundle_id}/bridges", "undo_target": "#bridges"})
 
 @router.post("/modpacks/{bundle_id}/pins")
@@ -996,7 +998,7 @@ async def pack_catalog_refresh(
     """"Actualizar desde Modrinth" (E3): the pack's catalog job, or the one already running; the
     banner and the bar show it."""
     job = await modpackService.catalog_refresh(bundle_id, actor)
-    response = render(request, "_notice_oob.html", actor, message="Actualizando desde Modrinth",
+    response = render(request, "_notice_oob.html", actor, message="Consultando Modrinth",
                       banner_jobs=[job] if job is not None else None, bundle_id=bundle_id)
     response.headers["HX-Trigger"] = JOB_STARTED
     return response
@@ -1024,7 +1026,7 @@ async def channel_exception_add(
         success = f"{channel.capitalize()} aceptada para este mod"
     else:
         await modpackService.channel_exception_unset(bundle_id, project_id, actor)
-        success = "El mod vuelve a los canales del pack"
+        success = "El mod vuelve a los canales del modpack"
     if contexto is None:
         return await _resolved(request, actor, modpackService, updateCheckService, bundle_id, success,
                                vista=_vista_from(request))
@@ -1474,7 +1476,7 @@ async def replacement_set(
     await modpackService.replacement_set(project_id.strip(), replacement.strip() or None, actor)
     if bundle_id is not None:
         return await _acted(request, actor, modpackService, updateCheckService, bundle_id, contexto,
-                            "Dependencia descartada en todos los packs")
+                            "Dependencia descartada en todos los modpacks")
     return await _replacements(request, actor, modpackService, modrinthService, fragment=True)
 
 @router.delete("/replacements/{project_id}")

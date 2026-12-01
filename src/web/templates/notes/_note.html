@@ -7,7 +7,7 @@
     {% if found.version_number %}<span class="font-medium tabular-nums">{{ found.version_number }}</span>{% endif %}
     {% if found.server_name %}<span class="text-muted">{{ found.server_name }}</span>{% endif %}
     <span class="text-xs text-muted">{{ found.author.name }} · {{ ui.when(found.at, article=False) }}{% if found.edited_at %} · editada{% endif %}</span>
-    {% if found.archived %}{{ ui.badge("archivada") }}{% endif %}
+    {% if found.archived %}{{ ui.badge("Archivada") }}{% endif %}
     {# Its author edits it; archiving is its author's, or an operator's (D10, D11). #}
     {% set mine = actor is defined and actor and (found.author.iss, found.author.sub) == (actor.iss, actor.sub) %}
     <span class="ml-auto flex gap-1">

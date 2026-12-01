@@ -13,9 +13,11 @@
 {% import "_macros.html" as ui %}
 {% set SIDE = {
   "include": ("En el servidor", "success"),
-  "exclude": ("Desactivado", "neutral"),
+  "exclude": ("Solo en el cliente", "neutral"),
   "admin": ("Por decidir", "warning"),
 } %}
+{% set LOADERS = {"fabric": "Fabric", "forge": "Forge", "neoforge": "NeoForge", "quilt": "Quilt"} %}
+{% set loader_name = LOADERS.get(bundle.loader.value, bundle.loader.value | capitalize) %}
 {% set LINK = "font-medium text-link hover:underline" %}
 {% set saved = mods.resolution.lock if mods.resolution is not none else none %}
 {% set current = saved is not none and not mods.stale %}
@@ -37,7 +39,7 @@
       {%- if count is not none %} <span class="rounded-full px-2 py-0.5 text-xs leading-5 tabular-nums {{ highlight if highlight and count else 'bg-subtle text-ink-soft' }}">{{ count }}</span>{% endif %}
     {%- endcall %}
     {% endfor %}
-    {% if not current %}<span class="px-2 py-2 text-xs text-muted">Lo pendiente se ve al traer de Modrinth lo que falta</span>{% endif %}
+    {% if not current %}<span class="px-2 py-2 text-xs text-muted">Lo pendiente se ve al consultar Modrinth</span>{% endif %}
   </nav>
 
   {% if vista == "decidir" %}
@@ -49,7 +51,7 @@
   {% elif vista == "problemas" %}
   <div data-vista="problemas" class="space-y-3">
     {% if not current %}
-    <p class="text-sm text-muted">Lo pendiente se ve al traer de Modrinth lo que falta: {{ "todavía no se resolvió." if saved is none else "el pack cambió desde la última resolución." }}</p>
+    <p class="text-sm text-muted">Lo pendiente se ve al consultar Modrinth: {{ "todavía no se resolvió." if saved is none else "el modpack cambió desde la última resolución." }}</p>
     {% elif not saved.problems %}
     <p class="text-sm text-muted">No hay problemas en la resolución vigente.</p>
     {% else %}
@@ -63,13 +65,13 @@
   {% else %}
   <div data-vista="todos" class="space-y-2">
     {% if not mods.rows %}
-    <p class="text-sm text-muted">El modpack todavía no tiene mods: búscalos arriba o agrégalos por slug.</p>
+    <p class="text-sm text-muted">Sin mods. Búscalos arriba o agrégalos por nombre corto.</p>
     {% else %}
     {% include "modpacks/_mod_filters.html" %}
     {# What a filter swaps (with the four selects, out of band): never the name being typed. #}
     <div id="mods-list">
     {% if not shown %}
-    <p class="text-sm text-muted">Ningún mod coincide con los filtros.</p>
+    <p class="text-sm text-muted">Ningún mod coincide con los filtros. Pulsa «Limpiar» para verlos todos.</p>
     {% else %}
     <ul class="divide-y divide-line-soft rounded-xl border border-line bg-raised">
       {% for row in shown %}
@@ -90,16 +92,16 @@
             <div class="min-w-0 flex-1">
               <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span class="min-w-0 font-medium wrap-anywhere">{{ ui.mod_link(row.project_id, row.title, pack=bundle_id) }}</span>
-                {% if row.origin == "admin" %}{{ ui.badge("agregado") }}{% elif row.origin == "pack" %}{{ ui.badge("del pack") }}{% endif %}
+                {% if row.origin == "admin" %}{{ ui.badge("Agregado") }}{% elif row.origin == "pack" %}{{ ui.badge("Del modpack") }}{% endif %}
                 {% if side %}{{ ui.badge(side[0], side[1]) }}{% endif %}
                 {% set bridge_label = bridge_labels.get(row.via) if row.via else none %}
-                {% if bridge_label %}{{ ui.badge("vía " ~ bridge_label[0] ~ " (" ~ bridge_label[1] ~ ")", "info") }}{% endif %}
-                {% if row.native %}{{ ui.badge("no preferible", "warning", title="Hay una versión nativa de este mod") }}{% endif %}
-                {% if row.server_risky %}{{ ui.badge("servidor: probar antes", "warning", title="Connector tiene fallos conocidos en servidor dedicado: simula antes de instalar") }}{% endif %}
-                {% if row.off_tags %}{{ ui.badge("versión del pack, fuera de las etiquetas de Modrinth", "warning", wrap=True, title="El pack trae esta versión aunque Modrinth no la marca para esta versión de Minecraft o este loader: se usa igual") }}{% endif %}
+                {% if bridge_label %}{{ ui.badge("Vía " ~ bridge_label[0] ~ " (" ~ bridge_label[1] ~ ")", "info") }}{% endif %}
+                {% if row.native %}{{ ui.badge("No preferible", "warning", title="Hay una versión nativa de este mod") }}{% endif %}
+                {% if row.server_risky %}{{ ui.badge("Servidor: probar antes", "warning", title="Connector tiene fallos conocidos en servidor dedicado: simula antes de instalar") }}{% endif %}
+                {% if row.off_tags %}{{ ui.badge("Versión del modpack, fuera de las etiquetas de Modrinth", "warning", wrap=True, title="El modpack trae esta versión aunque Modrinth no la marca para esta versión de Minecraft o este loader: se usa igual") }}{% endif %}
               </div>
               <p class="text-xs break-words text-muted">
-                {%- if not in_pack %}dependencia de
+                {%- if not in_pack %}Dependencia de
                   {%- for name in row.required_by %} {{ ui.mod_link(row.requested_by[loop.index0] if loop.index0 < row.requested_by | length else None, name, pack=bundle_id) }}{% if not loop.last %},{% endif %}{% else %} otro mod{% endfor %}
                   {%- if row.downloads %} · {% endif %}{% endif %}
                 {%- if row.downloads %}{{ downloads(row.downloads) }} descargas{% endif -%}
@@ -125,13 +127,13 @@
             <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
               <dt class="font-medium">Loaders</dt>
               <dd class="break-words">
-                {{- row.loaders | join(", ") if row.loaders else "—" }}
-                {%- if row.supports_loader is true %} · <span class="text-success">{{ bundle.loader.value }} ✓</span>
-                {%- elif row.supports_loader is false %} · <span class="text-danger">no soporta {{ bundle.loader.value }}</span>{% endif -%}
+                {{- row.loaders | join(", ") if row.loaders else "Ninguno" }}
+                {%- if row.supports_loader is true %} · <span class="text-success">{{ loader_name }} ✓</span>
+                {%- elif row.supports_loader is false %} · <span class="text-danger">no soporta {{ loader_name }}</span>{% endif -%}
               </dd>
               <dt class="font-medium">Minecraft</dt>
               <dd class="break-words">
-                {%- if row.game_versions %}{% if row.game_versions | length > 8 %}…, {% endif %}{{ row.game_versions[-8:] | join(", ") }}{% else %}—{% endif %}
+                {%- if row.game_versions %}{% if row.game_versions | length > 8 %}…, {% endif %}{{ row.game_versions[-8:] | join(", ") }}{% else %}Ninguna{% endif %}
                 {%- if row.version_channel %} · <span class="text-warning">{{ bundle.version }} · solo {{ row.version_channel }}</span>
                 {%- elif row.supports_version is true %} · <span class="text-success">{{ bundle.version }} ✓</span>
                 {%- elif row.supports_version is false %} · <span class="text-danger">no soporta {{ bundle.version }}</span>{% endif -%}
@@ -140,7 +142,7 @@
             <p class="flex flex-wrap gap-x-3 gap-y-1 text-xs">
               <a href="https://modrinth.com/project/{{ row.project_id }}" target="_blank" rel="noopener noreferrer" class="{{ LINK }}">Modrinth</a>
               {% if https_url(row.source_url) %}<a href="{{ https_url(row.source_url) }}" target="_blank" rel="noopener noreferrer" class="{{ LINK }}">Código</a>{% endif %}
-              {% if https_url(row.issues_url) %}<a href="{{ https_url(row.issues_url) }}" target="_blank" rel="noopener noreferrer" class="{{ LINK }}">Issues</a>{% endif %}
+              {% if https_url(row.issues_url) %}<a href="{{ https_url(row.issues_url) }}" target="_blank" rel="noopener noreferrer" class="{{ LINK }}">Incidencias</a>{% endif %}
             </p>
 
             {% if in_pack or row.pinned %}
@@ -174,9 +176,9 @@
                     {% else %}
                     <span>{{ origin.label }} {{ origin.version_number or origin.version_id }}{% if origin.named_by %} ({{ origin.named_by }}){% endif %}</span>
                     {% endif %}
-                    {% if origin.in_use %}{{ ui.badge("en uso", "accent") }}{% endif %}
-                    {% if origin.valid is false %}<span class="text-warning">{{ origin.problem or "no pasa la validación del pack" }}</span>
-                    {% elif origin.valid %}<span class="text-muted">pasa la validación del pack</span>{% endif %}
+                    {% if origin.in_use %}{{ ui.badge("En uso", "accent") }}{% endif %}
+                    {% if origin.valid is false %}<span class="text-warning">{{ origin.problem or "no pasa la validación del modpack" }}</span>
+                    {% elif origin.valid %}<span class="text-muted">pasa la validación del modpack</span>{% endif %}
                     {% if not origin.in_use %}
                     <form hx-post="/modpacks/{{ bundle_id }}/pins/{{ row.project_id }}/origen" hx-target="#mods" hx-swap="outerHTML">
                       <input type="hidden" name="origin" value="{{ origin.source }}">
@@ -211,7 +213,7 @@
 
             {% if row.origin == "pack" %}
             {# Only what the admin added is removed from here (O9 D12): this one says how. #}
-            <p class="border-t border-line-soft pt-2 text-xs text-muted">Vino con el pack: desactívalo o crea un <a href="/replacements" class="font-medium text-link hover:underline">reemplazo vacío</a>.</p>
+            <p class="border-t border-line-soft pt-2 text-xs text-muted">Vino con el modpack: pásalo a «Solo en el cliente» o crea un <a href="/replacements" class="font-medium text-link hover:underline">reemplazo vacío</a>.</p>
             {% endif %}
             {% if row.origin == "admin" %}
             <div class="border-t border-line-soft pt-2">

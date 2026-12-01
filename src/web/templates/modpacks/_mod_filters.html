@@ -4,12 +4,12 @@
    the filters in its URL. Needs `filters`, `filter_counts` and `bundle_id`. #}
 {% import "_macros.html" as ui %}
 {% set LISTS = (
-  ("lado", "Lado", (("", "Todos"), ("decidir", "Por decidir"), ("servidor", "En el servidor"), ("desactivado", "Desactivado"))),
-  ("canal", "Canal", (("", "Todos"), ("pack", "canal del pack"), ("excepcion", "con excepción"), ("beta", "acepta beta"), ("alpha", "acepta alpha"))),
-  ("fijacion", "Fijación", (("", "Todas"), ("fijados", "fijados"), ("sin", "sin fijar"), ("baja", "con baja"))),
-  ("origen", "Origen", (("", "Todos"), ("agregados", "agregados"), ("mrpack", "del pack"), ("dependencias", "dependencias"))),
-  ("version", "Versión", (("", "Todas"), ("ofrecida", "versión del pack ofrecida"), ("fuera", "fuera de etiquetas"))),
-) + ((("loader", "Loader", (("", "Todos"), ("nativos", "nativos"), ("puente", "vía puente"))),) if bridges_on else ()) %}
+  ("lado", "Lado", (("", "Todos"), ("decidir", "Por decidir"), ("servidor", "En el servidor"), ("desactivado", "Solo en el cliente"))),
+  ("canal", "Canal", (("", "Todos"), ("pack", "Canal del modpack"), ("excepcion", "Con excepción"), ("beta", "Acepta beta"), ("alpha", "Acepta alpha"))),
+  ("fijacion", "Fijación", (("", "Todas"), ("fijados", "Fijados"), ("sin", "Sin fijar"), ("baja", "Con baja"))),
+  ("origen", "Origen", (("", "Todos"), ("agregados", "Agregados"), ("mrpack", "Del modpack"), ("dependencias", "Dependencias"))),
+  ("version", "Versión", (("", "Todas"), ("ofrecida", "Versión del modpack ofrecida"), ("fuera", "Fuera de etiquetas"))),
+) + ((("loader", "Loader", (("", "Todos"), ("nativos", "Nativos"), ("puente", "Vía puente"))),) if bridges_on else ()) %}
 {% set FIELD = "mt-1 block w-full rounded-md border-0 bg-raised px-2 py-1 text-sm ring-1 ring-inset ring-control focus-visible:outline-2 focus-visible:outline-focus" %}
 <form data-mod-filters action="/modpacks/{{ bundle_id }}" method="get" hx-get="/modpacks/{{ bundle_id }}"
   hx-trigger="change, input changed delay:300ms from:find input[name=nombre]" hx-select="#mods-list" hx-target="#mods-list" hx-swap="outerHTML" hx-select-oob="#f-lado,#f-canal,#f-fijacion,#f-origen,#f-version,{% if bridges_on %}#f-loader,{% endif %}#mod-filters-clear" hx-sync="this:replace" hx-push-url="true"

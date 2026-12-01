@@ -68,7 +68,7 @@ def test_the_bridged_tab_searches_the_guest_loader_and_labels_each_bridged_hit()
     text = search(client, q="map", via="connector")
     assert modrinth.searches == [("map", "1.21.1", "fabric", 10)]
     shown = said(text)
-    assert "FabricMiniMap" in shown and "vía Connector (Fabric)" in shown
+    assert "FabricMiniMap" in shown and "Vía Connector (Fabric)" in shown  # D12: capital at the start
     assert "Both" not in shown and "Shader" not in shown
     assert "Vía Connector (1)" in shown
     tab = text[text.index('data-search-tab="puente"'):].split(">")[0]
@@ -86,7 +86,7 @@ def test_kilt_is_labelled_experimental_and_searches_forge() -> None:
     modrinth.hits = [{"project_id": "FG", "title": "ForgeOnly", "project_type": "mod", "categories": ["forge"]}]
     text = said(search(client, q="x", via="kilt"))
     assert modrinth.searches[-1] == ("x", "1.21.1", "forge", 10)
-    assert "vía Kilt (Forge) · experimental" in text
+    assert "Vía Kilt (Forge) · experimental" in text  # D12
 
 
 def test_a_bridge_that_is_not_active_is_searched_natively() -> None:
@@ -219,17 +219,17 @@ def test_the_problems_of_a_bridge_have_their_actions() -> None:
                          Problem(kind="bridge_conflict", project_id=FABRIC_API, detail="Fabric API no convive con Forgified Fabric API"),
                          Problem(kind="via_change", project_id="P1", detail="P1 pasó a nativa"))
     missing = problem_card(text, CONNECTOR)
-    assert "falta el puente" in said(missing) and "Agregar el puente" in said(missing)
+    assert "Falta el puente" in said(missing) and "Agregar el puente" in said(missing)
     assert f'hx-post="/modpacks/{BUNDLE_ID}/projects"' in missing and f'name="ref" value="{CONNECTOR}"' in missing
     assert 'name="contexto" value="problemas"' in missing and "confirm_bridge" not in missing  # the dialog asks
     dependency = problem_card(text, "DEP")
-    assert "solo por el puente" in said(dependency) and "Usar vía Connector" in said(dependency)
+    assert "Solo por el puente" in said(dependency)  # D12 and "Usar vía Connector" in said(dependency)
     assert 'name="ref" value="DEP"' in dependency and "confirm_bridge" not in dependency
     conflict = problem_card(text, FABRIC_API)
-    assert "choca con el puente" in said(conflict) and "Quitar Fabric API" in said(conflict)
+    assert "Choca con el puente" in said(conflict) and "Quitar Fabric API" in said(conflict)
     assert f'hx-delete="/modpacks/{BUNDLE_ID}/projects/{FABRIC_API}?contexto=problemas"' in conflict
     change = problem_card(text, "P1").split("</article>")[0]
-    assert "cambio de vía" in said(change) and "<form" not in change and "hx-delete" not in change
+    assert "Cambio de vía" in said(change) and "<form" not in change and "hx-delete" not in change
 
 
 # The review of batch C, minors 1, 2 and 5.
@@ -278,7 +278,7 @@ def test_volver_al_puente_only_while_the_installed_version_still_runs_through_it
     back = text.split('data-project="P1"')[1].split("</li>")[0]
     built = text.split('data-project="P2"')[1].split("</li>")[0]
     assert "Volver al puente" in said(back) and 'name="native" value="0"' in back
-    assert "ya instalado en su versión nativa" in said(built) and "<form" not in built
+    assert "Ya instalado en su versión nativa" in said(built) and "<form" not in built
 
 
 # The review of the minors (2026-10-14).

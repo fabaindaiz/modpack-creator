@@ -6,7 +6,7 @@
 {{ ui.page_header("Servidores", "Los servidores de juego que administra el panel, y los que Pterodactyl tiene y aquí faltan.") }}
 
 {% call ui.section("Servidores", id="servidores", help="servidores") %}
-{% call ui.table(["Servidor", "Nodo", "Modpack"], empty="Todavía no hay servidores.", caption="Servidores") %}
+{% call ui.table(["Servidor", "Nodo", "Modpack"], empty="Todavía no hay servidores: agrega uno del panel de Pterodactyl.", caption="Servidores") %}
 {% for server in servers %}
 <tr>
   <td data-label="Servidor" class="max-w-[18rem] break-words"><a href="/servers/{{ server.id }}" class="font-medium hover:text-link hover:underline">{{ server.name }}</a></td>

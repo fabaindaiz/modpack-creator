@@ -19,18 +19,18 @@
     <p class="text-sm text-muted">Cargando cambios…</p>
   </div>
   <details>
-    <summary class="touch-target cursor-pointer text-xs text-muted">Jars que cambian ({{ plan.install | length }} se instalan, {{ plan.remove | length }} se quitan)</summary>
+    <summary class="touch-target cursor-pointer text-xs text-muted">Archivos que cambian ({{ plan.install | length }} se instalan, {{ plan.remove | length }} se quitan)</summary>
     <div class="mt-1 grid gap-3 sm:grid-cols-2">
       <div>
-        <h3 class="text-xs font-semibold tracking-wide text-muted uppercase">Se instalan ({{ plan.install | length }})</h3>
+        <h3 class="text-xs font-semibold text-muted">Se instalan ({{ plan.install | length }})</h3>
         <ul class="mt-1 space-y-0.5 font-mono text-xs break-all">
-          {% for item in plan.install %}<li>{{ item.filename }}</li>{% else %}<li class="text-muted">—</li>{% endfor %}
+          {% for item in plan.install %}<li>{{ item.filename }}</li>{% else %}<li class="text-muted">Ninguno</li>{% endfor %}
         </ul>
       </div>
       <div>
-        <h3 class="text-xs font-semibold tracking-wide text-muted uppercase">Se quitan ({{ plan.remove | length }})</h3>
+        <h3 class="text-xs font-semibold text-muted">Se quitan ({{ plan.remove | length }})</h3>
         <ul class="mt-1 space-y-0.5 font-mono text-xs break-all">
-          {% for path in plan.remove %}<li>{{ path }}</li>{% else %}<li class="text-muted">—</li>{% endfor %}
+          {% for path in plan.remove %}<li>{{ path }}</li>{% else %}<li class="text-muted">Ninguno</li>{% endfor %}
         </ul>
       </div>
     </div>
@@ -52,7 +52,7 @@
   {{ ui.button("Ejecutar de verdad…", kind="danger", attrs={"data-dialog-open": dialog}) }}
   {% call ui.confirm_dialog(dialog, "Instalar el build " ~ plan.build, "Instalar en el servidor", "danger",
       {"hx-post": "/servers/" ~ job.payload.server_id ~ "/update", "hx-target": "closest [data-job]", "hx-swap": "outerHTML"}) %}
-  <p>Esto apaga el servidor de juego, hace un backup, cambia los jars y lo vuelve a arrancar. Los jugadores serán desconectados.</p>
+  <p>Esto apaga el servidor de juego, hace un respaldo, cambia los archivos y lo vuelve a arrancar. Los jugadores serán desconectados.</p>
   {{ ui.discards_rollback(rollback if rollback is defined else None) }}
   <input type="hidden" name="build" value="{{ plan.build }}">
   <input type="hidden" name="bundle_id" value="{{ plan.bundle_id }}">

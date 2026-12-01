@@ -152,7 +152,9 @@ def test_a_failed_jobs_error_goes_under_its_row_across_every_column() -> None:
     from tests.test_web_base import FakeJobs, client, default_fakes
 
     pterodactyl, modpack, jobs = default_fakes()
-    error = "UpstreamError: 503: Request has failed after several attempts"
+    # What the job stored; the dashboard says it through the catalog (F2, d-7985ee-9352c3), never raw.
+    error = "UpstreamError: 503: Request has failed with status error 503: Service Unavailable"
+    said = "Un servicio externo respondió con un error (503)."
     failed = Job.model_construct(id=PydanticObjectId(), kind="server_scan", key=None, payload={}, status="failed",
                                  error=error, step="scan", created_at=datetime.now(timezone.utc), attempts=3,
                                  max_attempts=3, requested_by=None)
@@ -163,7 +165,8 @@ def test_a_failed_jobs_error_goes_under_its_row_across_every_column() -> None:
     status = [i for i, (_, text) in enumerate(children) if "Falló" in text]
     assert len(status) == 1 and error not in children[status[0]][1]
     classes, text = children[-1]
-    assert error in text and status[0] < len(children) - 1
+    assert said in text and "UpstreamError" not in text and "Service Unavailable" not in text
+    assert status[0] < len(children) - 1
     for needed in ("sm:col-span-full", "basis-full", "text-xs", "text-danger", "break-words"):
         assert needed in classes.split(), f"the error line lacks {needed}"
 
@@ -246,7 +249,7 @@ def test_a_badge_may_wrap_when_asked_and_the_long_pack_version_badge_does() -> N
     assert {"whitespace-normal", "rounded-lg"} <= tokens and not {"whitespace-nowrap", "rounded-full"} & tokens, tokens
     # The ~52 characters at 360 px overflowed (owner's text, kept; a shorter one is on the F2 list).
     mods = (TEMPLATES / "modpacks" / "_mods.html").read_text()
-    call = re.search(r'ui\.badge\("versión del pack, fuera de las etiquetas de Modrinth"[^}]*\}\}', mods)
+    call = re.search(r'ui\.badge\("Versión del modpack, fuera de las etiquetas de Modrinth"[^}]*\}\}', mods)
     assert call and "wrap=True" in call.group(), "la insignia larga no se parte"
     others = re.findall(r"ui\.badge\([^}]*wrap=True", mods)
     assert len(others) == 1, "otra insignia usa wrap"
@@ -261,6 +264,20 @@ def test_the_job_kind_column_fits_its_longest_word() -> None:
     first = cols.group(1).split("_")[0]
     minimum = re.match(r"minmax\(([0-9.]+)rem,", first)
     assert minimum and float(minimum.group(1)) >= 6.5, first
+
+
+def test_the_job_step_column_holds_its_longest_word_and_never_breaks_inside_one() -> None:
+    """«Resolviendo» broke as «Resolviend / o» in «Paso» at 1280 px (dashboard, owner, 2026-12-01): the
+    column had a 0 minimum under `break-words`. It holds the longest word of the steps, and its cell
+    breaks only between words (`wrap-normal`)."""
+    macros = templates.env.get_template("_macros.html").module
+    longest = max(len(word) for step in getattr(macros, "JOB_STEP").values() for word in step.split())
+    need = longest * 0.6 * SMALL_PX / 16
+    paso = column_minimums(jinja_set("activity/_job_parts.html", "COLS"))[3]
+    assert paso >= need, f"«Paso» {paso} rem < {need:.2f} rem for a word of {longest} characters"
+    parts = (TEMPLATES / "activity" / "_job_parts.html").read_text()
+    step = re.search(r'<span class="([^"]*)">\{\{ ui\.JOB_STEP', parts)
+    assert step and "wrap-normal" in step.group(1).split(), "the step cell may break inside a word"
 
 
 def test_a_tab_count_has_room_for_its_text() -> None:

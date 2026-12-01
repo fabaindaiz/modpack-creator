@@ -11,16 +11,16 @@
 {% endcall %}
 <div class="space-y-6">
   <div class="flex flex-wrap items-center gap-2 text-sm">
-    {% if build.test %}{{ ui.badge("Prueba", "warning") }}{% endif %}
+    {% if build.test %}{{ ui.badge("Sin aprobar", "warning") }}{% endif %}
     {% if bundle.recommended_build == build.number %}{{ ui.badge("Recomendado", "accent") }}{% endif %}
-    {% if build.stable %}{{ ui.badge("estable", "accent") }}{% endif %}
+    {% if build.stable %}{{ ui.badge("Estable", "accent") }}{% endif %}
     {% if build.starred %}<span aria-label="Destacado">★</span>{% endif %}
     {% if build.name %}<span class="break-words">«{{ build.name }}»</span>{% endif %}
-    <span class="text-muted">{{ ui.when(build.created_at, article=False) }} · {{ build.lock.entries | length }} archivos</span>
+    <span class="text-muted">{{ ui.when(build.created_at, article=False) }} · {{ ui.count(build.lock.entries | length, "archivo", "archivos", "Sin archivos") }}</span>
   </div>
   <div class="flex flex-wrap gap-2">
     {% if previous %}{{ ui.link_button("Comparar con el anterior", "/modpacks/" ~ bundle_id ~ "/builds/compare?de=" ~ previous ~ "&a=" ~ build.number, small=True) }}{% endif %}
-    {{ ui.link_button(".mrpack", "/modpacks/" ~ bundle_id ~ "/builds/" ~ build.number ~ "/mrpack", small=True) }}
+    {{ ui.link_button("Descargar .mrpack", "/modpacks/" ~ bundle_id ~ "/builds/" ~ build.number ~ "/mrpack", small=True) }}
   </div>
 
   <section class="space-y-2" aria-labelledby="worked">
@@ -35,7 +35,7 @@
     <div id="notes-build-{{ build.number }}" class="space-y-2">
       {% for found in notes %}{% include "notes/_note.html" %}{% else %}
       {# Its id: the first note saved deletes it out of band (review of tanda 2). #}
-      <p id="notes-build-{{ build.number }}-empty" class="text-sm text-muted">{{ "Ninguna nota archivada." if archived else "Todavía no hay notas." }}</p>
+      <p id="notes-build-{{ build.number }}-empty" class="text-sm text-muted">{{ "Ninguna nota archivada." if archived else "Sin notas. Agrega una con «Agregar nota»." }}</p>
       {% endfor %}
     </div>
     <div class="flex flex-wrap gap-3 text-sm">

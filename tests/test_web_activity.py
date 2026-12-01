@@ -231,8 +231,35 @@ def test_opening_a_job_card_loads_its_detail_and_closing_it_lets_it_go() -> None
     assert "hx-trigger" not in details and "hx-get" not in details
     assert f'id="job-{job_id}"' not in text
     card = text.index(f'data-job="{job_id}"')  # after the header's «Menú» (a <details>, D9)
-    body = text[text.index("</summary>", card):text.index("</details>", card)]
+    body = text[text.index("</summary>", card):text.index("</li>", card)]
     assert f'href="/jobs/{job_id}"' in body and "Abrir página" in body and str(job_id) in body
+    # D16, P19: the ids are behind «Ver más» (in line with «Detalles técnicos» on).
+    assert "data-more" in body and "Ver más" in body and f'id="job-ids-{job_id}"' in body
+    assert "trabajo " + str(job_id) in body[body.index("data-more"):]
+
+
+def test_a_failed_jobs_error_reads_in_spanish_with_its_original_under_ver_detalle() -> None:
+    """F2 (d-7985ee-9352c3): the row says «Un servicio externo respondió con un error (503).» and keeps the
+    stored text under «Ver detalle»; the card's line, a summary, says only the Spanish."""
+    stored = "UpstreamError: 503: Request has failed with status error 503: Service Unavailable"
+    client, jobs, *_ = setup()
+    jobs.jobs = [make_job(status="failed", active=False, error=stored)]
+    row = client.get(f"/jobs/{jobs.jobs[0].id}/row").text
+    said = "Un servicio externo respondió con un error (503)."
+    assert said in row and "Ver detalle" in row
+    shown, detail = row.split("<details", 1)
+    assert "Service Unavailable" not in shown and stored in detail
+    page = client.get("/jobs").text
+    card = page[page.index(f'id="job-card-{jobs.jobs[0].id}"'):]
+    line = card[:card.index("</summary>")]
+    assert said in line and "Service Unavailable" not in line and "Ver detalle" not in line
+
+
+def test_a_job_page_with_a_spanish_error_has_no_detail() -> None:
+    client, jobs, *_ = setup()
+    jobs.jobs = [make_job(status="failed", active=False, error="Ya hay un trabajo en curso")]
+    row = client.get(f"/jobs/{jobs.jobs[0].id}/row").text
+    assert "Ya hay un trabajo en curso" in row and "Ver detalle" not in row
 
 
 def test_an_active_job_polls_only_its_summary() -> None:
@@ -606,7 +633,7 @@ def test_an_audit_card_shows_when_who_what_and_the_target_by_name() -> None:
     text = client.get("/audit").text
     assert "<table" not in text
     summary = " ".join(visible(_audit_card(text)[0]).split())
-    assert "Olga" in summary and "Fijó una versión" in summary and "Pack «Survival»" in summary
+    assert "Olga" in summary and "Fijó una versión" in summary and "Modpack «Survival»" in summary
     assert "2026-10-01 12:00" in summary and "bundle.pin" not in summary
 
 
@@ -617,8 +644,9 @@ def test_an_open_audit_card_translates_the_details_and_ends_with_the_ids() -> No
                           details={"project_id": "J", "version_id": "V", "downgrade": {"from": "19.57", "to": "19.51"}})]
     body = " ".join(visible(_audit_card(client.get("/audit").text)[1]).split())
     assert "Mod JEI (J)" in body and "Versión 19.51 (V)" in body and "Baja 19.57 → 19.51, confirmada" in body
-    ids = "bundle.pin · objetivo bundle:b1 · persona s · petición r1"
-    assert ids in body and body.index(ids) > body.index("Baja")
+    # The ids sit behind «Ver más» (D16, P19) and keep to the id: the kind is already in the target.
+    ids = "bundle.pin · objetivo b1 · persona s · petición r1"
+    assert ids in body and body.index(ids) > body.index("Baja") and "Ver más" in body
 
 
 def test_an_unknown_key_or_id_is_shown_raw() -> None:
@@ -660,10 +688,10 @@ def test_person_and_action_are_selects_with_counts() -> None:
     person = _select(text, "actor")
     assert '<option value="olga" selected' in person and "Olga (3)" in person and "Pedro (1)" in person
     action = _select(text, "action")
-    for area in ("Packs", "Builds", "Servidores", "Reemplazos"):
+    for area in ("Modpacks", "Builds", "Servidores", "Reemplazos"):
         assert f'<optgroup label="{area}">' in action
     assert "Fijó una versión (2)" in action
-    zero = action[action.rindex("<option", 0, action.index("Creó un pack (0)")):action.index("Creó un pack (0)")]
+    zero = action[action.rindex("<option", 0, action.index("Creó un modpack (0)")):action.index("Creó un modpack (0)")]
     assert 'value="bundle.create"' in zero and "text-muted" in zero and "disabled" not in zero
 
 
@@ -676,15 +704,15 @@ def test_target_is_an_input_with_a_datalist_of_names_kinds_and_counts() -> None:
     assert re.search(r'<input[^>]*name="target"[^>]*list="audit-targets"', text)
     datalist = text[text.index('<datalist id="audit-targets"'):text.index("</datalist>")]
     # The owner, 2026-10-13 (minor 7 of the final review): the field shows what was chosen by name.
-    assert '<option value="Survival · pack">(31)</option>' in datalist
+    assert '<option value="Survival · modpack">(31)</option>' in datalist
     assert '<option value="s1 · servidor">(2)</option>' in datalist
     assert f"bundle:{bundle}" not in datalist
 
 
 def test_a_chosen_target_filters_by_its_name_and_kind() -> None:
     client, _, audit, _ = setup()
-    response = client.get("/audit", params={"target": "Survival · pack"})
-    assert response.status_code == 200 and 'value="Survival · pack"' in response.text
+    response = client.get("/audit", params={"target": "Survival · modpack"})
+    assert response.status_code == 200 and 'value="Survival · modpack"' in response.text
     call = audit.calls[-1]
     assert call["target"] is None and call["target_name"] == "Survival" and call["target_kind"] == "bundle"
 

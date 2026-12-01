@@ -3,27 +3,27 @@
 {% import "_macros.html" as ui %}
 {% set override_total = report.overrides.values() | sum %}
 <div class="space-y-3 rounded-xl border border-success-line bg-success-soft p-4 text-sm text-success-ink" data-import-report>
-  <p class="flex items-start gap-1.5 font-medium">{{ ui.ok_check("mt-0.5") }}Importado: {{ report.projects | length }} mods de {{ report.source }}</p>
+  <p class="flex items-start gap-1.5 font-medium">{{ ui.ok_check("mt-0.5") }}Importado: {{ ui.count(report.projects | length, "mod", "mods", "ningún mod") }} de {{ report.source }}</p>
   {{ ui.running_counts(report.decisions.values() | select | list | length, report.channel_exceptions) }}
   {# O2: each mod pinned to the pack's own version; one outside Modrinth's tags is used anyway. #}
   {% if report.pinned or report.offered %}
   <div class="space-y-1">
-    {% if report.pinned %}<p>Fijados a la versión del pack: {{ report.pinned | length }} mods</p>{% endif %}
+    {% if report.pinned %}<p>Fijados a la versión del modpack: {{ ui.count(report.pinned | length, "mod", "mods", "ningún mod") }}</p>{% endif %}
     {# Each links to the list filtered to them (O9 D9). #}
     {% if report.outside %}<p>{{ report.outside | length }} fuera de las etiquetas de Modrinth: se usan igual y quedan marcados en la lista de mods. <a href="/modpacks/{{ report.bundle_id }}?vista=todos&amp;version=fuera" class="font-medium underline">Ver</a></p>{% endif %}
-    {% if report.offered %}<p>{{ report.offered | length }} con otra versión elegida o que bajaría: la versión del pack queda ofrecida en su tarjeta. <a href="/modpacks/{{ report.bundle_id }}?vista=todos&amp;version=ofrecida" class="font-medium underline">Ver</a></p>{% endif %}
+    {% if report.offered %}<p>{{ report.offered | length }} con otra versión elegida o que bajaría: la versión del modpack queda ofrecida en su tarjeta. <a href="/modpacks/{{ report.bundle_id }}?vista=todos&amp;version=ofrecida" class="font-medium underline">Ver</a></p>{% endif %}
   </div>
   {% endif %}
   {% if report.curseforge_only %}
   <div class="space-y-1">
     <p class="font-medium">Solo en CurseForge ({{ report.curseforge_only | length }})</p>
     <ul class="list-inside list-disc break-words">
-      {% for item in report.curseforge_only %}<li>proyecto {{ item.project_id }}, archivo {{ item.file_id }} →
+      {% for item in report.curseforge_only %}<li>Proyecto {{ item.project_id }}, archivo {{ item.file_id }} →
         <a href="https://www.curseforge.com/projects/{{ item.project_id }}" rel="noopener noreferrer" target="_blank" class="underline">curseforge.com</a></li>{% endfor %}
     </ul>
   </div>
   {% endif %}
-  {% if report.disabled %}<p>Desactivados en Prism: {{ report.disabled }} (quedan «Desactivado»)</p>{% endif %}
+  {% if report.disabled %}<p>Desactivados en Prism: {{ report.disabled }} (quedan «Solo en el cliente»)</p>{% endif %}
   {% if report.unknown %}
   <div class="space-y-1">
     <p class="font-medium">No están en Modrinth ({{ report.unknown | length }})</p>
@@ -35,7 +35,7 @@
   {% endif %}
   {% if report.overrides %}
   <div class="space-y-1">
-    <p class="font-medium">Overrides sin importar: {{ override_total }} archivos</p>
+    <p class="font-medium">Configuraciones sin importar: {{ ui.count(override_total, "archivo", "archivos", "ningún archivo") }}</p>
     <p class="break-words">{% for folder, count in report.overrides | dictsort %}{{ folder.split("/", 1)[1] }}/ ({{ count }}){% if not loop.last %} · {% endif %}{% endfor %}</p>
     <p class="text-xs">La app no guarda configs: súbelas al servidor a mano si las necesitas.</p>
   </div>

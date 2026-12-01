@@ -115,7 +115,7 @@ def test_page_shows_identity_uses_and_partial_versions() -> None:
     assert "Fabric API" in text  # its dependencies, by title
     # Where it is used, with links.
     assert f'href="/modpacks/{BUNDLE_A}"' in text and "Pack A" in text and f'href="/modpacks/{BUNDLE_B}"' in text
-    assert "dependencia de Iris" in visible(text)
+    assert "Dependencia de Iris" in visible(text)  # D12
     assert "#5 recomendado, 0.8.13" in text and "#7 último, 0.8.14" in text
     assert f'href="/servers/{SERVER}"' in text and "Survival" in text
     # Versions from the catalog, newest first, said to be partial, and the button to load them all.
@@ -148,7 +148,7 @@ def test_panel_with_desde_offers_the_way_back() -> None:
     client, fake = setup()
     text = client.get("/mods/AANobbMI/panel?desde=PREV", headers=HTMX).text
     assert fake.calls == [("mod_page", "AANobbMI", ["PREV"])]  # its title comes from the same single fill
-    assert "← Lithium" in text
+    assert "← Volver a Lithium" in text  # D15: a button starts with an infinitive
     assert 'hx-get="/mods/PREV/panel"' in text and 'hx-target="#mod-drawer-body"' in text
 
 
@@ -260,7 +260,7 @@ def test_a_requester_without_an_id_stays_text() -> None:
     fake.page = mod_page(uses=[ModUse(bundle_id=str(BUNDLE_B), bundle_name="Pack B", origin=None,
                                       dependency_of=["Iris"], recommended=None, latest=None)])
     text = client.get("/mods/AANobbMI").text
-    assert "dependencia de Iris" in text and 'href="/mods/YL57xq9U"' not in text
+    assert "Dependencia de Iris" in text and 'href="/mods/YL57xq9U"' not in text
 
 
 def pack_mark(supports: bool = True) -> PackMark:
@@ -273,10 +273,10 @@ def test_a_page_from_a_pack_marks_its_minecraft_version_and_loader() -> None:
     fake.page = mod_page(pack=pack_mark())
     text = client.get(f"/mods/AANobbMI?pack={PACK}").text
     assert fake.packs == [PACK]
-    assert "1.21.1 ✓" in text and "fabric ✓" in text and "Pack A" in text
+    assert "1.21.1 ✓" in text and "Fabric ✓" in text and "Pack A" in text  # the loader by its name, not its enum
     fake.page = mod_page(pack=pack_mark(supports=False))
     text = client.get(f"/mods/AANobbMI?pack={PACK}").text
-    assert "no soporta 1.12.2" in text and "no soporta forge" in text
+    assert "no soporta 1.12.2" in text and "no soporta Forge" in text
 
 
 def test_a_page_from_a_pack_with_only_a_beta_says_solo_beta() -> None:
@@ -284,7 +284,7 @@ def test_a_page_from_a_pack_with_only_a_beta_says_solo_beta() -> None:
     mark = pack_mark()
     fake.page = mod_page(pack=PackMark(**{**mark.__dict__, "version_channel": "beta"}))
     text = client.get(f"/mods/AANobbMI?pack={PACK}").text
-    assert "1.21.1 · solo beta" in text and "1.21.1 ✓" not in text and "fabric ✓" in text
+    assert "1.21.1 · solo beta" in text and "1.21.1 ✓" not in text and "Fabric ✓" in text
 
 
 def test_the_panel_from_a_pack_marks_it_and_keeps_it_in_its_links() -> None:
@@ -320,7 +320,7 @@ def test_a_pack_where_the_mod_is_only_a_problem_says_so_and_opens_its_problems()
     text = client.get("/mods/AANobbMI").text
     shown = " ".join(visible(text).split())
     # visible() turns the name's link into spaces around it.
-    assert "dependencia de Iris , con problema" in shown and "Ningún modpack lo usa" not in shown
+    assert "Dependencia de Iris , con problema" in shown and "Ningún modpack lo usa" not in shown
     assert f'href="/modpacks/{BUNDLE_B}?vista=problemas"' in text
 
 

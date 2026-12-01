@@ -1,6 +1,7 @@
 {# The version channels the modpack allows; the fragment htmx swaps into #channels. Saved on change,
    with «Deshacer» (O9 D12); after a save, #mods comes out of band (`mods_oob`): the pack resolves anew. #}
 {% import "_macros.html" as ui %}
+{% set CHANNEL_LABEL = {"release": "Estable", "beta": "Beta", "alpha": "Alpha"} %}
 <form id="channels" hx-post="/modpacks/{{ bundle_id }}/channels" hx-trigger="change" hx-target="#channels" hx-swap="outerHTML"
   class="space-y-3 rounded-xl border border-line bg-raised p-4">
   <fieldset class="flex flex-wrap gap-x-5 gap-y-2">
@@ -9,11 +10,11 @@
     <label class="inline-flex items-center gap-2 text-sm">
       <input type="checkbox" name="channel" value="{{ channel }}"{% if channel in bundle.channels %} checked{% endif %}
         class="size-4 rounded border-control text-accent focus-visible:outline-2 focus-visible:outline-focus">
-      {{ channel }}
+      {{ CHANNEL_LABEL.get(channel, channel) }}
     </label>
     {% endfor %}
   </fieldset>
-  <p class="text-xs text-muted">Elige al menos uno. Cambiarlos afecta al próximo lock.</p>
+  <p class="text-xs text-muted">Elige al menos uno. Cambiarlos afecta al próximo build.</p>
 </form>
 {% include "modpacks/_undo_notice.html" %}
 {% if mods_oob is defined and mods_oob %}{% include "modpacks/_mods.html" %}{% endif %}

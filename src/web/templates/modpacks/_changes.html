@@ -10,7 +10,7 @@
 {% set numbers = preview.numbers %}
 {% set pack = bundle_id if bundle_id is defined else None %}
 {# The channel of an update when it matters (M2): `kinds` (project id -> AvailableUpdate.kind), on the updates page. #}
-{% set UPDATE_KIND = {"beta": "beta", "alpha": "alpha", "leaves_beta": "estable: deja la beta"} %}
+{% set UPDATE_KIND = {"beta": "Beta", "alpha": "Alpha", "leaves_beta": "Estable: deja la beta"} %}
 
 {% macro change_item(change, show_changelog) %}
 {% set version = change.to_version %}
@@ -19,10 +19,10 @@
     <span class="min-w-0 font-medium break-words">{{ ui.mod_link(change.project_id, titles.get(change.project_id, change.project_id), pack=pack) }}
       {%- if kinds is defined and change.project_id in kinds %} {{ ui.badge(UPDATE_KIND.get(kinds[change.project_id], kinds[change.project_id]), "warning") }}{% endif %}
       {%- set way = preview.directions.get(change.project_id) %}
-      {%- if way == "down" %} {{ ui.badge("baja, por un pin" if change.project_id in preview.pinned else "baja", "warning") }}
-      {%- elif way == "branch" %} {{ ui.badge("cambio de rama", "neutral") }}{% endif %}</span>
+      {%- if way == "down" %} {{ ui.badge("Baja, por estar fijado" if change.project_id in preview.pinned else "Baja", "warning") }}
+      {%- elif way == "branch" %} {{ ui.badge("Cambio de rama", "neutral") }}{% endif %}</span>
     <span class="text-xs whitespace-nowrap tabular-nums text-muted">
-      {{ numbers.get(change.from_version, change.from_version) if change.from_version else "—" }} → {{ numbers.get(change.to_version, change.to_version) if change.to_version else "—" }}
+      {{ numbers.get(change.from_version, change.from_version) if change.from_version else "sin versión" }} → {{ numbers.get(change.to_version, change.to_version) if change.to_version else "sin versión" }}
     </span>
   </div>
   {# What the notes say of the version that arrives (O8 tanda 2, T6), and its history. #}
@@ -49,27 +49,27 @@
   {% set why = preview.reasons.get(change.project_id) if preview.reasons is defined and preview.reasons else None %}
   {% if why %}
   <p data-reason class="text-xs text-muted">
-    {%- if why.kind == "pin" %}fijado
-    {%- elif why.kind == "pack" %}del pack
-    {%- elif why.kind == "admin" %}agregado a mano
-    {%- elif why.kind == "dependency" %}dependencia de {% for r in why.requested_by %}{{ titles.get(r, r) }}{% if not loop.last %}, {% endif %}{% endfor %}
+    {%- if why.kind == "pin" %}Fijado
+    {%- elif why.kind == "pack" %}Del modpack
+    {%- elif why.kind == "admin" %}Agregado a mano
+    {%- elif why.kind == "dependency" %}Dependencia de {% for r in why.requested_by %}{{ titles.get(r, r) }}{% if not loop.last %}, {% endif %}{% endfor %}
     {%- else %}{{ why.text }}{% endif -%}
   </p>
   {% endif %}
   {% if show_changelog and version %}
   {% if version in preview.failed %}
-  <p class="text-xs text-warning">changelog no disponible</p>
+  <p class="text-xs text-warning">Notas de la versión no disponibles</p>
   {% elif version in preview.timed_out %}
-  <p class="text-xs text-warning">tardó demasiado; vuelve a intentar</p>
+  <p class="text-xs text-warning">Tardó demasiado; vuelve a intentar</p>
   {% elif preview.changelogs.get(version) %}
   <pre class="max-h-60 overflow-auto rounded bg-surface p-2 font-sans text-xs break-words whitespace-pre-wrap text-ink-soft">{{ preview.changelogs[version][:CHANGELOG_MAX] | linkify }}{% if preview.changelogs[version] | length > CHANGELOG_MAX %}
 
 … recortado{% endif %}</pre>
   {% else %}
-  <p class="text-xs text-muted">sin changelog</p>
+  <p class="text-xs text-muted">Sin notas de la versión</p>
   {% endif %}
   <a href="https://modrinth.com/project/{{ change.project_id | urlencode }}/changelog" rel="noopener noreferrer" target="_blank"
-    class="text-xs text-link underline">Ver el changelog en Modrinth</a>
+    class="text-xs text-link underline">Ver las notas en Modrinth</a>
   {% endif %}
 </li>
 {% endmacro %}
@@ -92,7 +92,7 @@
   {% if downgrades %}
   {# F27 (d-7985ee-f43772): a step back is marked where someone acts, counted first. #}
   <p data-downgrades class="rounded-xl bg-warning-soft px-3 py-2 text-sm text-warning-ink">
-    <span class="font-semibold">{{ downgrades | length }} {{ "baja" if downgrades | length == 1 else "bajas" }} de versión:</span>
+    <span class="font-semibold">{{ ui.count(downgrades | length, "baja", "bajas", "Sin bajas") }} de versión:</span>
     {% for project_id in downgrades %}{{ titles.get(project_id, project_id) }}{% if not loop.last %}, {% endif %}{% endfor %}.
     Bajar un mod puede romper mundos y configs.
   </p>
@@ -105,7 +105,7 @@
   {% if updates_only is not defined %}
   <section aria-label="Sin cambios">
     <h3 class="text-sm font-semibold text-ink-soft">Sin cambios</h3>
-    <p class="text-sm text-muted">{{ changes.unchanged }} archivos iguales {% if against_server is defined %}en el servidor y en el build{% else %}en los dos builds{% endif %}.</p>
+    <p class="text-sm text-muted">{{ ui.count(changes.unchanged, "archivo igual", "archivos iguales", "Ningún archivo igual") }} {% if against_server is defined %}en el servidor y en el build{% else %}en los dos builds{% endif %}.</p>
   </section>
   {% endif %}
 </div>

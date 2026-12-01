@@ -246,7 +246,7 @@ def test_knowledge_lists_filters_and_pages() -> None:
     client, base = base_setup([issue(n=i) for i in range(20)])
     text = client.get("/conocimiento", params={"mod": "P1", "estado": "suspected", "mc": "1.21.1"}).text
     assert base.asked == [("P1", "suspected", "1.21.1", None)]
-    assert "Iris 1.7.0+ ✕ Sodium" in text and "pantalla negra" in text and "Ver más" in text
+    assert "Iris 1.7.0+ ✕ Sodium" in text and "pantalla negra" in text and "Ver anteriores" in text
     assert 'href="/conocimiento/6ae40b7c8901bede28d46601"' in text
     # Review B5: the next page starts after the last entry shown, by moment and id.
     assert "antes_id=6ae40b7c8901bede28d46619" in text
@@ -268,7 +268,7 @@ def test_an_entry_says_when_no_note_backs_it() -> None:
 def test_a_deleted_pack_shows_without_a_link() -> None:
     client, _ = base_setup([issue(seen_in=[str(BUNDLE_ID), "6ae40b7c8901bede28d46600"])])
     text = client.get("/conocimiento/6ae40b7c8901bede28d46601").text
-    assert f'href="/modpacks/{BUNDLE_ID}"' in text and "un pack borrado" in text
+    assert f'href="/modpacks/{BUNDLE_ID}"' in text and "un modpack borrado" in text
 
 
 def test_actions_follow_the_role() -> None:

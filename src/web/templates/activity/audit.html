@@ -10,10 +10,10 @@
 {% call ui.page_header("Auditoría", AUDIT_SUBTITLE) %}
 <form method="get" action="/audit/diagnostico" class="flex flex-wrap items-end gap-2">
   <div>
-    <label for="diag-days" class="block text-xs font-medium text-muted">Diagnóstico</label>
+    <label for="diag-days" class="block text-xs font-medium text-muted">Días del diagnóstico</label>
     <select id="diag-days" name="dias" class="mt-1 block rounded-md border-0 bg-raised px-2.5 py-1.5 text-sm ring-1 ring-inset ring-control focus-visible:outline-2 focus-visible:outline-focus">
       {% for days in export_days %}
-      <option value="{{ days }}"{% if days == default_export_days %} selected{% endif %}>{{ "Último día" if days == 1 else "Últimos " ~ days ~ " días" }}</option>
+      <option value="{{ days }}"{% if days == default_export_days %} selected{% endif %}>{{ plural(days, "día", "días", "Sin días") }}</option>
       {% endfor %}
     </select>
   </div>
@@ -61,7 +61,7 @@
   <div class="min-w-0">
     <label for="f-target" class="{{ LABEL_CLASS }}">Objetivo</label>
     <input id="f-target" name="target" type="text" list="audit-targets" value="{{ filters.target }}" maxlength="200" autocomplete="off"
-      placeholder="Nombre de un pack, servidor…" class="{{ FIELD_CLASS }}">
+      placeholder="Nombre de un modpack o servidor" class="{{ FIELD_CLASS }}">
     <datalist id="audit-targets">
       {% for facet in page.targets %}
       <option value="{{ audit_target_option(facet.value, facet.label) }}">({{ facet.count }})</option>
@@ -100,7 +100,8 @@
 {% else %}
 <p class="text-muted">Sin detalles.</p>
 {% endif %}
-<p class="font-mono text-xs break-all text-muted">{{ event.action }} · objetivo {{ event.target.kind }}:{{ event.target.id }} · persona {{ event.actor.sub }}{% if event.request_id %} · petición {{ event.request_id }}{% endif %}</p>
+{# The ids are for the «Ver más» of the event (D16, P19); with «Detalles técnicos» on they are in line. #}
+{% call ui.more("event-ids-" ~ event.id) %}<p class="font-mono break-all">{{ event.action }} · objetivo {{ event.target.id }} · persona {{ event.actor.sub }}{% if event.request_id %} · petición {{ event.request_id }}{% endif %}</p>{% endcall %}
 {% endif %}
 {% endcall %}
 {% endfor %}

@@ -178,7 +178,7 @@ def test_the_page_without_a_check_invites_to_search() -> None:
     client, modpack, checks = setup()
     response = client.get(f"/modpacks/{BUNDLE_ID}/actualizaciones")
     assert response.status_code == 200
-    assert "Todavía no se ha revisado" in response.text
+    assert "Todavía no se buscaron actualizaciones" in response.text  # D2: no «revisión»
     assert f'hx-post="/modpacks/{BUNDLE_ID}/actualizaciones/buscar"' in response.text
     assert "Crear build" not in response.text and modpack.previewed == []
 
@@ -217,7 +217,7 @@ def test_a_changelog_that_failed_says_so_and_the_page_is_still_200() -> None:
     checks.latest_check = check([update("A", "Sodium")])
     modpack.failed = {"A-2"}
     response = client.get(f"/modpacks/{BUNDLE_ID}/actualizaciones")
-    assert response.status_code == 200 and "changelog no disponible" in response.text
+    assert response.status_code == 200 and "Notas de la versión no disponibles" in response.text
 
 
 def test_a_check_with_an_error_shows_it_and_no_list() -> None:
@@ -252,7 +252,7 @@ def test_a_modpack_with_only_test_builds_says_to_approve_one_not_that_it_has_non
     modpack.build_find = only_tests  # type: ignore[method-assign]
     text = client.get(f"/modpacks/{BUNDLE_ID}/actualizaciones").text
     assert "no tiene build" not in text
-    assert "Este modpack solo tiene builds de prueba (1, 2): aprueba uno para poder buscar actualizaciones." in text
+    assert "Este modpack solo tiene builds sin aprobar (1, 2): aprueba uno para poder buscar actualizaciones." in text
     assert "actualizaciones/buscar" not in text
 
 
@@ -343,10 +343,12 @@ def test_the_dashboard_badge_counts_without_the_pinned_ones_in_one_query() -> No
 
 
 def test_the_dashboard_has_no_badge_when_only_pinned_ones_or_no_check() -> None:
+    # The badge is the link to a modpack's updates; the dashboard's «Última búsqueda de actualizaciones» line (D2) is
+    # not a badge.
     client, _, checks = setup()
-    assert "actualizacion" not in client.get("/").text
+    assert '/actualizaciones"' not in client.get("/").text
     checks.latest_check = check([update("C", "Lithium", pinned=True)])
-    assert "actualizacion" not in client.get("/").text
+    assert '/actualizaciones"' not in client.get("/").text
     checks.latest_check = check([update("A", "Sodium")])
     assert "1 actualización" in client.get("/").text and "1 actualizaciones" not in client.get("/").text
 
@@ -380,7 +382,7 @@ def test_a_beta_and_a_stable_that_ends_one_carry_their_badge() -> None:
     def row(project: str) -> str:
         return text[text.index(f'data-change="{project}"'):].split("</li>")[0]
 
-    assert ">beta<" in row("A") and ">estable: deja la beta<" in row("B")
+    assert ">Beta<" in row("A") and ">Estable: deja la beta<" in row("B")  # D12
     assert "beta" not in row("C")
 
 

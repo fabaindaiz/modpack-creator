@@ -1,12 +1,13 @@
-{# The jars of the bundle that are not on Modrinth: read-only. #}
+{# The jars of the bundle that are not on Modrinth: read-only. The file's fingerprint (sha512) is a
+   technical detail: under «Ver más», or in line with «Detalles técnicos» on (D16, P19). #}
 {% import "_macros.html" as ui %}
 <div id="local-files">
-  {% call ui.table(["Archivo", "Tamaño", "sha512"], empty="Sin archivos locales.", caption="Archivos locales") %}
+  {% call ui.table(["Archivo", "Tamaño"], empty="Sin archivos locales.", caption="Archivos locales") %}
   {% for file in bundle.local_files %}
   <tr>
-    <td data-label="Archivo" class="max-w-[20rem] font-medium break-words">{{ file.filename }}</td>
+    <td data-label="Archivo" class="max-w-[20rem] font-medium break-words">{{ file.filename }}
+      {% call ui.more("local-file-" ~ loop.index) %}Huella: <span class="font-mono">{{ file.sha512[:12] }}</span>{% endcall %}</td>
     <td data-label="Tamaño" class="whitespace-nowrap tabular-nums">{{ human_size(file.size) }}</td>
-    <td data-label="sha512" class="font-mono text-xs whitespace-nowrap text-muted">{{ file.sha512[:12] }}</td>
   </tr>
   {% endfor %}
   {% endcall %}

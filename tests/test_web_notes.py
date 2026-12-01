@@ -294,7 +294,7 @@ def test_the_first_note_saved_takes_the_empty_state_away() -> None:
     client, notes, modpack, _ = notes_setup()
     modpack.builds = [build(15)]
     page = client.get(f"/modpacks/{BUNDLE_ID}/builds/15").text
-    assert '<p id="notes-build-15-empty" class="text-sm text-muted">Todavía no hay notas.</p>' in page
+    assert '<p id="notes-build-15-empty" class="text-sm text-muted">Sin notas. Agrega una con «Agregar nota».</p>' in page
     saved = client.post(f"/modpacks/{BUNDLE_ID}/notas", headers=HTMX, data={
         "build": "15", "verdict": "fails", "text": "pantalla negra", "error": "", "server": "", "key": "k-1"}).text
     assert '<p id="notes-build-15-empty" hx-swap-oob="delete"></p>' in saved

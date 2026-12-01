@@ -18,8 +18,9 @@ def test_every_recorded_action_has_a_spanish_text() -> None:
 
 def test_each_action_belongs_to_an_area() -> None:
     assert {area for _, area in ACTIONS.values()} <= set(AREAS)
-    assert ACTIONS["bundle.pin"] == ("Fijó una versión", "Packs")
-    assert ACTIONS["server.rollback"] == ("Hizo rollback", "Servidores")
+    # F2 task 6, D2: «modpack» and «deshacer una instalación» are the glossary's words.
+    assert ACTIONS["bundle.pin"] == ("Fijó una versión", "Modpacks")
+    assert ACTIONS["server.rollback"] == ("Deshizo una instalación", "Servidores")
     assert ACTIONS["replacement.set"][1] == "Reemplazos" and ACTIONS["build.create"][1] == "Builds"
 
 
@@ -34,7 +35,7 @@ def test_the_spec_s_detail_keys_have_their_labels() -> None:
     ("project_id", "J", "JEI (J)"),
     ("project_id", "ZZZ", "ZZZ"),
     ("version_id", "V", "19.60 (V)"),
-    ("version_id", None, "—"),
+    ("version_id", None, "Ninguno"),
     ("replacement", "J", "JEI (J)"),
     ("server", True, "sí"),
     ("dry_run", False, "no"),
@@ -42,7 +43,7 @@ def test_the_spec_s_detail_keys_have_their_labels() -> None:
     ("decisions", {"J": True, "ZZZ": False}, "JEI: sí, ZZZ: no"),
     ("channel_exceptions", {"J": "beta"}, "JEI: beta"),
     ("refs", ["J", "sodium"], "JEI, sodium"),
-    ("cleared", {}, "—"),
+    ("cleared", {}, "Ninguno"),
     ("foo", 1, "1"),
 ])
 def test_a_detail_reads_as_a_phrase(key: str, value: object, expected: str) -> None:
@@ -50,15 +51,15 @@ def test_a_detail_reads_as_a_phrase(key: str, value: object, expected: str) -> N
 
 
 def test_a_target_reads_by_its_kind_and_name_or_its_id() -> None:
-    assert target_label("bundle", "b1", "Survival") == "Pack «Survival»"
+    assert target_label("bundle", "b1", "Survival") == "Modpack «Survival»"
     assert target_label("server", "s1", None) == "Servidor s1"
     assert target_label("job", "j1", "") == "job j1"
 
 
 @pytest.mark.parametrize("text,expected", [
-    ("Survival · pack", (None, "Survival", "bundle")),
+    ("Survival · modpack", (None, "Survival", "bundle")),
     ("Lobby · servidor", (None, "Lobby", "server")),
-    ("a · b · pack", (None, "a · b", "bundle")),
+    ("a · b · modpack", (None, "a · b", "bundle")),
     ("bundle:b1", (("bundle", "b1"), None, None)),
     ("hora:12", (None, "hora:12", None)),
     ("Survival · cosa", (None, "Survival · cosa", None)),

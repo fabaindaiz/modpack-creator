@@ -6,7 +6,7 @@
 {% set retry_query = ["desde=" ~ back if back else "", from_pack] | select | join("&") %}
 <div class="space-y-4">
   {% if back %}
-  {{ ui.button("← " ~ (page.titles.get(back, back) if page else "volver"), kind="ghost", small=True,
+  {{ ui.button("← Volver" ~ ((" a " ~ page.titles.get(back, back)) if page else ""), kind="ghost", small=True,
                attrs={"hx-get": "/mods/" ~ back ~ "/panel" ~ ("?" ~ from_pack if from_pack else ""),
                       "hx-target": "#mod-drawer-body", "hx-swap": "innerHTML"}) }}
   {% endif %}

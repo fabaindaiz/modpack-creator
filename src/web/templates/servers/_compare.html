@@ -2,8 +2,8 @@
    title) and `versions` (version id → what a person reads: PterodactylService.compare_names). Each
    mod opens its card. #}
 {% import "_macros.html" as ui %}
-{% macro name(project_id) %}{{ ui.mod_link(project_id, titles.get(project_id, project_id)) if project_id else "—" }}{% endmacro %}
-{% macro version(version_id) %}{{ versions.get(version_id, version_id) if version_id else "—" }}{% endmacro %}
+{% macro name(project_id) %}{{ ui.mod_link(project_id, titles.get(project_id, project_id)) if project_id else "Ninguno" }}{% endmacro %}
+{% macro version(version_id) %}{{ versions.get(version_id, version_id) if version_id else "una versión desconocida" }}{% endmacro %}
 <div id="compare" class="space-y-3">
   {% if comparison.in_sync %}
   {{ ui.notice("El servidor coincide con el build " ~ build_number ~ ".", "success") }}
@@ -21,8 +21,8 @@
   <tr data-category="missing">
     <td data-label="Estado">{{ ui.badge("Falta", "danger") }}</td>
     <td data-label="Mod" class="break-words">{{ name(entry.project_id) }}</td>
-    <td data-label="Archivo" class="text-muted">—</td>
-    <td data-label="Detalle" class="text-xs break-words text-muted">versión {{ version(entry.version_id) }}</td>
+    <td data-label="Archivo" class="text-muted">Ninguno</td>
+    <td data-label="Detalle" class="text-xs break-words text-muted">el build espera {{ version(entry.version_id) }}</td>
   </tr>
   {% endfor %}
   {% for file in comparison.extra %}
@@ -30,13 +30,13 @@
     <td data-label="Estado">{{ ui.badge("Sobra", "warning") }}</td>
     <td data-label="Mod" class="break-words">{{ name(file.project_id) }}</td>
     <td data-label="Archivo" class="font-mono text-xs break-all">{{ file.path }}</td>
-    <td data-label="Detalle" class="text-xs text-muted">{{ "desactivado: no va en el servidor" if file.project_id in comparison.client_only else "el build no lo incluye" }}</td>
+    <td data-label="Detalle" class="text-xs text-muted">{{ "Solo en el cliente: no va en el servidor" if file.project_id in comparison.client_only else "el build no lo incluye" }}</td>
   </tr>
   {% endfor %}
   {% for file in comparison.unknown %}
   <tr data-category="unknown">
     <td data-label="Estado">{{ ui.badge("Desconocido", "neutral") }}</td>
-    <td data-label="Mod" class="text-muted">—</td>
+    <td data-label="Mod" class="text-muted">Ninguno</td>
     <td data-label="Archivo" class="font-mono text-xs break-all">{{ file.path }}</td>
     <td data-label="Detalle" class="text-xs text-muted">{{ "demasiado grande para leerlo" if file.status == "too_large" else "Modrinth no lo conoce" }}</td>
   </tr>
@@ -44,7 +44,7 @@
   {% endcall %}
   {% if comparison.matching %}
   <details class="text-sm">
-    <summary class="touch-target cursor-pointer font-medium">{{ "Ver el que coincide" if comparison.matching | length == 1 else "Ver los " ~ (comparison.matching | length) ~ " que coinciden" }}</summary>
+    <summary class="touch-target cursor-pointer font-medium">Ver {{ plural(comparison.matching | length, "coincidencia", "coincidencias", "Sin coincidencias") }}</summary>
     {% call ui.table(["Estado", "Mod", "Archivo", "Detalle"], caption="Lo que coincide con el build " ~ build_number) %}
   {% for file in comparison.matching %}
   <tr data-category="matching">

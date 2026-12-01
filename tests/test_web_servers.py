@@ -628,7 +628,7 @@ def test_the_comparison_shows_what_differs_and_folds_what_matches() -> None:
     table = compare[:compare.index("</table>")]
     assert 'data-category="matching"' not in table and 'data-category="missing"' in table
     folded = compare[compare.index("<details"):compare.index("</details>")]
-    assert "Ver el que coincide" in visible(folded) and 'data-category="matching"' in folded
+    assert "Ver 1 coincidencia" in visible(folded) and 'data-category="matching"' in folded
 
 
 def summary(text: str) -> str:
@@ -647,7 +647,7 @@ def test_summary_line_says_installed_recommended_and_differences() -> None:
     fakes.ptero.comparison = Comparison(matching=[scan_file("/mods/sodium.jar", "P1")], different_version=[],
                                         missing=[], extra=[], unknown=[])
     line = summary(client.get(f"/servers/{SERVER_ID}").text)
-    assert "sin actualización terminada desde el panel" in line and "Coincide" in line and "diferencia" not in line
+    assert "sin instalación terminada desde el panel" in line and "Coincide" in line and "diferencia" not in line
     fakes.ptero.scan, fakes.ptero.comparison = None, None
     assert "Sin escaneo" in summary(client.get(f"/servers/{SERVER_ID}").text)
 
@@ -662,7 +662,7 @@ def test_comparison_uses_titles_and_version_numbers() -> None:
         extra=[], unknown=[])
     fakes.ptero.version_labels = {"EO4u1E2G": "19.51.0.418", "Ap9pLe5k": "21.1.0", "v": "jei-19.57.jar"}
     text = client.get(f"/servers/{SERVER_ID}").text
-    assert "el build espera 19.51.0.418" in text and "versión 21.1.0" in text
+    assert "el build espera 19.51.0.418" in text and "el build espera 21.1.0" in text
     assert "EO4u1E2G" not in text and "Ap9pLe5k" not in text
     # The titles come from the catalog, filled from Modrinth for what it lacks.
     assert "JEI" in text and "AppleSkin" in text and set(fakes.modrinth.filled[-1]) == {"J1", "A1"}
@@ -674,7 +674,7 @@ def test_client_only_extra_says_it_does_not_go_on_the_server() -> None:
                                         extra=[scan_file("/mods/extra.jar", "P4"), scan_file("/mods/other.jar", "P1")],
                                         client_only=["P4"])
     text = client.get(f"/servers/{SERVER_ID}").text
-    assert text.count("desactivado: no va en el servidor") == 1 and text.count("el build no lo incluye") == 1
+    assert text.count("Solo en el cliente: no va en el servidor") == 1 and text.count("el build no lo incluye") == 1
 
 
 def importar(text: str) -> str:
@@ -686,17 +686,17 @@ def test_import_is_always_shown_and_says_when_nothing_to_import() -> None:
     client, fakes = setup(OPERATOR)
     # A jar Modrinth does not know and a mod outside the pack: there is something to import.
     section = importar(client.get(f"/servers/{SERVER_ID}").text)
-    assert f'hx-post="/servers/{SERVER_ID}/import"' in section and "No hay nada que traer" not in section
+    assert f'hx-post="/servers/{SERVER_ID}/import"' in section and "No hay nada que importar" not in section
     # Everything explained (a second copy of a mod of the pack is extra, not foreign): nothing to import.
     fakes.ptero.comparison = Comparison(matching=[scan_file("/mods/sodium.jar", "P1")], different_version=[],
                                         missing=[], extra=[scan_file("/mods/sodium-2.jar", "P1")], unknown=[])
     section = importar(client.get(f"/servers/{SERVER_ID}").text)
-    assert "No hay nada que traer: el modpack ya explica todos los jars del último escaneo" in section
+    assert "No hay nada que importar: el modpack ya explica todos los archivos del último escaneo" in section
     assert "hx-post" not in section and "disabled" in section
     # No scan: importing scans first (T1), so the button works and says so.
     fakes.ptero.scan, fakes.ptero.comparison = None, None
     section = importar(client.get(f"/servers/{SERVER_ID}").text)
-    assert "Traerlos escanea el servidor primero" in section and f'hx-post="/servers/{SERVER_ID}/import"' in section
+    assert "Importarlos escanea el servidor primero" in section and f'hx-post="/servers/{SERVER_ID}/import"' in section
     assert "Escanea primero" not in section
     # Only jars too large to read: importing could not bring them either.
     fakes.ptero.scan = scan()
@@ -890,7 +890,7 @@ def test_after_done_a_only_b_with_name_confirmation() -> None:
     fakes.jobs.state = RollbackState(update=failed, allowed=["B"], reverted_with_a=done_a)
     text = client.get(f"/servers/{SERVER_ID}").text
     # The «el» is the date's own (ui.when, owner 2026-12-01): «el 12 nov», but «hace 2 h» alone.
-    assert "Revertido con A el " + when_utc(FINISHED) in " ".join(visible(text).split())
+    assert "Se volvió al build anterior el " + when_utc(FINISHED) in " ".join(visible(text).split())
     assert "pierde lo jugado desde entonces" in text
     assert 'name="mode" value="B"' in text and 'name="mode" value="A"' not in text
     assert f'name="update_id" value="{failed.id}"' in text
@@ -907,7 +907,7 @@ def test_after_done_a_an_editor_sees_b_disabled_without_the_dialog() -> None:
     failed, done_a = reverted_with_a()
     fakes.jobs.state = RollbackState(update=failed, allowed=["B"], reverted_with_a=done_a)
     text = client.get(f"/servers/{SERVER_ID}").text
-    assert "Revertido con A el " + when_utc(FINISHED) in " ".join(visible(text).split()) and "requiere operador" in text
+    assert "Se volvió al build anterior el " + when_utc(FINISHED) in " ".join(visible(text).split()) and "requiere operador" in text
     assert "rollback-dialog" not in text and f'hx-post="/servers/{SERVER_ID}/rollback"' not in text
 
 
@@ -1070,11 +1070,12 @@ def test_after_done_a_a_failed_b_attempt_is_said() -> None:
     failed_b.finished_at = FINISHED + timedelta(minutes=10)
     fakes.jobs.state = RollbackState(update=failed, allowed=["B"], reverted_with_a=done_a, failed_b=failed_b)
     text = client.get(f"/servers/{SERVER_ID}").text
-    assert "El último intento de B falló el " + when_utc(failed_b.finished_at) in " ".join(visible(text).split())
-    assert "backup not found" in text
-    assert text.index("El último intento de B falló") < text.index('name="mode" value="B"')
+    assert "El último intento de «Restaurar el respaldo» falló el " + when_utc(failed_b.finished_at) in " ".join(visible(text).split())
+    # The English error goes through the catalog: the original stays under «Ver detalle».
+    assert "No se pudo completar la acción." in text and "backup not found" in text and "Ver detalle" in text
+    assert text.index("El último intento de «Restaurar el respaldo» falló") < text.index('name="mode" value="B"')
     fakes.jobs.state = RollbackState(update=failed, allowed=["B"], reverted_with_a=done_a)
-    assert "intento de B falló" not in client.get(f"/servers/{SERVER_ID}").text
+    assert "El último intento de «Restaurar el respaldo»" not in client.get(f"/servers/{SERVER_ID}").text
 
 
 def finished_dry_run(build_number: int = 3, changes: bool = True, bundle_id: Optional[str] = str(BUNDLE_ID)) -> Job:
@@ -1245,8 +1246,8 @@ def test_a_stale_page_posting_b_after_a_is_told_to_reload() -> None:
     response = client.post(f"/servers/{SERVER_ID}/rollback", headers=HTMX,
                            data={"update_id": str(failed.id), "mode": "B"})
     assert response.status_code == 422
-    assert ("La reversión con A ya terminó; vuelve a cargar la página para confirmar B con el nombre del servidor."
-            in response.text)
+    assert ("«Volver al build anterior» ya terminó; vuelve a cargar la página para confirmar «Restaurar el respaldo» "
+            "con el nombre del servidor." in response.text)
     assert fakes.update.calls == []
 
 
@@ -1261,9 +1262,10 @@ def test_the_newest_failed_rollback_attempt_is_said(mode: str) -> None:
     attempt.finished_at = FINISHED
     fakes.jobs.state = RollbackState(update=failed, allowed=["A", "B"], last_failed=attempt)
     text = client.get(f"/servers/{SERVER_ID}").text
-    assert f"El último intento de {mode} falló el " + when_utc(FINISHED) in " ".join(visible(text).split())
+    label = {"A": "Volver al build anterior", "B": "Restaurar el respaldo"}[mode]
+    assert f"El último intento de «{label}» falló el " + when_utc(FINISHED) in " ".join(visible(text).split())
     assert "panel said no" in text
-    assert text.index(f"El último intento de {mode} falló") < text.index('name="mode" value="A"')
+    assert text.index(f"El último intento de «{label}» falló") < text.index('name="mode" value="A"')
     fakes.jobs.state = RollbackState(update=failed, allowed=["A", "B"])
     assert "El último intento de" not in client.get(f"/servers/{SERVER_ID}").text
 
@@ -1318,9 +1320,9 @@ def test_the_dialog_preview_warns_of_the_jars_that_would_stop_the_update() -> No
         "scanned_at": scanned_at})
     text = client.get(f"/servers/{SERVER_ID}/update/preview", params={"build": 3}, headers=HTMX).text
     assert "La actualización se detendrá antes de tocar el servidor" in text
-    assert "el escaneo del " + when_utc(scanned_at) + " tiene 3 jars que el build no explica" in " ".join(visible(text).split())
+    assert "el escaneo del " + when_utc(scanned_at) + " tiene 3 archivos que el build no explica" in " ".join(visible(text).split())
     assert "/mods/foo-1.2.jar" in text and "/mods/bar.jar" in text and "/mods/local.jar" in text
-    assert "Importa el servidor para traer" in text and "crea un build que los incluya" in text
+    assert "Importa el servidor para agregarlos al modpack" in text and "crea un build que los incluya" in text
     fakes.modpack.preview = change_preview()
     assert "se detendrá" not in client.get(f"/servers/{SERVER_ID}/update/preview", params={"build": 3}, headers=HTMX).text
 
@@ -1363,7 +1365,7 @@ def test_the_preview_with_modrinth_down_says_the_changelog_is_not_available() ->
     fakes.modpack.preview = change_preview(failed=True)
     response = client.get(f"/servers/{SERVER_ID}/update/preview", params={"build": 2}, headers=HTMX)
     assert response.status_code == 200
-    assert "changelog no disponible" in response.text and "Sodium" in response.text
+    assert "Notas de la versión no disponibles" in response.text and "Sodium" in response.text  # F2: no «changelog»
 
 
 # Nuevo modpack para un servidor sin modpack (diseño §2): deducido del escaneo; el operador crea,
@@ -1843,10 +1845,12 @@ def test_one_verb_per_thing_on_the_servers_pages() -> None:
 
 
 def test_bringing_a_servers_mods_is_not_called_importing() -> None:
-    """O9 D5 (owner, 2026-10-26): «Importar» is for a pack; the server's is «Traer los mods del servidor»."""
+    """O9 D5 (owner, 2026-10-26) kept «Importar» for a pack and «Traer los mods del servidor» for the
+    server's; D2 (d-7985ee-2b9e31) names one verb, «importar», so the server's is «Importar los mods del
+    servidor» and «traer» is gone."""
     client, _ = setup(OPERATOR)
     shown = " ".join(visible(client.get(f"/servers/{SERVER_ID}").text).split())
-    assert "Traer los mods del servidor" in shown and "Importar el servidor" not in shown
+    assert "Importar los mods del servidor" in shown and "Traer los mods" not in shown and "Importar el servidor" not in shown
 
 
 def test_simulating_chooses_the_build_the_newest_first() -> None:
@@ -1874,7 +1878,7 @@ def test_leaving_a_pack_asks_first_and_says_what_goes() -> None:
     assert response.status_code == 200 and response.headers["HX-Retarget"] == "#link-dialog"
     assert not [c for c in fakes.ptero.calls if c[0] == "server_link_bundle"]
     shown = " ".join(visible(response.text).split())
-    assert "Survival deja Pack Uno" in shown and "Se borran sus 4 orígenes «servidor»" in shown
+    assert "Survival deja Pack Uno" in shown and "4 orígenes «servidor» se borran de Pack Uno" in shown
     assert "data-autoopen" in response.text and 'name="confirmar" value="1"' in response.text
     assert f'hx-put="/servers/{SERVER_ID}/bundle"' in response.text and 'name="bundle_id" value=""' in response.text
     confirmed = client.put(f"/servers/{SERVER_ID}/bundle", headers=HTMX, data={"bundle_id": "", "confirmar": "1"})
@@ -1890,7 +1894,7 @@ def test_the_page_has_the_place_the_link_dialog_opens_in() -> None:
 def test_one_match_reads_in_the_singular() -> None:
     client, fakes = setup()
     compare = client.get(f"/servers/{SERVER_ID}").text.split('id="compare"')[1]
-    assert "Ver el que coincide" in visible(compare) and "Ver los 1" not in compare
+    assert "Ver 1 coincidencia" in visible(compare) and "Ver 1 coincidencias" not in compare
 
 
 # O8 B1 (d-7985ee-a99db7) and the user-walk (W8–W10): a test build is named as such on the server.
@@ -1904,8 +1908,8 @@ def test_server_selects_name_test_builds() -> None:
     simulate = simulate[:simulate.index("</select>")]
     direct = text[text.index('id="update-dialog-direct-build"'):]
     direct = direct[:direct.index("</select>")]
-    assert "Build 5 · prueba · «con Iris»" in simulate and "Build 5 · prueba · «con Iris»" in direct
-    assert "Los builds marcados «prueba» no están aprobados." in text
+    assert "Build 5 · sin aprobar · «con Iris»" in simulate and "Build 5 · sin aprobar · «con Iris»" in direct
+    assert "Los builds marcados «sin aprobar» no están aprobados." in text
 
 
 def test_with_only_test_builds_install_preselects_the_newest() -> None:
@@ -1914,7 +1918,7 @@ def test_with_only_test_builds_install_preselects_the_newest() -> None:
     text = client.get(f"/servers/{SERVER_ID}").text
     direct = text[text.index('id="update-dialog-direct-build"'):]
     assert re.search(r'<option value="5" selected>', direct[:direct.index("</select>")])
-    assert "Este modpack solo tiene builds de prueba: apruébalo para compararlo." in text
+    assert "Este modpack solo tiene builds sin aprobar: apruébalo para compararlo." in text
 
 
 def test_a_server_running_a_test_compares_against_it() -> None:
@@ -1933,4 +1937,23 @@ def test_the_simulate_select_never_widens_the_page() -> None:
     text = client.get(f"/servers/{SERVER_ID}").text
     tag = text[text.index('id="simulate-build"'):]
     assert "max-w-full" in tag[:tag.index(">")]
+
+
+# F2 (d-7985ee-9352c3): a note the page writes itself from a service's error says it in Spanish too.
+
+def test_the_previews_note_from_an_english_error_reads_in_spanish() -> None:
+    client, fakes = setup(OPERATOR)
+    fakes.modpack.preview_error = HTTP_404_NOT_FOUND("Bundle 'b1' has no build 9")
+    text = client.get(f"/servers/{SERVER_ID}/update/preview", params={"build": 9}, headers=HTMX).text
+    assert "El modpack no tiene el build 9." in text and "has no build" not in text
+    fakes.modpack.preview_error = HTTP_409_CONFLICT("something nobody wrote a text for")
+    text = client.get(f"/servers/{SERVER_ID}/update/preview", params={"build": 9}, headers=HTMX).text
+    assert "No se pudo completar la acción." in text and "nobody wrote" not in text
+
+
+def test_the_comparison_note_from_an_english_error_reads_in_spanish() -> None:
+    client, fakes = setup(OPERATOR)
+    fakes.ptero.comparison = None  # the fake raises «not linked» (409)
+    text = client.get(f"/servers/{SERVER_ID}").text
+    assert "No se pudo completar la acción." in text and "not linked" not in text
 

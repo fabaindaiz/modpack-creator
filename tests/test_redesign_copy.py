@@ -41,105 +41,21 @@ GLOSSARY: dict[str, re.Pattern[str]] = {
 
 # On 2026-11-30: 195 in 70 keys. F2 empties it.
 GLOSSARY_BASELINE: dict[str, int] = {
-    "src/routers/web/modpacks.py::desactivado": 1,
-    "src/routers/web/modpacks.py::loader secundario": 1,
-    "src/routers/web/modpacks.py::pack": 2,
-    "src/routers/web/servers.py::de prueba": 1,
-    "src/web/audit_labels.py::de prueba": 1,
-    "src/web/audit_labels.py::pack": 36,
-    "src/web/audit_labels.py::rollback": 1,
-    "src/web/help.py::pack": 12,
-    "src/web/help.py::rollback": 1,
     "src/web/templates/_macros.html::backup": 1,
     "src/web/templates/_macros.html::de prueba": 1,
     "src/web/templates/_macros.html::revisión": 1,
     "src/web/templates/_macros.html::rollback": 3,
-    "src/web/templates/activity/audit.html::pack": 1,
-    "src/web/templates/help.html::loader secundario": 1,
-    "src/web/templates/help.html::pack": 17,
-    "src/web/templates/help.html::rollback": 5,
-    "src/web/templates/help.html::traer": 1,
-    "src/web/templates/home.html::revisión": 1,
-    "src/web/templates/home.html::traer": 1,
-    "src/web/templates/knowledge/entry.html::pack": 2,
-    "src/web/templates/knowledge/list.html::pack": 1,
+    # The `#actualizar` anchor of servers/detail.html's «Instalar» section: renamed with its id, which
+    # src/library/onboarding.py and attention.py also link (F2 task 4 left it for one shared change).
     "src/web/templates/modpacks/_builds.html::actualizar un servidor": 1,
-    "src/web/templates/modpacks/_builds.html::rollback": 1,
-    "src/web/templates/modpacks/_changes.html::pack": 1,
-    "src/web/templates/modpacks/_changes.html::pin": 1,
-    "src/web/templates/modpacks/_decide_dialog.html::desactivado": 1,
-    "src/web/templates/modpacks/_decide_dialog.html::pack": 1,
-    "src/web/templates/modpacks/_import_result.html::desactivado": 1,
-    "src/web/templates/modpacks/_import_result.html::pack": 2,
-    "src/web/templates/modpacks/_mod_filters.html::desactivado": 1,
-    "src/web/templates/modpacks/_mod_filters.html::pack": 3,
-    "src/web/templates/modpacks/_mods.html::desactivado": 1,
-    "src/web/templates/modpacks/_mods.html::pack": 7,
-    "src/web/templates/modpacks/_mods.html::traer": 2,
-    "src/web/templates/modpacks/_pending.html::desactivado": 1,
-    "src/web/templates/modpacks/_pending.html::pack": 1,
-    "src/web/templates/modpacks/_pending.html::traer": 1,
-    "src/web/templates/modpacks/_problem.html::pack": 4,
-    "src/web/templates/modpacks/_resolution.html::pack": 1,
-    "src/web/templates/modpacks/_resolution.html::traer": 2,
-    "src/web/templates/modpacks/_row_selects.html::desactivado": 1,
-    "src/web/templates/modpacks/_row_selects.html::pack": 3,
-    "src/web/templates/modpacks/_suggestions.html::pack": 3,
-    "src/web/templates/modpacks/_suggestions.html::traer": 1,
     "src/web/templates/modpacks/detail.html::actualizar un servidor": 1,
-    "src/web/templates/modpacks/detail.html::loader secundario": 1,
-    "src/web/templates/modpacks/detail.html::pack": 4,
-    "src/web/templates/modpacks/import.html::pack": 3,
-    "src/web/templates/modpacks/updates.html::de prueba": 1,
-    "src/web/templates/modpacks/updates.html::pin": 1,
-    "src/web/templates/modpacks/updates.html::revisión": 3,
-    "src/web/templates/mods/_card.html::pack": 2,
-    "src/web/templates/mods/_history.html::pack": 1,
-    "src/web/templates/mods/_suggestion.html::pack": 1,
-    "src/web/templates/mods/_versions.html::pack": 1,
-    "src/web/templates/mods/page.html::pack": 1,
-    "src/web/templates/servers/_compare.html::desactivado": 1,
-    "src/web/templates/servers/_dry_run.html::backup": 1,
-    "src/web/templates/servers/_dry_run.html::jar": 2,
-    "src/web/templates/servers/_import.html::pack": 1,
-    "src/web/templates/servers/_new_modpack.html::jar": 3,
-    "src/web/templates/servers/_new_modpack_done.html::traer": 1,
-    "src/web/templates/servers/_preview_body.html::jar": 2,
-    "src/web/templates/servers/_preview_body.html::pack": 2,
-    "src/web/templates/servers/_update.html::backup": 10,
-    "src/web/templates/servers/_update.html::jar": 4,
-    "src/web/templates/servers/_update.html::rollback": 6,
-    "src/web/templates/servers/detail.html::jar": 6,
-    "src/web/templates/servers/detail.html::traer": 3,
 }
 
 ENGLISH = {"slug", "changelog", "lock", "worker", "hash", "sha512", "overrides", "issues", "rollback", "backup"}
 ENGLISH_WORD = re.compile(r"\b(?:" + "|".join(sorted(ENGLISH)) + r")\b", re.I)
 # On 2026-11-30: 49 in 23 files. F2 empties it.
 ENGLISH_BASELINE: dict[str, int] = {
-    "src/routers/web/modpacks.py": 1,
-    "src/web/audit_labels.py": 1,
-    "src/web/help.py": 2,
     "src/web/templates/_macros.html": 3,
-    "src/web/templates/activity/jobs.html": 1,
-    "src/web/templates/help.html": 4,
-    "src/web/templates/modpacks/_add_ref_form.html": 1,
-    "src/web/templates/modpacks/_builds.html": 1,
-    "src/web/templates/modpacks/_changes.html": 3,
-    "src/web/templates/modpacks/_channels.html": 1,
-    "src/web/templates/modpacks/_import_forms.html": 1,
-    "src/web/templates/modpacks/_import_result.html": 1,
-    "src/web/templates/modpacks/_local_files.html": 2,
-    "src/web/templates/modpacks/_mods.html": 2,
-    "src/web/templates/modpacks/_replacements.html": 2,
-    "src/web/templates/modpacks/_resolution.html": 1,
-    "src/web/templates/modpacks/updates.html": 1,
-    "src/web/templates/mods/_card.html": 1,
-    "src/web/templates/mods/_changelog.html": 2,
-    "src/web/templates/mods/_history.html": 1,
-    "src/web/templates/servers/_dry_run.html": 1,
-    "src/web/templates/servers/_import.html": 1,
-    "src/web/templates/servers/_update.html": 15,
 }
 
 # Function words of an English sentence. "no" and "a" are Spanish too, so a message needs one of the
@@ -152,21 +68,9 @@ SHARED_WITH_SPANISH = {"no", "a"}
 ENGLISH_ERRORS_BASELINE: dict[str, int] = {}
 
 # On 2026-11-30: 20 in 11 files. F2 empties it.
-DASH_BASELINE: dict[str, int] = {
-    "src/web/audit_labels.py": 1,
-    "src/web/templates/activity/_job_parts.html": 2,
-    "src/web/templates/home.html": 1,
-    "src/web/templates/modpacks/_changes.html": 2,
-    "src/web/templates/modpacks/_mods.html": 2,
-    "src/web/templates/modpacks/_suggestions.html": 1,
-    "src/web/templates/modpacks/list.html": 2,
-    "src/web/templates/mods/_card.html": 2,
-    "src/web/templates/servers/_compare.html": 4,
-    "src/web/templates/servers/_dry_run.html": 2,
-}
+DASH_BASELINE: dict[str, int] = {}
 # On 2026-11-30: 38 in 8 files. F2 empties it.
 QUOTE_BASELINE: dict[str, int] = {
-    "src/routers/web/activity.py": 5,
     "src/services/audit.py": 1,
     "src/services/modpack.py": 15,
     "src/services/modpack_import.py": 1,
@@ -189,78 +93,20 @@ DATE_BASELINE: dict[str, int] = {}
 # that picks a list's shape (`modpacks.py:108`, `:692`): 25, with nothing found for the last 4.
 # None of those is a plural to route through the helper, so they stay out.
 PLURAL_BASELINE: dict[str, int] = {
-    "src/web/templates/activity/audit.html": 1,
-    "src/web/templates/home.html": 1,
-    "src/web/templates/modpacks/_builds.html": 1,
-    "src/web/templates/modpacks/_changes.html": 1,
-    "src/web/templates/modpacks/_pending.html": 1,
-    "src/web/templates/modpacks/_pin_confirm.html": 1,
-    "src/web/templates/modpacks/_problem.html": 2,
-    "src/web/templates/modpacks/_resolution.html": 1,
-    "src/web/templates/servers/_compare.html": 1,
-    "src/web/templates/servers/_link_confirm.html": 1,
-    "src/web/templates/servers/_preview_body.html": 2,
-    "src/web/templates/servers/detail.html": 4,
 }
 # On 2026-12-01 (F2 task 1): 8 in 6 files, a number printed before a countable noun («0 archivos»)
 # instead of `plural`/`ui.count`. F2 batch B empties it.
 RAW_COUNT_BASELINE: dict[str, int] = {
-    "src/web/templates/modpacks/_builds.html": 1,
-    "src/web/templates/modpacks/_changes.html": 1,
-    "src/web/templates/modpacks/_import_result.html": 3,
-    "src/web/templates/modpacks/_resolution.html": 1,
-    "src/web/templates/modpacks/build.html": 1,
-    "src/web/templates/servers/detail.html": 1,
 }
 # On 2026-11-30: 18 in 14 files. F2 empties it.
 RAW_ENUM_BASELINE: dict[str, int] = {
-    "src/web/templates/activity/_job_parts.html": 1,
-    "src/web/templates/activity/_job_row.html": 1,
-    "src/web/templates/activity/audit.html": 1,
-    "src/web/templates/home.html": 1,
-    "src/web/templates/knowledge/entry.html": 1,
-    "src/web/templates/knowledge/list.html": 1,
-    "src/web/templates/modpacks/_mods.html": 2,
-    "src/web/templates/modpacks/_problem.html": 2,
-    "src/web/templates/modpacks/_search.html": 1,
-    "src/web/templates/modpacks/detail.html": 2,
-    "src/web/templates/modpacks/list.html": 1,
-    "src/web/templates/mods/_card.html": 2,
-    "src/web/templates/servers/_import.html": 1,
-    "src/web/templates/servers/_link_bundle.html": 1,
 }
 # On 2026-11-30: 28 in 16 files. F2 empties it.
 CASE_BASELINE: dict[str, int] = {
     "src/web/templates/_macros.html": 2,
-    "src/web/templates/modpacks/_bridges.html": 1,
-    "src/web/templates/modpacks/_builds.html": 1,
-    "src/web/templates/modpacks/_changes.html": 2,
-    "src/web/templates/modpacks/_local_files.html": 1,
-    "src/web/templates/modpacks/_mods.html": 7,
-    "src/web/templates/modpacks/_problem.html": 1,
-    "src/web/templates/modpacks/_row_selects.html": 2,
-    "src/web/templates/modpacks/_search.html": 1,
-    "src/web/templates/modpacks/_via_tab.html": 1,
-    "src/web/templates/modpacks/build.html": 1,
-    "src/web/templates/modpacks/detail.html": 2,
-    "src/web/templates/modpacks/updates.html": 1,
-    "src/web/templates/mods/_card.html": 2,
-    "src/web/templates/notes/_note.html": 1,
-    "src/web/templates/servers/_dry_run.html": 2,
 }
 # On 2026-11-30: 12 in 10 files. F2 empties it.
-VERB_BASELINE: dict[str, int] = {
-    "src/web/templates/modpacks/_builds.html": 1,
-    "src/web/templates/modpacks/_pending.html": 1,
-    "src/web/templates/modpacks/build.html": 1,
-    "src/web/templates/modpacks/detail.html": 1,
-    "src/web/templates/modpacks/list.html": 1,
-    "src/web/templates/modpacks/replacements.html": 1,
-    "src/web/templates/mods/_panel.html": 1,
-    "src/web/templates/servers/_import.html": 2,
-    "src/web/templates/servers/_update.html": 2,
-    "src/web/templates/servers/detail.html": 1,
-}
+VERB_BASELINE: dict[str, int] = {}
 
 IMPERATIVES = {"crea", "busca", "agrega", "quita", "elige", "pega", "importa", "instala", "revisa", "marca", "abre",
                "mira", "usa", "prueba", "guarda", "sube", "baja", "fija", "descarta", "borra", "vuelve", "cambia",

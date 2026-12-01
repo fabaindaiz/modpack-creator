@@ -8,6 +8,7 @@
   "unknown": ("Sin comparar", "neutral"),
   "none": ("Sin escaneo", "neutral"),
 } %}
+{% set LOADERS = {"fabric": "Fabric", "forge": "Forge", "neoforge": "NeoForge", "quilt": "Quilt"} %}
 {# How each severity of src/library/attention.py reads: its icon and colour (never colour alone:
    the text says what happens). #}
 {% set SEVERITY = {
@@ -61,7 +62,7 @@
   {{ ui.icon("circle-check", "mt-0.5 size-4 text-success") }}
   <div class="min-w-0">
     <p class="font-medium">Todo en orden</p>
-    {% if last_check %}<p class="text-xs text-muted">Última revisión de Modrinth: {{ ui.when(last_check, article=False) }}</p>{% endif %}
+    {% if last_check %}<p class="text-xs text-muted">Última búsqueda de actualizaciones: {{ ui.when(last_check, article=False) }}</p>{% endif %}
   </div>
 </div>
 {% endif %}
@@ -72,7 +73,7 @@
     {% call ui.section("Servidores", id="servidores") %}
     {# Empty, it says what to do (O9 D11). #}
     {% if not servers %}
-    <p class="rounded-xl border border-line bg-raised px-3 py-2 text-sm text-muted">No hay servidores. <a href="/servers" class="font-medium text-link hover:underline">Traer del panel</a></p>
+    <p class="rounded-xl border border-line bg-raised px-3 py-2 text-sm text-muted">No hay servidores. <a href="/servers" class="font-medium text-link hover:underline">Registrar uno del panel</a></p>
     {% else %}
     {% call ui.card_list("No hay servidores registrados.", "Servidores", headers=["Servidor", "Modpack", "Estado", "Último escaneo"], cols=SERVER_COLS) %}
     {% for row in servers %}
@@ -130,7 +131,7 @@
     {% if part == "summary" %}
     <span class="min-w-0 break-words">
       <a href="/modpacks/{{ bundle.id }}" class="font-medium hover:underline">{{ bundle.name }}</a>
-      <span class="block text-xs text-muted">{{ bundle.version }} · {{ bundle.loader.value }}</span>
+      <span class="block text-xs text-muted">{{ bundle.version }} · {{ LOADERS.get(bundle.loader.value, bundle.loader.value) }}</span>
     </span>
     <span>
       {% if build %}
@@ -144,13 +145,13 @@
       {% if bundle.recommended_build is not none %}
       {{ ui.badge("#" ~ bundle.recommended_build, "accent") }}
       {% else %}
-      <span class="text-muted">—</span>
+      <span class="text-muted">Ninguno</span>
       {% endif %}
     </span>
     {% else %}
     {% if build %}<p class="text-xs text-muted">Creado {{ ui.when(build.created_at, absolute=True) }}.</p>{% endif %}
     {% if pending %}
-    <p><a href="/modpacks/{{ bundle.id }}/actualizaciones" data-loading="Cargando actualizaciones…" class="hover:underline">{{ ui.badge(pending ~ (" actualización disponible" if pending == 1 else " actualizaciones disponibles"), "warning") }}</a></p>
+    <p><a href="/modpacks/{{ bundle.id }}/actualizaciones" data-loading="Cargando actualizaciones…" class="hover:underline">{{ ui.badge(pending | plural("actualización disponible", "actualizaciones disponibles", "Sin actualizaciones"), "warning") }}</a></p>
     {% endif %}
     <div>{{ ui.link_button("Abrir modpack", "/modpacks/" ~ bundle.id, small=True) }}</div>
     {% endif %}

@@ -25,7 +25,7 @@
     {% if problems %}
     <section class="space-y-2" aria-labelledby="decide-dialog-problems">
       <h3 id="decide-dialog-problems" class="text-sm font-semibold text-danger-ink">Con problemas ({{ problems | length }})</h3>
-      <p class="text-sm text-ink-soft">Cada acción se aplica y el pack se resuelve de nuevo; el build lo creas tú cuando no quede nada.</p>
+      <p class="text-sm text-ink-soft">Cada acción se aplica y el modpack se resuelve de nuevo; el build lo creas tú cuando no quede nada.</p>
       <ul class="space-y-2">
         {% for problem in problems %}
         <li>{% include "modpacks/_problem.html" %}</li>
@@ -47,7 +47,7 @@
           <select id="build-decide-{{ entry.project_id }}" name="decision.{{ entry.project_id }}" class="rounded-md border-0 bg-raised px-2 py-1 text-sm text-ink ring-1 ring-inset ring-warning-line">
             <option value="" selected>Por decidir</option>
             <option value="si">En el servidor</option>
-            <option value="no">Desactivado</option>
+            <option value="no">Solo en el cliente</option>
           </select>
         </li>
         {% endfor %}

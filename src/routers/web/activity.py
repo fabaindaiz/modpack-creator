@@ -52,7 +52,7 @@ def _day(value: Optional[str], label: str) -> Optional[datetime]:
             raise ValueError(value)
         return datetime.strptime(value, "%Y-%m-%d").replace(tzinfo=timezone.utc)
     except ValueError:
-        raise HTTP_422_UNPROCESSABLE_ENTITY(f"'{label}' no es una fecha válida (AAAA-MM-DD)")
+        raise HTTP_422_UNPROCESSABLE_ENTITY(f"«{label}» no es una fecha válida (AAAA-MM-DD)")
 
 async def _server_names(pterodactylService: PterodactylService) -> dict[str, str]:
     """Server id to name, for the tables."""
@@ -189,7 +189,7 @@ async def job_preview(
     build = job.checkpoint.get("preflight", {}).get("build")
     if job.kind != "server_update" or job.status != "done" or is_real_update(job) \
             or not isinstance(server_id, str) or not isinstance(build, int):
-        raise HTTP_404_NOT_FOUND(f"Job '{job_id}' is not a finished dry run")
+        raise HTTP_404_NOT_FOUND("Ese trabajo no es una simulación terminada.")
     return render(request, "servers/_preview_body.html", actor,
                   **await preview_context(modpackService, modrinthService, server_id, build))
 
@@ -235,11 +235,11 @@ async def audit_log(
     since = _day(desde, "Desde")
     last_day = _day(hasta, "Hasta")
     if since is not None and last_day is not None and last_day < since:
-        raise HTTP_422_UNPROCESSABLE_ENTITY("'Hasta' es anterior a 'Desde'")
+        raise HTTP_422_UNPROCESSABLE_ENTITY("«Hasta» es anterior a «Desde»")
     try:
         until = last_day + timedelta(days=1) if last_day is not None else None  # the whole day is included
     except OverflowError:
-        raise HTTP_422_UNPROCESSABLE_ENTITY("'Hasta' no es una fecha válida (AAAA-MM-DD)")
+        raise HTTP_422_UNPROCESSABLE_ENTITY("«Hasta» no es una fecha válida (AAAA-MM-DD)")
     action = action if action in AUDIT_ACTIONS else None
     by_id, target_name, target_kind = parse_target(target or "")
     page = await auditService.page(

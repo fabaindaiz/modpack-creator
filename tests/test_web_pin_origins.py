@@ -25,11 +25,11 @@ def test_the_card_lists_the_origins_marks_the_one_in_use_and_why_one_does_not_pa
                         off_tags=True), row("P2", "Sodium")]
     text = card(client.get(f"/modpacks/{BUNDLE_ID}").text, "P1")
     shown = " ".join(visible(text).split())
-    assert "versión del pack, fuera de las etiquetas de Modrinth" in shown
+    assert "Versión del modpack, fuera de las etiquetas de Modrinth" in shown  # D2, D12
     assert "De dónde sale la versión" in shown
-    assert "versión del pack 1.0.4 (Aventura 2.0) en uso" in shown
+    assert "versión del pack 1.0.4 (Aventura 2.0) En uso" in shown  # the badge with a capital (D12)
     assert "Modrinth no la marca para 1.21.1" in shown
-    assert "resolución 1.1.0" in shown and "pasa la validación del pack" in shown
+    assert "resolución 1.1.0" in shown and "pasa la validación del modpack" in shown  # D2
     # Only the origin not in use offers itself, posted to the origin route.
     forms = re.findall(r'<form[^>]*hx-post="([^"]*/origen)"[^>]*>.*?</form>', text, re.S)
     assert forms == [f"/modpacks/{BUNDLE_ID}/pins/P1/origen"]

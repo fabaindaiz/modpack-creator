@@ -8,13 +8,13 @@
   <div class="flex flex-wrap items-center justify-between gap-2">
     <p class="text-sm text-muted">
       {% if resolution is none %}
-      Todavía no se resolvió: falta traer de Modrinth lo que el catálogo no tiene. Un build vuelve a resolver y congela ese lock.
+      Todavía no se resolvió: falta consultar Modrinth por lo que el catálogo no tiene. Un build vuelve a resolver y guarda la lista de archivos.
       {% else %}
-      Resuelto {{ ui.when(resolution.resolved_at) }} · {{ resolution.lock.entries | length }} archivos
+      Resuelto {{ ui.when(resolution.resolved_at) }} · {{ ui.count(resolution.lock.entries | length, "archivo", "archivos", "Sin archivos") }}
       {% endif %}
     </p>
     <div class="flex flex-wrap items-center gap-2">
-      {{ ui.button("Traer de Modrinth", kind="secondary", disabled_reason="En curso…" if busy else None, icon_name="refresh-cw", attrs={
+      {{ ui.button("Consultar Modrinth", kind="secondary", disabled_reason="En curso…" if busy else None, icon_name="refresh-cw", attrs={
         "hx-post": "/modpacks/" ~ bundle_id ~ "/catalogo", "hx-swap": "none"}) }}
     </div>
   </div>
@@ -26,7 +26,7 @@
   {% if resolution is not none %}
   {% set saved = resolution.lock %}
   {% if mods.stale %}
-  {{ ui.notice("Esta resolución es vieja: el pack cambió desde la última resolución. Resuelve de nuevo para ver el estado actual.", "warning") }}
+  {{ ui.notice("Esta resolución es vieja: el modpack cambió desde la última resolución. Resuelve de nuevo para ver el estado actual.", "warning") }}
   {% endif %}
   {% if not saved.complete %}
   {{ ui.notice("La resolución no terminó: la cadena de dependencias es demasiado larga.", "warning") }}
@@ -37,7 +37,7 @@
   {% set pending = [] %}
   {% if saved.undecided %}{% set _ = pending.append(("decidir", saved.undecided | length ~ " por decidir", "text-warning underline-offset-2 hover:underline")) %}{% endif %}
   {% if saved.problems %}{% set _ = pending.append(("problemas", saved.problems | length ~ " con problemas", "text-danger underline-offset-2 hover:underline")) %}{% endif %}
-  {% if saved.suggestions %}{% set _ = pending.append(("sugerencias", saved.suggestions | length ~ (" sugerencia" if saved.suggestions | length == 1 else " sugerencias"), "text-info underline-offset-2 hover:underline")) %}{% endif %}
+  {% if saved.suggestions %}{% set _ = pending.append(("sugerencias", plural(saved.suggestions | length, "sugerencia", "sugerencias", "Sin sugerencias"), "text-info underline-offset-2 hover:underline")) %}{% endif %}
   {% if not mods.stale and pending %}
   <p data-pending-summary class="text-sm font-medium">
     {%- for name, label, classes in pending %}{% if not loop.first %} · {% endif %}{% call ui.mods_view_link(bundle_id, name, classes) %}{{ label }}{% endcall %}{% endfor -%}

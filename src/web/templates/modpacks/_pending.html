@@ -6,7 +6,7 @@
    with its `saved` and `current`. #}
 {% import "_macros.html" as ui %}
 {% if not current %}
-<p class="text-sm text-muted">Lo pendiente se ve al traer de Modrinth lo que falta: {{ "todavía no se resolvió." if saved is none else "el pack cambió desde la última resolución." }}</p>
+<p class="text-sm text-muted">Lo pendiente se ve al consultar Modrinth: {{ "todavía no se resolvió." if saved is none else "el modpack cambió desde la última resolución." }}</p>
 {% elif not saved.undecided %}
 <p class="text-sm text-muted">No quedan mods por decidir.</p>
 {% else %}
@@ -15,8 +15,8 @@
   <div class="flex flex-wrap items-center justify-between gap-2">
     <p class="min-w-0 flex-1 text-sm text-muted">Modrinth no dice si estos mods van en el servidor: hasta que lo decidas no se puede crear un build. Los que dejes sin decidir no se guardan.</p>
     <div class="flex flex-wrap gap-2">
-      {{ ui.button("Todos al servidor", kind="secondary", small=True, attrs={"data-set-all": "si"}) }}
-      {{ ui.button("Desactivar todos", kind="secondary", small=True, attrs={"data-set-all": "no"}) }}
+      {{ ui.button("Poner todos en el servidor", kind="secondary", small=True, attrs={"data-set-all": "si"}) }}
+      {{ ui.button("Poner todos solo en el cliente", kind="secondary", small=True, attrs={"data-set-all": "no"}) }}
     </div>
   </div>
   <ul class="divide-y divide-line-soft rounded-xl border border-line bg-raised">
@@ -43,11 +43,11 @@
       <select id="bulk-{{ entry.project_id }}" name="decision.{{ entry.project_id }}" class="rounded-md border-0 bg-raised px-2 py-1 text-sm text-ink ring-1 ring-inset ring-warning-line">
         <option value="" selected>Por decidir</option>
         <option value="si">En el servidor</option>
-        <option value="no">Desactivado</option>
+        <option value="no">Solo en el cliente</option>
       </select>
     </li>
     {% endfor %}
   </ul>
-  {{ ui.button("Guardar la decisión" if undecided | length == 1 else "Guardar las " ~ (undecided | length) ~ " decisiones", type="submit") }}
+  {{ ui.button("Guardar " ~ plural(undecided | length, "decisión", "decisiones", "nada"), type="submit") }}
 </form>
 {% endif %}

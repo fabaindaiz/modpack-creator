@@ -3,7 +3,7 @@
 {% block title %}Trabajos{% endblock %}
 
 {% block content %}
-{{ ui.page_header("Trabajos", "Lo último que el panel y el worker han hecho o están haciendo, con quién lo pidió.") }}
+{{ ui.page_header("Trabajos", "Lo último que el panel ha hecho o está haciendo, y quién lo pidió.") }}
 
 {# Applies when a filter changes (O9 D12, app.js); «Filtrar» without JavaScript. #}
 <form method="get" action="/jobs" data-submit-on-change class="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:items-end">

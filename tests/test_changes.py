@@ -342,8 +342,9 @@ def test_the_page_prints_version_numbers_and_the_timeout_text() -> None:
     preview = ChangePreview(changes=changes, changelogs={}, failed=set(), timed_out={"v2", "va"},
                             numbers={"v1": "1.0", "v2": "1.1"})
     text = env.get_template("modpacks/_changes.html").render(preview=preview, titles={})
-    assert "1.0 → 1.1" in text and "— → va" in text and "vr → —" in text  # the id when there is no number
-    assert text.count("tardó demasiado; vuelve a intentar") == 2 and "changelog no disponible" not in text
+    # the id when there is no number; F2: no dash for «none»
+    assert "1.0 → 1.1" in text and "sin versión → va" in text and "vr → sin versión" in text
+    assert text.count("Tardó demasiado; vuelve a intentar") == 2 and "Notas de la versión no disponibles" not in text
 
 
 @pytest.mark.network
@@ -437,7 +438,7 @@ def test_the_page_marks_each_downgrade_and_counts_them() -> None:
                             directions={"J": "down", "M": "branch"}, pinned={"J"})
     text = templates.env.get_template("modpacks/_changes.html").render(preview=preview, titles={"J": "JEI"})
     assert "1 baja de versión" in text and "Bajar un mod puede romper mundos y configs." in text
-    assert "baja, por un pin" in text and "cambio de rama" in text
+    assert "Baja, por estar fijado" in text and "Cambio de rama" in text  # D2 (fijar), D12
     item = text[text.index('data-change="S"'):]
     assert "baja" not in item[:item.index("</li>")]
     none = ChangePreview(changes=changes, changelogs={}, failed=set())

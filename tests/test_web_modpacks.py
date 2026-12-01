@@ -680,7 +680,7 @@ def test_hit_shows_author_downloads_and_environment() -> None:
     client, _, modrinth = setup()
     modrinth.hits[0]["environment"] = ["client_only"]
     text = client.get(f"/modpacks/{BUNDLE_ID}/search", params={"q": "iris"}, headers=HTMX).text
-    assert "@coderbot" in text and "1,2 k descargas" in text and ">cliente<" in text
+    assert "@coderbot" in text and "1,2 k descargas" in text and ">Cliente<" in text  # D12
 
 
 def test_every_environment_value_has_a_label_or_is_unknown() -> None:
@@ -706,7 +706,7 @@ def test_hit_tolerates_badly_typed_author_and_downloads() -> None:
     client, _, modrinth = setup()
     modrinth.hits[0].update(author=None, downloads="many", environment=["server_only"])
     text = client.get(f"/modpacks/{BUNDLE_ID}/search", params={"q": "iris"}, headers=HTMX).text
-    assert "Iris" in text and ">servidor<" in text and "0 descargas" in text and "@" not in text
+    assert "Iris" in text and ">Servidor<" in text and "0 descargas" in text and "@" not in text
 
 
 @pytest.mark.parametrize("count, shown", [
@@ -838,7 +838,7 @@ def test_lock_offers_one_form_with_every_undecided_mod() -> None:
     text = client.get(f"/modpacks/{BUNDLE_ID}", params={"vista": "decidir"}).text
     assert f'hx-post="/modpacks/{BUNDLE_ID}/decisions/bulk?vista=decidir"' in text
     assert 'name="decision.P2"' in text and 'name="decision.P3"' in text and 'name="decision.P1"' not in text
-    assert "Guardar las 2 decisiones" in text
+    assert "Guardar 2 decisiones" in text  # P12: the count through `plural`
     form = text[text.index(f'hx-post="/modpacks/{BUNDLE_ID}/decisions/bulk?vista=decidir"'):]
     form = form[:form.index("</form>")]
     for undecided in ("P2", "P3"):  # once each, inside the bulk form, by title
@@ -918,7 +918,7 @@ def test_blocked_by_undecided_answers_a_dialog_with_titles() -> None:
     assert " open" not in tag and "data-autoopen" in tag
     assert "Lithium" in text and 'name="decision.P2"' in text and "Decidir y crear build" in text
     assert "data-dialog-close" in text
-    assert '<option value="" selected>Por decidir</option>' in text and '<option value="no">Desactivado</option>' in text
+    assert '<option value="" selected>Por decidir</option>' in text and '<option value="no">Solo en el cliente</option>' in text
     assert f'hx-post="/modpacks/{BUNDLE_ID}/builds"' in text
     assert [c[0] for c in modpack.calls] == ["build_request"]
 
@@ -974,7 +974,7 @@ def test_the_dialog_sent_without_deciding_says_what_is_missing() -> None:
     assert 'name="dialog"' in first and "data-notice" not in first  # the button's click: no reason yet
     response = client.post(f"/modpacks/{BUNDLE_ID}/builds", headers=HTMX, data={"dialog": "1", "decision.P2": ""})
     assert response.status_code == 200 and response.headers["HX-Retarget"] == "#build-dialog"
-    assert "Elige «En el servidor» o «Desactivado» para al menos un mod" in response.text
+    assert "Elige «En el servidor» o «Solo en el cliente» para al menos un mod" in response.text  # D2
     assert "decisions_set" not in [c[0] for c in modpack.calls]
 
 
@@ -1182,7 +1182,7 @@ def test_a_pin_that_goes_back_opens_a_dialog_to_confirm_it(contexto: Optional[st
     assert response.headers["HX-Retarget"] == "#pin-dialog" and response.headers["HX-Reswap"] == "innerHTML"
     text = response.text
     assert "<dialog" in text and "data-autoopen" in text and "Baja de versión" in text
-    assert "JEI 19.57 → 19.51" in text and "El build 7 y el servidor «Survival» usan 19.57" in text
+    assert "JEI 19.57 → 19.51" in text and "19.57, publicada después, está en uso en el build 7 y el servidor «Survival»" in text
     assert "Fijar igual" in text and "Cancelar" in text
     form = re.search(r"<form[^>]*>", text)
     assert form and f'hx-post="/modpacks/{BUNDLE_ID}/pins"' in form.group(0)
@@ -1200,7 +1200,7 @@ def test_a_pin_below_its_floor_is_marked_in_the_list() -> None:
     modpack.rows = [row("P1", "JEI", pinned=True, pin_floor="19.57"), row("P2", "Sodium", pinned=True)]
     text = client.get(f"/modpacks/{BUNDLE_ID}").text
     first = text[text.index('data-project="P1"'):text.index('data-project="P2"')]
-    assert "baja (piso 19.57)" in first and text.count("baja (piso") == 1
+    assert "Baja (piso 19.57)" in first and text.count("Baja (piso") == 1  # D12
 
 
 def test_the_pack_page_has_the_place_the_pin_dialog_opens_in() -> None:
@@ -1559,8 +1559,8 @@ def test_detail_shows_local_files_channels_and_pins() -> None:
     assert 'id="channels"' in text and f'hx-post="/modpacks/{BUNDLE_ID}/channels"' in text
     assert re.search(r'name="channel" value="release"[^>]*checked', text)
     assert not re.search(r'name="channel" value="beta"[^>]*checked', text)
-    assert "fijado" in card(text, "P1") and 'name="previous" value="ver-p1"' in card(text, "P1")
-    assert "fijado" not in card(text, "P2") and "ver-p1" not in visible(text)
+    assert "Fijado" in card(text, "P1") and 'name="previous" value="ver-p1"' in card(text, "P1")
+    assert "Fijado" not in card(text, "P2") and "ver-p1" not in visible(text)
 
 
 def test_pins_without_a_row_are_listed_and_can_be_removed() -> None:
@@ -1603,10 +1603,10 @@ def test_channels_need_at_least_one_and_only_known_ones() -> None:
 def test_pin_add_and_remove_call_the_service_with_the_actor() -> None:
     client, modpack, _ = setup()
     added = client.post(f"/modpacks/{BUNDLE_ID}/pins", headers=HTMX, data={"project_id": "P2", "version_id": "ver-p2"})
-    assert added.status_code == 200 and 'id="mods"' in added.text and "fijado" in card(added.text, "P2")
+    assert added.status_code == 200 and 'id="mods"' in added.text and "Fijado" in card(added.text, "P2")
     assert call(modpack, "pin_set")[1:] == (str(BUNDLE_ID), "P2", "ver-p2", EDITOR)
     removed = client.request("DELETE", f"/modpacks/{BUNDLE_ID}/pins/P1", headers=HTMX)
-    assert removed.status_code == 200 and 'id="mods"' in removed.text and "fijado" not in card(removed.text, "P1")
+    assert removed.status_code == 200 and 'id="mods"' in removed.text and "Fijado" not in card(removed.text, "P1")
     assert call(modpack, "pin_unset")[1:] == (str(BUNDLE_ID), "P1", EDITOR)
 
 
@@ -1719,7 +1719,7 @@ def test_compare_shows_the_four_sections_with_titles_and_changelogs() -> None:
         assert heading in text
     assert "Sodium" in text and "v-old" in text and "v-p1" in text
     assert "Arregla un crash" in text and "whitespace-pre-wrap" in text
-    assert "sin changelog" in text  # P3: Modrinth no tiene texto
+    assert "Sin notas de la versión" in text  # P3: Modrinth no tiene texto (F2: no «changelog»)
     assert "https://modrinth.com/project/P1/changelog" in text
 
 
@@ -1744,7 +1744,7 @@ def test_compare_marks_a_changelog_modrinth_could_not_give() -> None:
 
     modpack.compare_builds = compare  # type: ignore[attr-defined]
     text = client.get(f"/modpacks/{BUNDLE_ID}/builds/compare", params={"de": 1, "a": 2}).text
-    assert "changelog no disponible" in text
+    assert "Notas de la versión no disponibles" in text
 
 
 def test_a_huge_changelog_with_html_is_cut_and_escaped() -> None:
@@ -1797,17 +1797,17 @@ def test_mods_list_shows_card_data_not_ids() -> None:
     assert modpack.checks_seen == [checks.check]  # la última revisión llega a la lista
     sodium = card(text, "AANobbMI")
     assert '<img src="https://cdn.modrinth.com/data/AANobbMI/icon.png"' in sodium
-    for shown in ("Sodium", "agregado", "Desactivado", "0.8.13 → 0.8.14", "1,2 M descargas", "fijado"):
+    for shown in ("Sodium", "Agregado", "Solo en el cliente", "0.8.13 → 0.8.14", "1,2 M descargas", "Fijado"):  # D2, D12
         assert shown in sodium, shown
     # Versión larga con elipsis en el medio (F1, P8): el valor completo en title y para lectores de pantalla.
     assert 'title="0.8.13 → 0.8.14"' in sodium and '<span class="sr-only">0.8.13 → 0.8.14</span>' in sodium
     dependency = card(text, "P9")
-    assert "dependencia de Sodium" in dependency and "En el servidor" in dependency and "0.100.0" in dependency
-    assert "del pack" in card(text, "P8") and "Por decidir" in card(text, "P8")
+    assert "Dependencia de Sodium" in dependency and "En el servidor" in dependency and "0.100.0" in dependency
+    assert "Del modpack" in card(text, "P8") and "Por decidir" in card(text, "P8")
     # Tester feedback (2026-10-08): "Solo cliente" read as a property of the mod, not a decision.
     assert "Solo cliente" not in text and "Sin decidir" not in text
     decide = row_select(text, "P8", "server")
-    assert selected(decide) == "Por decidir" and '<option value="no">Desactivado</option>' in decide
+    assert selected(decide) == "Por decidir" and '<option value="no">Solo en el cliente</option>' in decide
     assert "AANobbMI" not in visible(text)
 
 
@@ -1842,7 +1842,7 @@ def test_card_has_support_links_and_lazy_version_picker() -> None:
     text = client.get(f"/modpacks/{BUNDLE_ID}").text
     sodium = card(text, "P1")
     assert "<details" in sodium and "<summary" in sodium
-    for shown in ("Rendimiento", "optimization", "Loaders", "fabric ✓", "no soporta 1.21.1", "1.20.1"):
+    for shown in ("Rendimiento", "optimization", "Loaders", "Fabric ✓", "no soporta 1.21.1", "1.20.1"):
         assert shown in sodium, shown
     assert 'href="https://modrinth.com/project/P1"' in sodium
     assert 'href="https://github.com/x/sodium"' in sodium and 'href="https://github.com/x/sodium/issues"' in sodium
@@ -1897,9 +1897,9 @@ def test_saved_resolution_shows_with_time_and_stale_notice() -> None:
     modpack.saved = resolution(lock(entry("P1"), entry("P2")))
     text = client.get(f"/modpacks/{BUNDLE_ID}").text
     assert "Resuelto" in text and '<time datetime="2026-10-01T12:00:00+00:00"' in text and "2 archivos" in text
-    assert "el pack cambió desde la última resolución" not in text
+    assert "el modpack cambió desde la última resolución" not in text
     modpack.stale = True
-    assert "el pack cambió desde la última resolución" in client.get(f"/modpacks/{BUNDLE_ID}").text
+    assert "el modpack cambió desde la última resolución" in client.get(f"/modpacks/{BUNDLE_ID}").text
 
 
 def test_suggestions_have_titles_and_an_add_button() -> None:
@@ -1912,8 +1912,8 @@ def test_suggestions_have_titles_and_an_add_button() -> None:
     suggestions = view(text, "sugerencias")
     # Tester feedback (2026-10-08): it was not clear what the suggestions are based on.
     shown = " ".join(visible(suggestions).split())
-    assert "Mods que otros del pack declaran como dependencia opcional en Modrinth, e Iris si el pack tiene shaders sin él." in shown
-    assert "Mod Menu — opcional para Sodium" in shown and "sugerida por" not in shown
+    assert "Mods que otros del modpack declaran como dependencia opcional en Modrinth, e Iris si el modpack tiene shaders sin él." in shown
+    assert "Mod Menu · opcional para Sodium" in shown and "sugerida por" not in shown
     assert f'hx-post="/modpacks/{BUNDLE_ID}/projects"' in suggestions and 'name="ref" value="P7"' in suggestions
     assert "P7" not in visible(text)
     # A4 (owner, 2026-10-13): the suggestions are a tab of their own, no longer in every view.
@@ -1952,7 +1952,7 @@ def test_the_blue_box_is_gone_and_the_summary_links_the_suggestions() -> None:
 def test_without_a_current_resolution_the_suggestions_tab_says_it_waits_for_modrinth() -> None:
     client, modpack, _ = setup()
     text = client.get(f"/modpacks/{BUNDLE_ID}", params={"vista": "sugerencias"}).text
-    assert "Lo pendiente se ve al traer de Modrinth lo que falta" in visible(view(text, "sugerencias"))
+    assert "Lo pendiente se ve al consultar Modrinth" in visible(view(text, "sugerencias"))  # D2
 
 
 def test_add_from_search_marks_the_hit_out_of_band() -> None:
@@ -1988,7 +1988,7 @@ def test_each_row_has_a_side_select_with_its_value_selected() -> None:
     client, modpack, _ = setup()
     modpack.saved = resolution(lock(entry("P1"), entry("P2", "admin"), entry("P3", "exclude")))
     text = client.get(f"/modpacks/{BUNDLE_ID}").text
-    for project_id, shown in (("P1", "En el servidor"), ("P2", "Por decidir"), ("P3", "Desactivado")):
+    for project_id, shown in (("P1", "En el servidor"), ("P2", "Por decidir"), ("P3", "Solo en el cliente")):
         form = row_select(text, project_id, "server")
         assert f'hx-post="/modpacks/{BUNDLE_ID}/decisions"' in form and 'hx-trigger="change"' in form
         assert 'hx-target="#mods"' in form and f'name="project_id" value="{project_id}"' in form
@@ -2019,8 +2019,8 @@ def test_each_row_has_a_channel_select_grey_without_an_exception() -> None:
     text = client.get(f"/modpacks/{BUNDLE_ID}").text
     plain, beta = row_select(text, "P1", "channel"), row_select(text, "P2", "channel")
     assert f'hx-post="/modpacks/{BUNDLE_ID}/channel-exceptions"' in plain and 'hx-trigger="change"' in plain
-    assert selected(plain) == "canal del pack" and "text-muted" in plain and 'data-saved=""' in plain
-    assert selected(beta) == "acepta beta" and "text-muted" not in beta and 'data-saved="beta"' in beta
+    assert selected(plain) == "Canal del modpack" and "text-muted" in plain and 'data-saved=""' in plain
+    assert selected(beta) == "Acepta beta" and "text-muted" not in beta and 'data-saved="beta"' in beta
     assert [o for o in re.findall(r'<option value="([a-z]*)"', plain)] == ["", "beta", "alpha"]
 
 
@@ -2047,11 +2047,11 @@ def test_the_exception_state_is_written_under_its_select() -> None:
     text = client.get(f"/modpacks/{BUNDLE_ID}").text
     first = text[text.index('id="mod-row-P1"'):text.index('id="mod-row-P2"')]
     second = text[text.index('id="mod-row-P2"'):]
-    assert "en uso: no hay una estable más nueva que la instalada" in said(first)
-    assert "sin efecto: ya hay versión en los canales del pack" in said(second[:second.index("</li>")])
+    assert "En uso: no hay una estable más nueva que la instalada" in said(first)
+    assert "Sin efecto: ya hay versión en los canales del modpack" in said(second[:second.index("</li>")])
     modpack.stale = True
     text = client.get(f"/modpacks/{BUNDLE_ID}").text
-    assert "en uso" not in visible(text) and "sin efecto" not in visible(text)
+    assert "En uso:" not in visible(text) and "Sin efecto" not in visible(text)
 
 
 def option(version_id: str, number: str) -> VersionOption:
@@ -2082,7 +2082,7 @@ def test_the_row_marks_the_pin_and_the_card_is_where_it_changes() -> None:
     text = client.get(f"/modpacks/{BUNDLE_ID}").text
     pinned, free = row_line(text, "P1"), row_line(text, "P2")
     assert 'name="version_id"' not in pinned and 'name="version_id"' not in free
-    assert "fijado 0.8.13" in visible(pinned) and "fijado" not in visible(free)
+    assert "Fijado 0.8.13" in visible(pinned) and "Fijado" not in visible(free)  # D12
 
 
 def test_the_cards_version_block_unpins_with_undo() -> None:
@@ -2165,8 +2165,9 @@ def test_the_filter_bar_shows_each_option_with_its_count() -> None:
     form = bar(client.get(f"/modpacks/{BUNDLE_ID}").text)
     assert f'hx-get="/modpacks/{BUNDLE_ID}"' in form and 'hx-push-url="true"' in form
     assert 'name="vista" value="todos"' in form and 'name="nombre"' in form
-    assert ">con excepción (2)</option>" in form and ">acepta alpha (1)</option>" in form
-    assert ">Desactivado (1)</option>" in form and ">del pack (1)</option>" in form
+    # D2 and D12: «Solo en el cliente», «modpack», a capital at the start.
+    assert ">Con excepción (2)</option>" in form and ">Acepta alpha (1)</option>" in form
+    assert ">Solo en el cliente (1)</option>" in form and ">Del modpack (1)</option>" in form
     assert re.search(r'<option value="decidir"[^>]*text-muted[^>]*>Por decidir \(0\)</option>', form)
 
 
@@ -2194,9 +2195,9 @@ def test_filtering_answers_mods_and_keeps_the_tab_counts() -> None:
     shown = view(text, "todos")
     assert 'data-project="P1"' in shown and 'data-project="P3"' in shown and 'data-project="P2"' not in shown
     assert said(tab(text, "todos")) == "Todos 3"
-    assert selected(bar(text)[bar(text).index('name="canal"'):]) == "con excepción (2)"
+    assert selected(bar(text)[bar(text).index('name="canal"'):]) == "Con excepción (2)"
     # The other lists count with the channel filter: Lithium has no exception.
-    assert ">Desactivado (0)</option>" in bar(text)
+    assert ">Solo en el cliente (0)</option>" in bar(text)
     text = client.get(f"/modpacks/{BUNDLE_ID}", params={"nombre": "iris"}).text
     assert 'data-project="P3"' in view(text, "todos") and 'data-project="P1"' not in view(text, "todos")
 
@@ -2406,11 +2407,11 @@ def test_tabs_without_a_current_resolution_say_it_waits_for_modrinth() -> None:
         if stale:
             modpack.saved, modpack.stale = resolution(lock(entry("P1"), entry("P2", "admin"))), True
         text = client.get(f"/modpacks/{BUNDLE_ID}").text
-        assert "lo pendiente se ve al traer de modrinth lo que falta" in said(text).lower()
+        assert "lo pendiente se ve al consultar modrinth" in said(text).lower()  # D2
         assert said(tab(text, "decidir")) == "Por decidir" and said(tab(text, "problemas")) == "Con problemas"
         for name in ("decidir", "problemas"):
             shown = view(client.get(f"/modpacks/{BUNDLE_ID}", params={"vista": name}).text, name)
-            assert "lo pendiente se ve al traer de modrinth lo que falta" in said(shown).lower() and 'name="decision.P2"' not in shown
+            assert "lo pendiente se ve al consultar modrinth" in said(shown).lower() and 'name="decision.P2"' not in shown
 
 
 def test_the_pack_panel_counts_what_is_pending_with_links_to_the_tabs() -> None:
@@ -2454,12 +2455,13 @@ def test_pending_view_shows_each_undecided_mod_with_its_card_and_shortcuts() -> 
         assert text.count(f'name="decision.{undecided}"') == form.count(f'name="decision.{undecided}"') == 1
     assert 'name="decision.P1"' not in text
     # The shortcuts mark every select without saving (app.js); saving is the form's button.
-    for value, label in (("si", "Todos al servidor"), ("no", "Desactivar todos")):
+    # D15 (a button starts with an infinitive) and D2 («Solo en el cliente»).
+    for value, label in (("si", "Poner todos en el servidor"), ("no", "Poner todos solo en el cliente")):
         button = form[form.rindex("<button", 0, form.index(f'data-set-all="{value}"')):]
         button = button[:button.index("</button>")]
         assert 'type="button"' in button and label in button and "hx-" not in button
-    assert "Guardar las 2 decisiones" in form
-    assert '<option value="" selected>Por decidir</option>' in form and '<option value="no">Desactivado</option>' in form
+    assert "Guardar 2 decisiones" in form
+    assert '<option value="" selected>Por decidir</option>' in form and '<option value="no">Solo en el cliente</option>' in form
 
 
 def test_pending_view_without_mods_to_decide_says_so() -> None:
@@ -2482,7 +2484,7 @@ def test_the_bulk_decisions_from_the_pending_view_stay_in_it() -> None:
 # newest one is used while none fits the pack's channels. A release outside them is still pinned.
 @pytest.mark.parametrize("channel,number,label", [("beta", "1.0-beta", "Usar la beta"),
                                                   ("alpha", "2.0-a", "Usar la alpha"),
-                                                  ("release", "1.0", "Usar la versión 1.0 (release)")])
+                                                  ("release", "1.0", "Usar la versión 1.0 (estable)")])
 def test_a_mod_without_a_version_in_the_channels_offers_its_alternative_and_removal(
         channel: str, number: str, label: str) -> None:
     client, modpack, _ = setup()
@@ -2530,13 +2532,13 @@ def test_a_dependency_without_versions_offers_removing_who_asked_a_replacement_o
         detail="sin versión para 1.21.1 con fabric en los canales release; pedido por P1"))
     roto = problem_card(shown, "X9")
     assert mod_link("X9") in roto and '<img src="https://cdn.modrinth.com/data/X9/icon.png"' in roto
-    assert "Un mod roto" in roto and "dependencia de Sodium" in said(roto) and mod_link("D5") in roto
+    assert "Un mod roto" in roto and "Dependencia de Sodium" in said(roto) and mod_link("D5") in roto
     assert "Quitar Sodium" in said(roto) and f'hx-delete="/modpacks/{BUNDLE_ID}/projects/P1?contexto=problemas"' in roto
     assert "/projects/D5" not in roto  # not in the pack: nothing to remove
     assert "Crear un reemplazo" in roto and 'href="/replacements"' in roto
     start = roto.rindex("<form", 0, roto.index('hx-post="/replacements"'))
     ignore = roto[start:roto.index("</form>", start)]
-    assert 'hx-confirm="Se descarta Roto &lt;b&gt; en todos los packs. ¿Seguir?"' in ignore
+    assert 'hx-confirm="Se descarta Roto &lt;b&gt; en todos los modpacks. ¿Seguir?"' in ignore  # D2
     for name, value in (("project_id", "X9"), ("replacement", ""), ("bundle_id", str(BUNDLE_ID)),
                         ("contexto", "problemas")):
         assert f'name="{name}" value="{value}"' in ignore
@@ -2560,8 +2562,9 @@ def test_removing_a_mod_of_the_mrpack_says_it_comes_back() -> None:
                           Problem(kind="no_file", project_id="P2", detail="v-P2 no tiene archivo"))
     sodium, lithium = problem_card(shown, "P1"), problem_card(shown, "P2")  # P1 came with the .mrpack
     assert "Quitar del modpack" in sodium and "Quitar del modpack" in lithium
-    assert "vuelve si se reemplaza el contenido del pack" in said(sodium) and 'href="/replacements"' in sodium
-    assert "vuelve si se reemplaza" not in said(lithium)
+    # P12: no verb chosen by number; D2: «modpack».
+    assert "Al reemplazar el contenido del modpack vuelve lo que vino con él" in said(sodium)
+    assert 'href="/replacements"' in sodium and "vuelve lo que vino" not in said(lithium)
     assert "no tiene archivo" in said(sodium) and "v-P1" not in said(sodium)
 
 
@@ -2809,7 +2812,7 @@ def test_iris_suggested_for_a_shader_says_it_is_needed_not_optional() -> None:
                                     suggestions=[Suggestion(project_id="YL57xq9U", requested_by=["S1"])]))
     text = client.get(f"/modpacks/{BUNDLE_ID}", params={"vista": "sugerencias"}).text
     shown = " ".join(visible(view(text, "sugerencias")).split())
-    assert "Iris — necesario para Complementary" in shown and "opcional para Complementary" not in shown
+    assert "Iris · necesario para Complementary" in shown  # F2: no dash and "opcional para Complementary" not in shown
 
 
 def test_a_panel_request_names_its_user_for_the_modrinth_limiter() -> None:
@@ -2910,7 +2913,7 @@ def test_without_modrinth_the_version_is_typed() -> None:
     assert re.search(r'<input id="new-version" name="version" type="text"', text)
 
 
-@pytest.mark.parametrize("path, cells", [("/modpacks", 5), (f"/modpacks/{BUNDLE_ID}", 4 + 3), ("/replacements", 3)])
+@pytest.mark.parametrize("path, cells", [("/modpacks", 5), (f"/modpacks/{BUNDLE_ID}", 4 + 2), ("/replacements", 3)])
 def test_every_table_cell_carries_its_header_for_the_phone(path: str, cells: int) -> None:
     # B4 (d-7985ee-937ca8): below sm: each row is a card, its cells labelled by their header.
     client, _, _ = setup()
@@ -2933,7 +2936,7 @@ def test_channels_offer_the_bridges_of_the_pack_s_loader_and_version() -> None:
     shown = said(form)
     # Its own section (O9 D12): the heading is the section's.
     assert 'id="bridges-section"' in client.get(f"/modpacks/{BUNDLE_ID}").text
-    assert "Usar mods de Forge (vía Kilt)" in shown and "experimental" in shown
+    assert "Usar mods de Forge (vía Kilt)" in shown and "Experimental" in shown  # D12
     assert "checked" not in form[form.index('value="kilt"'):].split(">")[0]
 
 
@@ -2995,9 +2998,10 @@ def test_a_bridged_row_says_its_way_that_it_is_not_preferred_and_that_the_server
     bridged(modpack)
     text = client.get(f"/modpacks/{BUNDLE_ID}").text
     first = said(card(text, "F"))
-    assert "vía Connector (Fabric)" in first and "no preferible" in first and "servidor: probar antes" in first
-    assert "vía Connector" not in said(card(text, "N"))
-    assert "servidor: probar antes" not in said(card(text, "G"))  # disabled on the server
+    # D12: each badge starts with a capital.
+    assert "Vía Connector (Fabric)" in first and "No preferible" in first and "Servidor: probar antes" in first
+    assert "Vía Connector" not in said(card(text, "N"))
+    assert "Servidor: probar antes" not in said(card(text, "G"))  # disabled on the server
 
 
 def test_the_via_tab_lists_the_bridged_mods_with_their_state_and_offers_moving_to_native() -> None:
@@ -3006,8 +3010,8 @@ def test_the_via_tab_lists_the_bridged_mods_with_their_state_and_offers_moving_t
     text = client.get(f"/modpacks/{BUNDLE_ID}", params={"vista": "puente"}).text
     assert said(tab(text, "puente")) == "Vía puente 3"
     shown = view(text, "puente")
-    assert "hay nativa: se puede pasar" in said(shown) and "hay nativa más vieja que la instalada" in said(shown)
-    assert "sin versión nativa" in said(shown) and "NativeMod" not in shown
+    assert "Hay nativa: se puede pasar" in said(shown) and "Hay nativa más vieja que la instalada" in said(shown)
+    assert "Sin versión nativa" in said(shown) and "NativeMod" not in shown
     assert f'hx-post="/modpacks/{BUNDLE_ID}/via"' in shown and 'name="native" value="1"' in shown
 
 
@@ -3028,7 +3032,7 @@ def test_the_filter_bar_has_a_loader_list_when_a_bridge_is_on() -> None:
     client, modpack, _ = setup()
     bridged(modpack)
     form = bar(client.get(f"/modpacks/{BUNDLE_ID}").text)
-    assert ">vía puente (3)</option>" in form and ">nativos (1)</option>" in form
+    assert ">Vía puente (3)</option>" in form and ">Nativos (1)</option>" in form  # D12
     text = client.get(f"/modpacks/{BUNDLE_ID}", params={"loader": "nativos"}).text
     assert 'data-project="N"' in view(text, "todos") and 'data-project="F"' not in view(text, "todos")
 
@@ -3086,7 +3090,7 @@ def test_the_pack_has_no_resolve_button_and_brings_from_modrinth() -> None:
     modpack.saved = resolution(modpack.lock)
     text = client.get(f"/modpacks/{BUNDLE_ID}").text
     assert "/resolve" not in text and ">Resolver" not in visible(text)
-    assert "Traer de Modrinth" in visible(text) and f'hx-post="/modpacks/{BUNDLE_ID}/catalogo"' in text
+    assert "Consultar Modrinth" in visible(text) and f'hx-post="/modpacks/{BUNDLE_ID}/catalogo"' in text
     assert client.post(f"/modpacks/{BUNDLE_ID}/resolve", headers=HTMX).status_code in (404, 405)
 
 
@@ -3094,7 +3098,7 @@ def test_a_mod_from_an_imported_pack_says_del_pack() -> None:
     """O9 A8 (owner's text, 2026-10-26): a Prism or CurseForge zip is not an .mrpack."""
     client, modpack, _ = setup()
     text = client.get(f"/modpacks/{BUNDLE_ID}").text
-    assert "del .mrpack" not in text and "del pack" in visible(text)
+    assert "del .mrpack" not in text and "Del modpack" in visible(text)  # D2
 
 
 def test_below_1280_the_builds_come_before_the_mods() -> None:
@@ -3146,7 +3150,7 @@ def test_the_filter_bar_has_the_version_filter() -> None:
     """O9 D9 (owner, 2026-10-26)."""
     client, _, _ = setup()
     form = bar(client.get(f"/modpacks/{BUNDLE_ID}").text)
-    assert 'id="f-version"' in form and "versión del pack ofrecida" in form and "fuera de etiquetas" in form
+    assert 'id="f-version"' in form and "Versión del modpack ofrecida" in form and "Fuera de etiquetas" in form
     assert "#f-version" in form
 
 
@@ -3171,7 +3175,7 @@ def test_a_mod_that_came_with_the_pack_says_how_to_take_it_out() -> None:
     page = client.get(f"/modpacks/{BUNDLE_ID}").text
     text = page[page.index('id="mod-row-P1"'):]
     text = text[:text.index("</li>")]
-    assert "Vino con el pack: desactívalo o crea un reemplazo vacío" in " ".join(visible(text).split())
+    assert "Vino con el modpack: pásalo a «Solo en el cliente» o crea un reemplazo vacío" in " ".join(visible(text).split())
     assert 'href="/replacements"' in text
 
 
@@ -3190,7 +3194,7 @@ def test_a_test_row_offers_approve_and_approve_and_recommend_never_recommend() -
     text = client.get(f"/modpacks/{BUNDLE_ID}").text
     row = text[text.index('data-build="3"'):]
     row = row[:row.index("</tr>")]
-    assert "Prueba" in row and f'hx-post="/modpacks/{BUNDLE_ID}/builds/3/aprobar"' in row
+    assert "Sin aprobar" in row and f'hx-post="/modpacks/{BUNDLE_ID}/builds/3/aprobar"' in row  # D2
     assert "Aprobar y recomendar" in row and "/builds/3/recommend" not in row
 
 
@@ -3316,11 +3320,11 @@ def test_a_name_and_a_note_with_html_are_escaped_on_the_build_page_and_the_compa
 
 
 def test_builds_offer_build_as_test() -> None:
-    """O8 B1: «Construir como prueba» next to «Crear build»."""
+    """O8 B1: «Crear build sin aprobar» (D2, was «Construir como prueba») next to «Crear build»."""
     client, _, _ = setup()
     text = client.get(f"/modpacks/{BUNDLE_ID}").text
     builds = text[text.index('id="builds"'):]
-    assert "Construir como prueba" in builds and "{&#34;prueba&#34;: &#34;1&#34;}" in builds
+    assert "Crear build sin aprobar" in builds and "{&#34;prueba&#34;: &#34;1&#34;}" in builds
 
 
 def test_compare_with_previous_links_the_existing_previous() -> None:
@@ -3355,9 +3359,9 @@ def test_compare_shows_summary_request_and_reasons() -> None:
 
     modpack.compare_builds = compare  # type: ignore[attr-defined]
     text = client.get(f"/modpacks/{BUNDLE_ID}/builds/compare", params={"de": 1, "a": 2}).text
-    assert "Build 2 · prueba · «con Iris»" in text and "1 cambio: 1 sube" in text
+    assert "Build 2 · Sin aprobar · «con Iris»" in text and "1 cambio: 1 sube" in text
     assert "En el pedido" in text and "Fijado" in text
-    assert "dependencia de" in text
+    assert "Dependencia de" in text  # D12
 
 
 def test_one_folded_build_reads_in_the_singular() -> None:
@@ -3427,7 +3431,7 @@ def test_the_build_page_shows_its_marks_notes_and_mods() -> None:
     response = client.get(f"/modpacks/{BUNDLE_ID}/builds/15")
     text = visible(response.text)
     assert response.status_code == 200
-    assert "Build 15" in text and "Prueba" in text and "«con Iris»" in text and "¿Funcionó?" in text
+    assert "Build 15" in text and "Sin aprobar" in text and "«con Iris»" in text and "¿Funcionó?" in text
     assert "pantalla negra al entrar" in text and "Survival" in text and "falló" in text
     assert "Sodium" in text  # its mods, by title
     assert modpack.notes.asked[0]["build_number"] == 15
@@ -3515,7 +3519,7 @@ def test_recommend_the_last_stable_asks_first_and_says_it_goes_back() -> None:
     text = client.get(f"/modpacks/{BUNDLE_ID}").text
     builds = text[text.index('id="builds"'):]
     assert "Recomendar el último estable (build 1)" in builds and 'data-dialog-open="recommend-stable"' in builds
-    assert "Es volver atrás: el build 1 es anterior al recomendado (3)." in builds
+    assert "El build 1 es anterior al recomendado (3)." in builds  # D2: no «volver atrás»
     assert f'hx-post="/modpacks/{BUNDLE_ID}/builds/1/recommend"' in builds
 
 
@@ -3526,7 +3530,7 @@ def test_the_history_suggests_a_version_and_its_dialog_says_why() -> None:
     text = client.get(f"/modpacks/{BUNDLE_ID}/projects/P1/historia", headers=HTMX).text
     assert "Fijar la versión del último build estable (1.6.4)" in text
     dialog = client.get(f"/modpacks/{BUNDLE_ID}/projects/P1/sugerencia", headers=HTMX).text
-    assert "data-autoopen" in dialog and "Respaldo: build 5 estable" in dialog
+    assert "data-autoopen" in dialog and "Por qué: build 5 estable" in dialog  # D2: «respaldo» is the backup
     assert 'name="version_id" value="v164"' in dialog and 'name="confirm_downgrade" value="1"' in dialog
     modpack.suggestion = Suggested(version_id="v162", version_number="1.6.2", source="note", why="nota de Eddie")
     assert "Fijar la última que funcionó (1.6.2)" in client.get(f"/modpacks/{BUNDLE_ID}/projects/P1/historia", headers=HTMX).text
@@ -3546,7 +3550,7 @@ def test_compare_shows_each_builds_verdict_and_each_versions_notes() -> None:
     modpack.compare_builds = compare  # type: ignore[attr-defined]
     text = client.get(f"/modpacks/{BUNDLE_ID}/builds/compare", params={"de": 1, "a": 2}).text
     header = visible(text.split("</h1>")[0])
-    assert "estable" in header and "✔ 2" in header and "✘ 1" in header
+    assert "Estable" in header and "✔ 2" in header and "✘ 1" in header
     change = text[text.index('data-change="P1"'):]
     change = change[:change.index("</li>")]
     assert "falla con shaders" in change and f'href="/mods/P1?pack={BUNDLE_ID}"' in change and "Historia" in change

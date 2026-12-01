@@ -4,6 +4,7 @@
 {% block title %}Conocimiento{% endblock %}
 
 {% block content %}
+{% set LOADERS = {"fabric": "Fabric", "forge": "Forge", "neoforge": "NeoForge", "quilt": "Quilt"} %}
 {{ ui.page_header(warning.text, statuses[issue.status] ~ " · " ~ issue.summary) }}
 <section class="space-y-2" aria-labelledby="entry-sides">
   <h2 id="entry-sides" class="text-lg font-semibold">{{ "La versión" if not issue.b else "Los mods" }}</h2>
@@ -15,10 +16,10 @@
     </dd>
     {% endfor %}
     <dt class="font-medium">Dónde</dt>
-    <dd class="text-ink-soft">{{ "Minecraft " ~ ([issue.game_version] + issue.also_game_versions) | join(", ") if issue.game_version else "Cualquier Minecraft" }} · {{ issue.loader or "cualquier loader" }}</dd>
+    <dd class="text-ink-soft">{{ "Minecraft " ~ ([issue.game_version] + issue.also_game_versions) | join(", ") if issue.game_version else "Cualquier Minecraft" }} · {{ LOADERS.get(issue.loader, issue.loader) if issue.loader else "cualquier loader" }}</dd>
     <dt class="font-medium">Visto en</dt>
     <dd class="min-w-0 break-words text-ink-soft">
-      {% for pack in issue.seen_in %}{% if not loop.first %}, {% endif %}{% if pack in names %}<a href="/modpacks/{{ pack }}" class="text-link hover:underline">{{ names[pack] }}</a>{% else %}un pack borrado{% endif %}{% endfor %}
+      {% for pack in issue.seen_in %}{% if not loop.first %}, {% endif %}{% if pack in names %}<a href="/modpacks/{{ pack }}" class="text-link hover:underline">{{ names[pack] }}</a>{% else %}un modpack borrado{% endif %}{% endfor %}
     </dd>
   </dl>
 </section>
@@ -28,7 +29,7 @@
   {% if notes %}
   <ul class="space-y-1 text-sm">
     {% for note in notes %}
-    <li class="break-words">{{ ui.verdict(note.verdict) }} {{ note.text }} <span class="text-xs text-muted">· {{ names.get(note.bundle_id, "un pack borrado") }}{% if note.build_number %}, build {{ note.build_number }}{% endif %} · {{ note.author.name }}</span></li>
+    <li class="break-words">{{ ui.verdict(note.verdict) }} {{ note.text }} <span class="text-xs text-muted">· {{ names.get(note.bundle_id, "un modpack borrado") }}{% if note.build_number %}, build {{ note.build_number }}{% endif %} · {{ note.author.name }}</span></li>
     {% endfor %}
   </ul>
   {% else %}

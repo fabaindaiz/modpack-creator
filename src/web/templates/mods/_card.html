@@ -7,6 +7,7 @@
 {% import "_macros.html" as ui %}
 {% set LINK = "font-medium text-link hover:underline" %}
 {% set TYPES = {"mod": "Mod", "modpack": "Modpack", "resourcepack": "Paquete de recursos", "shader": "Shader"} %}
+{% set LOADERS = {"fabric": "Fabric", "forge": "Forge", "neoforge": "NeoForge", "quilt": "Quilt"} %}
 {% set project = page.project %}
 {% set image = icon(project.icon_url) %}
 {% set side = side_label(project.environment) %}
@@ -44,18 +45,18 @@
     <dd class="break-words">{{ side if side else "Modrinth no lo dice" }}</dd>
     <dt class="font-medium">Loaders</dt>
     <dd class="break-words">
-      {{- project.loaders | join(", ") if project.loaders else "—" }}
-      {%- if mark %} · <span class="{{ OK if mark.supports_loader else NO }}">{{ (mark.loader ~ " ✓") if mark.supports_loader else ("no soporta " ~ mark.loader) }}</span>{% endif -%}
+      {{- project.loaders | join(", ") if project.loaders else "Ninguno" }}
+      {%- if mark %}{% set loader_name = LOADERS.get(mark.loader, mark.loader | capitalize) %} · <span class="{{ OK if mark.supports_loader else NO }}">{{ (loader_name ~ " ✓") if mark.supports_loader else ("no soporta " ~ loader_name) }}</span>{% endif -%}
     </dd>
     <dt class="font-medium">Minecraft</dt>
     <dd class="break-words">
       {%- set shown = 8 if compact else 16 %}
-      {%- if project.game_versions %}{% if project.game_versions | length > shown %}…, {% endif %}{{ project.game_versions[-shown:] | join(", ") }}{% else %}—{% endif -%}
+      {%- if project.game_versions %}{% if project.game_versions | length > shown %}…, {% endif %}{{ project.game_versions[-shown:] | join(", ") }}{% else %}Ninguna{% endif -%}
       {%- if mark and mark.version_channel %} · <span class="text-warning">{{ mark.game_version }} · solo {{ mark.version_channel }}</span>
       {%- elif mark %} · <span class="{{ OK if mark.supports_version else NO }}">{{ (mark.game_version ~ " ✓") if mark.supports_version else ("no soporta " ~ mark.game_version) }}</span>{% endif -%}
     </dd>
     {% if mark %}
-    <dt class="font-medium">Pack</dt>
+    <dt class="font-medium">Modpack</dt>
     <dd class="break-words"><a href="/modpacks/{{ mark.bundle_id }}" class="{{ LINK }}">{{ mark.name }}</a></dd>
     {% endif %}
     <dt class="font-medium">Descargas</dt>
@@ -69,7 +70,7 @@
   <p class="flex flex-wrap gap-x-3 gap-y-1 text-xs">
     <a href="https://modrinth.com/project/{{ project.project_id }}" target="_blank" rel="noopener noreferrer" class="{{ LINK }}">Modrinth</a>
     {% if https_url(project.source_url) %}<a href="{{ https_url(project.source_url) }}" target="_blank" rel="noopener noreferrer" class="{{ LINK }}">Código</a>{% endif %}
-    {% if https_url(project.issues_url) %}<a href="{{ https_url(project.issues_url) }}" target="_blank" rel="noopener noreferrer" class="{{ LINK }}">Issues</a>{% endif %}
+    {% if https_url(project.issues_url) %}<a href="{{ https_url(project.issues_url) }}" target="_blank" rel="noopener noreferrer" class="{{ LINK }}">Incidencias</a>{% endif %}
   </p>
 
   <section class="space-y-2" aria-labelledby="uses-{{ "panel-" if compact else "" }}{{ project.project_id }}">
@@ -80,10 +81,10 @@
       <li class="space-y-1 px-3 py-2">
         <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
           <a href="/modpacks/{{ use.bundle_id }}{{ '?vista=problemas' if use.problem else '' }}" class="{{ LINK }} wrap-anywhere">{{ use.bundle_name }}</a>
-          {% if use.origin == "admin" %}{{ ui.badge("agregado") }}{% elif use.origin == "pack" %}{{ ui.badge("del pack") }}{% endif %}
+          {% if use.origin == "admin" %}{{ ui.badge("Agregado") }}{% elif use.origin == "pack" %}{{ ui.badge("Del modpack") }}{% endif %}
         </div>
         {% if use.origin is none %}
-        <p class="text-xs break-words text-muted">dependencia de
+        <p class="text-xs break-words text-muted">Dependencia de
           {%- for name in use.dependency_of %} {{ ui.mod_link(use.requested_by[loop.index0] if loop.index0 < use.requested_by | length else None, name, desde=back, pack=pack) }}{% if not loop.last %},{% endif %}{% else %} otro mod{% endfor -%}
           {%- if use.problem %}, con problema{% endif %}
         </p>

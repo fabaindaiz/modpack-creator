@@ -4,46 +4,46 @@ never breaks the page (tests/test_audit_labels.py asks a text for every action t
 from typing import Any, Mapping
 
 # The areas the actions are grouped in (the filter's <optgroup>), in this order.
-AREAS = ("Packs", "Builds", "Servidores", "Reemplazos")
+AREAS = ("Modpacks", "Builds", "Servidores", "Reemplazos")
 
 ACTIONS: dict[str, tuple[str, str]] = {
-    "bundle.create": ("Creó un pack", "Packs"),
-    "bundle.update": ("Editó un pack", "Packs"),
-    "bundle.delete": ("Borró un pack", "Packs"),
-    "bundle.project.add": ("Agregó un mod", "Packs"),
-    "bundle.project.remove": ("Quitó un mod", "Packs"),
-    "bundle.project.replace": ("Reemplazó un mod", "Packs"),
-    "bundle.via": ("Cambió la vía de un mod", "Packs"),
-    "bundle.decision": ("Decidió el lado", "Packs"),
-    "bundle.pin": ("Fijó una versión", "Packs"),
-    "bundle.pin.import": ("Fijó las versiones del pack importado", "Packs"),
-    "bundle.channel_exception": ("Aceptó otro canal", "Packs"),
-    "bundle.channel_exception.delete": ("Quitó la excepción de canal", "Packs"),
-    "bundle.replacement.delete": ("Quitó un reemplazo del pack", "Packs"),
-    "bundle.catalog_refresh": ("Actualizó desde Modrinth", "Packs"),
-    "bundle.update_check": ("Buscó actualizaciones", "Packs"),
-    "bundle.import.request": ("Pidió importar un pack", "Packs"),
+    "bundle.create": ("Creó un modpack", "Modpacks"),
+    "bundle.update": ("Editó un modpack", "Modpacks"),
+    "bundle.delete": ("Borró un modpack", "Modpacks"),
+    "bundle.project.add": ("Agregó un mod", "Modpacks"),
+    "bundle.project.remove": ("Quitó un mod", "Modpacks"),
+    "bundle.project.replace": ("Reemplazó un mod", "Modpacks"),
+    "bundle.via": ("Cambió la vía de un mod", "Modpacks"),
+    "bundle.decision": ("Decidió el lado", "Modpacks"),
+    "bundle.pin": ("Fijó una versión", "Modpacks"),
+    "bundle.pin.import": ("Fijó las versiones del modpack importado", "Modpacks"),
+    "bundle.channel_exception": ("Aceptó otro canal", "Modpacks"),
+    "bundle.channel_exception.delete": ("Quitó la excepción de canal", "Modpacks"),
+    "bundle.replacement.delete": ("Quitó un reemplazo del modpack", "Modpacks"),
+    "bundle.catalog_refresh": ("Consultó Modrinth", "Modpacks"),
+    "bundle.update_check": ("Buscó actualizaciones", "Modpacks"),
+    "bundle.import.request": ("Pidió importar un modpack", "Modpacks"),
     "build.create": ("Creó un build", "Builds"),
     "build.request": ("Pidió un build", "Builds"),
     "build.recommend": ("Recomendó un build", "Builds"),
-    "build.approve": ("Aprobó un build de prueba", "Builds"),
+    "build.approve": ("Aprobó una prueba", "Builds"),
     "build.name": ("Nombró un build", "Builds"),
     "build.star": ("Destacó un build", "Builds"),
     "build.stable": ("Marcó un build estable", "Builds"),
-    "note.create": ("Escribió una nota", "Packs"),
-    "note.edit": ("Editó una nota", "Packs"),
-    "note.archive": ("Archivó una nota", "Packs"),
-    "note.unarchive": ("Recuperó una nota archivada", "Packs"),
-    # O8 tanda 3: the knowledge base is global, and its entries are seen in packs.
-    "knowledge.mark": ("Marcó una sospecha en la base", "Packs"),
-    "knowledge.join": ("Sumó un pack a una entrada de la base", "Packs"),
-    "knowledge.edit": ("Editó una entrada de la base", "Packs"),
-    "knowledge.status": ("Cambió el estado de una entrada de la base", "Packs"),
-    "knowledge.withdraw": ("Retiró su sospecha de la base", "Packs"),
+    "note.create": ("Escribió una nota", "Modpacks"),
+    "note.edit": ("Editó una nota", "Modpacks"),
+    "note.archive": ("Archivó una nota", "Modpacks"),
+    "note.unarchive": ("Recuperó una nota archivada", "Modpacks"),
+    # O8 tanda 3: the knowledge base is global, and its entries are seen in modpacks.
+    "knowledge.mark": ("Marcó una sospecha en la base", "Modpacks"),
+    "knowledge.join": ("Sumó un modpack a una entrada de la base", "Modpacks"),
+    "knowledge.edit": ("Editó una entrada de la base", "Modpacks"),
+    "knowledge.status": ("Cambió el estado de una entrada de la base", "Modpacks"),
+    "knowledge.withdraw": ("Retiró su sospecha de la base", "Modpacks"),
     "replacement.set": ("Creó un reemplazo", "Reemplazos"),
     "replacement.delete": ("Borró un reemplazo", "Reemplazos"),
     "server.create": ("Creó un servidor", "Servidores"),
-    "server.bundle": ("Asoció un pack al servidor", "Servidores"),
+    "server.bundle": ("Asoció un modpack al servidor", "Servidores"),
     "server.refresh": ("Actualizó los servidores", "Servidores"),
     "server.scan": ("Escaneó un servidor", "Servidores"),
     "server.scan.queue": ("Pidió escanear", "Servidores"),
@@ -51,8 +51,8 @@ ACTIONS: dict[str, tuple[str, str]] = {
     "server.import.request": ("Pidió importar un servidor", "Servidores"),
     "server.import.local": ("Importó archivos locales", "Servidores"),
     "server.import.confirm": ("Confirmó una importación", "Servidores"),
-    "server.update": ("Actualizó un servidor", "Servidores"),
-    "server.rollback": ("Hizo rollback", "Servidores"),
+    "server.update": ("Instaló un build en un servidor", "Servidores"),
+    "server.rollback": ("Deshizo una instalación", "Servidores"),
     "diagnostics.download": ("Descargó el diagnóstico", "Servidores"),
 }
 
@@ -74,7 +74,7 @@ DETAILS: dict[str, str] = {
     "origin": "Origen",
     "source": "Fuente",
     "job_id": "Trabajo",
-    "bundle_id": "Pack",
+    "bundle_id": "Modpack",
     "build": "Build",
     "uuid": "UUID",
     "directory": "Carpeta",
@@ -90,12 +90,12 @@ DETAILS: dict[str, str] = {
 }
 
 # A target's kind, as the closed card names it.
-KINDS = {"bundle": "Pack", "server": "Servidor", "replacement": "Reemplazo", "knowledge": "Conocimiento",
+KINDS = {"bundle": "Modpack", "server": "Servidor", "replacement": "Reemplazo", "knowledge": "Conocimiento",
          "diagnostics": "Diagnóstico"}
 
 # The keys whose value is one id the catalog may name ("Título (id)").
 _NAMED_IDS = frozenset({"project_id", "version_id", "replacement"})
-_NONE = "—"
+_NONE = "Ninguno"
 
 
 def _plain(value: Any, names: Mapping[str, str]) -> str:
@@ -129,7 +129,7 @@ def detail_text(key: str, value: Any, names: Mapping[str, str]) -> str:
 
 
 def target_label(kind: str, target_id: str, name: str | None) -> str:
-    """What an event was done to: «Pack «Survival»» by its name, or its kind and id without one."""
+    """What an event was done to: «Modpack «Survival»» by its name, or its kind and id without one."""
     if name:
         return f"{KINDS.get(kind, kind)} «{name}»"
     return f"{KINDS.get(kind, kind)} {target_id}"
@@ -140,7 +140,7 @@ _SEPARATOR = " · "
 
 
 def parse_target(text: str) -> tuple[tuple[str, str] | None, str | None, str | None]:
-    """The target filter as typed or chosen, as (kind and id, name, kind): «Survival · pack» (what
+    """The target filter as typed or chosen, as (kind and id, name, kind): «Survival · modpack» (what
     the list offers, the owner 2026-10-13) is a name and a kind; `kind:id` (older links), for a kind
     the panel knows; anything else, a name."""
     text = text.strip()
@@ -156,7 +156,7 @@ def parse_target(text: str) -> tuple[tuple[str, str] | None, str | None, str | N
 
 
 def target_option(value: str, label: str) -> str:
-    """A target as the filter's list offers it: «Survival · pack», or its id without a name
+    """A target as the filter's list offers it: «Survival · modpack», or its id without a name
     (`value` is `kind:id`)."""
     kind, _, target_id = value.partition(":")
     name = target_id if label == value else label

@@ -15,7 +15,7 @@
     <div class="space-y-2 text-sm text-ink-soft">
       <p class="font-medium tabular-nums">{{ downgrade.title }} {{ downgrade.floor_number }} → {{ downgrade.pin_number }}</p>
       {% set users = downgrade.used_by | join(" y ") %}
-      <p>{{ users[:1] | upper }}{{ users[1:] }} {{ "usan" if downgrade.used_by | length > 1 else "usa" }} {{ downgrade.floor_number }}, publicada después.</p>
+      <p>{{ downgrade.floor_number }}, publicada después, está en uso en {{ users }}.</p>
       <p class="text-warning">Bajar un mod puede romper mundos y configs.</p>
     </div>
     {% if by_origin %}

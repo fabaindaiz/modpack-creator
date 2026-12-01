@@ -9,10 +9,12 @@
    A problem saved before `requested_by`, `alternative` and `conflict_with` existed has them empty:
    its own `detail` is shown (ids named by title) and only the actions that need no new field. #}
 {% import "_macros.html" as ui %}
-{% set KIND = {"unresolvable": "sin versión", "pin_mismatch": "versión fijada", "pin_conflict": "versión fijada",
-               "incompatible": "incompatible", "no_file": "sin archivo",
-               "bridge_missing": "falta el puente", "bridge_dependency": "solo por el puente",
-               "bridge_conflict": "choca con el puente", "via_change": "cambio de vía"} %}
+{% set KIND = {"unresolvable": "Sin versión", "pin_mismatch": "Versión fijada", "pin_conflict": "Versión fijada",
+               "incompatible": "Incompatible", "no_file": "Sin archivo",
+               "bridge_missing": "Falta el puente", "bridge_dependency": "Solo por el puente",
+               "bridge_conflict": "Choca con el puente", "via_change": "Cambio de vía"} %}
+{% set LOADERS = {"fabric": "Fabric", "forge": "Forge", "neoforge": "NeoForge", "quilt": "Quilt"} %}
+{% set loader_name = LOADERS.get(bundle.loader.value, bundle.loader.value | capitalize) %}
 {# The pack's bridge (batch C), for the actions of its problems. #}
 {% set bridge = active_bridge(bundle) %}
 {% set target, swap = ("#build-dialog", "innerHTML") if contexto == "dialogo" else ("#mods", "outerHTML") %}
@@ -42,7 +44,7 @@
 {% set usable = alternative and pid is not none and problem.kind == "unresolvable" %}
 {% if alternative %}
 {% set choice = ("la " ~ alternative.channel ~ " " ~ alternative.version_number) if alternative.channel in ("beta", "alpha")
-                else ("la versión " ~ alternative.version_number ~ " (" ~ alternative.channel ~ ")") %}
+                else ("la versión " ~ alternative.version_number ~ " (" ~ alternative.channel | replace("release", "estable") ~ ")") %}
 {% endif %}
 {# The pack's mods a "Quitar" button removes. #}
 {% if pin_problem or problem.kind == "bridge_missing" or (problem.kind == "via_change" and not problem.bridge) %}
@@ -72,16 +74,16 @@
     <div class="min-w-0 flex-1 space-y-0.5">
       <p class="flex flex-wrap items-center gap-x-2 gap-y-1">
         {% if pid %}<span class="font-medium wrap-anywhere">{{ ui.mod_link(pid, name, pack=bundle_id) }}</span>{% endif %}
-        {{ ui.badge("versión fijada" if pin_problem else "versión pedida" if asked_exact else KIND.get(problem.kind, problem.kind), "danger") }}
+        {{ ui.badge("Versión fijada" if pin_problem else "Versión pedida" if asked_exact else KIND.get(problem.kind, problem.kind), "danger") }}
       </p>
       {% if card and card.description %}<p class="truncate text-xs text-muted" title="{{ card.description }}">{{ card.description }}</p>{% endif %}
       <p class="break-words text-ink">
         {%- if problem.kind == "unresolvable" and alternative -%}
-        No tiene versión para {{ bundle.version }} con {{ bundle.loader.value }} en los canales del pack ({{ bundle.channels | join(", ") }}); sirve {{ choice }}.
+        No tiene versión para {{ bundle.version }} con {{ loader_name }} en los canales del modpack ({{ bundle.channels | map("replace", "release", "estable") | join(", ") }}); sirve {{ choice }}.
         {%- elif pin_problem and problem.kind == "unresolvable" -%}
         La versión fijada ya no está en Modrinth.
         {%- elif pin_problem and problem.kind == "pin_mismatch" -%}
-        La versión fijada no es para {{ bundle.version }} con {{ bundle.loader.value }}.
+        La versión fijada no es para {{ bundle.version }} con {{ loader_name }}.
         {%- elif pin_problem and requesters -%}
         {{ names(requesters) }} pide otra versión que la fijada.
         {%- elif pin_problem -%}
@@ -94,7 +96,7 @@
         {{ humanize(problem.detail, titles) }}
         {%- endif -%}
       </p>
-      {% if dependency and requesters %}<p class="text-xs break-words text-muted">dependencia de {{ names(requesters) }}</p>{% endif %}
+      {% if dependency and requesters %}<p class="text-xs break-words text-muted">Dependencia de {{ names(requesters) }}</p>{% endif %}
     </div>
   </div>
 
@@ -152,7 +154,7 @@
     {{ ui.link_button("Crear un reemplazo", "/replacements", small=True) }}
     {% if requesters %}
     {# Global: the dependency is dropped in every pack, so it asks first (spec §1). #}
-    <form hx-post="/replacements" hx-target="{{ target }}" hx-swap="{{ swap }}" hx-confirm="Se descarta {{ name }} en todos los packs. ¿Seguir?">
+    <form hx-post="/replacements" hx-target="{{ target }}" hx-swap="{{ swap }}" hx-confirm="Se descarta {{ name }} en todos los modpacks. ¿Seguir?">
       <input type="hidden" name="project_id" value="{{ pid }}">
       <input type="hidden" name="replacement" value="">
       <input type="hidden" name="bundle_id" value="{{ bundle_id }}">
@@ -163,6 +165,6 @@
     {% endif %}
   </div>
   {% if mrpack.ids %}
-  <p class="text-xs break-words text-muted">{% set one = mrpack.ids | length == 1 %}{{ names(mrpack.ids) }} {{ "vino" if one else "vinieron" }} con el pack: {{ "vuelve" if one else "vuelven" }} si se reemplaza el contenido del pack; para que no vuelva, crea un <a href="/replacements" class="font-medium text-link hover:underline">reemplazo vacío</a>.</p>
+  <p class="text-xs break-words text-muted">Al reemplazar el contenido del modpack vuelve lo que vino con él ({{ names(mrpack.ids) }}); para evitarlo, crea un <a href="/replacements" class="font-medium text-link hover:underline">reemplazo vacío</a>.</p>
   {% endif %}
 </article>

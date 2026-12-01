@@ -124,13 +124,14 @@ def test_nothing_to_attend_says_all_is_well_with_the_latest_check() -> None:
     section = strip(client(EDITOR, calm_fakes(), FakeChecks({BUNDLE_ID: older, cast(Any, newer.bundle_id): newer}))
                     .get("/").text)
     assert "Todo en orden" in section
-    assert "Última revisión de Modrinth" in section and T0.isoformat() in section
+    # F2 task 6, D2: «buscar actualizaciones» is the glossary's word for what the daily check does.
+    assert "Última búsqueda de actualizaciones" in section and T0.isoformat() in section
     assert "Simular" not in section and "<details" not in section
 
 
 def test_nothing_to_attend_and_never_checked() -> None:
     section = strip(client(EDITOR, calm_fakes()).get("/").text)
-    assert "Todo en orden" in section and "Última revisión de Modrinth" not in section
+    assert "Todo en orden" in section and "Última búsqueda de actualizaciones" not in section
 
 
 def test_the_dashboard_lists_are_cards_not_tables() -> None:
@@ -155,7 +156,7 @@ def test_bundle_rows_keep_name_and_version() -> None:
     build = ModpackBuild.model_construct(id=PydanticObjectId(), bundle_id=BUNDLE_ID, number=1, created_at=T0)
     text = client(EDITOR, (FakePterodactyl([], {}), FakeModpack([(bundle, build)]), FakeJobs([]))).get("/").text
     assert "Pack &lt;b&gt;" in text and "Pack <b>" not in text
-    assert "1.21.1 · fabric" in text
+    assert "1.21.1 · Fabric" in text  # F2 task 6: the loader by its name, not its stored value
 
 
 def test_a_failure_a_later_success_fixed_is_not_in_the_strip() -> None:
@@ -214,7 +215,7 @@ def test_the_first_time_the_empty_lists_say_what_to_do() -> None:
 
     servers = text[text.index('id="servidores"'):text.index('id="trabajos"')]
     builds = text[text.index('id="builds"'):]
-    assert "No hay servidores." in visible(servers) and 'href="/servers"' in servers and "Traer del panel" in visible(servers)
+    assert "No hay servidores." in visible(servers) and 'href="/servers"' in servers and "Registrar uno del panel" in visible(servers)
     assert "No hay modpacks." in visible(builds) and 'href="/modpacks#nuevo"' in builds and 'href="/modpacks/importar"' in builds
 
 

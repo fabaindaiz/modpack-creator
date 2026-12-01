@@ -9,8 +9,8 @@
     <input type="hidden" name="recargar" value="1">
     <h2 id="suggestion-title" class="text-lg font-semibold" autofocus tabindex="-1">Fijar {{ title }} {{ suggestion.version_number }}</h2>
     <div class="space-y-2 text-sm text-ink-soft">
-      <p>Respaldo: {{ suggestion.why }}</p>
-      <p class="text-warning">Si es anterior a la que corre el pack, bajar un mod puede romper mundos y configs.</p>
+      <p>Por qué: {{ suggestion.why }}</p>
+      <p class="text-warning">Si es anterior a la que corre el modpack, bajar un mod puede romper mundos y configs.</p>
     </div>
     <input type="hidden" name="project_id" value="{{ project_id }}">
     <input type="hidden" name="version_id" value="{{ suggestion.version_id }}">

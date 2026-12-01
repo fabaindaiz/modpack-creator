@@ -5,10 +5,16 @@
 {% set FIELD = "block w-full rounded-md border-0 bg-raised px-2.5 py-1.5 text-sm text-ink shadow-xs ring-1 ring-inset ring-control placeholder:text-placeholder focus-visible:outline-2 focus-visible:outline-focus" %}
 
 {% block content %}
-{% call ui.page_header(bundle.name, bundle.version ~ " · " ~ bundle.loader.value) %}
+{% set LOADERS = {"fabric": "Fabric", "forge": "Forge", "neoforge": "NeoForge", "quilt": "Quilt"} %}
+{% set loader_name = LOADERS.get(bundle.loader.value, bundle.loader.value | capitalize) %}
+{# Pterodactyl's special states of a server (its `status`); none is «Sin estado especial». #}
+{% set SERVER_STATUS = {"installing": "Instalando", "install_failed": "Falló la instalación",
+                        "reinstall_failed": "Falló la reinstalación", "restoring_backup": "Restaurando un respaldo",
+                        "suspended": "Suspendido"} %}
+{% call ui.page_header(bundle.name, bundle.version ~ " · " ~ loader_name) %}
 {# Starts the check as a job and opens its page, which shows how far it is (O9 D6). #}
 {{ ui.button("Buscar actualizaciones de mods", kind="secondary", attrs={"hx-post": "/modpacks/" ~ bundle_id ~ "/actualizaciones/buscar?abrir=1"}) }}
-{{ ui.link_button("Todos los modpacks", "/modpacks") }}
+{{ ui.link_button("Ver todos los modpacks", "/modpacks") }}
 {% endcall %}
 {% if bundle.description %}<p class="max-w-3xl text-sm break-words text-muted">{{ bundle.description }}</p>{% endif %}
 {# The pack's jobs while they run (E8); the page below reloads when one starts or the last one ends. #}
@@ -36,13 +42,13 @@
     <div class="space-y-3 rounded-xl border border-line bg-raised p-4">
       <div>
         <label for="search-q" class="text-sm font-medium">Buscar en Modrinth</label>
-        <input id="search-q" name="q" type="search" autocomplete="off" maxlength="100" placeholder="Nombre de un mod, shader o pack"
+        <input id="search-q" name="q" type="search" autocomplete="off" maxlength="100" placeholder="Nombre de un mod, shader o modpack"
           hx-get="/modpacks/{{ bundle_id }}/search" hx-trigger="input changed delay:300ms" hx-target="#search-results" hx-indicator="#search-loading"
           class="mt-1 {{ FIELD }}">
         {# The indicator keeps its place (F1, P7): on the hint's row, not on a blank line of its own
            (owner, 2026-12-01); narrow, it drops below the hint. #}
         <div class="mt-1 flex flex-wrap items-baseline justify-between gap-x-3">
-          <p class="text-xs text-muted">Solo resultados para {{ bundle.version }} y {{ bundle.loader.value }}.</p>
+          <p class="text-xs text-muted">Solo resultados para {{ bundle.version }} y {{ loader_name }}.</p>
           <p id="search-loading" class="htmx-indicator text-xs text-muted" role="status">Buscando en Modrinth…</p>
         </div>
       </div>
@@ -63,7 +69,7 @@
       {% for server in servers %}
       <li class="flex flex-wrap items-center gap-2 px-3 py-2">
         <a href="/servers/{{ server.id }}" class="min-w-0 flex-1 font-medium break-words hover:text-link hover:underline">{{ server.name }}</a>
-        {% if server.is_suspended %}{{ ui.badge("suspendido", "danger") }}{% elif server.status %}{{ ui.badge(server.status, "warning") }}{% else %}{{ ui.badge("sin estado especial") }}{% endif %}
+        {% if server.is_suspended %}{{ ui.badge("Suspendido", "danger") }}{% elif server.status %}{{ ui.badge(SERVER_STATUS.get(server.status, server.status | replace("_", " ") | capitalize), "warning") }}{% else %}{{ ui.badge("Sin estado especial") }}{% endif %}
         {# Simulating is an operator's (O9 user-walk, A10): an editor reads the server, as on the dashboard. #}
         {% if actor.is_operator %}{{ ui.link_button("Simular instalación", "/servers/" ~ server.id ~ "#actualizar", small=True) }}{% else %}{{ ui.link_button("Ver", "/servers/" ~ server.id, small=True) }}{% endif %}
       </li>
@@ -78,10 +84,10 @@
     <p id="servers-section" class="text-sm text-muted">Servidores vinculados: ninguno. Se vincula desde la página de cada <a href="/servers" class="font-medium text-link hover:underline">servidor</a>.</p>
     {% endif %}
 
-    {% call ui.section("Contenido del pack", id="import-section", help="contenido") %}
+    {% call ui.section("Contenido del modpack", id="import-section", help="contenido") %}
     {# Importing is one page (O9 D5): this pack comes chosen. #}
-    <p class="text-sm"><a href="/modpacks/importar?en={{ bundle_id }}" class="font-medium text-link hover:underline">Reemplazar con otro pack →</a></p>
-    <p class="mt-1 text-sm text-muted">Los mods del pack se reemplazan con los del archivo; lo que agregaste a mano se queda.</p>
+    <p class="text-sm"><a href="/modpacks/importar?en={{ bundle_id }}" class="font-medium text-link hover:underline">Reemplazar con otro modpack →</a></p>
+    <p class="mt-1 text-sm text-muted">Los mods del modpack se reemplazan con los del archivo; lo que agregaste a mano se queda.</p>
     {% endcall %}
 
     {% call ui.section("Canales", id="channels-section", help="canales") %}
@@ -89,7 +95,7 @@
     {% endcall %}
 
     {% if bridges or bridges_idle %}
-    {% call ui.section("Loaders secundarios", id="bridges-section", help="puentes") %}
+    {% call ui.section("Puentes", id="bridges-section", help="puentes") %}
     {% include "modpacks/_bridges.html" %}
     {% endcall %}
     {% endif %}

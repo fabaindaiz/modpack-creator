@@ -5,15 +5,16 @@
 {% set FIELD = "mt-1 block w-full rounded-md border-0 bg-raised px-2.5 py-1.5 text-sm text-ink shadow-xs ring-1 ring-inset ring-control placeholder:text-placeholder focus-visible:outline-2 focus-visible:outline-focus" %}
 
 {% block content %}
+{% set LOADERS = {"fabric": "Fabric", "forge": "Forge", "neoforge": "NeoForge", "quilt": "Quilt"} %}
 {% call ui.page_header("Modpacks", "Cada modpack define qué se instala; los builds congelan lo resuelto.") %}
 {{ ui.link_button("Importar modpack…", "/modpacks/importar") }}
-{{ ui.link_button("Reemplazos globales", "/replacements") }}
+{{ ui.link_button("Ver los reemplazos globales", "/replacements") }}
 {% endcall %}
 
 <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
   <div class="min-w-0 lg:col-span-2">
     {% call ui.section("Modpacks", id="modpacks", help="modpacks") %}
-    {% call ui.table(["Modpack", "Versión", "Loader", "Último build", "Recomendado"], empty="Todavía no hay modpacks.", caption="Modpacks") %}
+    {% call ui.table(["Modpack", "Versión", "Loader", "Último build", "Recomendado"], empty="Sin modpacks. Crea uno con «Crear modpack».", caption="Modpacks") %}
     {% for bundle in bundles %}
     <tr>
       <td data-label="Modpack" class="max-w-[18rem] break-words">
@@ -21,9 +22,9 @@
         {% if bundle.description %}<div class="line-clamp-2 text-xs text-muted">{{ bundle.description }}</div>{% endif %}
       </td>
       <td data-label="Versión" class="whitespace-nowrap">{{ bundle.version }}</td>
-      <td data-label="Loader">{{ ui.badge(bundle.loader.value) }}</td>
-      <td data-label="Último build" class="tabular-nums">{% if bundle.latest_build is not none %}#{{ bundle.latest_build }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
-      <td data-label="Recomendado">{% if bundle.recommended_build is not none %}{{ ui.badge("#" ~ bundle.recommended_build, "accent") }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
+      <td data-label="Loader">{{ ui.badge(LOADERS.get(bundle.loader.value, bundle.loader.value | capitalize)) }}</td>
+      <td data-label="Último build" class="tabular-nums">{% if bundle.latest_build is not none %}#{{ bundle.latest_build }}{% else %}<span class="text-muted">Ninguno</span>{% endif %}</td>
+      <td data-label="Recomendado">{% if bundle.recommended_build is not none %}{{ ui.badge("#" ~ bundle.recommended_build, "accent") }}{% else %}<span class="text-muted">Ninguno</span>{% endif %}</td>
     </tr>
     {% endfor %}
     {% endcall %}
@@ -50,7 +51,7 @@
           <label for="new-loader" class="text-sm font-medium">Loader</label>
           <select id="new-loader" name="loader" class="{{ FIELD }}">
             {% for loader in loaders %}
-            <option value="{{ loader }}"{% if loader == "fabric" %} selected{% endif %}>{{ loader }}</option>
+            <option value="{{ loader }}"{% if loader == "fabric" %} selected{% endif %}>{{ LOADERS.get(loader, loader | capitalize) }}</option>
             {% endfor %}
           </select>
         </div>
