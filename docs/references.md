@@ -107,6 +107,12 @@ bien escrita. Cada entrada dice cuándo se leyó; las que no lo dicen, el 2026-1
   **Lo que confirma:** `src/library/api/client/discord.py` y `src/services/notify.py`.
 
 - **Pterodactyl para operar (código del panel, 2026-10-01).**
+  - **Tipo de clave** (panel v1.15.1, `app/Models/ApiKey.php`; verificado el 2026-12-01):
+    - `ApiKey::getPrefixForType` da `ptlc_` para las claves de cuenta (Client API) y `ptla_` para las de aplicación
+      (`TYPE_APPLICATION`, `@deprecated`).
+    - El panel usa la Client API, así que espera `ptlc_`.
+    - Con otro prefijo, `main.py` deja un error en el log y la lista de servidores muestra un aviso, sin bloquear
+      (d-7985ee-fd8f66).
   - **Backups:** `BackupController` crea con `{name, is_locked}` y **no reemplaza** un backup
     viejo cuando el cupo está lleno (`InitiateBackupService` lanza `TooManyBackupsException`),
     además de limitar la frecuencia con 429. `index` trae `meta.backup_count` (los no fallidos)
@@ -235,6 +241,24 @@ bien escrita. Cada entrada dice cuándo se leyó; las que no lo dicen, el 2026-1
 - **[CurseForge — fingerprints](https://docs.curseforge.com/rest-api/)** — `POST /v1/fingerprints`
   usa murmur2 y sirve para identificar jars sueltos. **No se usa:** la importación de CurseForge
   pasa los `fileID` del manifiesto a sha1 con `POST /v1/mods/files` (ver «CurseForge Core API»).
+
+## El despliegue: `compose up` (leído el 2026-12-01)
+
+- **Docker** (`https://docs.docker.com/reference/cli/docker/compose/up/`):
+  - Por defecto, «if … the service's configuration or image was changed after the container's creation, `docker
+    compose up` picks up the changes by stopping and recreating the containers (preserving mounted volumes)».
+  - `--force-recreate` recrea aunque nada haya cambiado.
+  - `--no-deps`: «Don't start linked services».
+- **podman-compose 1.6.0** (`podman_compose.py`, `compose_up`):
+  - también recrea cuando cambia la imagen;
+  - `--force-recreate` con nombres de servicio recrea solo esos, salvo con `--always-recreate-deps`;
+  - acepta `--no-deps`. Las opciones se leyeron de un resumen del código. ASSUMPTION.
+- **Qué cambió aquí** (d-7985ee-fd8f66): `scripts/run.sh` hace `up -d` y después
+  `up -d --force-recreate --no-deps api`.
+  - Así la API corre la imagen recién construida aun con un motor viejo: el 2026-10-05 un podman-compose dejó la
+    anterior.
+  - MongoDB no se reinicia en un deploy.
+  - `tests/test_deploy_scripts.py`.
 
 ## Investigaciones completas
 

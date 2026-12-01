@@ -78,17 +78,22 @@ antes de F1). Lo arregla un `@source not` o un `source(...)` explícito.
 - **F3:** un control `disabled` cuenta como «con motivo» si lleva `aria-describedby` (`DISABLED_RAW_BASELINE`, decisión
   del agente). Si F3 muestra el motivo de otra forma, la regla cambia con él.
 
-**Para seguir:** el deploy de F1 (el dueño corre `./scripts/update.sh` en el servidor), la tanda corta de pendientes
-de código, y F2 con su plan aprobado (`docs/superpowers/plans/2026-12-01-rediseno-f2-lenguaje.md`; D16 y D17 ya
+**Para seguir:** el deploy de F1 y de la tanda de pendientes (el dueño corre `./scripts/update.sh` en el servidor);
+el test de roles que falla según el orden (un override de `FakeKnowledgeBase` que se filtra entre tests);
+verificar contra el código del panel si `client?type=admin-all` devuelve algo a un usuario que no es admin (sospecha
+de la revisión del 2026-12-01, de memoria; si en producción la lista funciona, no aplica); cuando cambia la imagen,
+`run.sh` reinicia la API dos veces (aceptado); y F2 con su
+plan aprobado (`docs/superpowers/plans/2026-12-01-rediseno-f2-lenguaje.md`; D16 y D17 ya
 decididas). Cada fase termina con el gate, el barrido y la revisión en contexto limpio; test-mongo, cuando
 el dueño lo pida. Los textos nuevos de la spec esperan la aprobación del dueño en la fase que los introduce. Los
-cinco pendientes de código van ahora, en una tanda corta propia antes de F2, desde `main` y empezando por los
-secretos (el dueño, 2026-12-01):
-- cursores de actividad;
-- secretos del aviso de 64 KiB;
-- `force-recreate`;
-- 401/403;
-- opcionales de `env_template`.
+cinco pendientes de código se hicieron en la rama `fix/pendientes-codigo` (2026-12-01, d-7985ee-fd8f66):
+- los cursores de actividad mal formados dan 422;
+- el aviso de 64 KiB cuenta el texto ya enmascarado, como el servidor;
+- `run.sh` recrea la API;
+- la lista de servidores distingue 401/403 y avisa de una clave que no es de cliente, sin bloquear;
+- `env_template` exige las opcionales.
+
+`.env.default` quedó restaurada: estaba cortada desde f03d935.
 
 **Barrido de F1 (2026-12-01):**
 - Dos corridas.
@@ -1367,7 +1372,7 @@ Una clave `ptlc_` de un usuario **no admin**, subusuario de cada servidor con lo
 detectar una restauración (d-7985ee-894b2c); sin él, cada escaneo sería completo. La clave de un root admin pasa también la Application API
 (`research/2026-10-operacion-pterodactyl.md` §1).
 
-### El despliegue no recrea el contenedor de la API tras reconstruir la imagen — Planeada · i-7985ee-8fdbdc (rescatado el 2026-11-30 de la rama local `chore/harvest-2026-10-05`; sin revisar si sigue vigente)
+### El despliegue no recrea el contenedor de la API tras reconstruir la imagen — Hecha (2026-12-01) · i-7985ee-8fdbdc (rescatado el 2026-11-30 de la rama local `chore/harvest-2026-10-05`; sin revisar si sigue vigente)
 - **Qué pasó:** en el deploy local del 2026-10-05, con podman-compose, `up -d` dejó corriendo el
   contenedor de la API con la imagen vieja después de `docker build`: el panel siguió mostrando la
   versión anterior hasta forzar la recreación. El comando terminó bien; solo lo delató mirar el
@@ -1379,7 +1384,7 @@ detectar una restauración (d-7985ee-894b2c); sin él, cada escaneo sería compl
   **Chequeo:** reconstruir con un cambio visible, correr `update.sh` y comprobar la versión que
   responde. Ninguna se aplicó: el script no cambió.
 
-### La lista de servidores pide reintentar ante una credencial rechazada — Planeada · i-7985ee-b3f343 (rescatado el 2026-11-30 de la rama local `chore/harvest-2026-10-05`; sin revisar si sigue vigente)
+### La lista de servidores pide reintentar ante una credencial rechazada — Hecha (2026-12-01) · i-7985ee-b3f343 (rescatado el 2026-11-30 de la rama local `chore/harvest-2026-10-05`; sin revisar si sigue vigente)
 - **Qué pasó:** en el deploy local del 2026-10-04 la clave del panel era primero de una IP no
   permitida (403) y después una `ptla_` (401 en la Client API). La API arrancó sana
   (`/health/ready` 200) y la lista de servidores decía "vuelve a intentarlo en un momento"
@@ -1533,7 +1538,7 @@ Fricción vista al menos dos veces, con su costo.
 - **Los datos de uso no se guardan:** `bundle.py usage` escribe en una carpeta que el sandbox niega
   (3 cierres, el último el 2026-10-22); propuesto al bundle en la cosecha del 2026-10-21.
 
-### La plantilla de configuración no lista las variables opcionales — Planeada · i-7985ee-200672 (rescatado el 2026-11-30 de la rama local `chore/harvest-2026-10-05`; sin revisar si sigue vigente)
+### La plantilla de configuración no lista las variables opcionales — Hecha (2026-12-01) · i-7985ee-200672 (rescatado el 2026-11-30 de la rama local `chore/harvest-2026-10-05`; sin revisar si sigue vigente)
 - **Qué pasó:** al reordenar `.env.default` el 2026-10-04, cruzada con todo `getenv` del código,
   faltaban unas diez variables de unas treinta, todas opcionales. El audit `env_template` solo exige
   las obligatorias (`getenv` sin default), así que estuvo verde mientras la plantilla se desviaba.

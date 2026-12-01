@@ -139,6 +139,32 @@ sin otro efecto. Para editar texto con comillas invertidas se usa Edit, no un `-
   el dueño la apaga con `!`.
 - No se pudo comprobar `origin/main` desde el sandbox (sin red a GitHub).
 
+**La tanda corta de pendientes de código** (2026-12-01, rama `fix/pendientes-codigo`, d-7985ee-fd8f66):
+- Los cinco arreglos, con tres agentes en paralelo y test primero.
+- El dueño eligió la recomendada en tres preguntas: avisar sin bloquear por el prefijo de la clave, que el agente
+  complete la plantilla y `--force-recreate` solo de la API.
+- `.env.default` tenía líneas cortadas desde f03d935; el dueño autorizó restaurarlas en un commit propio.
+- Se leyeron antes la documentación de `compose up` (Docker y podman-compose) y el código del panel para el prefijo
+  `ptlc_`, con lo que dicen en `docs/references.md`.
+- **Textos visibles nuevos, para aprobar en F2:**
+  - «La clave de Pterodactyl no es de cliente (ptlc_…). Crea una clave de cliente en el panel y ponla en
+    PTERODACTYL_TOKEN.»;
+  - «Pterodactyl rechazó la credencial del panel.» (de `upstream_message`), junto a los textos de la lista.
+  - El 422 de un cursor sale en inglés, como el de «Conocimiento»: lo traduce el catálogo de F2.
+
+**Qué salió mal (tanda).**
+- Un test de roles falla de forma intermitente según el orden: un override de `FakeKnowledgeBase` se filtra entre
+  tests. Pasa solo y en el orden normal de la suite; queda en el roadmap.
+- Un subagente corrió `python3 -` por error, sin entrada y sin efecto. Es la tercera vez en la sesión (antes el
+  orquestador y otro subagente), así que conviene el chequeo automático propuesto al bundle.
+- La revisión en contexto limpio de la tanda encontró seis menores, arreglados:
+  - un comentario falso de la plantilla sobre la clave vacía;
+  - un patrón que Safari < 16.4 no compila y que cortaba los borradores;
+  - Python y JS que enmascaraban distinto texto no ASCII;
+  - el audit que no detectaba una obligatoria marcada «Optional»;
+  - el comentario de `VERSION`;
+  - un test desactualizado.
+
 **Sin hacer.**
 - El push y el deploy, que corre el dueño.
 - Los tests del barrido leen su JS como texto: solo el barrido prueba su comportamiento real.
