@@ -226,3 +226,22 @@ def test_the_drawer_check_clicks_only_once_the_packs_jobs_ended() -> None:
     waited = page.calls[:first_click]
     quiet = next(i for i, c in enumerate(waited) if c.startswith("function:") and "#job-banner" in c)
     assert "load:networkidle" in waited[quiet:]
+
+
+def test_a_missing_focus_says_what_the_browser_computed() -> None:
+    """A date input showed no focus with the panel's rule in the CSS (2026-12-01): the line names the computed
+    outline and box-shadow, so the next sweep tells why."""
+    message = re.search(r"problems\.push\(name \+ ': el foco no tiene contorno visible.*?\)'\);", sweep.FOCUS_WALK_JS, re.S)
+    assert message, "el mensaje del foco"
+    for value in ("outlineStyle", "outlineWidth", "outlineColor", "boxShadow"):
+        assert value in message.group(0)
+
+
+def test_sweep_known_holds_the_first_baseline() -> None:
+    """F0's last step: SWEEP_KNOWN is filled, every key a context, a page and a measure the sweep counts."""
+    assert sweep.SWEEP_KNOWN
+    measures = {"small_targets", "crowded", "primaries_over", "low_contrast", "focus", "layout_shift_milli", "overflow_px"}
+    for key, count in sweep.SWEEP_KNOWN.items():
+        context, page, measure = key.split(":")
+        assert measure in measures and count > 0 and page
+        assert context.endswith(("-360", "-1280"))
