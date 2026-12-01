@@ -26,19 +26,11 @@ ROW_SELECTS = TEMPLATES / "modpacks/_row_selects.html"
 
 # --- Today's exceptions (F0): each phase empties its part, none grows them. ----------------------
 
-# "<theme>:<text>/<background>" pairs under their threshold today (F1, P3); a `-soft` background is
+# "<theme>:<text>/<background>" pairs under their threshold (P3); a `-soft` background is
 # translucent in dark, so it is measured composited over each base, "@surface" and "@raised". The
-# inventory names the first four; `control` on `surface` is a pair the inventory did not measure,
-# and fails the same way. The focus ring's colour is measured as what it is (3:1 against what lies
-# behind it): secondary and ghost use `outline-faint` (2.43 on surface, 2.61 on raised in light);
-# `placeholder` as text (4.5:1).
-CONTRAST_BASELINE: frozenset[str] = frozenset({
-    "dark:on-danger/danger-solid", "dark:on-danger/danger-solid-hover",
-    "light:control/raised", "dark:control/raised",
-    "light:control/surface", "dark:control/surface",
-    "light:faint/raised", "light:faint/surface",
-    "light:placeholder/raised", "light:placeholder/surface",
-})
+# focus ring's colour is measured as what it is (3:1 against what lies behind it), `placeholder` as
+# text (4.5:1). F0 left ten pairs here; F1 (task 1) emptied it, and it stays empty.
+CONTRAST_BASELINE: frozenset[str] = frozenset()
 # Motion outside `motion-safe:` per file (F1, P6): the chevrons that rotate, and app.js's smooth scroll.
 MOTION_BASELINE: dict[str, int] = {
     "src/web/templates/_macros.html": 2, "src/web/templates/modpacks/_mods.html": 2, "src/web/static/app.js": 1,
@@ -223,6 +215,7 @@ def contrast_pairs(focus: set[str] | frozenset[str] = frozenset()) -> list[tuple
     pairs += [("on-danger", b, 4.5) for b in ("danger-solid", "danger-solid-hover")]
     pairs += [(t, f"{tone}-soft", 4.5) for tone in ("success", "warning", "danger", "info")
               for t in (tone, f"{tone}-ink")]
+    pairs += [("accent-ink", "accent-soft", 4.5)]  # the accent badge (F1, D1)
     pairs += [("control", b, 3.0) for b in ("raised", "surface")]
     pairs += [(mark, b, 3.0) for mark in sorted({"accent", *focus}) for b in ("surface", "raised")]
     return pairs
@@ -448,12 +441,12 @@ STATUS_CLASS = re.compile(r"(?<![\w-])(?:[\w-]+:)*[\w]+-(?:success|warning|dange
 
 
 def accent_status_classes(macros: str) -> list[str]:
-    """The status-colour classes (success, warning, danger, info) of the accent badge tone and of the
-    tone the `works` verdict uses (D1: the accent is never a status colour)."""
+    """The status-colour classes (success, warning, danger, info) of the accent badge tone (D1: the
+    accent is never a status colour). F0 also read the tone of the `works` verdict here, assuming it
+    kept the accent; F1 (task 1) made that verdict a state, in the success tone, and
+    `test_status_badges_take_the_success_tone` holds it there."""
     tones = jinja_dict(macros, "BADGE_TONES")
-    works = re.search(r"""["']works["']\s*:\s*\(\s*["'][^"']*["']\s*,\s*["']([\w-]+)["']""", macros)
-    names = {"accent", works.group(1) if works else "accent"}
-    return [cls for name in sorted(names) for cls in tones.get(name, "").split() if STATUS_CLASS.fullmatch(cls)]
+    return [cls for cls in tones.get("accent", "").split() if STATUS_CLASS.fullmatch(cls)]
 
 
 def border_weight_problems(palette: Mapping[str, str]) -> list[str]:
@@ -545,7 +538,7 @@ def test_the_contrast_matrix() -> None:
 
 @pytest.mark.parametrize("dark", [
     pytest.param(False, id="claro"),
-    pytest.param(True, id="oscuro", marks=pytest.mark.xfail(strict=True, raises=AssertionError, reason="F1, P4")),
+    pytest.param(True, id="oscuro"),
 ])
 def test_borders_have_two_weights(dark: bool) -> None:
     """P4, in each theme: line ≠ line-soft, and subtle ≠ line."""
@@ -633,13 +626,100 @@ def test_icon_controls_outside_the_macros_have_a_visible_focus() -> None:
     assert not problems, "\n".join(problems)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="F1, D1")
 def test_the_accent_is_not_a_status_colour() -> None:
     clashes = count_accent_clashes(tokens(dark=False)) + count_accent_clashes(tokens(dark=True))
     borrowed = accent_status_classes(MACROS.read_text())
     problems = [f"{clashes} pares de acento o primary a menos de 30° de un color de estado"] if clashes else []
-    problems += [f"el tono accent (y el veredicto «works») usa colores de estado: {borrowed}"] if borrowed else []
+    problems += [f"el tono accent usa colores de estado: {borrowed}"] if borrowed else []
     assert not problems, "; ".join(problems)
+
+
+# Every badge of the panel that takes the accent or the success tone, classified by hand (D1, review
+# focus 1 of the F1 plan): "estado" is a result or a state a person reads as «ok» (it takes
+# `success`), "marca" is the panel's own mark, a choice or a highlight (it takes the indigo
+# `accent`). Keyed "<template>:<text>": a `ui.badge` call by its first argument as written, a tone
+# table's entry (`"done": ("Listo", "accent")`) by its last text.
+ACCENT_USES: dict[str, str] = {
+    "_macros.html:Listo": "estado",  # JOB_STATUS["done"]
+    "_macros.html:funcionó": "estado",  # VERDICTS["works"]
+    "home.html:Coincide": "estado",  # DRIFT["sync"]: the server matches its build
+    "home.html:\"#\" ~ bundle.recommended_build": "marca",
+    "modpacks/list.html:\"#\" ~ bundle.recommended_build": "marca",
+    "modpacks/build.html:\"Recomendado\"": "marca",
+    "modpacks/build.html:\"estable\"": "marca",
+    "modpacks/_builds.html:\"Recomendado\"": "marca",
+    "modpacks/_builds.html:\"estable\"": "marca",
+    "modpacks/_mods.html:En el servidor": "estado",  # SIDE["include"], beside «Por decidir» (warning)
+    "modpacks/_mods.html:\"en uso\"": "marca",  # which origin of a pin the pack takes: a choice
+    "modpacks/_mods.html:\"Ya está\"": "estado",  # the search hit is already in the pack: a result
+    "modpacks/_search.html:\"Ya está\"": "estado",
+    "servers/detail.html:\"Coincide\"": "estado",
+    "servers/_compare.html:\"Coincide\"": "estado",
+}
+BADGE_CALL = re.compile(r"(?<![\w.])(?:ui\.)?badge\(")
+TONE_ENTRY = re.compile(r"""["'][\w-]+["']\s*:\s*\(([^()]*)\)""")
+GREEN_OR_ACCENT = {"accent", "success"}
+
+
+def literal_tone(arguments: list[str]) -> str | None:
+    """The tone of a `badge` call when written as a literal: `tone=` or the second positional."""
+    for argument in arguments:
+        if found := re.fullmatch(r"tone\s*=\s*(.+)", argument, re.S):
+            tone: str | None = found.group(1).strip()
+            break
+    else:
+        positional = [a for a in arguments if not re.match(r"\w+\s*=(?!=)", a)]
+        tone = positional[1] if len(positional) > 1 else None
+    return literals(tone)[0] if tone and re.fullmatch(r"""["'][\w-]+["']""", tone) else None
+
+
+def accent_or_success_badges(text: str, name: str) -> dict[str, str]:
+    """`"<name>:<text>"` -> tone, for each badge of a template whose tone is the literal "accent" or
+    "success": `ui.badge` calls (tone second or `tone=`) and the entries of a tone table."""
+    text = without_comments(text)
+    found = {}
+    for call in BADGE_CALL.finditer(text):
+        arguments = split_arguments(balanced(text, call.end() - 1)[0])
+        tone_name = literal_tone(arguments)
+        if tone_name in GREEN_OR_ACCENT:
+            found[f"{name}:{arguments[0]}"] = tone_name
+    for entry in TONE_ENTRY.finditer(text):
+        values = literals(entry.group(1))
+        tone_name = next((v for v in values if v in GREEN_OR_ACCENT), None)
+        if tone_name:
+            found[f"{name}:{[v for v in values if v != tone_name][-1]}"] = tone_name
+    return found
+
+
+def test_status_badges_take_the_success_tone() -> None:
+    """D1 and P1: a state («Listo», «funcionó», «Coincide») reads green, the success tone; the indigo
+    accent is only the panel's mark («Recomendado», «estable»). Each such badge is in ACCENT_USES, so
+    a new one is classified by hand."""
+    macros = MACROS.read_text()
+    assert jinja_dict(macros, "BADGE_TONES").get("success", "").split()[:2] == ["bg-success-soft", "text-success"]
+    found: dict[str, str] = {}
+    for path in templates():
+        found |= accent_or_success_badges(path.read_text(), path.relative_to(TEMPLATES).as_posix())
+    unclassified = sorted(set(found) - set(ACCENT_USES))
+    stale = sorted(set(ACCENT_USES) - set(found))
+    wrong = sorted(f"{key} ({ACCENT_USES[key]}) usa el tono {tone}" for key, tone in found.items()
+                   if key in ACCENT_USES and tone != ("success" if ACCENT_USES[key] == "estado" else "accent"))
+    assert not unclassified, f"insignias sin clasificar en ACCENT_USES: {unclassified}"
+    assert not stale, f"ACCENT_USES nombra insignias que ya no están: {stale}"
+    assert not wrong, "; ".join(wrong)
+
+
+def test_the_operator_badge_is_neutral_with_an_icon() -> None:
+    """D1: «Operador» is no longer green; a neutral badge with an icon from icons.txt."""
+    base = BASE.read_text()
+    call = re.search(r"""ui\.badge(\()\s*["']Operador["']""", base)
+    assert call, "base.html ya no tiene la insignia «Operador»"
+    arguments = split_arguments(balanced(base, call.start(1))[0])
+    assert literal_tone(arguments) == "neutral", f"«Operador» usa el tono {literal_tone(arguments)}"
+    icon = next((literals(a.split("=", 1)[1]) for a in arguments if re.match(r"icon_name\s*=", a)), [])
+    assert icon, "«Operador» no lleva ícono (icon_name=)"
+    assert icon[0] in (ROOT / "src/web/assets/icons.txt").read_text().split(), f"{icon[0]} no está en icons.txt"
+    assert "icon_name" in macro_body(MACROS.read_text(), "badge").split(")", 1)[0], "el macro badge no acepta icon_name"
 
 
 def test_no_filled_danger_outside_a_dialog() -> None:
@@ -721,10 +801,17 @@ LIGHT = tokens(dark=False)
         '<button>Guardar</button>')),
     ("acento con color de estado", lambda: len(accent_status_classes(
         '{% set BADGE_TONES = {"accent": "bg-accent-soft text-success"} %}'))),
-    ("acento, el tono del veredicto works", lambda: len(accent_status_classes(
-        '{% set BADGE_TONES = {"accent": "text-accent", "good": "ring-info/20"} %}'
-        '{% set VERDICTS = {"works": ("✔", "good", "funcionó")} %}'))),
-    ("bordes de un solo peso", lambda: len(border_weight_problems({**LIGHT, "line-soft": LIGHT["line"]}))),
+    ("acento con un color de estado en el anillo, y success no cuenta", lambda: len(accent_status_classes(
+        '{% set BADGE_TONES = {"success": "text-success", "accent": "text-accent-ink ring-info/20"} %}'))),
+    ("veredicto works fuera de success", lambda: sum(
+        tone != "success" for tone in accent_or_success_badges(
+            '{% set VERDICTS = {"works": ("✔", "accent", "funcionó"), "fails": ("✘", "danger", "falló")} %}',
+            "t").values())),
+    ("insignia con el tono accent", lambda: len(accent_or_success_badges(
+        '{{ ui.badge("Listo", tone="accent") }}{{ ui.badge("Editor", "neutral") }}{{ badge(v[0], v[1]) }}', "t"))),
+    ("insignia verde en una tabla de tonos", lambda: len(accent_or_success_badges(
+        '{% set S = {"done": ("Listo", "success"), "failed": ("Falló", "danger")} %}', "t"))),
+    ("bordes de un solo peso",lambda: len(border_weight_problems({**LIGHT, "line-soft": LIGHT["line"]}))),
 ])
 def test_each_visual_rule_sees_a_planted_violation(rule: str, count: object) -> None:
     assert callable(count)

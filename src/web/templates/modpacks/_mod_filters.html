@@ -25,7 +25,7 @@
     <select id="f-{{ name }}" name="{{ name }}" class="{{ FIELD }}">
       {% for value, text in options %}
       {% set count = filter_counts[name][value] %}
-      <option value="{{ value }}"{% if not count %} class="text-faint"{% endif %}{% if filters[name] == value %} selected{% endif %}>{{ text }} ({{ count }})</option>
+      <option value="{{ value }}"{% if not count %} class="text-muted"{% endif %}{% if filters[name] == value %} selected{% endif %}>{{ text }} ({{ count }})</option>
       {% endfor %}
     </select>
   </div>

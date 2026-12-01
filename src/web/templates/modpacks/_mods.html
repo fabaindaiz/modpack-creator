@@ -12,7 +12,7 @@
    this pack. #}
 {% import "_macros.html" as ui %}
 {% set SIDE = {
-  "include": ("En el servidor", "accent"),
+  "include": ("En el servidor", "success"),
   "exclude": ("Desactivado", "neutral"),
   "admin": ("Por decidir", "warning"),
 } %}
@@ -32,7 +32,7 @@
 
   <nav aria-label="Vistas de los mods" class="flex flex-wrap items-center gap-x-1 border-b border-line">
     {% for name, label, count, highlight in TABS %}
-    {% call ui.mods_view_link(bundle_id, name, "-mb-px inline-flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm font-medium " ~ ("border-accent text-success-ink" if vista == name else "border-transparent text-muted hover:border-control hover:text-ink"), current=vista == name, attrs={"data-tab": name}) -%}
+    {% call ui.mods_view_link(bundle_id, name, "-mb-px inline-flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm font-medium " ~ ("border-accent text-accent-ink" if vista == name else "border-transparent text-muted hover:border-control hover:text-ink"), current=vista == name, attrs={"data-tab": name}) -%}
       {{ label }}
       {%- if count is not none %} <span class="rounded-full px-1.5 text-xs tabular-nums {{ highlight if highlight and count else 'bg-subtle text-ink-soft' }}">{{ count }}</span>{% endif %}
     {%- endcall %}
@@ -106,7 +106,11 @@
               </p>
             </div>
             {% if version %}
-            <span class="inline-block max-w-[10rem] shrink-0 truncate max-sm:max-w-[6rem] font-mono text-xs {{ 'text-success' if row.newer_version else 'text-muted' }}" title="{{ version }}">{{ version }}</span>
+            {#- Cut in the middle (P8): 20 characters of 13 px mono fit in 10rem, 12 in 6rem. The newer
+                version wraps to its own line after «→ », so it takes two less. -#}
+            <span class="inline-block max-w-[10rem] shrink-0 max-sm:max-w-[6rem] font-mono text-xs {{ 'text-success' if row.newer_version else 'text-muted' }}" title="{{ version }}">
+              {%- for limit, shown in ((20, "max-sm:hidden"), (12, "sm:hidden")) %}<span class="{{ shown }}" aria-hidden="true">{{ row.build_version | middle_ellipsis(limit) }}{% if row.newer_version %} → {{ row.newer_version | middle_ellipsis(limit - 2) }}{% endif %}</span>{% endfor -%}
+              <span class="sr-only">{{ version }}</span></span>
             {% endif %}
           </summary>
 
@@ -282,7 +286,7 @@
 </div>
 {% endif %}
 {% if hit is defined and hit %}
-<div id="hit-{{ hit }}" hx-swap-oob="true" class="shrink-0">{{ ui.badge("Ya está", "accent") }}</div>
+<div id="hit-{{ hit }}" hx-swap-oob="true" class="shrink-0">{{ ui.badge("Ya está", "success") }}</div>
 {% endif %}
 {% if builds_oob is defined and builds_oob %}
 {% with success=None, next_servers=None, oob=True %}{% include "modpacks/_builds.html" %}{% endwith %}

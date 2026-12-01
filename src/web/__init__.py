@@ -145,6 +145,16 @@ def linkify(text: str) -> Markup:
     return Markup("".join(parts))
 
 
+def middle_ellipsis(value: str, limit: int = 18) -> str:
+    """`value` cut to `limit` characters in the middle, with «…»: a version differs at its start and
+    its end (`1.20.1-…1.20.1`), so neither is lost. A value that fits comes back unchanged."""
+    if len(value) <= limit:
+        return value
+    head = limit // 2
+    tail = limit - 1 - head
+    return value[:head] + "…" + (value[-tail:] if tail > 0 else "")
+
+
 def active_bridge(bundle: Any) -> Optional[Bridge]:
     """The bridge a pack has on and that works for its loader and Minecraft version (batch C), or
     None: a loader has at most one."""
@@ -164,6 +174,7 @@ templates.env.globals["audit_target"] = audit_labels.target_label
 templates.env.globals["audit_target_option"] = audit_labels.target_option
 templates.env.filters["seconds_until"] = seconds_until
 templates.env.filters["linkify"] = linkify
+templates.env.filters["middle_ellipsis"] = middle_ellipsis
 
 
 class LoginRequired(Exception):

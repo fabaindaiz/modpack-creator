@@ -46,7 +46,7 @@
         <div id="my-jobs" hx-get="/trabajos/mios" hx-trigger="load, job-started from:body, my-jobs-done from:body" hx-swap="innerHTML"></div>
         <span class="max-w-[12rem] truncate text-ink-soft" title="{{ actor.name }}">{{ actor.name }}</span>
         {% if actor.is_operator %}
-        {{ ui.badge("Operador", "accent", title="Puede escribir en los servidores") }}
+        {{ ui.badge("Operador", "neutral", title="Puede escribir en los servidores", icon_name="shield") }}
         {% else %}
         {{ ui.badge("Editor", "neutral", title="No escribe en los servidores: eso requiere operador") }}
         {% endif %}

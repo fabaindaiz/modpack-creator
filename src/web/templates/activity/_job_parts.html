@@ -22,7 +22,7 @@
   {% set bundle_id = job.payload.get("bundle_id") %}
   {% if server_id %}<a href="/servers/{{ server_id }}" class="hover:underline">{{ server_names.get(server_id, "Servidor desconocido") }}</a>
   {% elif bundle_id %}<a href="/modpacks/{{ bundle_id }}" class="hover:underline">{{ pack_names.get(bundle_id, "Modpack") if pack_names is defined else "Modpack" }}</a>
-  {% else %}<span class="text-faint">—</span>{% endif %}
+  {% else %}<span class="text-muted">—</span>{% endif %}
 </span>
 <span class="min-w-0">
   {{ ui.badge(label, tone, title=job.status) }}

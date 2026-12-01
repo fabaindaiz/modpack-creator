@@ -17,3 +17,4 @@ search
 circle-check
 bell
 circle-help
+shield

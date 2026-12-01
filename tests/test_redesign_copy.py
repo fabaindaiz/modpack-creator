@@ -186,17 +186,9 @@ QUOTE_BASELINE: dict[str, int] = {
     "src/services/update_check.py": 2,
     "src/services/users.py": 1,
 }
-# On 2026-11-30: 16 in 9 files. F2 empties it.
+# On 2026-11-30: 16 in 9 files. F1 task 6 moved 15 to `text-muted`; F1 task 2 empties the last.
 FAINT_TEXT_BASELINE: dict[str, int] = {
     "src/web/templates/_macros.html": 1,
-    "src/web/templates/activity/_job_parts.html": 1,
-    "src/web/templates/activity/audit.html": 3,
-    "src/web/templates/home.html": 3,
-    "src/web/templates/modpacks/_mod_filters.html": 1,
-    "src/web/templates/modpacks/list.html": 2,
-    "src/web/templates/servers/_compare.html": 2,
-    "src/web/templates/servers/_dry_run.html": 2,
-    "src/web/templates/servers/list.html": 1,
 }
 # On 2026-11-30: 7 in 5 files (6 of them `| ago`). F2 empties it.
 DATE_BASELINE: dict[str, int] = {

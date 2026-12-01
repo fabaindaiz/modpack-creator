@@ -21,7 +21,7 @@
   <tr data-category="missing">
     <td data-label="Estado">{{ ui.badge("Falta", "danger") }}</td>
     <td data-label="Mod" class="break-words">{{ name(entry.project_id) }}</td>
-    <td data-label="Archivo" class="text-faint">—</td>
+    <td data-label="Archivo" class="text-muted">—</td>
     <td data-label="Detalle" class="text-xs break-words text-muted">versión {{ version(entry.version_id) }}</td>
   </tr>
   {% endfor %}
@@ -36,7 +36,7 @@
   {% for file in comparison.unknown %}
   <tr data-category="unknown">
     <td data-label="Estado">{{ ui.badge("Desconocido", "neutral") }}</td>
-    <td data-label="Mod" class="text-faint">—</td>
+    <td data-label="Mod" class="text-muted">—</td>
     <td data-label="Archivo" class="font-mono text-xs break-all">{{ file.path }}</td>
     <td data-label="Detalle" class="text-xs text-muted">{{ "demasiado grande para leerlo" if file.status == "too_large" else "Modrinth no lo conoce" }}</td>
   </tr>
@@ -48,7 +48,7 @@
     {% call ui.table(["Estado", "Mod", "Archivo", "Detalle"], caption="Lo que coincide con el build " ~ build_number) %}
   {% for file in comparison.matching %}
   <tr data-category="matching">
-    <td data-label="Estado">{{ ui.badge("Coincide", "accent") }}</td>
+    <td data-label="Estado">{{ ui.badge("Coincide", "success") }}</td>
     <td data-label="Mod" class="break-words">{{ name(file.project_id) }}</td>
     <td data-label="Archivo" class="font-mono text-xs break-all">{{ file.path }}</td>
     <td data-label="Detalle"></td>

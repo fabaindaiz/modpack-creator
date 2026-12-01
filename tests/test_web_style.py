@@ -33,6 +33,20 @@ def test_the_theme_redefines_the_palette_with_the_owner_s_colors(token: str, val
     assert re.search(rf"{re.escape(token)}:\s*{value};", theme), token
 
 
+# The accent is indigo and green is only a state (D1 of the redesign, d-7985ee-2b9e31): the emerald
+# scale above stays the owner's green, which the success tone keeps; the marks (accent, primary,
+# link, focus) leave it. The values are the ones F1 measured (app.css says each one's contrast).
+@pytest.mark.parametrize("dark,token,value", [
+    (False, "accent", "oklch(51.1% 0.23 277)"), (True, "accent", "oklch(68% 0.158 277)"),
+    (False, "primary", "oklch(51.1% 0.23 277)"), (True, "primary", "oklch(68% 0.158 277)"),
+    (False, "focus", "oklch(51.1% 0.23 277)"), (True, "focus", "oklch(68% 0.158 277)"),
+    (False, "on-primary", "#ffffff"), (True, "on-primary", "#111316"),
+    (False, "success", "#166534"), (True, "success", "#6ce9a6"),
+])
+def test_the_accent_is_indigo_and_green_is_only_a_state(dark: bool, token: str, value: str) -> None:
+    assert tokens(dark)[token] == value, (token, dark)
+
+
 def test_the_theme_adds_semantic_tokens_for_light_and_dark() -> None:
     text = css()
     for token in ("--color-surface", "--color-raised", "--color-line", "--color-muted", "--color-accent"):

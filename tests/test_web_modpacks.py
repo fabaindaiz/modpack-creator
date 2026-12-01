@@ -1796,7 +1796,8 @@ def test_mods_list_shows_card_data_not_ids() -> None:
     assert '<img src="https://cdn.modrinth.com/data/AANobbMI/icon.png"' in sodium
     for shown in ("Sodium", "agregado", "Desactivado", "0.8.13 → 0.8.14", "1,2 M descargas", "fijado"):
         assert shown in sodium, shown
-    assert 'title="0.8.13 → 0.8.14"' in sodium and "truncate" in sodium  # versión larga con elipsis
+    # Versión larga con elipsis en el medio (F1, P8): el valor completo en title y para lectores de pantalla.
+    assert 'title="0.8.13 → 0.8.14"' in sodium and '<span class="sr-only">0.8.13 → 0.8.14</span>' in sodium
     dependency = card(text, "P9")
     assert "dependencia de Sodium" in dependency and "En el servidor" in dependency and "0.100.0" in dependency
     assert "del pack" in card(text, "P8") and "Por decidir" in card(text, "P8")
@@ -2163,7 +2164,7 @@ def test_the_filter_bar_shows_each_option_with_its_count() -> None:
     assert 'name="vista" value="todos"' in form and 'name="nombre"' in form
     assert ">con excepción (2)</option>" in form and ">acepta alpha (1)</option>" in form
     assert ">Desactivado (1)</option>" in form and ">del pack (1)</option>" in form
-    assert re.search(r'<option value="decidir"[^>]*text-faint[^>]*>Por decidir \(0\)</option>', form)
+    assert re.search(r'<option value="decidir"[^>]*text-muted[^>]*>Por decidir \(0\)</option>', form)
 
 
 def test_filtering_never_replaces_the_name_being_typed() -> None:

@@ -41,7 +41,7 @@
     {% endif %}
     <span>Último escaneo: {% if scan %}{{ ui.when(scan.scanned_at) }}{% else %}<span class="text-muted">Sin escaneo</span>{% endif %}</span>
     {% if comparison %}
-    {% if comparison.in_sync %}{{ ui.badge("Coincide", "accent") }}{% else %}{{ ui.badge(differences ~ (" diferencia" if differences == 1 else " diferencias"), "warning") }}{% endif %}
+    {% if comparison.in_sync %}{{ ui.badge("Coincide", "success") }}{% else %}{{ ui.badge(differences ~ (" diferencia" if differences == 1 else " diferencias"), "warning") }}{% endif %}
     {% endif %}
   </div>
 

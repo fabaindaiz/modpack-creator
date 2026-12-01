@@ -37,7 +37,7 @@
       <option value="">Todas</option>
       {% set listed = page.actors | map(attribute="value") | list %}
       {% if filters.actor and filters.actor not in listed %}
-      <option value="{{ filters.actor }}" selected class="text-faint">{{ filters.actor }} (0)</option>
+      <option value="{{ filters.actor }}" selected class="text-muted">{{ filters.actor }} (0)</option>
       {% endif %}
       {% for facet in page.actors %}
       <option value="{{ facet.value }}"{% if filters.actor == facet.value %} selected{% endif %}>{{ facet.label }} ({{ facet.count }})</option>
@@ -52,7 +52,7 @@
       <optgroup label="{{ area }}">
         {% for value, (text, in_area) in AUDIT_ACTIONS.items() if in_area == area %}
         {% set count = action_counts.get(value, 0) %}
-        <option value="{{ value }}"{% if filters.action == value %} selected{% endif %}{% if not count %} class="text-faint"{% endif %}>{{ text }} ({{ count }})</option>
+        <option value="{{ value }}"{% if filters.action == value %} selected{% endif %}{% if not count %} class="text-muted"{% endif %}>{{ text }} ({{ count }})</option>
         {% endfor %}
       </optgroup>
       {% endfor %}
@@ -100,7 +100,7 @@
 {% else %}
 <p class="text-muted">Sin detalles.</p>
 {% endif %}
-<p class="font-mono text-xs break-all text-faint">{{ event.action }} · objetivo {{ event.target.kind }}:{{ event.target.id }} · persona {{ event.actor.sub }}{% if event.request_id %} · petición {{ event.request_id }}{% endif %}</p>
+<p class="font-mono text-xs break-all text-muted">{{ event.action }} · objetivo {{ event.target.kind }}:{{ event.target.id }} · persona {{ event.actor.sub }}{% if event.request_id %} · petición {{ event.request_id }}{% endif %}</p>
 {% endif %}
 {% endcall %}
 {% endfor %}

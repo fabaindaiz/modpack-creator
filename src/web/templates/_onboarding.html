@@ -7,7 +7,7 @@
   {% if done == steps | length %}
   <details class="group">
     <summary class="flex cursor-pointer list-none items-center gap-2 px-4 py-2 text-muted [&::-webkit-details-marker]:hidden">
-      {{ ui.icon("circle-check", "size-4 text-accent") }}<span>Alta completa</span>
+      {{ ui.icon("circle-check", "size-4 text-success") }}<span>Alta completa</span>
     </summary>
   {% else %}
   <div>
@@ -16,7 +16,7 @@
     <ol class="space-y-2 px-4 py-3">
       {% for step in steps %}
       <li class="flex items-start gap-3">
-        {% if step.done %}{{ ui.icon("circle-check", "mt-0.5 size-4 text-accent") }}
+        {% if step.done %}{{ ui.icon("circle-check", "mt-0.5 size-4 text-success") }}
         {% else %}{{ ui.icon("circle", "mt-0.5 size-4 text-faint") }}{% endif %}
         <div class="min-w-0 flex-1">
           <p class="flex flex-wrap items-baseline gap-x-2">

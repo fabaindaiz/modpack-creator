@@ -14,7 +14,7 @@
   <td data-label="Modpack" class="break-words">
     {% if server.bundle_id and bundle_names.get(server.bundle_id) %}<a href="/modpacks/{{ server.bundle_id }}" class="hover:underline">{{ bundle_names[server.bundle_id] }}</a>
     {% elif server.bundle_id %}<span class="text-muted">Modpack desconocido</span>
-    {% else %}<span class="text-faint">Sin modpack</span>{% endif %}
+    {% else %}<span class="text-muted">Sin modpack</span>{% endif %}
   </td>
 </tr>
 {% endfor %}

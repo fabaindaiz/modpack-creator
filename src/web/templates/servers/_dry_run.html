@@ -24,13 +24,13 @@
       <div>
         <h3 class="text-xs font-semibold tracking-wide text-muted uppercase">Se instalan ({{ plan.install | length }})</h3>
         <ul class="mt-1 space-y-0.5 font-mono text-xs break-all">
-          {% for item in plan.install %}<li>{{ item.filename }}</li>{% else %}<li class="text-faint">—</li>{% endfor %}
+          {% for item in plan.install %}<li>{{ item.filename }}</li>{% else %}<li class="text-muted">—</li>{% endfor %}
         </ul>
       </div>
       <div>
         <h3 class="text-xs font-semibold tracking-wide text-muted uppercase">Se quitan ({{ plan.remove | length }})</h3>
         <ul class="mt-1 space-y-0.5 font-mono text-xs break-all">
-          {% for path in plan.remove %}<li>{{ path }}</li>{% else %}<li class="text-faint">—</li>{% endfor %}
+          {% for path in plan.remove %}<li>{{ path }}</li>{% else %}<li class="text-muted">—</li>{% endfor %}
         </ul>
       </div>
     </div>

@@ -5,7 +5,7 @@
    known once it is opened (`opened`). Each tab asks for its own results. #}
 {% if searched and bridge is defined and bridge %}
 {% set TAB = "-mb-px inline-flex items-center gap-1.5 border-b-2 px-3 py-1.5 text-sm font-medium " %}
-{% set ON = "border-accent text-success-ink" %}
+{% set ON = "border-accent text-accent-ink" %}
 {% set OFF = "border-transparent text-muted hover:border-control hover:text-ink" %}
 {% set base = "/modpacks/" ~ bundle_id ~ "/search?q=" ~ (q | urlencode) %}
 <div role="tablist" aria-label="Resultados de la búsqueda" class="mb-2 flex flex-wrap gap-x-1 border-b border-line">
@@ -39,7 +39,7 @@
     {# Adding it answers #mods and, out of band, this slot as "Ya está" (the form's id says so). #}
     <div id="hit-{{ hit.project_id }}" class="shrink-0">
       {% if hit.added %}
-      {{ ui.badge("Ya está", "accent") }}
+      {{ ui.badge("Ya está", "success") }}
       {% else %}
       <form id="hit-add-{{ hit.project_id }}" hx-post="/modpacks/{{ bundle_id }}/projects" hx-target="#mods" hx-swap="outerHTML">
         <input type="hidden" name="ref" value="{{ hit.project_id }}">
