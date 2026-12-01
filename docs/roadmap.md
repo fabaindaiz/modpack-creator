@@ -82,9 +82,9 @@ antes de F1). Lo arregla un `@source not` o un `source(...)` explícito.
 - **Hechas:** las tandas A (tareas 1, 1b, 2, 3) y B (4, 5, 6), con dos rondas de revisión de la A arregladas.
 - **El dueño aprobó** el catálogo (72 textos), Ajustes, las fechas y los errores bajo el campo (d-7985ee-74424b).
 - **El primer paso de la próxima sesión** es la tarea 7 del plan:
-  - Juntar `f2-textos-{4,5,6}.json` (265 cambios, 14 nuevos) en un artifact para que el dueño los apruebe. Esos
-    archivos viven en `.superpowers/sdd/` (ignorado, solo en esta máquina). En otra máquina se regeneran con el
-    diff `5cc0783..851cac6` de las plantillas.
+  - Juntar `docs/superpowers/plans/2026-12-01-f2-textos/f2-textos-{4,5,6}.json` (264 entradas, 14 nuevas; claves
+    `archivo`, `línea`, `antes`, `después`, `regla`) en un artifact para que el dueño los apruebe. El diff
+    `5cc0783..851cac6` muestra el mismo trabajo.
   - Una decisión del dueño: la tarea 5 cambió «Traer los mods del servidor» a «Importar…», que revierte su O9 D5
     del 2026-10-26.
   - Las palabras nuevas de la tarea 4 para la jerga técnica, también del dueño:

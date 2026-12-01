@@ -22,7 +22,7 @@ commits c09e688 → 851cac6, sin merge:
   También se mejoró el inglés de los servicios donde hacía falta, con los mismos códigos de estado.
 - **Tanda B** (tareas 4, 5 y 6): los textos por carpeta según el glosario y las reglas de redacción. Los errores de
   trabajos pasan por el catálogo, los detalles técnicos van tras «Ver más» y la columna «Paso» ya no corta palabras.
-  Quedan 265 cambios anotados en la lista para el dueño: 14 nuevos.
+  Quedan 264 entradas anotadas para el dueño en `docs/superpowers/plans/2026-12-01-f2-textos/`: 14 nuevas.
 
 **Áreas.** `src/web/` (`__init__.py`, `messages.py`, `text.py`, `static/app.js`, plantillas), `src/routers/web/`,
 mensajes en inglés de `src/services/`, `src/database/`, `src/library/api/utils.py`, `src/model/modrinth/`;
@@ -51,7 +51,7 @@ mensajes en inglés de `src/services/`, `src/database/`, `src/library/api/utils.
   del sandbox, y no se esquivó.
 
 **Qué quedó sin hacer.**
-- **La tarea 7** (la lista de los 265 textos de la tanda B para el dueño, la revisión final y los documentos de F2).
+- **La tarea 7** (la lista de las 264 entradas de la tanda B para el dueño, la revisión final y los documentos de F2).
   El dueño pidió no iniciar más tareas y cerrar.
 - **La revisión en contexto limpio de la tanda B**: no la hubo; sin ella no hay merge.
 - **Limpieza anotada en el roadmap:**
