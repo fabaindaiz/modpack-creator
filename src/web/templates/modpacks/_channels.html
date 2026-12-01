@@ -8,7 +8,7 @@
     {% for channel in channel_names %}
     <label class="inline-flex items-center gap-2 text-sm">
       <input type="checkbox" name="channel" value="{{ channel }}"{% if channel in bundle.channels %} checked{% endif %}
-        class="size-4 rounded border-control text-accent focus-visible:outline-2 focus-visible:outline-accent">
+        class="size-4 rounded border-control text-accent focus-visible:outline-2 focus-visible:outline-focus">
       {{ channel }}
     </label>
     {% endfor %}

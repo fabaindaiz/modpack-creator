@@ -6,7 +6,7 @@
   Needs: server, server_id, scan, deduction, loaders, actor. Swapped by servers/_new_modpack_done.html.
 #}
 {% import "_macros.html" as ui %}
-{% set FIELD = "block w-full rounded-md border-0 bg-raised px-2.5 py-1.5 text-sm text-ink shadow-xs ring-1 ring-inset ring-control placeholder:text-placeholder focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50" %}
+{% set FIELD = "block w-full rounded-md border-0 bg-raised px-2.5 py-1.5 text-sm text-ink shadow-xs ring-1 ring-inset ring-control placeholder:text-placeholder focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50" %}
 {% set loader = deduction.loader if deduction else None %}
 {% set game_version = deduction.game_version if deduction else None %}
 <div id="new-modpack" class="space-y-3 border-t border-line pt-3">

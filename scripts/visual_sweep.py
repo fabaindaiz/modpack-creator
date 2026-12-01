@@ -592,9 +592,31 @@ _COLOUR_HELPERS = """
 # the visible primary buttons, and text under 4.5:1 against the background it is really painted on.
 MEASURE_JS = """({min, primary}) => {""" + _COLOUR_HELPERS + """
     const TARGETS = 'a, button, select, input:not([type=hidden]), summary, [role=button]';
+    // D6: what takes a touch is the larger of a control's box and its `::after` (.touch-target grows the area to
+    // 28 × 28 that way, and what is seen stays), centred on the box. An ancestor that clips its overflow cuts the
+    // `::after`: a clipped part takes no touch (F1, Review Focus 3). A `::after` that does not resolve to pixels
+    // (not rendered: a <select> or an <input> may draw none) counts as nothing.
+    const reach = (el, box) => {
+        const after = getComputedStyle(el, '::after');
+        const aw = parseFloat(after.width), ah = parseFloat(after.height);
+        if (after.content === 'none' || after.position !== 'absolute' || !(aw > 0) || !(ah > 0)) {
+            return [box.width, box.height];
+        }
+        const cx = (box.left + box.right) / 2, cy = (box.top + box.bottom) / 2;
+        let [left, right, top, bottom] = [cx - aw / 2, cx + aw / 2, cy - ah / 2, cy + ah / 2];
+        for (let node = el.parentElement; node && node !== document.documentElement; node = node.parentElement) {
+            const style = getComputedStyle(node);
+            if (style.overflowX === 'visible' && style.overflowY === 'visible') continue;
+            const clip = node.getBoundingClientRect();
+            if (style.overflowX !== 'visible') { left = Math.max(left, clip.left); right = Math.min(right, clip.right); }
+            if (style.overflowY !== 'visible') { top = Math.max(top, clip.top); bottom = Math.min(bottom, clip.bottom); }
+        }
+        return [Math.max(box.width, right - left), Math.max(box.height, bottom - top)];
+    };
     const targets = [...document.querySelectorAll(TARGETS)].filter(visible).map((el) => {
         const box = el.getBoundingClientRect();
-        return {el, w: box.width, h: box.height, top: box.top + scrollY, bottom: box.bottom + scrollY,
+        const [w, h] = reach(el, box);
+        return {el, w, h, top: box.top + scrollY, bottom: box.bottom + scrollY,
                 left: box.left + scrollX, right: box.right + scrollX};
     });
     const small_targets = targets.filter((t) => t.w < min || t.h < min)

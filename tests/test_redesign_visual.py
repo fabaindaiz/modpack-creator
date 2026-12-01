@@ -31,28 +31,19 @@ ROW_SELECTS = TEMPLATES / "modpacks/_row_selects.html"
 # focus ring's colour is measured as what it is (3:1 against what lies behind it), `placeholder` as
 # text (4.5:1). F0 left ten pairs here; F1 (task 1) emptied it, and it stays empty.
 CONTRAST_BASELINE: frozenset[str] = frozenset()
-# Motion outside `motion-safe:` per file (F1, P6): the chevrons that rotate, and app.js's smooth scroll.
-MOTION_BASELINE: dict[str, int] = {
-    "src/web/templates/_macros.html": 2, "src/web/templates/modpacks/_mods.html": 2, "src/web/static/app.js": 1,
-}
-# The smallest text in px today: `text-xs`, Tailwind's 12 px (F1, D7).
-SMALLEST_TEXT_TODAY = 12
-# Control macros without `focus-visible:outline` (P8): the notice's close button.
-FOCUS_BASELINE: frozenset[str] = frozenset({"notice"})
+# Motion outside `motion-safe:` per file (P6): F0 left the chevrons' transitions and app.js's smooth
+# scroll; F1 (task 2) emptied it, and it stays empty.
+MOTION_BASELINE: dict[str, int] = {}
+# Control macros without `focus-visible:outline` (P8). F0 left the notice's close button here; F1
+# (task 3) emptied it, and it stays empty.
+FOCUS_BASELINE: frozenset[str] = frozenset()
 # Icon-only buttons and links outside the control macros, compact selects, and checkboxes outside a
-# <label>, without the `touch-target` class, per file (F1, D6): the copied «×» closes, the build's
-# star, the row's two selects, and the pin's select.
-TOUCH_TARGET_BASELINE: dict[str, int] = {
-    "src/web/templates/modpacks/_builds.html": 1, "src/web/templates/modpacks/_mods.html": 2,
-    "src/web/templates/modpacks/_row_selects.html": 2, "src/web/templates/modpacks/_undo_notice.html": 1,
-    "src/web/templates/modpacks/_versions.html": 1, "src/web/templates/notes/_archived.html": 1,
-}
-# Icon-only buttons and links outside the control macros without a `focus-visible:` class (F1, P8):
-# the copied «×» closes and the build's star.
-FOCUS_OUTSIDE_MACROS_BASELINE: dict[str, int] = {
-    "src/web/templates/modpacks/_builds.html": 1, "src/web/templates/modpacks/_mods.html": 2,
-    "src/web/templates/modpacks/_undo_notice.html": 1, "src/web/templates/notes/_archived.html": 1,
-}
+# <label>, without the `touch-target` class, per file (D6). F0 left nine here (the copied «×» closes,
+# the build's star, the row's two selects, the pin's select); F1 (task 3) emptied it.
+TOUCH_TARGET_BASELINE: dict[str, int] = {}
+# Icon-only buttons and links outside the control macros without a `focus-visible:` class (P8). F0
+# left the copied «×» closes and the build's star; F1 (task 3) emptied it.
+FOCUS_OUTSIDE_MACROS_BASELINE: dict[str, int] = {}
 # Filled danger outside a dialog per file (F3, D13): `ui.button`/`ui.link_button` with the `danger`
 # kind, and a raw `bg-danger-solid`.
 DANGER_FILL_BASELINE: dict[str, int] = {
@@ -237,14 +228,17 @@ def failing_pairs(palette: Mapping[str, str], theme: str,
     return failing
 
 
+# A `rotate-*` is not here: turning without a transition is a change of state, not motion (F1, task
+# 2). A chevron's turn moves only through its transition, which this counts outside `motion-safe:`.
 MOTION_CLASS = re.compile(
     r"(?<![\w\[\]:-])((?:[\w\[\]&>=()*.@/-]+:)*)(-?(?:transition(?:-[\w\[\]-]+)?|animate-[\w\[\]-]+"
-    r"|duration-[\w\[\]]+|rotate-[\w\[\]-]+))(?![\w\[\]-])")
+    r"|duration-[\w\[\]]+))(?![\w\[\]-])")
 SMOOTH_SCROLL = re.compile(r"""behavior\s*:\s*["']smooth["']""")
 
 
 def count_motion(text: str) -> int:
-    """Motion classes without `motion-safe:` (or `motion-reduce:`), plus `behavior: "smooth"` (P6)."""
+    """Motion classes without `motion-safe:` (or `motion-reduce:`), plus `behavior: "smooth"` (P6).
+    A `rotate-*` counts only through a transition outside `motion-safe:`, as that transition."""
     text = without_comments(text)
     classes = sum(1 for variants, _ in MOTION_CLASS.findall(text)
                   if "motion-safe:" not in variants and "motion-reduce:" not in variants)
@@ -362,14 +356,14 @@ def count_aria_problems(text: str) -> int:
     return problems
 
 
-CONTROL_MACROS = ("button", "link_button", "next_step", "help_toggle", "notice")
+CONTROL_MACROS = ("button", "link_button", "next_step", "help_toggle", "notice", "close_button")
 STRING_SET = re.compile(r"""\{%-?\s*set\s+(\w+)\s*=\s*(?:"([^"]*)"|'([^']*)')\s*-?%\}""")
 SCREEN_READER_ONLY = re.compile(r"""<(\w+)\b[^>]*class="[^"]*\bsr-only\b[^"]*"[^>]*>.*?</\1\s*>""", re.S)
 COMPACT = re.compile(r"(?<![\w:-])(?:text-xs|py-0|py-0\.5|py-px)(?![\w.-])")
 
 
 def outside_control_macros(text: str) -> str:
-    """The template with the bodies of the five control macros blanked: their own tests cover them."""
+    """The template with the bodies of the control macros blanked: their own tests cover them."""
     for name in CONTROL_MACROS:
         start = re.search(r"\{%-?\s*macro\s+" + re.escape(name) + r"\(", text)
         if start:
@@ -437,6 +431,18 @@ def count_icon_without_focus(text: str) -> int:
     return sum(1 for kind, classes in small_controls(text) if kind == "icon" and "focus-visible:" not in classes)
 
 
+def count_hand_closes(text: str) -> int:
+    """`<button>`s that hold a «×» (or `&times;`) outside the `close_button` macro: a close copied by hand
+    (F1, D6 and P8; the copies drifted from the macro's touch target and focus)."""
+    start = re.search(r"\{%-?\s*macro\s+close_button\(", text)
+    if start:
+        end = text.index("endmacro", start.end())
+        text = text[:start.start()] + blank(text[start.start():end]) + text[end:]
+    text = without_comments(text)
+    return sum(1 for content in re.findall(r"<button\b[^>]*>(.*?)</button\s*>", text, re.S | re.I)
+               if "&times;" in content or "×" in content)
+
+
 STATUS_CLASS = re.compile(r"(?<![\w-])(?:[\w-]+:)*[\w]+-(?:success|warning|danger|info)(?:-[\w]+)?(?:/\d+)?(?![\w-])")
 
 
@@ -460,12 +466,15 @@ def border_weight_problems(palette: Mapping[str, str]) -> list[str]:
 
 
 def control_snippets() -> dict[str, str]:
-    """The markup of each control macro (and of the notice's close button, and the row selects)."""
+    """The markup of each control macro (and of the notice's close button, `close_button` since F1, and
+    the row selects)."""
     macros = MACROS.read_text()
-    snippets = {name: macro_body(macros, name) for name in ("button", "link_button", "next_step", "help_toggle")}
-    close = re.search(r"<button\b[^>]*data-notice-close[^>]*>", macro_body(macros, "notice"))
-    assert close, "el aviso ya no tiene su botón de cerrar"
-    snippets["notice"] = close.group()
+    snippets = {name: macro_body(macros, name)
+                for name in ("button", "link_button", "next_step", "help_toggle", "close_button")}
+    notice = macro_body(macros, "notice")
+    close = re.search(r"<button\b[^>]*data-notice-close[^>]*>", notice)
+    assert close or "close_button(" in notice, "el aviso ya no tiene su botón de cerrar"
+    snippets["notice"] = close.group() if close else snippets["close_button"]
     select = re.search(r"\{%\s*set\s+SELECT\s*=\s*(\"[^\"]*\"|'[^']*')", ROW_SELECTS.read_text())
     assert select, "no está el SELECT de _row_selects.html"
     snippets["SELECT"] = select.group(1)
@@ -553,11 +562,58 @@ def test_a_raised_surface_is_lighter_in_dark() -> None:
         "en oscuro, raised debe ser más clara que surface (P4)"
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="F1, P6")
 def test_the_panel_honours_reduced_motion_and_more_contrast() -> None:
     css = APP_CSS.read_text()
     assert re.search(r"@media\s*\(\s*prefers-reduced-motion:\s*reduce\s*\)", css), "falta prefers-reduced-motion"
     assert re.search(r"@media\s*\(\s*prefers-contrast:\s*more\s*\)", css), "falta prefers-contrast: more"
+
+
+MORE_CONTRAST = re.compile(r"@media\s*\(\s*prefers-contrast:\s*more\s*\)\s*\{")
+DARK_SCHEME = re.compile(r"@media\s*\(\s*prefers-color-scheme:\s*dark\s*\)\s*\{")
+
+
+def more_contrast_tokens(dark: bool, css: str | None = None) -> dict[str, str]:
+    """The scheme's palette under `prefers-contrast: more`: its tokens with the redefinitions of the
+    block's light `:root`, or of the dark one nested in it, each `var(--name)` resolved."""
+    css = APP_CSS.read_text() if css is None else css
+    found = MORE_CONTRAST.search(css)
+    assert found, "falta @media (prefers-contrast: more)"
+    block = css[found.end():]
+    nested = DARK_SCHEME.search(block)
+    assert nested, "el bloque de más contraste no anida el tema oscuro"
+    part = block[nested.end():] if dark else block[:nested.start()]
+    root = re.search(r":root\s*\{([^}]*)\}", part)
+    assert root, f"el bloque de más contraste no redefine el tema {'oscuro' if dark else 'claro'}"
+    palette = {**tokens(dark=dark), **dict(re.findall(r"--([\w-]+):\s*([^;]+);", root.group(1)))}
+
+    def resolve(value: str) -> str:
+        while reference := re.fullmatch(r"var\(--([\w-]+)\)", value.strip()):
+            value = palette[reference.group(1)]
+        return value.strip()
+    return {name: resolve(value) for name, value in palette.items()}
+
+
+@pytest.mark.parametrize("dark", [
+    pytest.param(False, id="claro"),
+    pytest.param(True, id="oscuro"),
+])
+def test_more_contrast_redefines_muted_control_and_line_in_both_schemes(dark: bool) -> None:
+    """P6, Review Focus 2: under `prefers-contrast: more`, in each scheme, muted is ink-soft (7:1 on
+    raised), control reaches 4.5:1 on surface and raised, and line is control."""
+    palette = more_contrast_tokens(dark)
+    colour = {name: parse_colour(palette[name]) for name in ("muted", "ink-soft", "control", "line", "surface",
+                                                             "raised")}
+    problems = []
+    if colour["muted"] != colour["ink-soft"]:
+        problems.append(f"muted ({palette['muted']}) no es ink-soft ({palette['ink-soft']})")
+    if (ratio := contrast(colour["muted"], colour["raised"])) < 7:
+        problems.append(f"muted da {ratio:.2f} sobre raised; se pide 7")
+    for base in ("surface", "raised"):
+        if (ratio := contrast(colour["control"], colour[base])) < 4.5:
+            problems.append(f"control da {ratio:.2f} sobre {base}; se pide 4,5")
+    if colour["line"] != colour["control"]:
+        problems.append(f"line ({palette['line']}) no es control ({palette['control']})")
+    assert not problems, f"en {'oscuro' if dark else 'claro'}, con más contraste: " + "; ".join(problems)
 
 
 def test_motion_only_inside_motion_safe() -> None:
@@ -570,11 +626,7 @@ def test_motion_only_inside_motion_safe() -> None:
 def test_no_text_under_13px() -> None:
     sizes = [size for path in [*web_sources(), APP_JS] for size in small_text_sizes(path.read_text())]
     smallest = min(sizes, default=13.0)
-    assert smallest >= SMALLEST_TEXT_TODAY, \
-        f"hay texto de {smallest} px, más chico que SMALLEST_TEXT_TODAY ({SMALLEST_TEXT_TODAY} px)"
-    assert smallest <= SMALLEST_TEXT_TODAY, (
-        f"el texto más chico ya es de {smallest} px: sube SMALLEST_TEXT_TODAY, y si llega a 13 bórrala "
-        "y deja el umbral de 13 px (D7)")
+    assert smallest >= 13, f"hay texto de {smallest} px, más chico que 13 px (D7)"
 
 
 def body_text_px() -> float:
@@ -586,7 +638,6 @@ def body_text_px() -> float:
     return text_size(sizes[0] if sizes else "sm")
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="F1, D7")
 def test_body_and_h2_sizes() -> None:
     body = body_text_px()
     section = macro_body(MACROS.read_text(), "section")
@@ -597,13 +648,34 @@ def test_body_and_h2_sizes() -> None:
     assert all(size > body for size in h2_sizes), f"el H2 de section ({h2_sizes} px) no es mayor que el cuerpo"
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="F1, D6")
 def test_control_macros_carry_the_touch_target() -> None:
     assert re.search(r"\.touch-target\b", APP_CSS.read_text()), "app.css no define .touch-target"
     snippets = control_snippets()
-    missing = [name for name in ("button", "link_button", "next_step", "help_toggle", "notice")
+    missing = [name for name in ("button", "link_button", "next_step", "help_toggle", "notice", "close_button")
                if not re.search(r"(?<![\w-])touch-target(?![\w-])", snippets[name])]
     assert not missing, f"sin touch-target: {missing}"
+
+
+def test_the_touch_target_grows_to_28_and_to_44_on_touch() -> None:
+    """D6: with a fine pointer the `::after` takes 28 × 28 and what is seen stays; with `pointer: coarse`
+    the control itself measures 44 × 44. P8: one focus ring for every control, the `--focus` token."""
+    css = re.sub(r"/\*.*?\*/", "", APP_CSS.read_text(), flags=re.S)
+    after = re.search(r"\.touch-target::after\s*\{([^}]*)\}", css)
+    assert after, "app.css no define .touch-target::after"
+    assert after.group(1).count("max(100%, 28px)") == 2, "el ::after de .touch-target no mide max(100%, 28px) de alto y ancho"
+    coarse = re.search(r"@media\s*\(pointer:\s*coarse\)\s*\{\s*\.touch-target\s*\{([^}]*)\}", css)
+    assert coarse and "min-height: 44px" in coarse.group(1) and "min-width: 44px" in coarse.group(1), \
+        "con pointer: coarse, .touch-target no mide 44 × 44"
+    focus = re.search(r":where\(a, button, select, input, textarea, summary\):focus-visible\s*\{([^}]*)\}", css)
+    assert focus and "outline: 2px solid var(--focus)" in focus.group(1) and "outline-offset: 2px" in focus.group(1), \
+        "no está el foco global de --focus"
+
+
+def test_close_buttons_come_from_the_macro() -> None:
+    """A «×» inside a <button> outside `close_button` is a close copied by hand: it drifts from the macro's
+    touch target and focus (D6, P8)."""
+    found = {source_key(path): n for path in templates() if (n := count_hand_closes(path.read_text()))}
+    assert not found, f"«×» a mano, fuera de ui.close_button: {found}"
 
 
 def test_every_control_macro_has_a_visible_focus() -> None:
@@ -734,7 +806,6 @@ def test_aria_labels_contain_the_visible_text() -> None:
     assert not problems, "\n".join(problems)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="F1, P5")
 def test_the_current_section_has_two_cues() -> None:
     cues = current_section_cues(BASE.read_text())
     assert len(cues) >= 2, f"la sección actual del menú se marca solo con {sorted(cues)}"
@@ -750,6 +821,9 @@ LIGHT = tokens(dark=False)
     ("motion, behavior smooth", lambda: count_motion("el.scrollIntoView({ behavior: 'smooth' });")),
     ("motion, dentro de motion-safe no cuenta",
      lambda: 1 + count_motion('<span class="motion-safe:transition md:motion-safe:rotate-90"></span>')),
+    ("motion, un giro con transición", lambda: count_motion('<span class="transition-transform rotate-90">▸</span>')),
+    ("motion, un giro con la transición en motion-safe no cuenta", lambda: 1 + count_motion(
+        '<span class="motion-safe:transition-transform group-open:rotate-90">▸</span>')),
     ("texto chico", lambda: count_small_text('<p class="text-[11px]">x</p>')),
     ("texto chico en rem", lambda: count_small_text('<p class="text-[0.75rem]">x</p>')),
     ("danger relleno", lambda: count_danger_fill('{{ ui.button("X", kind="danger") }}')),
@@ -799,6 +873,10 @@ LIGHT = tokens(dark=False)
     ("foco fuera de los macros", lambda: count_icon_without_focus(
         '<button class="rounded">&times;</button><button class="focus-visible:outline-2">&times;</button>'
         '<button>Guardar</button>')),
+    ("«×» a mano, y ni el macro ni un comentario cuentan", lambda: count_hand_closes(
+        '<button type="button" aria-label="Cerrar">&times;</button>'
+        '{% macro close_button(label) %}<button>&times;</button>{% endmacro %}'
+        '{# <button>×</button> #}{{ ui.close_button("Cerrar aviso") }}<button>Guardar</button>')),
     ("acento con color de estado", lambda: len(accent_status_classes(
         '{% set BADGE_TONES = {"accent": "bg-accent-soft text-success"} %}'))),
     ("acento con un color de estado en el anillo, y success no cuenta", lambda: len(accent_status_classes(

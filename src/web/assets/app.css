@@ -17,6 +17,13 @@
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
 
+  /* Text sizes (D7, d-7985ee-2b9e31): body 15 px (`text-sm`, on <body>), small 13 px (`text-xs`),
+     nothing under 13; a section's h2 is `text-lg`, Tailwind's 18 px. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.125rem;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.375rem;
+
   --color-zinc-50: #f6f7f8;
   --color-zinc-100: #eceef0;
   --color-zinc-200: #e3e6ea;
@@ -155,6 +162,38 @@
   }
 }
 
+/* More contrast (P6, Review Focus 2): in both schemes, secondary text takes ink-soft, a control's
+   ring reaches 4.5:1 on surface and raised (same hue, lower or higher lightness), and a card's
+   edge takes that ring. The dark block is nested, so it wins over the light one in dark. */
+@media (prefers-contrast: more) {
+  :root {
+    --muted: var(--ink-soft); /* #3a3f45: 10.62 on raised, 9.90 on surface */
+    --control: oklch(54.5% 0.009 247.9); /* #6c7175, from 64.5%: 4.60 on surface, 4.93 on raised */
+    --line: var(--control);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --muted: var(--ink-soft); /* #c4c9ce: 10.14 on raised, 11.16 on surface */
+      --control: oklch(62% 0.012 253); /* #81878d, from 52.5%: 5.12 on surface, 4.66 on raised */
+      --line: var(--control);
+    }
+  }
+}
+
+/* Reduced motion (P6): every transition and animation ends at once and scrolling jumps; app.js
+   reads the same preference for its scrollIntoView. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 @theme inline {
   --color-surface: var(--surface);
   --color-raised: var(--raised);
@@ -202,20 +241,56 @@
   --color-info-line: var(--info-line);
 }
 
+/* One focus ring for every control (F1, P8): the `--focus` token, 2 px, 2 px away. `:where()` weighs
+   nothing, so a control's own `focus-visible:` classes still win. */
+@layer base {
+  :where(a, button, select, input, textarea, summary):focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+}
+
 @layer components {
   button.htmx-request {
     opacity: .6;
     cursor: progress;
   }
 
+  /* The touch target (F1, D6): with a fine pointer an `::after` takes at least 28 × 28 around the
+     control, and what is seen does not grow (an icon stays 24); with `pointer: coarse` the control
+     itself measures 44 × 44 (its row grows). An ancestor with `overflow: hidden` cuts the `::after`:
+     the sweep measures what is left (scripts/visual_sweep.py, MEASURE_JS). */
+  .touch-target {
+    position: relative;
+  }
+  .touch-target::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 28px);
+    height: max(100%, 28px);
+    transform: translate(-50%, -50%);
+  }
+  @media (pointer: coarse) {
+    .touch-target {
+      min-height: 44px;
+      min-width: 44px;
+    }
+    .touch-target::after {
+      content: none;
+    }
+  }
+
   /* htmx's own indicator styles are off (no inline style, CSP): an `hx-indicator` target is
-     hidden until its request runs (O6). */
+     hidden until its request runs (O6), but it always takes its place, so nothing below it jumps
+     when the request starts or ends (F1, P7). */
   .htmx-indicator {
-    display: none;
+    visibility: hidden;
   }
   .htmx-request .htmx-indicator,
   .htmx-request.htmx-indicator {
-    display: block;
+    visibility: visible;
   }
 
   /* A link or button to a page that waits for Modrinth, once clicked (app.js, `data-loading`). */

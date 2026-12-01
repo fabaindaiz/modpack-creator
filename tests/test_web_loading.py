@@ -61,10 +61,18 @@ def test_another_build_s_preview_shows_that_it_loads() -> None:
     assert after[after.index(">") + 1:].startswith("Cargando cambios…")
 
 
-def test_the_indicator_is_hidden_until_its_request_runs() -> None:
-    css = (ROOT / "src/web/assets/app.css").read_text()
-    assert re.search(r"\.htmx-indicator\s*\{\s*display:\s*none;?\s*\}", css)
-    assert ".htmx-request.htmx-indicator" in css
+def test_the_indicator_keeps_its_place() -> None:
+    """Hidden until its request runs, but always taking its place (F1, P7): with `display: none` the
+    content below jumped when the request began and again when it ended."""
+    css = re.sub(r"/\*.*?\*/", "", (ROOT / "src/web/assets/app.css").read_text(), flags=re.S)
+    rules = {selector.strip(): body for selector, body in re.findall(r"([^{}]*\.htmx-indicator[^{}]*)\{([^}]*)\}", css)}
+    assert rules, "app.css no tiene reglas para .htmx-indicator"
+    assert not any(re.search(r"display\s*:", body) for body in rules.values()), \
+        "el indicador no debe usar display: ocupa su lugar siempre, con visibility"
+    assert re.search(r"visibility\s*:\s*hidden", rules.get(".htmx-indicator", ""))
+    running = next((body for selector, body in rules.items()
+                    if ".htmx-request .htmx-indicator" in selector and ".htmx-request.htmx-indicator" in selector), "")
+    assert re.search(r"visibility\s*:\s*visible", running), "durante la petición el indicador se ve"
 
 
 def test_app_js_says_a_slow_page_is_loading_and_puts_it_back_when_the_browser_returns() -> None:

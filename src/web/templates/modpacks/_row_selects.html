@@ -3,7 +3,7 @@
    `data-saved`: app.js puts it back when the change fails. Without a state a select is grey. Part of
    _mods.html, inside one row (`row`, `saved`, `current`, `bundle`, `bundle_id`). #}
 {% import "_macros.html" as ui %}
-{% set SELECT = "rounded-md border-0 py-0.5 pr-7 pl-2 text-xs ring-1 ring-inset focus-visible:outline-2 focus-visible:outline-accent bg-raised " %}
+{% set SELECT = "touch-target rounded-md border-0 py-0.5 pr-7 pl-2 text-xs ring-1 ring-inset focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus bg-raised " %}
 {% set GREY = "text-muted ring-line" %}
 {% set side_value = {"include": "yes", "exclude": "no"}.get(row.side, "") %}
 {% set side_tone = {

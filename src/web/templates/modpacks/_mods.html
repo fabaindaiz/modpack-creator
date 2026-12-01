@@ -81,7 +81,7 @@
         <details class="group" hx-disinherit="*"
           {%- if in_pack %} hx-get="/modpacks/{{ bundle_id }}/projects/{{ row.project_id }}/versions" hx-trigger="toggle once" hx-target="#versions-{{ row.project_id }}" hx-swap="innerHTML"{% endif %}>
           <summary class="flex cursor-pointer items-start gap-3 px-3 py-2 hover:bg-tint">
-            <span class="mt-3 shrink-0 text-xs text-faint transition-transform group-open:rotate-90" aria-hidden="true">▸</span>
+            <span class="mt-3 shrink-0 text-xs text-faint motion-safe:transition-transform group-open:rotate-90" aria-hidden="true">▸</span>
             {% if image %}
             <img src="{{ image }}" alt="" width="40" height="40" loading="lazy" class="size-10 shrink-0 rounded-md bg-subtle object-cover">
             {% else %}
@@ -267,7 +267,7 @@
     <input type="hidden" name="previous" value="{{ undo.version_id }}">
     <button type="submit" class="rounded px-1 text-sm font-medium underline underline-offset-2">Deshacer</button>
   </form>
-  <button type="button" data-notice-close class="-my-0.5 shrink-0 rounded px-1 text-base leading-none opacity-70 hover:opacity-100" aria-label="Cerrar aviso">&times;</button>
+  {{ ui.close_button("Cerrar aviso") }}
 </div>
 </div>
 {% endif %}
@@ -281,7 +281,7 @@
     {% if undo_origin.server %}<input type="hidden" name="server" value="{{ undo_origin.server }}">{% endif %}
     <button type="submit" class="rounded px-1 text-sm font-medium underline underline-offset-2">Deshacer</button>
   </form>
-  <button type="button" data-notice-close class="-my-0.5 shrink-0 rounded px-1 text-base leading-none opacity-70 hover:opacity-100" aria-label="Cerrar aviso">&times;</button>
+  {{ ui.close_button("Cerrar aviso") }}
 </div>
 </div>
 {% endif %}

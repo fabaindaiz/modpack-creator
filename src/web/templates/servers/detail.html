@@ -2,7 +2,7 @@
 {% set nav_active = "servers" %}
 {% block title %}{{ server.name }}{% endblock %}
 
-{% set FIELD = "block w-full rounded-md border-0 bg-raised px-2.5 py-1.5 text-sm text-ink shadow-xs ring-1 ring-inset ring-control placeholder:text-placeholder focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50" %}
+{% set FIELD = "block w-full rounded-md border-0 bg-raised px-2.5 py-1.5 text-sm text-ink shadow-xs ring-1 ring-inset ring-control placeholder:text-placeholder focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50" %}
 {% set NEEDS_OPERATOR = "requiere operador" %}
 {% set reason = None if actor.is_operator else NEEDS_OPERATOR %}
 

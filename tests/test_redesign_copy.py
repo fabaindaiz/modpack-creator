@@ -186,10 +186,9 @@ QUOTE_BASELINE: dict[str, int] = {
     "src/services/update_check.py": 2,
     "src/services/users.py": 1,
 }
-# On 2026-11-30: 16 in 9 files. F1 task 6 moved 15 to `text-muted`; F1 task 2 empties the last.
-FAINT_TEXT_BASELINE: dict[str, int] = {
-    "src/web/templates/_macros.html": 1,
-}
+# On 2026-11-30: 16 in 9 files. F1 task 6 moved 15 to `text-muted`, and task 2 the last (the
+# `when` macro's dash): it stays empty.
+FAINT_TEXT_BASELINE: dict[str, int] = {}
 # On 2026-11-30: 7 in 5 files (6 of them `| ago`). F2 empties it.
 DATE_BASELINE: dict[str, int] = {
     "src/web/templates/_job_progress.html": 2,

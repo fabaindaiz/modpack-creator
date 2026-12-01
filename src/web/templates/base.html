@@ -21,7 +21,7 @@
   <script src="{{ asset_url('htmx.min.js') }}" defer></script>
   <script src="{{ static_url('app.js') }}" defer></script>
 </head>
-<body class="min-h-full bg-surface font-sans text-ink antialiased">
+<body class="min-h-full bg-surface font-sans text-sm text-ink antialiased">
   <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-raised focus:px-3 focus:py-1.5 focus:text-sm focus:shadow">Saltar al contenido</a>
   <header class="border-b border-line bg-raised">
     <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2 sm:px-6">
@@ -36,7 +36,7 @@
           <li>
             <a href="{{ href }}"
               {%- if key == nav_active %} aria-current="page"{% endif %}
-              class="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-medium {{ 'bg-subtle text-ink' if key == nav_active else 'text-muted hover:bg-subtle hover:text-ink' }}">{{ ui.icon(icon) }}{{ label }}</a>
+              class="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 {{ 'bg-subtle font-semibold text-ink shadow-[inset_0_-2px_0_var(--color-accent)]' if key == nav_active else 'font-medium text-muted hover:bg-subtle hover:text-ink' }}">{{ ui.icon(icon) }}{{ label }}</a>
           </li>
           {% endfor %}
         </ul>

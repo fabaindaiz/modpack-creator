@@ -295,11 +295,13 @@
 
   // A place marked data-reveal is scrolled into view when an answer is swapped into it: a server's
   // job answers at the top of the page, far from the button that asked (O9 user-walk, A13). Only
-  // the place itself: its polling row swaps itself, and the page does not jump every 2 s.
+  // the place itself: its polling row swaps itself, and the page does not jump every 2 s. It glides
+  // there unless the person asked the system for reduced motion (P6): then it jumps.
   document.addEventListener('htmx:afterSwap', function (evt) {
     var target = evt.detail.target;
     if (target instanceof Element && target.matches('[data-reveal]') && typeof target.scrollIntoView === 'function') {
-      target.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      target.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' });
     }
   });
 

@@ -9,7 +9,7 @@
   <tr data-build="{{ build.number }}">
     <td data-label="Build" class="align-top">
       {# The star says its state and sends the other one, never a toggle (O8 B3, user-walk W14). #}
-      <button type="button" class="rounded px-0.5 text-base leading-none {{ 'text-accent' if build.starred else 'text-faint hover:text-ink' }}"
+      <button type="button" class="touch-target rounded px-0.5 text-base leading-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus {{ 'text-accent' if build.starred else 'text-faint hover:text-ink' }}"
         aria-label="{{ ('Quitar el destacado del build ' if build.starred else 'Destacar el build ') ~ build.number }}" aria-pressed="{{ 'true' if build.starred else 'false' }}"
         hx-post="/modpacks/{{ bundle_id }}/builds/{{ build.number }}/destacar" hx-vals='{"estado": "{{ 'no' if build.starred else 'si' }}"}'
         hx-target="#builds" hx-swap="outerHTML">{{ "★" if build.starred else "☆" }}</button>
@@ -125,7 +125,7 @@
   {% endif %}
   {% if builds | length > 1 %}
   <form method="get" action="/modpacks/{{ bundle_id }}/builds/compare" class="flex flex-wrap items-end gap-2">
-    {% set SELECT = "mt-1 block rounded-md border-0 bg-raised px-2.5 py-1.5 text-sm text-ink shadow-xs ring-1 ring-inset ring-control focus-visible:outline-2 focus-visible:outline-accent" %}
+    {% set SELECT = "mt-1 block rounded-md border-0 bg-raised px-2.5 py-1.5 text-sm text-ink shadow-xs ring-1 ring-inset ring-control focus-visible:outline-2 focus-visible:outline-focus" %}
     <div>
       <label for="compare-de" class="text-sm font-medium">Comparar el build</label>
       <select id="compare-de" name="de" class="{{ SELECT }}">

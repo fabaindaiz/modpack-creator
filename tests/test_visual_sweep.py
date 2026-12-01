@@ -128,6 +128,15 @@ def test_targets_use_the_minimum_of_their_context() -> None:
     assert sweep.TARGET_MIN == {360: 44, 1280: 28}
 
 
+def test_targets_count_the_after_box() -> None:
+    """D6: `.touch-target` grows the area with its `::after`, not the box; a control measures the larger of its box
+    and its `::after`, cut by an ancestor that clips its overflow (a clipped part takes no touch; F1, Review Focus 3)."""
+    js = sweep.MEASURE_JS
+    assert "getComputedStyle(el, '::after')" in js
+    assert "Math.max(box.width" in js and "Math.max(box.height" in js
+    assert "overflowX" in js and "overflowY" in js
+
+
 class Clicked(BaseException):  # past the check's own `except Exception`
     pass
 
