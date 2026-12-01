@@ -100,7 +100,8 @@ def test_the_text_zoom_context_says_it_skips_the_csp_check() -> None:
     own reflow is never a layout shift, and the context says a CSP violation there goes unseen."""
     import inspect
     redesign = inspect.getsource(sweep.check_redesign)
-    assert "bypass_csp=True" in redesign
+    zoom = [options for name, _, _, options in sweep.REDESIGN_CONTEXTS if name == sweep.TEXT_ZOOM]
+    assert zoom == [{"bypass_csp": True}]
     assert "add_init_script(TEXT_ZOOM_INIT)" in redesign
     assert "200%" in sweep.TEXT_ZOOM_INIT and "documentElement" in sweep.TEXT_ZOOM_INIT
     assert "add_style_tag" not in redesign  # added after load, its reflow counted as the page's shift
@@ -138,10 +139,11 @@ def test_targets_count_the_after_box() -> None:
 
 
 def test_low_contrast_skips_disabled_controls() -> None:
-    """WCAG 1.4.3 exempts the text of an inactive component: a disabled control, one marked `aria-disabled`, or one
-    inside a disabled fieldset is not counted in `low_contrast` (a disabled button at 50 % is meant to look off)."""
+    """WCAG 1.4.3 exempts the text of an inactive component: a disabled control (one a disabled fieldset disables
+    too) or one marked `aria-disabled` is not counted in `low_contrast` (a disabled button at 50 % is meant to look
+    off)."""
     js = sweep.MEASURE_JS
-    for marker in (":disabled", '[aria-disabled="true"]', "fieldset[disabled]"):
+    for marker in (":disabled", '[aria-disabled="true"]'):
         assert marker in js, marker
     loop = js[js.index("const low_contrast"):js.index("return {small_targets")]
     assert "inactive(el)" in loop
@@ -253,9 +255,68 @@ def test_the_sweep_shoots_ajustes_and_the_green_accent() -> None:
     import inspect
     assert sweep.pages(IDS)["settings"] == "/ajustes"
     source = inspect.getsource(sweep.check_redesign)
+    names = [name for name, _, _, _ in sweep.REDESIGN_CONTEXTS]
     for context in ("light-green-desktop-1280", "dark-green-touch-360"):
-        assert f'"{context}"' in source or f"'{context}'" in source, context
+        assert context in names, context
     assert '"name": "accent", "value": "green"' in source
+
+
+def test_a_target_s_own_overflow_clips_its_after() -> None:
+    """A `.touch-target` link with `overflow: hidden` on itself clips its own `::after`: the walk of clipping boxes
+    starts at the element, not at its parent, so it is not credited the full 28 px."""
+    js = sweep.MEASURE_JS
+    reach = js[js.index("const reach"):js.index("const blockOf")]
+    assert "for (let node = el; node && node !== document.documentElement; node = node.parentElement)" in reach
+    assert "node = el.parentElement" not in reach
+    # hidden, clip, auto and scroll all clip: anything but visible.
+    assert "style.overflowX !== 'visible'" in reach and "style.overflowY !== 'visible'" in reach
+
+
+def test_low_contrast_exempts_only_text_inside_a_disabled_control() -> None:
+    """`fieldset[disabled]` exempted every text under it, its first <legend> (HTML does not disable it) and its hints
+    and errors too (WCAG 1.4.3 does not exempt them). Only a disabled form control's own text (`:disabled` already
+    matches the controls a disabled fieldset disables) and `aria-disabled` are inactive; the fieldset itself is not
+    a control, so `:disabled` is asked of controls only."""
+    js = sweep.MEASURE_JS
+    assert ("const inactive = (el) => Boolean(el.closest("
+            "':is(button, input, select, textarea, optgroup, option):disabled, [aria-disabled=\"true\"]'));") in js
+    assert "fieldset[disabled]" not in js
+
+
+def test_a_row_control_is_not_a_sentence() -> None:
+    """A title link in a table cell or a <summary> next to metadata, or the first content of a list item in a nav or
+    a list of links, is a row's control, not a link in a sentence: it keeps its target size."""
+    js = sweep.MEASURE_JS
+    sentence = js[js.index("const inSentence"):js.index("const targets")]
+    row = "if (block.matches('summary, td, th') || block.closest('[role=\"row\"], [role=\"gridcell\"]')) return false;"
+    assert row in sentence
+    assert sentence.index(row) < sentence.index("createTreeWalker(block")  # before any word can exempt it
+    assert "const item = el.closest('li');" in sentence
+    assert "item.closest('nav')" in sentence
+    assert "every((li) => li.querySelector('a'))" in sentence
+    assert "el.contains(first)" in sentence
+
+
+def test_the_redesign_contexts_are_a_module_constant() -> None:
+    """The contexts are REDESIGN_CONTEXTS, which check_redesign walks: the baseline's coverage can be checked."""
+    import inspect
+    names = [name for name, _, _, _ in sweep.REDESIGN_CONTEXTS]
+    assert names == ["light-touch-360", "light-desktop-1280", "dark-touch-360", "dark-desktop-1280",
+                     "light-reduced-motion-1280", "light-forced-colors-1280", sweep.TEXT_ZOOM,
+                     "light-green-desktop-1280", "dark-green-touch-360"]
+    assert "in REDESIGN_CONTEXTS:" in inspect.getsource(sweep.check_redesign)
+
+
+def test_sweep_known_covers_every_context_and_page() -> None:
+    """A context or a page with no SWEEP_KNOWN key would have every count at 0 known: its first run would fail on
+    everything, or a new page would slip in unmeasured. Every context and page appears in at least one key."""
+    keys = [key.split(":") for key in sweep.SWEEP_KNOWN]
+    contexts = {context for context, _, _ in keys}
+    pages = {page for _, page, _ in keys}
+    for name, _, _, _ in sweep.REDESIGN_CONTEXTS:
+        assert name in contexts, name
+    for page in sweep.pages(IDS):
+        assert page in pages, page
 
 
 def test_the_layout_shift_has_a_margin_for_run_to_run_noise(monkeypatch: Any) -> None:

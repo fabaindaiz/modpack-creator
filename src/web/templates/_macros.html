@@ -107,6 +107,14 @@
 <svg class="shrink-0 {{ classes }}" aria-hidden="true" focusable="false"><use href="{{ asset_url('icons.svg') }}#{{ name }}"></use></svg>
 {%- endmacro %}
 
+{# The check of a state that reads «ok» (P2, owner 2026-12-01, d-7985ee-21c25a): with the green accent
+   the panel's marks and «ok» share a hue, so every success state shows it; hidden in indigo, where the
+   colour alone already tells them apart. The badge and the success notice carry it; a hand-written
+   success element puts it inside, or just before it (tests/test_redesign_visual.py). #}
+{% macro ok_check(classes="size-4") -%}
+{{ icon("circle-check", classes ~ " hidden accent-green:inline") }}
+{%- endmacro %}
+
 {# A small label: a role, a status, a state. #}
 {# A note's verdict (O8 tanda 2): a sign, its tone, and what it says. #}
 {% set VERDICTS = {"works": ("✔", "success", "funcionó"), "fails": ("✘", "danger", "falló"),
@@ -123,7 +131,7 @@
 {% macro badge(text, tone="neutral", title=None, icon_name=None) %}
 {% set check = tone == "success" and not icon_name and not (text | string).startswith("✔") %}
 <span class="inline-flex items-center rounded-full px-1.5 py-0.5 text-xs font-medium whitespace-nowrap ring-1 ring-inset {{ 'gap-1 ' if icon_name or check else '' }}{{ BADGE_TONES[tone] }}"
-  {%- if title %} title="{{ title }}"{% endif %}>{% if icon_name %}{{ icon(icon_name, "size-3.5") }}{% elif check %}{{ icon("circle-check", "size-3.5 hidden accent-green:inline") }}{% endif %}{{ text }}</span>
+  {%- if title %} title="{{ title }}"{% endif %}>{% if icon_name %}{{ icon(icon_name, "size-3.5") }}{% elif check %}{{ ok_check("size-3.5") }}{% endif %}{{ text }}</span>
 {% endmacro %}
 
 {#
@@ -157,10 +165,12 @@
 {% endmacro %}
 
 {# A message for the person: an error, a warning, a success. The close button is handled by app.js;
-   `autoclose` (only ui.success sets it) makes app.js remove it after a few seconds. #}
+   `autoclose` (only ui.success sets it) makes app.js remove it after a few seconds. A success one
+   starts with the green accent's check (`ok_check`). #}
 {% macro notice(message, tone="error", detail=None, request_id=None, autoclose=False) %}
 <div data-notice data-notice-tone="{{ tone }}"{% if autoclose %} data-notice-autoclose{% endif %} role="{{ 'alert' if tone == 'error' else 'status' }}"
   class="flex items-start gap-3 rounded-xl border px-3 py-2 text-sm shadow-sm {{ NOTICE_TONES[tone] }}">
+  {% if tone == "success" %}{{ ok_check("mt-0.5") }}{% endif %}
   <div class="min-w-0 flex-1">
     <p class="break-words whitespace-pre-line">{{ message }}</p>
     {% if detail %}

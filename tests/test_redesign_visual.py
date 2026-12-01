@@ -928,23 +928,69 @@ def render_badge(call: str) -> str:
     return templates.env.from_string('{% import "_macros.html" as ui %}' + call).render()
 
 
-def test_in_the_green_accent_success_badges_carry_a_check() -> None:
-    """P2, never the colour alone (owner, 2026-12-01): with the green accent the panel's marks are green
-    too, so a state that reads «ok» shows a check icon before its text. The icon is in every success
-    badge, hidden unless `<html data-accent="green">` (the `accent-green` variant): indigo is unchanged
-    (the D1 test above holds the default theme)."""
+# What reads «ok» by its colour: a success class on an element, a hand-written success notice, and a
+# success tone kept in a `{% set %}` table. What carries the check: the green-only icon (`ok_check`),
+# the icon itself, or a «✓»/«✔» in the text, which shows in both accents.
+SUCCESS_TONE = re.compile(r"""(?<![\w-])(?:text|bg|border|ring)-success(?:-\w+)?(?![\w-])"""
+                          r"""|NOTICE_TONES\[\s*["']success["']\s*\]|data-notice-tone="success\"""")
+OK_CHECK = re.compile(r"ok_check\(|#circle-check|✓|✔")
+CHECK_BEFORE = re.compile(r"ok_check\([^)]*\)\s*-?}}\s*(?:{%-?\s*endif\s*-?%}\s*)?$")
+OPEN_TAG = re.compile(r"""<([a-zA-Z][\w-]*)\b(?:[^>"']|"[^"]*"|'[^']*')*>""")
+SET_TABLE = re.compile(r"{%-?\s*set\s+\w+\s*=(.*?)-?%}", re.S)
+# Success-toned elements without the check, per file. notes/_archived.html is another batch's file
+# (its hand-written «Nota archivada» notice).
+SUCCESS_CHECK_BASELINE: dict[str, int] = {}
+
+
+def element_content(text: str, tag: re.Match[str]) -> str:
+    """What an element holds, from its opening tag to the close at the same depth."""
+    name, depth, index = tag.group(1), 1, tag.end()
+    for found in re.finditer(rf"<(/?){re.escape(name)}\b[^>]*>", text[index:]):
+        depth += -1 if found.group(1) else 1
+        if depth == 0:
+            return text[index:index + found.start()]
+    return text[index:]
+
+
+def count_success_without_check(text: str) -> int:
+    """Elements and tone tables that read «ok» by colour alone, with no check inside the element or
+    just before it; a tone table passes when its template shows a check somewhere."""
+    text = without_comments(text)
+    count = 0
+    for tag in OPEN_TAG.finditer(text):
+        if SUCCESS_TONE.search(tag.group(0)) and not OK_CHECK.search(element_content(text, tag)) \
+                and not CHECK_BEFORE.search(text[:tag.start()]):
+            count += 1
+    count += sum(1 for table in SET_TABLE.finditer(text)
+                 if SUCCESS_TONE.search(table.group(1)) and not OK_CHECK.search(text))
+    return count
+
+
+def test_in_the_green_accent_every_ok_state_carries_a_check() -> None:
+    """P2, never the colour alone (owner, 2026-12-01, d-7985ee-21c25a): with the green accent the
+    panel's marks are green too, so every state that reads «ok» shows a check: a success badge, a
+    success notice (`ui.success`, `ui.notice(..., "success")`), and every element toned success in a
+    template (the «ya puedes crear el build» boxes, an import's result, the newer version, the select
+    «En el servidor»). The icon is hidden unless `<html data-accent="green">` (the `accent-green`
+    variant): indigo is unchanged (the D1 test above holds the default theme)."""
     assert ACCENT_GREEN_VARIANT.search(APP_CSS.read_text()), "app.css no define la variante accent-green"
     assert "circle-check" in (ROOT / "src/web/assets/icons.txt").read_text().split()
-    success = CHECK_ICON.search(render_badge('{{ ui.badge("Listo", "success") }}'))
-    assert success, "la insignia success no lleva el ícono de check"
-    classes = success.group(1).split()
-    assert "hidden" in classes and "accent-green:inline" in classes, classes
+    for call in ('{{ ui.badge("Listo", "success") }}', '{{ ui.success("Guardado.") }}',
+                 '{{ ui.notice("El servidor coincide.", "success") }}', '{{ ui.ok_check() }}'):
+        success = CHECK_ICON.search(render_badge(call))
+        assert success, f"{call} no lleva el ícono de check"
+        classes = success.group(1).split()
+        assert "hidden" in classes and "accent-green:inline" in classes, (call, classes)
     for call in ('{{ ui.badge("Recomendado", "accent") }}', '{{ ui.badge("Editor", "neutral") }}',
-                 '{{ ui.badge("Falló", "danger") }}'):
+                 '{{ ui.badge("Falló", "danger") }}', '{{ ui.notice("Falló.") }}',
+                 '{{ ui.notice("Ojo.", "warning") }}', '{{ ui.notice("Dato.", "info") }}'):
         assert "#circle-check" not in render_badge(call), call
     # A verdict «✔ funcionó» already starts with its check: a second one would only repeat it.
     works = render_badge('{{ ui.verdict("works") }}')
     assert "✔" in works and "#circle-check" not in works
+    found = Counter({source_key(path): n for path in templates() if (n := count_success_without_check(path.read_text()))})
+    problems = ratchet(found, SUCCESS_CHECK_BASELINE, "SUCCESS_CHECK_BASELINE")
+    assert not problems, "\n".join(problems)
 
 
 # Every badge of the panel that takes the accent or the success tone, classified by hand (D1, review
@@ -1132,6 +1178,14 @@ LIGHT = tokens(dark=False)
             "t").values())),
     ("insignia con el tono accent", lambda: len(accent_or_success_badges(
         '{{ ui.badge("Listo", tone="accent") }}{{ ui.badge("Editor", "neutral") }}{{ badge(v[0], v[1]) }}', "t"))),
+    ("estado ok sin check, y un «✓» en el texto cuenta como check", lambda: count_success_without_check(
+        '<p class="font-medium text-success-ink">Listo</p><span class="text-success">1.20 ✓</span>'
+        '<span class="text-muted">x</span>')),
+    ("aviso success a mano sin check, y un ok_check justo antes cuenta", lambda: count_success_without_check(
+        '<div data-notice data-notice-tone="success"><p>Hecho</p></div>'
+        '{% if n %}{{ ui.ok_check("size-3") }}{% endif %}<span class="{{ \'text-success\' if n }}">2</span>')),
+    ("tabla de tonos success sin check en la plantilla", lambda: count_success_without_check(
+        '{% set T = {"include": "text-success-ink ring-success-line"} %}<select class="{{ T }}"></select>')),
     ("insignia verde en una tabla de tonos", lambda: len(accent_or_success_badges(
         '{% set S = {"done": ("Listo", "success"), "failed": ("Falló", "danger")} %}', "t"))),
     ("bordes de un solo peso",lambda: len(border_weight_problems({**LIGHT, "line-soft": LIGHT["line"]}))),

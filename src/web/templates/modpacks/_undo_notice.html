@@ -3,6 +3,7 @@
 {% if undo_values is defined and undo_values is not none %}
 <div id="notices" hx-swap-oob="beforeend">
 <div data-notice data-notice-tone="success" role="status" class="flex items-start gap-3 rounded-xl border px-3 py-2 text-sm shadow-sm {{ ui.NOTICE_TONES['success'] }}">
+  {{ ui.ok_check("mt-0.5") }}
   <p class="min-w-0 flex-1 break-words">{{ undo_said }}</p>
   <form hx-post="{{ undo_action }}" hx-target="{{ undo_target }}" hx-swap="outerHTML" class="shrink-0">
     {% for value in undo_values %}<input type="hidden" name="{{ undo_name }}" value="{{ value }}">{% endfor %}

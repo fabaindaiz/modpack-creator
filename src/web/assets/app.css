@@ -172,7 +172,7 @@
 /* The green accent (owner, 2026-12-01): a choice in «Ajustes», kept per browser in the `accent`
    cookie; indigo stays the default. The owner's greens (the emerald scale above), measured against
    the F1 matrix (tests/test_redesign_visual.py). Green is then the accent and «ok» at once, so every
-   success badge shows its check (`accent-green:` in the `badge` macro, P2). `:root[data-accent]`
+   «ok» state shows its check (`accent-green:` in the `ok_check` macro, P2). `:root[data-accent]`
    weighs more than `:root`, so the light block would win in dark too: the dark one follows it,
    nested, with the same weight. */
 :root[data-accent="green"] {
@@ -194,7 +194,7 @@
     --on-primary: #111316;
     --link: #4ade80; /* 10.68 on surface, 9.71 on raised */
     --focus: #16a34a; /* the accent: 5.65 on surface, 5.13 on raised */
-    --accent-soft: #08241499; /* #0c1d14 over raised (accent-ink 13.07 on it), over surface 13.61 */
+    --accent-soft: #08241499; /* #0f2119 over raised (accent-ink 13.07 on it), #0c1d15 over surface (13.61) */
     --accent-ink: #a6f4c5; /* 13.07 on accent-soft over raised, 13.61 over surface */
   }
 }
@@ -340,9 +340,11 @@
   }
 
   /* A container that is its own `hx-indicator` (the install dialog's preview): what it shows is
-     dimmed while the next one loads, with no text of its own (owner, 2026-12-01). Its first-load
-     status line is never dimmed: muted text at half opacity falls under 4.5:1. */
-  .dim-while-loading.htmx-request > :not([role="status"]) {
+     dimmed while the next one loads, with no text of its own (owner, 2026-12-01). Every child is
+     dimmed, the preview's own warnings (`role="status"`) and a single block too, so none reads as
+     applying to the new choice; only the first-load line (`data-first-load`) is not: muted text at
+     half opacity falls under 4.5:1. */
+  .dim-while-loading.htmx-request > :not([data-first-load]) {
     opacity: .5;
     cursor: progress;
   }

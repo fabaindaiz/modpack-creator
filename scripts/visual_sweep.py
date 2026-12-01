@@ -1251,8 +1251,9 @@ _COLOUR_HELPERS = """
 MEASURE_JS = """({min, primary}) => {""" + _COLOUR_HELPERS + """
     const TARGETS = 'a, button, select, input:not([type=hidden]), summary, [role=button]';
     // D6: what takes a touch is the larger of a control's box and its `::after` (.touch-target grows the area to
-    // 28 × 28 that way, and what is seen stays), centred on the box. An ancestor that clips its overflow cuts the
-    // `::after`: a clipped part takes no touch (F1, Review Focus 3). A `::after` that does not resolve to pixels
+    // 28 × 28 that way, and what is seen stays), centred on the box. A box that clips its overflow (hidden, clip,
+    // auto, scroll) cuts the `::after`, the control's own first (its `::after` is its child), then each ancestor:
+    // a clipped part takes no touch (F1, Review Focus 3). A `::after` that does not resolve to pixels
     // (not rendered: a <select> or an <input> may draw none) counts as nothing.
     const reach = (el, box) => {
         const after = getComputedStyle(el, '::after');
@@ -1262,7 +1263,7 @@ MEASURE_JS = """({min, primary}) => {""" + _COLOUR_HELPERS + """
         }
         const cx = (box.left + box.right) / 2, cy = (box.top + box.bottom) / 2;
         let [left, right, top, bottom] = [cx - aw / 2, cx + aw / 2, cy - ah / 2, cy + ah / 2];
-        for (let node = el.parentElement; node && node !== document.documentElement; node = node.parentElement) {
+        for (let node = el; node && node !== document.documentElement; node = node.parentElement) {
             const style = getComputedStyle(node);
             if (style.overflowX === 'visible' && style.overflowY === 'visible') continue;
             const clip = node.getBoundingClientRect();
@@ -1280,7 +1281,9 @@ MEASURE_JS = """({min, primary}) => {""" + _COLOUR_HELPERS + """
     };
     // WCAG 2.5.8 exempts a target in a sentence: a link computed `display: inline`, not dressed as a control
     // (`.touch-target`, padding), with visible words of its own block beside it. A «·» or a «,» between links is
-    // not a sentence, and another control's text is not either.
+    // not a sentence, and another control's text is not either. A row's control is not in a sentence: a link whose
+    // block is a <summary> or a table cell (beside the row's metadata), in an ARIA row or grid cell, or the first
+    // content of a list item in a nav or in a list whose every item holds a link.
     const inSentence = (el) => {
         if (el.tagName !== 'A' || el.classList.contains('touch-target')) return false;
         const style = getComputedStyle(el);
@@ -1289,6 +1292,14 @@ MEASURE_JS = """({min, primary}) => {""" + _COLOUR_HELPERS + """
         if (padding) return false;
         const block = blockOf(el);
         if (!block) return false;
+        if (block.matches('summary, td, th') || block.closest('[role="row"], [role="gridcell"]')) return false;
+        const item = el.closest('li');
+        if (item) {
+            const content = (node) => /[\\p{L}\\p{N}]/u.test(node.textContent) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+            const first = document.createTreeWalker(item, NodeFilter.SHOW_TEXT, {acceptNode: content}).nextNode();
+            const links = item.closest('nav') || [...item.parentElement.children].every((li) => li.querySelector('a'));
+            if (first && el.contains(first) && links) return false;
+        }
         const words = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
         for (let node = words.nextNode(); node; node = words.nextNode()) {
             if (el.contains(node) || !/[\\p{L}\\p{N}]/u.test(node.textContent)) continue;
@@ -1327,8 +1338,10 @@ MEASURE_JS = """({min, primary}) => {""" + _COLOUR_HELPERS + """
     const primaries = [...document.querySelectorAll('button, a')]
         .filter((el) => el.classList.contains(primary) && visible(el)).length;
     // Every element with text of its own, once. WCAG 1.4.3 exempts the text of an inactive component: a disabled
-    // control, one marked aria-disabled, or anything inside a disabled fieldset.
-    const inactive = (el) => Boolean(el.closest(':disabled, [aria-disabled="true"], fieldset[disabled]'));
+    // form control (`:disabled` matches too the controls a disabled fieldset disables, not its first <legend>'s) or
+    // one marked aria-disabled. The text beside it (a disabled fieldset's legend, hints, errors) is not exempt, so
+    // `:disabled` is asked of controls only: a disabled <fieldset> matches it too.
+    const inactive = (el) => Boolean(el.closest(':is(button, input, select, textarea, optgroup, option):disabled, [aria-disabled="true"]'));
     const low_contrast = [];
     const seen = new Set();
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -1458,26 +1471,33 @@ def _lower_counts(where: str, counts: dict[str, int]) -> list[str]:
             for measure, count in counts.items() if count < SWEEP_KNOWN.get(f"{where}:{measure}", 0)]
 
 
+# The redesign round's contexts (F0): name, colour scheme, width and the browser context's options. Always at 360 on
+# touch and at 1280, light and dark; once, in light at 1280, with reduced motion, with forced colours and with text
+# at 200 %; and the green accent. Every name has keys in SWEEP_KNOWN (tests/test_visual_sweep.py).
+REDESIGN_CONTEXTS: list[tuple[str, str, int, dict[str, Any]]] = [
+    ("light-touch-360", "light", 360, dict(has_touch=True, is_mobile=True)),
+    ("light-desktop-1280", "light", 1280, {}),
+    ("dark-touch-360", "dark", 360, dict(has_touch=True, is_mobile=True)),
+    ("dark-desktop-1280", "dark", 1280, {}),
+    ("light-reduced-motion-1280", "light", 1280, dict(reduced_motion="reduce")),
+    ("light-forced-colors-1280", "light", 1280, dict(forced_colors="active")),
+    # The 200 % is injected before the page's own CSP could refuse it: this context bypasses the CSP
+    # (TEXT_ZOOM_NOTE).
+    (TEXT_ZOOM, "light", 1280, dict(bypass_csp=True)),
+    # The green accent (d-7985ee-21c25a), through its cookie: light at 1280, dark at 360 on touch.
+    ("light-green-desktop-1280", "light", 1280, {}),
+    ("dark-green-touch-360", "dark", 360, dict(has_touch=True, is_mobile=True)),
+]
+
+
 def check_redesign(browser: Any, base: str, out: Path, ids: dict[str, str],
                    cookies: dict[str, str]) -> dict[str, dict[str, Any]]:
-    """The redesign round's measures (F0), as the operator, on every page of `pages(ids)`: always at 360 on touch
-    and at 1280, light and dark; once, in light at 1280, with reduced motion, with forced colours and with text at
-    200 %. Each page: MEASURE_JS, the layout shift, a capture with the context's name, then the Tab walk."""
-    contexts: list[tuple[str, str, int, dict[str, Any]]] = []
-    for scheme in ("light", "dark"):
-        contexts.append((f"{scheme}-touch-360", scheme, 360, dict(has_touch=True, is_mobile=True)))
-        contexts.append((f"{scheme}-desktop-1280", scheme, 1280, {}))
-    contexts += [("light-reduced-motion-1280", "light", 1280, dict(reduced_motion="reduce")),
-                 ("light-forced-colors-1280", "light", 1280, dict(forced_colors="active")),
-                 # The 200 % is injected before the page's own CSP could refuse it: this context bypasses the CSP
-                 # (TEXT_ZOOM_NOTE).
-                 (TEXT_ZOOM, "light", 1280, dict(bypass_csp=True)),
-                 # The green accent (d-7985ee-21c25a), through its cookie: light at 1280, dark at 360 on touch.
-                 ("light-green-desktop-1280", "light", 1280, {}),
-                 ("dark-green-touch-360", "dark", 360, dict(has_touch=True, is_mobile=True))]
+    """The redesign round's measures (F0), as the operator, on every page of `pages(ids)`, in every context of
+    REDESIGN_CONTEXTS. Each page: MEASURE_JS, the layout shift, a capture with the context's name, then the Tab
+    walk."""
     primary = primary_class()
     report: dict[str, dict[str, Any]] = {}
-    for context, scheme, width, options in contexts:
+    for context, scheme, width, options in REDESIGN_CONTEXTS:
         ctx = browser.new_context(viewport={"width": width, "height": 900}, color_scheme=scheme, **options)
         ctx.add_cookies([{"name": "session", "value": cookies["operator"], "url": base}])
         if "-green-" in context:

@@ -66,7 +66,7 @@
 <div id="builds" class="space-y-3"{% if oob is defined and oob %} hx-swap-oob="true"{% endif %}>
   <div class="flex flex-wrap items-center justify-between gap-2{{ ' rounded-xl border border-success-line bg-success-soft p-3' if ready else '' }}"{% if ready %} data-ready{% endif %}>
     {% if ready %}
-    <p class="text-sm font-medium text-success-ink">No quedan mods por decidir: ya puedes crear el build.</p>
+    <p class="flex items-start gap-1.5 text-sm font-medium text-success-ink">{{ ui.ok_check("mt-0.5") }}No quedan mods por decidir: ya puedes crear el build.</p>
     {% else %}
     <p class="text-sm text-muted">Crear build vuelve a resolver y congela ese lock; no cambia después.</p>
     {% endif %}

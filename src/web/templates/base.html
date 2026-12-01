@@ -46,8 +46,9 @@
         {# The person's open jobs (E8): loaded with the page, and again when an action starts or the last one ends. #}
         <div id="my-jobs" hx-get="/trabajos/mios" hx-trigger="load, job-started from:body, my-jobs-done from:body" hx-swap="innerHTML"></div>
         {# The person's name opens «Ajustes» (owner, 2026-12-01): not in the menu, it is theirs, not a section. #}
-        <a href="/ajustes" class="touch-target max-w-[12rem] truncate rounded-lg px-1 text-ink-soft hover:bg-subtle hover:text-ink hover:underline" title="{{ actor.name }}"
-          {%- if nav_active == "settings" %} aria-current="page"{% endif %}>{{ actor.name }}</a>
+        {# Truncated inside: `overflow:hidden` on the link itself would clip its `.touch-target::after` (D6). #}
+        <a href="/ajustes" class="touch-target flex min-w-0 max-w-[12rem] items-center rounded-lg px-1 text-ink-soft hover:bg-subtle hover:text-ink hover:underline" title="{{ actor.name }}"
+          {%- if nav_active == "settings" %} aria-current="page"{% endif %}><span class="truncate">{{ actor.name }}</span></a>
         {% if actor.is_operator %}
         {{ ui.badge("Operador", "neutral", title="Puede escribir en los servidores", icon_name="shield") }}
         {% else %}

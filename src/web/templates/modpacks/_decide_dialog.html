@@ -60,7 +60,7 @@
     {% elif ready %}
     <form class="space-y-3" hx-post="/modpacks/{{ bundle_id }}/builds" hx-target="#builds" hx-swap="outerHTML">
       {% if test %}<input type="hidden" name="prueba" value="1">{% endif %}
-      <p class="rounded-xl border border-success-line bg-success-soft p-3 text-sm font-medium text-success-ink">No quedan problemas ni mods por decidir: ya puedes crear el build.</p>
+      <p class="flex items-start gap-1.5 rounded-xl border border-success-line bg-success-soft p-3 text-sm font-medium text-success-ink">{{ ui.ok_check("mt-0.5") }}No quedan problemas ni mods por decidir: ya puedes crear el build.</p>
       <div class="flex justify-end gap-2">
         {{ ui.button("Cancelar", kind="secondary", attrs={"data-dialog-close": ""}) }}
         {{ ui.button("Crear build", type="submit") }}

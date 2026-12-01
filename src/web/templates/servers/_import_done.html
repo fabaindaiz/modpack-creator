@@ -1,6 +1,6 @@
 {# The row of an import candidate once the admin decided it; the project chosen opens its card. #}
 {% import "_macros.html" as ui %}
 <li class="rounded-xl border border-success-line bg-success-soft px-3 py-2 text-sm">
-  <span class="font-mono text-xs break-all">{{ path }}</span>
+  {{ ui.ok_check("mr-1 size-3.5 align-[-2px]") }}<span class="font-mono text-xs break-all">{{ path }}</span>
   {% if what == "project" %}quedó como el proyecto {{ ui.mod_link(project_id, title) }} del modpack.{% else %}se conserva como archivo local del modpack.{% endif %}
 </li>

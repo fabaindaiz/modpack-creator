@@ -63,13 +63,37 @@ def test_another_build_s_preview_shows_that_it_loads() -> None:
     assert dialog.count("Cargando cambios…") == 1
     preview = re.search(r'<div id="update-preview"[^>]*>', text)
     assert preview is not None and "dim-while-loading" in preview.group(0) and "style=" not in preview.group(0)
-    # The first load's «Cargando cambios…» is a status a screen reader announces, and it is never
-    # dimmed: at half opacity muted text falls under 4.5:1 (F1 review of the indicator fix).
-    assert re.search(r'<p role="status"[^>]*>Cargando cambios…</p>', dialog), "el primer aviso es un status"
+    # The first load's «Cargando cambios…» is never dimmed: at half opacity muted text falls under
+    # 4.5:1 (F1 review of the indicator fix). It is in the DOM from page load, inside a closed
+    # dialog, so a `role="status"` on it was never announced; what the container's
+    # `aria-live="polite"` announces is the preview once it arrives (F1 review). It carries its own
+    # marker, `data-first-load`, and no role.
+    first = re.search(r"<p\b[^>]*>Cargando cambios…</p>", dialog)
+    assert first and "data-first-load" in first.group(0), "el primer aviso lleva data-first-load"
+    assert 'role="status"' not in first.group(0), "el primer aviso no es un status: nunca se anunciaba"
+    assert 'aria-live="polite"' in preview.group(0)
+    assert re.search(r"opacity\s*:", dim_rule()), "la vista previa se atenúa mientras carga, salvo el primer aviso"
+
+
+def dim_rule() -> str:
+    """The body of the preview's dim rule; fails when the whole container is dimmed, first load included."""
     css = re.sub(r"/\*.*?\*/", "", (ROOT / "src/web/assets/app.css").read_text(), flags=re.S)
     assert not re.search(r"\.dim-while-loading\.htmx-request\s*\{", css), "se atenúa el contenedor entero, aviso incluido"
-    rule = re.search(r'\.dim-while-loading\.htmx-request\s*>\s*:not\(\[role="status"\]\)\s*\{([^}]*)\}', css)
-    assert rule and re.search(r"opacity\s*:", rule.group(1)), "la vista previa se atenúa mientras carga, salvo el aviso"
+    rule = re.search(r"\.dim-while-loading\.htmx-request\s*>\s*:not\(\[data-first-load\]\)\s*\{([^}]*)\}", css)
+    assert rule, "la regla de atenuar no exime solo a [data-first-load]"
+    return rule.group(1)
+
+
+def test_the_preview_s_own_warnings_dim_while_another_build_loads() -> None:
+    """F1 review: keyed on `role="status"`, the exemption left the preview's own warnings (`data-unexplained`
+    and `data-bridged`, both `role="status"`) crisp while another build loaded, as if they applied to the
+    new choice. Only the first-load line is exempt; every block of the preview, a single one too (the
+    `preview_note`), is a child the rule dims."""
+    assert re.search(r"opacity\s*:", dim_rule())
+    body = (ROOT / "src/web/templates/servers/_preview_body.html").read_text()
+    warnings = re.findall(r"<div data-(?:unexplained|bridged)\b[^>]*>", body)
+    assert len(warnings) == 2 and all('role="status"' in tag for tag in warnings), warnings
+    assert "data-first-load" not in body, "nada de la vista previa queda fuera de la atenuación"
 
 
 def test_the_indicator_keeps_its_place() -> None:

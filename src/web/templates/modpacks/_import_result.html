@@ -3,7 +3,7 @@
 {% import "_macros.html" as ui %}
 {% set override_total = report.overrides.values() | sum %}
 <div class="space-y-3 rounded-xl border border-success-line bg-success-soft p-4 text-sm text-success-ink" data-import-report>
-  <p class="font-medium">Importado: {{ report.projects | length }} mods de {{ report.source }}</p>
+  <p class="flex items-start gap-1.5 font-medium">{{ ui.ok_check("mt-0.5") }}Importado: {{ report.projects | length }} mods de {{ report.source }}</p>
   {{ ui.running_counts(report.decisions.values() | select | list | length, report.channel_exceptions) }}
   {# O2: each mod pinned to the pack's own version; one outside Modrinth's tags is used anyway. #}
   {% if report.pinned or report.offered %}

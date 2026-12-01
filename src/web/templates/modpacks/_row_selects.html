@@ -13,8 +13,11 @@
 }.get(row.side, GREY) %}
 {% set exception = bundle.channel_exceptions.get(row.project_id, "") %}
 <div class="flex flex-wrap items-center gap-2 px-3 pb-2 sm:pl-[4.75rem]">
-  <form hx-post="/modpacks/{{ bundle_id }}/decisions" hx-trigger="change" hx-target="#mods" hx-swap="outerHTML">
+  {# «En el servidor» reads green; with the green accent a check goes before it (P2): an <option>
+     holds no icon. #}
+  <form hx-post="/modpacks/{{ bundle_id }}/decisions" hx-trigger="change" hx-target="#mods" hx-swap="outerHTML" class="flex items-center gap-1">
     <input type="hidden" name="project_id" value="{{ row.project_id }}">
+    {% if row.side == "include" %}{{ ui.ok_check("text-success") }}{% endif %}
     <select name="server" data-saved="{{ side_value }}" aria-label="Lado de {{ row.title }}" class="{{ SELECT ~ side_tone }}">
       {% if row.side == "admin" %}<option value="" disabled selected>Por decidir</option>
       {% elif row.side is none %}<option value="" disabled selected>Lado sin resolver</option>{% endif %}

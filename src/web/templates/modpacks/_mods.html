@@ -107,7 +107,10 @@
             </div>
             {% if version %}
             {#- Cut in the middle (P8): 20 characters of 13 px mono fit in 10rem, 12 in 6rem. The newer
-                version wraps to its own line after «→ », so it takes two less. -#}
+                version wraps to its own line after «→ », so it takes two less. With the green
+                accent a newer version takes its check (P2) just before the cell, pulled to 4 px of
+                it over the summary's gap. -#}
+            {% if row.newer_version %}{{ ui.ok_check("-mr-2 mt-px size-3.5 text-success") }}{% endif %}
             <span class="inline-block max-w-[10rem] shrink-0 max-sm:max-w-[6rem] font-mono text-xs {{ 'text-success' if row.newer_version else 'text-muted' }}" title="{{ version }}">
               {%- for limit, shown in ((20, "max-sm:hidden"), (12, "sm:hidden")) %}<span class="{{ shown }}" aria-hidden="true">{{ row.build_version | middle_ellipsis(limit) }}{% if row.newer_version %} → {{ row.newer_version | middle_ellipsis(limit - 2) }}{% endif %}</span>{% endfor -%}
               <span class="sr-only">{{ version }}</span></span>
@@ -259,6 +262,7 @@
 {% set undo_number = (undo_row.pin_options or []) | selectattr("version_id", "equalto", undo.version_id) | map(attribute="version_number") | first if undo_row else none %}
 <div id="notices" hx-swap-oob="beforeend">
 <div data-notice data-notice-tone="success" role="status" class="flex items-start gap-3 rounded-xl border px-3 py-2 text-sm shadow-sm {{ ui.NOTICE_TONES['success'] }}">
+  {{ ui.ok_check("mt-0.5") }}
   <p class="min-w-0 flex-1 break-words">{{ undo_title }} {{ ("fijado en " ~ (undo_number or undo.version_id)) if undo.version_id else "sin fijar" }}</p>
   <form hx-post="/modpacks/{{ bundle_id }}/pins" hx-target="#mods" hx-swap="outerHTML" class="shrink-0">
     <input type="hidden" name="project_id" value="{{ undo.project_id }}">
@@ -275,6 +279,7 @@
 {% if undo_origin is defined and undo_origin %}
 <div id="notices" hx-swap-oob="beforeend">
 <div data-notice data-notice-tone="success" role="status" class="flex items-start gap-3 rounded-xl border px-3 py-2 text-sm shadow-sm {{ ui.NOTICE_TONES['success'] }}">
+  {{ ui.ok_check("mt-0.5") }}
   <p class="min-w-0 flex-1 break-words">Versión en uso cambiada</p>
   <form hx-post="/modpacks/{{ bundle_id }}/pins/{{ undo_origin.project_id }}/origen" hx-target="#mods" hx-swap="outerHTML" class="shrink-0">
     <input type="hidden" name="origin" value="{{ undo_origin.origin }}">

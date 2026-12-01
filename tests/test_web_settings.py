@@ -10,6 +10,7 @@ import re
 import pytest
 from fastapi.testclient import TestClient
 
+from src.web import TEMPLATES_DIR
 from tests._actors import EDITOR, OPERATOR
 from tests.test_web_base import client
 
@@ -81,11 +82,41 @@ def test_saving_green_sets_the_cookie_and_comes_back_with_a_notice() -> None:
     assert "httponly" in attributes and "secure" in attributes
 
 
-def test_saving_indigo_deletes_the_cookie() -> None:
+def test_saving_indigo_keeps_the_choice_in_the_cookie() -> None:
+    """Choosing indigo is a choice, kept like green: if the default ever changes, it still holds."""
     response = with_accent(client(OPERATOR), "green").post("/ajustes", data={"accent": "indigo"}, headers=SAME_ORIGIN)
     assert response.status_code == 303
     cookie = response.headers["set-cookie"]
-    assert cookie.startswith("accent=") and "Max-Age=0" in cookie and "Path=/" in cookie
+    assert cookie.startswith("accent=indigo;")
+    attributes = {part.strip().split("=")[0].lower(): part.strip() for part in cookie.split(";")[1:]}
+    assert attributes["path"] == "Path=/"
+    assert attributes["samesite"].lower() == "samesite=lax"
+    assert attributes["max-age"] == f"Max-Age={ONE_YEAR}"
+    assert "httponly" in attributes and "secure" in attributes
+
+
+def test_a_chosen_indigo_holds_when_the_default_is_another(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("src.web.DEFAULT_ACCENT", "green")
+    assert "data-accent" not in html_tag(with_accent(client(EDITOR), "indigo").get("/").text)
+
+
+def test_without_a_cookie_the_page_takes_the_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("src.web.DEFAULT_ACCENT", "green")
+    assert 'data-accent="green"' in html_tag(client(EDITOR).get("/").text)
+
+
+@pytest.mark.parametrize(("https_only", "secure"), [(None, True), ("true", True), ("false", False)],
+                         ids=["default", "true", "false"])
+def test_the_cookie_is_secure_as_the_session_is(monkeypatch: pytest.MonkeyPatch, https_only: str | None,
+                                                 secure: bool) -> None:
+    """main.py and settings.py read SESSION_HTTPS_ONLY the same way: plain HTTP (a local run) gets no Secure."""
+    if https_only is None:
+        monkeypatch.delenv("SESSION_HTTPS_ONLY", raising=False)
+    else:
+        monkeypatch.setenv("SESSION_HTTPS_ONLY", https_only)
+    response = client(EDITOR).post("/ajustes", data={"accent": "green"}, headers=SAME_ORIGIN)
+    attributes = {part.strip().split("=")[0].lower() for part in response.headers["set-cookie"].split(";")[1:]}
+    assert ("secure" in attributes) is secure
 
 
 def test_an_unknown_accent_is_refused_by_its_field() -> None:
@@ -94,7 +125,11 @@ def test_an_unknown_accent_is_refused_by_its_field() -> None:
     assert "set-cookie" not in response.headers
     fieldset = re.search(r"<fieldset\b.*?</fieldset>", response.text, re.S)
     assert fieldset and "Elige Índigo o Verde." in fieldset.group()
-    assert 'aria-invalid="true"' in fieldset.group() or "aria-describedby" in fieldset.group()
+    radios = re.findall(r'<input\b[^>]*type="radio"[^>]*>', fieldset.group())
+    assert len(radios) == 2 and all('aria-invalid="true"' in radio for radio in radios)
+    described = re.search(r'<fieldset\b[^>]*aria-describedby="([^"]*)"', fieldset.group())
+    assert described and "accent-error" in described.group(1).split()
+    assert re.search(r'<p\b[^>]*id="accent-error"[^>]*>\s*Elige Índigo o Verde\.', fieldset.group())
 
 
 def test_a_save_from_another_site_is_refused() -> None:
@@ -115,11 +150,27 @@ def test_the_saved_notice_sits_in_the_section_not_the_global_stack() -> None:
 
 def test_the_person_s_name_in_the_header_links_to_the_settings() -> None:
     text = client(EDITOR).get("/").text
-    link = re.search(r'<a\b[^>]*href="/ajustes"[^>]*>\s*' + re.escape(EDITOR.name) + r"\s*</a>", text)
-    assert link, "el nombre de la persona no es un enlace a /ajustes"
+    link = re.search(r'<a\b[^>]*href="/ajustes"[^>]*>\s*<span class="truncate">' + re.escape(EDITOR.name)
+                     + r"</span>\s*</a>", text)
+    assert link, "el nombre de la persona no es un enlace a /ajustes, truncado por dentro"
     classes = re.search(r'class="([^"]*)"', link.group())
-    assert classes and {"truncate", "touch-target"} <= set(classes.group(1).split())
+    assert classes and "touch-target" in classes.group(1).split()
     assert f'title="{EDITOR.name}"' in link.group()
+
+
+CLIPS = {"truncate", "overflow-hidden", "overflow-clip"}
+
+
+def test_no_touch_target_clips_its_own_hit_area() -> None:
+    """`.touch-target::after` widens the hit area past the box (D6, 28 px); `overflow:hidden` on the same
+    element clips it back. The truncation goes on an inner element."""
+    hits = []
+    for template in sorted(TEMPLATES_DIR.rglob("*.html")):
+        for classes in re.findall(r'\bclass="([^"]*)"', template.read_text()):
+            tokens = set(classes.split())
+            if "touch-target" in tokens and tokens & CLIPS:
+                hits.append(f"{template.relative_to(TEMPLATES_DIR)}: {classes}")
+    assert not hits, hits
 
 
 def test_the_settings_are_not_in_the_main_menu() -> None:
@@ -132,3 +183,13 @@ def test_the_settings_page_needs_a_session() -> None:
     response = client(None).get("/ajustes")
     assert response.status_code == 303
     assert response.headers["location"] == "/v1/login?redirect=/ajustes"
+
+
+def test_the_default_accent_is_marked_recommended() -> None:
+    """P15: every setting brings a recommendation; the default option says «(recomendado)» (owner, 2026-12-01)."""
+    text = client(EDITOR).get("/ajustes").text
+    labels = re.findall(r"<label\b[^>]*>(.*?)</label>", text, re.S)
+    indigo = [label for label in labels if 'value="indigo"' in label]
+    green = [label for label in labels if 'value="green"' in label]
+    assert indigo and "(recomendado)" in indigo[0]
+    assert green and "(recomendado)" not in green[0]

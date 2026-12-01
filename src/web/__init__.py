@@ -85,14 +85,16 @@ def static_url(name: str) -> str:
 
 
 # The accent colours a person can choose in «Ajustes» (owner, 2026-12-01): indigo is the default, and
-# the choice lives in the browser's `accent` cookie. Anything else in the cookie means the default.
+# the choice lives in the browser's `accent` cookie, indigo included. No cookie, or anything that is not
+# an accent, means DEFAULT_ACCENT.
 ACCENT_COOKIE = "accent"
+ACCENTS = ("indigo", "green")
 DEFAULT_ACCENT = "indigo"
-ACCENTS = (DEFAULT_ACCENT, "green")
 
 
 def accent_of(request: Request) -> str:
-    """The accent this browser chose: its `accent` cookie when it names one of ACCENTS, else indigo."""
+    """The accent this browser chose: its `accent` cookie when it names one of ACCENTS, else
+    DEFAULT_ACCENT (read at call time, so a chosen indigo is told apart from no choice)."""
     value = request.cookies.get(ACCENT_COOKIE)
     return value if value in ACCENTS else DEFAULT_ACCENT
 

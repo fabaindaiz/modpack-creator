@@ -12,7 +12,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from src.library.utils import getenv, strToBool
 from src.model.users import Actor
-from src.web import ACCENT_COOKIE, ACCENTS, DEFAULT_ACCENT, WebRoute, accent_of, get_web_actor, render
+from src.web import ACCENT_COOKIE, ACCENTS, WebRoute, accent_of, get_web_actor, render
 
 router = APIRouter(route_class=WebRoute, default_response_class=HTMLResponse)
 
@@ -38,16 +38,14 @@ async def settings_page(request: Request, actor: Actor = Depends(get_web_actor),
 @router.post("/ajustes")
 async def settings_save(request: Request, accent: Annotated[str, Form()],
                         actor: Actor = Depends(get_web_actor)) -> Response:
-    """Keep the accent in this browser's cookie and come back to the page (303). Indigo, the default,
-    deletes the cookie; a value that is not an accent is refused by its field (422), nothing set."""
+    """Keep the accent in this browser's cookie and come back to the page (303). Every choice is kept,
+    indigo too: a chosen indigo holds if the default ever changes. A value that is not an accent is
+    refused by its field (422), nothing set."""
     if accent not in ACCENTS:
         return _page(request, actor, accent_of(request), error=INVALID_ACCENT, status_code=422)
     response = RedirectResponse("/ajustes?guardado=1", status_code=303)
     # Secure as the session cookie is (main.py, SESSION_HTTPS_ONLY); HttpOnly: no script reads it.
     secure = strToBool(getenv("SESSION_HTTPS_ONLY", "true"))
-    if accent == DEFAULT_ACCENT:
-        response.delete_cookie(ACCENT_COOKIE, path="/", secure=secure, httponly=True, samesite="lax")
-    else:
-        response.set_cookie(ACCENT_COOKIE, accent, max_age=ACCENT_MAX_AGE, path="/", secure=secure,
-                            httponly=True, samesite="lax")
+    response.set_cookie(ACCENT_COOKIE, accent, max_age=ACCENT_MAX_AGE, path="/", secure=secure,
+                        httponly=True, samesite="lax")
     return response

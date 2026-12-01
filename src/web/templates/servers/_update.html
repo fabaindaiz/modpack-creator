@@ -57,9 +57,11 @@ Build {{ b.number }}{% if b.test %} · prueba{% endif %}{% if b.name %} · «{{ 
     </select>
     {# Another build's preview waits for Modrinth too (O6): the preview is its own indicator, its
        content dimmed while the request runs; the first load says «Cargando cambios…» once and no
-       blank line is kept (owner, 2026-12-01). #}
+       blank line is kept (owner, 2026-12-01). That line is in the page from the start, inside a
+       closed dialog, so it is not a status (never announced): the container's aria-live announces
+       the preview, and `data-first-load` keeps the line out of the dim (app.css). #}
     <div id="update-preview" class="dim-while-loading space-y-2" aria-live="polite" hx-get="/servers/{{ server_id }}/update/preview?build={{ chosen }}" hx-trigger="intersect once" hx-target="this" hx-swap="innerHTML">
-      <p role="status" class="text-sm text-muted">Cargando cambios…</p>
+      <p data-first-load class="text-sm text-muted">Cargando cambios…</p>
     </div>
     <label for="{{ direct }}-confirm" class="block font-medium">Escribe el nombre exacto del servidor para confirmar: <code class="rounded bg-subtle px-1">{{ server.name }}</code></label>
     <input id="{{ direct }}-confirm" name="confirm" type="text" required autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200"
