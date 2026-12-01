@@ -186,6 +186,14 @@ def _template_entries(template: str) -> dict[str, tuple[Optional[str], bool]]:
     return entries
 
 
+def env_template_required_marked(required: set[str], template: str) -> list[str]:
+    """Lo contrario de la marca: una variable obligatoria (getenv sin default) no va marcada «Optional», o la
+    plantilla invita a dejarla fuera y la API no arranca (revisión de d-7985ee-fd8f66)."""
+    entries = _template_entries(template)
+    return [f"{name}: obligatoria (getenv sin default) y marcada «Optional» en .env.default"
+            for name in sorted(required) if name in entries and entries[name][1]]
+
+
 def env_template_optional(optional: dict[str, set[Optional[str]]], template: str,
                           unmarked_baseline: Collection[str] = (), default_baseline: Collection[str] = ()) -> list[str]:
     """Toda variable opcional aparece en .env.default (activa o comentada), marcada «Optional», y con el
@@ -326,6 +334,7 @@ def main() -> int:
     required = set().union(*(required_env(t) for t in sources.values()))
     template = (ROOT / ".env.default").read_text()
     failures += env_template(required, template)
+    failures += env_template_required_marked(required, template)
     optional: dict[str, set[Optional[str]]] = {}
     for name, text in sources.items():
         if name == "main.py" or name.startswith("src/"):  # la app, no los scripts ni los tests

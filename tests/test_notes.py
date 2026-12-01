@@ -50,6 +50,15 @@ def test_secrets_are_masked() -> None:
     assert "Steve" in masked and "1.20.1" in masked
 
 
+def test_secrets_are_matched_ascii_as_the_panel_reads_them() -> None:
+    """Review: the panel's JavaScript reads SECRET_PATTERNS without the u flag (ASCII \\b \\d \\w and case
+    folding); the server reads them the same, so both mask the same non-ASCII text."""
+    assert mask_secrets("ñtoken=abc") == "ñtoken=***"            # \b: ñ is not a word character
+    assert mask_secrets("ip ١٩٢.١٦٨.٠.١ here") == "ip ١٩٢.١٦٨.٠.١ here"  # \d: only ASCII digits
+    assert mask_secrets("toKen=abc") == "toKen=abc"     # KELVIN SIGN does not fold to k
+    assert mask_secrets("x ٣1.2.3.4 y") == "x ٣*** y"  # the lookbehind's \d: ٣ is not one
+
+
 def service() -> tuple[NoteService, RecordingAudit]:
     audit = RecordingAudit()
     return NoteService(noteDB=NoteDatabase(), audit=audit), audit

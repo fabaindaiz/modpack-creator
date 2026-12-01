@@ -14,7 +14,7 @@ from typing import Any, Optional
 
 import pytest
 
-from src.library.notes import ERROR_MAX, cut_error, mask_secrets
+from src.library.notes import ERROR_MAX, SECRET_PATTERNS, cut_error, mask_secrets
 
 from src.model.modpack.note import NoteTarget
 from src.model.users import Actor
@@ -173,6 +173,86 @@ console.log(JSON.stringify({shown: !notice.hidden, cut: cut.textContent}));
     assert panel["shown"] == (server_cut > 0)
     if server_cut:
         assert panel["cut"] == str(server_cut)
+
+
+def _js_masks(texts: list[str], tmp_path: Path) -> list[str]:
+    """app.js's own maskedError, run in node with SECRET_PATTERNS as the field carries them."""
+    js = (Path(__file__).resolve().parent.parent / "src/web/static/app.js").read_text()
+    start = js.index("  // An error over the limit says")
+    functions = js[start:js.index("  document.addEventListener('input'", start)]
+    harness = tmp_path / "mask.js"
+    harness.write_text(functions + """
+var mask = %s;
+console.log(JSON.stringify(%s.map(function (value) {
+  return maskedError({value: value, getAttribute: function () { return mask; }});
+})));
+""" % (json.dumps(json.dumps(SECRET_PATTERNS)), json.dumps(texts)))
+    run = subprocess.run(["node", str(harness)], capture_output=True, text=True, timeout=30, check=True)
+    return list(json.loads(run.stdout))
+
+
+# Python's re is Unicode-aware for \b \d \w and case folding; JavaScript without the u flag is ASCII.
+NON_ASCII = [
+    "ñtoken=abc",                    # ñ is a word character only to Unicode: \b before «token» differs
+    "ip ١٩٢.١٦٨.٠.١ here",           # Arabic-Indic digits are \d only to Unicode
+    "toKen=abc",                # KELVIN SIGN folds to k only under Unicode case folding
+    "x ٣1.2.3.4 y",                  # an Arabic-Indic digit before an IP: the lookbehind sees \d or not
+]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node to run app.js's masking")
+def test_the_server_masks_non_ascii_as_the_panel_does(tmp_path: Path) -> None:
+    """Review: Python compiled SECRET_PATTERNS Unicode-aware and the panel reads them ASCII, so on non-ASCII
+    input the server masked what the panel did not (or the reverse) and the size notice drifted. Both read
+    them ASCII."""
+    assert _js_masks(NON_ASCII, tmp_path) == [mask_secrets(text) for text in NON_ASCII]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node to run app.js's count")
+def test_a_browser_without_lookbehind_counts_raw_and_still_keeps_the_draft(tmp_path: Path) -> None:
+    """Review: Safari < 16.4 rejects the IP pattern's lookbehind with a SyntaxError in new RegExp. Out of
+    maskedError it escaped into the input listener before the draft was saved. Now any failure of the masking
+    counts the raw text, and the draft is kept."""
+    attrs = {"data-error-limit": "10", "data-error-head": "4", "data-error-tail": "2",
+             "data-error-mask": json.dumps(SECRET_PATTERNS)}
+    js = (Path(__file__).resolve().parent.parent / "src/web/static/app.js").read_text()
+    start = js.index("  function draftKey")
+    functions = js[start:js.index("  // A plain form marked data-submit-on-change", start)]
+    harness = tmp_path / "old.js"
+    harness.write_text("""
+var RealRegExp = RegExp;
+RegExp = function (source, flags) {
+  if (source.indexOf('(?<') >= 0) { throw new SyntaxError('Invalid regular expression: invalid group'); }
+  return new RealRegExp(source, flags);
+};
+var listeners = {};
+var document = {addEventListener: function (type, f) { (listeners[type] = listeners[type] || []).push(f); }};
+function Element() {}
+var stored = {};
+var localStorage = {setItem: function (k, v) { stored[k] = v; }, getItem: function (k) { return stored[k] || null; },
+                    removeItem: function (k) { delete stored[k]; }};
+""" + functions + """
+var attrs = %s;
+var cut = {textContent: ''};
+var notice = {hidden: true, querySelector: function () { return cut; }};
+var field = Object.create(Element.prototype);
+field.value = %s; field.name = 'error';
+field.getAttribute = function (name) { return attrs[name]; };
+field.parentElement = {querySelector: function () { return notice; }};
+field.matches = function () { return true; };
+var form = {getAttribute: function () { return 'b:build-15'; }, querySelectorAll: function () { return [field]; }};
+field.closest = function () { return form; };
+var masked = maskedError(field);
+errorSize(field);
+listeners.input.forEach(function (f) { f({target: field}); });
+console.log(JSON.stringify({masked: masked, shown: !notice.hidden, cut: cut.textContent, draft: stored['draft:b:build-15'] || null}));
+""" % (json.dumps(attrs), json.dumps("1.2.3.4 token=a")))
+    run = subprocess.run(["node", str(harness)], capture_output=True, text=True, timeout=30)
+    assert run.returncode == 0, run.stderr
+    out = json.loads(run.stdout)
+    assert out["masked"] == "1.2.3.4 token=a"  # the raw text, all of it: no half-masked count
+    assert out["shown"] is True and out["cut"] == "1"
+    assert json.loads(out["draft"]) == {"error": "1.2.3.4 token=a"}
 
 
 def test_the_form_carries_a_draft_key_and_an_idempotency_key() -> None:

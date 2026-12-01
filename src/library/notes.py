@@ -12,14 +12,16 @@ ERROR_TAIL = 16 * 1024
 # `access_token=` values, Discord webhooks, and IPv4 addresses. Players' names and UUIDs stay.
 # Each pattern keeps its group 1 and puts *** for the rest, and is written so JavaScript reads it the same:
 # the panel gets these very patterns (SECRET_PATTERNS) and masks with them before it counts an error's size,
-# as the server masks before it cuts (roadmap: an IP turned *** made the panel's notice differ).
+# as the server masks before it cuts (roadmap: an IP turned *** made the panel's notice differ). JavaScript
+# without the u flag reads \b \d \w \s and case folding as ASCII, so the server compiles them re.ASCII: both
+# mask the same non-ASCII text (a «ñtoken=», Arabic-Indic digits, a Kelvin sign).
 SECRET_PATTERNS: list[tuple[str, str]] = [
     (r"(--accessToken\s+)\S+", ""),
     (r"\b((?:access_)?token=)[^\s&]+", "i"),
     (r"(https://(?:\w+\.)?discord(?:app)?\.com/api/webhooks/)\S+", "i"),
     (r"()(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])", ""),
 ]
-_SECRETS = [re.compile(source, re.IGNORECASE if "i" in flags else 0) for source, flags in SECRET_PATTERNS]
+_SECRETS = [re.compile(source, re.ASCII | (re.IGNORECASE if "i" in flags else 0)) for source, flags in SECRET_PATTERNS]
 
 
 def cut_error(text: str) -> tuple[str, int]:

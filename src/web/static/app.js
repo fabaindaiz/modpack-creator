@@ -448,15 +448,17 @@
   // lines end in LF as the server reads them, rounded up: never «0 KB». It counts the value once its secrets
   // are masked with the server's own patterns (data-error-mask, from mask_secrets), as the server masks
   // before it cuts: an IP that becomes *** shortens what is kept, a short token made *** lengthens it.
+  // Any failure counts the raw text: a browser without lookbehind (Safari < 16.4) rejects the IP pattern
+  // with a SyntaxError, which must not stop the draft from being kept (review).
   function maskedError(field) {
     var text = field.value;
-    var patterns = [];
     try {
-      patterns = JSON.parse(field.getAttribute('data-error-mask') || '[]');
-    } catch (e) { /* no patterns: counted as typed */ }
-    patterns.forEach(function (pattern) {
-      text = text.replace(new RegExp(pattern[0], pattern[1].indexOf('i') >= 0 ? 'gi' : 'g'), '$1***');
-    });
+      JSON.parse(field.getAttribute('data-error-mask') || '[]').forEach(function (pattern) {
+        text = text.replace(new RegExp(pattern[0], pattern[1].indexOf('i') >= 0 ? 'gi' : 'g'), '$1***');
+      });
+    } catch (e) {
+      return field.value;
+    }
     return text;
   }
   function errorSize(field) {

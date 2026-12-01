@@ -160,3 +160,13 @@ def test_the_identity_check_reads_the_branch_against_its_upstream(tmp_path: Path
     _git(repo, "branch", "--set-upstream-to=ci-base")
     assert [line.split("\t")[0] for line in audit.unpublished_log(repo)] == [
         _git(repo, "rev-parse", "--short", "HEAD").strip()]
+
+
+def test_a_required_variable_is_never_marked_optional() -> None:
+    """The template's header says an unmarked variable is required. The converse holds too: a required variable
+    (getenv without a default) marked «Optional» would invite leaving it out, and the API would not start (review of
+    d-7985ee-fd8f66)."""
+    template = "# Optional: something.\nNEEDED: \"\"\n# Required.\nALSO: \"\"\n"
+    assert audit.env_template_required_marked({"NEEDED", "ALSO"}, template) == [
+        "NEEDED: obligatoria (getenv sin default) y marcada «Optional» en .env.default"]
+    assert not audit.env_template_required_marked({"ALSO"}, template)

@@ -356,9 +356,13 @@ def test_audit_paginates_with_before() -> None:
 
 
 def test_audit_unknown_before_is_a_not_found_notice() -> None:
+    """A well-formed cursor with no event behind it is a missing page (404); a malformed one is a 422
+    (test_a_malformed_cursor_is_a_bad_request_not_a_missing_page)."""
     client, _, audit, _ = setup()
     audit.error = HTTP_404_NOT_FOUND("bad cursor")
-    assert client.get("/audit", params={"before": "zzz"}).status_code == 404
+    missing = str(PydanticObjectId())
+    assert client.get("/audit", params={"before": missing}).status_code == 404
+    assert audit.calls[-1]["before_id"] == missing
 
 
 @pytest.mark.parametrize("cursor", ["zzz", "12345", "6adf6b88ebaffc946199269"])
