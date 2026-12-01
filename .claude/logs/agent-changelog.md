@@ -5,6 +5,103 @@ introducción. Los commits de este repositorio fueron `wip` sin cuerpo: el *por 
 no quedaba en ninguna parte, y una sesión no ve lo que otra aprendió. La referencia del formato
 está al final del archivo, para que nada entre este párrafo y la primera entrada capture texto.
 
+## 2026-12-01 · s-7985ee-45006d — F2 del rediseño: tandas A y B, el catálogo directo y Ajustes
+
+**Qué.** F2 del rediseño (el lenguaje del panel) en la rama `design/f2-lenguaje`, desde `main` (2bab8fe), en
+commits c09e688 → 851cac6, sin merge:
+- **Tanda A** (tareas 1, 2 y 3, más la 1b):
+  - fechas por `ui.when`: relativas, con la exacta alcanzable con puntero, dedo y teclado; absolutas en auditoría y
+    trabajos;
+  - «el 12 nov» / «del», y «en cola desde …»;
+  - `plural` y `ui.count`;
+  - el catálogo de errores en el borde del panel (`src/web/messages.py`), con el original y el identificador en
+    «Ver detalle»;
+  - los errores de formulario bajo su campo;
+  - en Ajustes, «Fechas» y «Detalles técnicos» (cookies `dates` y `tech`) y `ui.more`.
+- **El catálogo** reescrito con la regla del dueño, d-7985ee-74424b: dice lo que dice el inglés, sin agregar nada.
+  También se mejoró el inglés de los servicios donde hacía falta, con los mismos códigos de estado.
+- **Tanda B** (tareas 4, 5 y 6): los textos por carpeta según el glosario y las reglas de redacción. Los errores de
+  trabajos pasan por el catálogo, los detalles técnicos van tras «Ver más» y la columna «Paso» ya no corta palabras.
+  Quedan 265 cambios anotados en la lista para el dueño: 14 nuevos.
+
+**Áreas.** `src/web/` (`__init__.py`, `messages.py`, `text.py`, `static/app.js`, plantillas), `src/routers/web/`,
+mensajes en inglés de `src/services/`, `src/database/`, `src/library/api/utils.py`, `src/model/modrinth/`;
+`scripts/visual_sweep.py`; `tests/`.
+
+**Por qué.** El dueño: «comienza con F2», con el plan aprobado (`docs/superpowers/plans/2026-12-01-rediseno-f2-lenguaje.md`).
+
+**Arquitectura.** ✅ Cumple:
+- los routers solo inyectan servicios; el chequeo de rol nuevo es `PterodactylService.linkable_servers`, de solo
+  lectura;
+- `/v1` sigue en inglés;
+- no hay script ni estilo inline.
+
+**Qué salió mal en el camino.**
+- **Heredocs y `python3 -`:** tres subagentes los usaron contra la regla de AGENTS.md. Sin efecto, pero ya van
+  muchas sesiones con lo mismo; ver «Fricciones» en el roadmap.
+- **Un archivo pisado:** el agente de fechas sobrescribió `tests/test_web_text.py` sin leerlo; lo restauró desde HEAD.
+- **Un archivo ajeno:** el agente de formularios editó `app.js`, que era de otra tarea; la revisión confirmó que se
+  juntó bien.
+- **El catálogo, dos veces:** la primera versión agregaba pasos y causas que el inglés no tenía, y el dueño la
+  corrigió (d-7985ee-74424b).
+- **El barrido visual persiguió ruido:** el agente bajó medidas de la página de trabajos y del layout shift de la
+  simulación, que dependen del tiempo. La de la simulación es bimodal, alrededor de 92 o 145. Se devolvieron a los
+  valores de `main`. El barrido no salió limpio en ninguna corrida de esta sesión.
+- **Datos de uso:** no se pudieron guardar. `bundle.py usage add` escribe en `~/Library/Application Support`, fuera
+  del sandbox, y no se esquivó.
+
+**Qué quedó sin hacer.**
+- **La tarea 7** (la lista de los 265 textos de la tanda B para el dueño, la revisión final y los documentos de F2).
+  El dueño pidió no iniciar más tareas y cerrar.
+- **La revisión en contexto limpio de la tanda B**: no la hubo; sin ella no hay merge.
+- **Limpieza anotada en el roadmap:**
+  - «versión del pack» en `src/library/pins.py` y `resolution.py`;
+  - el ancla `#actualizar`, compartida;
+  - «al actualizar» → «instalar» en la ayuda;
+  - el filtro de la auditoría con «· pack»;
+  - un diccionario `LOADERS` repetido en cinco plantillas;
+  - `onboarding.py`, que quizá dice «traer»;
+  - el barrido determinista.
+
+**Desvío del plan.** El paso 3 de las tareas 4–6 («el paso siguiente en cada error») cedió ante d-7985ee-74424b: los
+errores van directos y los estados vacíos llevan una cláusula corta. Las decisiones tomadas por el agente (del
+registro de la ejecución):
+- hasta tres implementadores en paralelo con archivos propios;
+- los implementadores no hacen commits;
+- la 1b después de la 1;
+- la conexión de `job_error` repartida por carpeta;
+- «Resolviendo» a la tarea 5.
+
+**No verificado.** Nada se probó en un navegador real: la restauración del foco tras el refresco de «Mis trabajos»
+y el foco tras un 422 están probados en node. Tampoco los tests de MongoDB, ni producción. La tanda B no tiene barrido
+visual.
+
+**Medido.** El gate pasó en cada commit, de 1740 a 1797 tests (558 de MongoDB saltados). Primer barrido: 98 medidas
+bajaron, y solo `crowded` (+2 a 5) y los objetivos chicos de Ajustes subieron; los dos se arreglaron.
+
+**Tarjetas y chequeos.** El gate (`scripts/check.sh`) y el barrido visual (tres corridas); no se abrió ninguna tarjeta
+de `.agents/knowledge/`. `bundle.py close --base 2bab8fe` pasó. docs-unchanged:
+`guia-instalacion.md` y el runbook de despliegue no citan ningún texto ni mensaje que F2 cambiara (se buscaron). Las
+dos memorias que dice «solo en esta máquina» están en `AGENTS.md`:
+- la de preguntar las decisiones con todas las opciones, en la regla de `prompt-context.md` §15;
+- la de leer la documentación primaria antes de cambiar algo importante, en «Antes de desarrollar o cambiar algo
+  importante».
+
+**Revisión.**
+- **Tanda A, en contexto limpio (opus, `review-A.md`):** 0 críticos, 5 importantes (I-1 a I-5) y 9 menores, todos
+  arreglados.
+- **Las rondas de arreglo, en contexto limpio (`review-B.md`):** 1 importante nuevo (N-1, el foco en «Mis trabajos»),
+  arreglado. N-2 y N-3 los aprobó el dueño en la versión 3 del catálogo. N-4 queda anotado: los errores viejos
+  guardados se leen con el texto genérico, y el original va en «Ver detalle».
+- **Tanda B:** sin revisión.
+
+**Aprendido.**
+- **General:** un ratchet sobre una medida que depende del tiempo (layout shift, filas que llegan por polling) no se
+  puede bajar con una sola corrida. Hace falta un margen o varias corridas, o se persigue ruido.
+- **Local:** la regla de traducción directa quedó en d-7985ee-74424b.
+
+Captured: d-7985ee-74424b; el roadmap (pendientes de F2 y el barrido determinista).
+
 ## 2026-11-30 · s-7985ee-e371a8 — Ronda de rediseño del panel: HIG, inventario, spec y las decisiones del dueño
 
 **Qué.** El dueño pidió una ronda de rediseño con los estándares y la guía de textos de otro proyecto suyo y las HIG

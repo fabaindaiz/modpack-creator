@@ -78,8 +78,43 @@ antes de F1). Lo arregla un `@source not` o un `source(...)` explícito.
 - **F3:** un control `disabled` cuenta como «con motivo» si lleva `aria-describedby` (`DISABLED_RAW_BASELINE`, decisión
   del agente). Si F3 muestra el motivo de otra forma, la regla cambia con él.
 
-**Para seguir:** el deploy de F1 y de la tanda de pendientes (el dueño corre `./scripts/update.sh` en el servidor);
-el test de roles que falla según el orden (un override de `FakeKnowledgeBase` que se filtra entre tests);
+**F2 en curso (2026-12-01, rama `design/f2-lenguaje`, sin merge ni push).**
+- **Hechas:** las tandas A (tareas 1, 1b, 2, 3) y B (4, 5, 6), con dos rondas de revisión de la A arregladas.
+- **El dueño aprobó** el catálogo (72 textos), Ajustes, las fechas y los errores bajo el campo (d-7985ee-74424b).
+- **El primer paso de la próxima sesión** es la tarea 7 del plan:
+  - Juntar `f2-textos-{4,5,6}.json` (265 cambios, 14 nuevos) en un artifact para que el dueño los apruebe. Esos
+    archivos viven en `.superpowers/sdd/` (ignorado, solo en esta máquina). En otra máquina se regeneran con el
+    diff `5cc0783..851cac6` de las plantillas.
+  - Una decisión del dueño: la tarea 5 cambió «Traer los mods del servidor» a «Importar…», que revierte su O9 D5
+    del 2026-10-26.
+  - Las palabras nuevas de la tarea 4 para la jerga técnica, también del dueño:
+    - slug → «nombre corto»;
+    - lock → «lista de archivos»;
+    - changelog → «notas de la versión»;
+    - Issues → «Incidencias»;
+    - Overrides → «Configuraciones»;
+    - release → «estable»;
+    - «Respaldo:» → «Por qué:».
+  - Después: la revisión en contexto limpio de la tanda B, un barrido visual y el merge.
+- **La limpieza que dejó la tanda B:**
+  - «versión del pack» en `src/library/pins.py` (`ORIGIN_LABEL`) y `resolution.py` (`OUTSIDE_TAGS`);
+  - el ancla `#actualizar`, que comparten `servers/detail.html`, `onboarding.py` y `attention.py`;
+  - «al actualizar» → «instalar» en la ayuda, y «Construir como prueba» si queda alguna;
+  - el filtro de la auditoría con el «· pack» viejo;
+  - un diccionario `LOADERS` global en vez de cinco copias;
+  - `src/library/onboarding.py`, que quizá dice «traer»;
+  - las insignias de categoría de Modrinth, que siguen en inglés;
+  - los errores de trabajos guardados con el inglés viejo, que se leen con el texto genérico (el original queda en
+    «Ver detalle»).
+- **El barrido visual no es determinista:**
+  - el layout shift de la simulación es bimodal (alrededor de 92 o 145);
+  - la página de trabajos cambia según las filas que trae el polling;
+  - sus claves volvieron a los valores de `main`;
+  - hace falta un margen o varias corridas antes de bajar un `SWEEP_KNOWN` de una medida que depende del tiempo.
+
+El deploy de F1 y de la tanda de pendientes (el dueño corre `./scripts/update.sh` en el servidor);
+el test de roles que falla según el orden: la causa (un override que se filtraba) se arregló en F2, en
+`tests/test_web_text.py`;
 verificar contra el código del panel si `client?type=admin-all` devuelve algo a un usuario que no es admin (sospecha
 de la revisión del 2026-12-01, de memoria; si en producción la lista funciona, no aplica); cuando cambia la imagen,
 `run.sh` reinicia la API dos veces (aceptado); y F2 con su
@@ -1491,6 +1526,9 @@ Fricción vista al menos dos veces, con su costo.
   menos de una hora. Choca con el rechazo de hooks de `.agents/carrier.toml` (`declined`), cuyo motivo
   era «revisar cuando una regla necesite correr en un evento del ciclo de vida»: este es ese caso, así
   que por la regla del dueño ese rechazo se le vuelve a poner delante. Recomendado: el hook.
+  **Siguió (cierre del 2026-12-01, `bundle.py count "heredoc"`: 7 entradas antes de esta):** en F2, tres delegados
+  con la regla en el prompt (un `python3 -` sin entrada, un heredoc para agregar un test, dos heredocs, uno de ellos
+  rechazado); ninguno colgó. El hook sigue esperando la decisión del dueño.
 - **Procesos que se quedan:** se encontraron procesos y contenedores sobrantes de subagentes dos
   veces. Cuesta puertos ocupados y resultados que mienten. Ya es regla en `AGENTS.md`.
 - **El gate rojo toda la sesión** (ya es i-7985ee-a900ec): el deny sobre `.env.default` dejó `audit`
