@@ -10,6 +10,7 @@ from dependency_injector.wiring import Provide, inject
 from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
 from starlette.datastructures import FormData, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from markupsafe import Markup, escape
 from src.exceptions import BuildBlocked, DowngradeRefused, HTTP_404_NOT_FOUND, HTTP_413_CONTENT_TOO_LARGE, HTTP_422_UNPROCESSABLE_ENTITY, QuotaExceeded, UpstreamError, ViaChangeRefused
 from src.library.bridges import BRIDGES, FABRIC_API, REPLACES, VIA_RISK, bridges_for
 from src.library.mod_filters import ModFilters, apply as filter_rows, counts as filter_counts
@@ -26,7 +27,9 @@ from src.library.builds import BuildsView, builds_view, installed_matters
 from src.services.modpack import ApproveResult
 from src.services.update_check import CHECK_RUNNING
 from src.library.upload_budget import UploadBudget, UploadBusy
-from src.web import BUNDLE_REF, JOB_STARTED, MODRINTH_REF, WebRoute, active_bridge, ago, get_web_actor, render
+from src.web import (ABSOLUTE, BUNDLE_REF, JOB_STARTED, MODRINTH_REF, WebRoute, active_bridge, dates_of, get_web_actor,
+                     render, when_html)
+from src.web.forms import comes_from, form_with_error
 
 logger = logging.getLogger("modpack.web")
 # The event a pack hears when its last job ended: it reloads.
@@ -491,6 +494,14 @@ async def modpack_import(
         elif ref:
             job = await importService.import_modrinth(ref[:500], actor, into=into)
         else:
+            # The form that was sent comes back with the error under its field (D5, F2).
+            for form_id, field, message, typed in (("import-file-form", "import-file", IMPORT_FILE_EMPTY, ""),
+                                                   ("import-ref-form", "import-ref", IMPORT_REF_EMPTY, ref),
+                                                   ("import-code-form", "import-code", IMPORT_CODE_EMPTY, code)):
+                if comes_from(request, form_id):
+                    return form_with_error(request, "modpacks/_import_forms.html", actor, "import-forms",
+                                           curseforge=importService.curseforge_enabled,
+                                           errors={**IMPORT_FIELDS, field: message}, values={**IMPORT_FIELDS, field: typed})
             raise HTTP_422_UNPROCESSABLE_ENTITY("Elige un archivo .mrpack o escribe la URL de un modpack de Modrinth")
     response = render(request, "modpacks/_import_job.html", actor, job=job, report=None)
     response.headers["HX-Trigger"] = JOB_STARTED
@@ -605,12 +616,20 @@ async def modpack_search(
     # its own project when opened. Filling here doubled the Modrinth calls on every keystroke.
     return show([hit for hit in (_hit(item, owned) for item in raw if isinstance(item, dict)) if hit is not None])
 
+ADD_REF_EMPTY = "Escribe el identificador del mod."
+ADD_REF_INVALID = "Escribe solo el identificador del mod, sin espacios ni símbolos."
+LINK_SERVER_INVALID = "Elige un servidor de la lista."
+IMPORT_FIELDS = {"import-file": "", "import-ref": "", "import-code": ""}
+IMPORT_FILE_EMPTY ="Elige un archivo .mrpack o un zip."
+IMPORT_REF_EMPTY = "Escribe la URL o el identificador del modpack de Modrinth."
+IMPORT_CODE_EMPTY = "Escribe el código de perfil de CurseForge."
+
 @router.post("/modpacks/{bundle_id}/projects")
 @inject
 async def project_add(
         bundle_id: str,
         request: Request,
-        ref: Annotated[list[str], Form(min_length=1, max_length=BRIDGE_REFS_MAX)],
+        ref: Annotated[Optional[list[str]], Form(max_length=BRIDGE_REFS_MAX)] = None,
         confirm_bridge: Annotated[bool, Form()] = False,
         contexto: Annotated[Optional[Contexto], Form()] = None,
         actor: Actor = Depends(get_web_actor),
@@ -627,8 +646,14 @@ async def project_add(
     (C4; d-7985ee-56a529: nothing enters without that click). Several projects go together only
     so confirmed. From a problem's card (`contexto`), the pack is resolved again and the answer
     goes where it was clicked."""
-    refs = [r.strip() for r in ref]
-    if any(not r or len(r) > 200 or not re.fullmatch(MODRINTH_REF, r) for r in refs):
+    refs = [r.strip() for r in ref or []]
+    if not refs or any(not r or len(r) > 200 or not re.fullmatch(MODRINTH_REF, r) for r in refs):
+        if comes_from(request, "add-ref-form"):
+            # The form of «O por slug o id» comes back with the error under its field (D5, F2).
+            typed = refs[0] if refs else ""
+            message = ADD_REF_EMPTY if not typed else ADD_REF_INVALID
+            return form_with_error(request, "modpacks/_add_ref_form.html", actor, "add-ref-form",
+                                   bundle_id=bundle_id, error=message, value=typed[:200])
         raise HTTP_422_UNPROCESSABLE_ENTITY("Eso no es un slug ni un id de Modrinth")
     if len(refs) > 1 and not confirm_bridge:
         raise HTTP_422_UNPROCESSABLE_ENTITY("Varios mods se agregan juntos solo al confirmar lo que entra con un puente")
@@ -920,13 +945,20 @@ async def pin_origin(
 async def pack_server_link(
         bundle_id: str,
         request: Request,
-        server_id: Annotated[str, Form(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")],
+        server_id: Annotated[str, Form()],
         actor: Actor = Depends(get_web_actor),
         pterodactylService: PterodactylService = Depends(Provide[Dependences.pterodactylService]),
         ):
     """Link a server with no pack to this one, from «Servidores vinculados» (O9 D8); operators only,
     as on the server's page (the service checks it). One that runs another pack is not moved from
-    here: its page changes it, and asks first."""
+    here: its page changes it, and asks first. A value that names no server comes back as the
+    form, with the error under its list (D5, F2)."""
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", server_id):
+        if comes_from(request, "link-server-form"):
+            linkable = [s for s in await pterodactylService.server_find() if not s.bundle_id]
+            return form_with_error(request, "modpacks/_link_server_form.html", actor, "link-server-form",
+                                   bundle_id=bundle_id, linkable=linkable, error=LINK_SERVER_INVALID)
+        raise HTTP_422_UNPROCESSABLE_ENTITY(LINK_SERVER_INVALID)
     await pterodactylService.server_link_bundle(server_id, bundle_id, actor, only_unlinked=True)
     return Response(status_code=200, headers={"HX-Redirect": f"/modpacks/{bundle_id}#servers-section"})
 
@@ -1259,30 +1291,28 @@ async def build_approve(
     recommend = (await request.form()).get("recomendar") == "1"
     result = await modpackService.build_approve(bundle_id, number, actor, recommend=recommend)
     return await _builds(request, actor, modpackService, bundle_id,
-                         success=approve_notice(number, result, recommend=recommend))
+                         success=approve_notice(number, result, recommend=recommend,
+                                                absolute=dates_of(request) == ABSOLUTE))
 
 
-def build_age(created_at: datetime, now: datetime) -> str:
-    """How old a build is, for the approve notice (user-walk W12): minutes or hours within a day, then days."""
-    days = (now - as_utc(created_at)).days
-    if days < 1:
-        return f"creado {ago(created_at, now)}"
-    return f"creado hace {days} {'día' if days == 1 else 'días'}"
-
-
-def approve_notice(number: int, result: ApproveResult, recommend: bool = False, now: Optional[datetime] = None) -> str:
-    """The notice after approving build `number`: with its age (W12), and, when «Aprobar y recomendar»
-    found it already approved, that the recommended did not move (review of tanda 1)."""
+def approve_notice(number: int, result: ApproveResult, recommend: bool = False, absolute: bool = False) -> Markup:
+    """The notice after approving build `number`: with when it was created (W12), through `ui.when`
+    (D3: relative, or absolute when the person asked, `absolute`), and, when «Aprobar y recomendar»
+    found it already approved, that the recommended did not move (review of tanda 1). Escaped text
+    around the date's markup."""
+    said: Markup
     if not result.approved and recommend and not result.recommended:
         current = result.bundle.recommended_build
-        said = (f"El build {number} ya estaba aprobado: el recomendado no cambió "
-                f"({f'sigue el build {current}' if current is not None else 'no hay ninguno'}). "
-                "Para recomendarlo, usa «Recomendar».")
+        said = escape(f"El build {number} ya estaba aprobado: el recomendado no cambió "
+                      f"({f'sigue el build {current}' if current is not None else 'no hay ninguno'}). "
+                      "Para recomendarlo, usa «Recomendar».")
     elif not result.approved:
-        said = f"El build {number} ya estaba aprobado{' y es el recomendado' if recommend else ''}."
+        said = escape(f"El build {number} ya estaba aprobado{' y es el recomendado' if recommend else ''}.")
     else:
-        age = f" ({build_age(result.created_at, now or datetime.now(timezone.utc))})" if result.created_at else ""
-        said = f"Build {number} aprobado{age}."
+        said = escape(f"Build {number} aprobado")
+        if result.created_at:
+            said += Markup(" (creado {})").format(when_html(result.created_at, absolute=absolute))
+        said += "."
         if result.in_force is not None and result.in_force != number:
             said += f" El build {result.in_force} sigue vigente."
     if result.newer:

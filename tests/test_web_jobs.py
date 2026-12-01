@@ -11,6 +11,7 @@ from dependency_injector import providers
 from src.exceptions import CatalogPending, QuotaExceeded
 from src.model.jobs import Job, JobProgress
 from src.model.users import Actor
+from src.web.text import when_utc
 from tests._actors import EDITOR
 from tests.test_web_modpacks import BUNDLE_ID, HTMX, setup_all, visible
 
@@ -76,7 +77,8 @@ def test_the_banner_says_what_is_processed_how_far_and_when_it_last_moved() -> N
     assert "Catálogo de Modrinth" in shown and "Versiones de los mods: 80 de 150" in shown
     assert '<progress value="80" max="150"' in response.text
     assert f"pedido por {EDITOR.name}" in shown
-    assert "hace 3 s" in shown
+    # Through ui.when (D3): the UTC time on the server, relative in the browser (app.js).
+    assert f"actualizado {when_utc(modpack.jobs[0].updated_at)}" in shown and "data-when-toggle" in response.text
     assert 'hx-trigger="every 2s"' in response.text and f'hx-get="/modpacks/{BUNDLE_ID}/trabajo?activo=1"' in response.text
 
 
@@ -119,7 +121,7 @@ def test_the_pack_page_has_the_banner_the_refresh_button_and_reloads_on_job_even
     text = client.get(f"/modpacks/{BUNDLE_ID}").text
     assert f'hx-get="/modpacks/{BUNDLE_ID}/trabajo"' in text and "job-started from:body" in text
     assert f'hx-post="/modpacks/{BUNDLE_ID}/catalogo"' in text and "Traer de Modrinth" in text
-    assert "Revisado en Modrinth hace 3 min" in " ".join(visible(text).split())
+    assert f"Revisado en Modrinth {when_utc(modpack.bundle.modrinth_checked_at)}" in " ".join(visible(text).split())
     assert 'hx-trigger="job-finished from:body, job-started from:body"' in text
 
 

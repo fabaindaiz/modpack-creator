@@ -19,7 +19,7 @@
   <div class="min-w-0 flex-1">
     <label for="pin-{{ project_id }}" class="text-xs font-medium">Otra versión</label>
     <select id="pin-{{ project_id }}" name="version_id" required class="touch-target min-h-7 pointer-coarse:min-h-11 mt-1 block w-full rounded-md border-0 bg-raised px-2 py-1 text-xs text-ink shadow-xs ring-1 ring-inset ring-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
-      {% for option in versions %}<option value="{{ option.version_id }}">{{ option.version_number }} ({{ option.channel }}, {{ option.published.strftime("%Y-%m-%d") }})</option>{% endfor %}
+      {% for option in versions %}<option value="{{ option.version_id }}">{{ option.version_number }} ({{ option.channel }}, {{ option.published | when_day }})</option>{% endfor %}
     </select>
   </div>
   {{ ui.button("Usar esta", type="submit", kind="secondary", small=True) }}

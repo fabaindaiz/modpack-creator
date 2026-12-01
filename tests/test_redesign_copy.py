@@ -14,8 +14,8 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 
 from tests.web_rules import (
-    JINJA_COMMENT, JINJA_TAG, ROOT, SCRIPT, STRING_LITERAL, blank, hidden_at, is_markup, ratchet, visible_strings,
-    web_sources,
+    JINJA_COMMENT, JINJA_TAG, ROOT, SCRIPT, STRING_LITERAL, blank, hidden_at, is_markup, ratchet, regex_patterns,
+    visible_strings, web_sources,
 )
 
 # --- The glossary (D2, d-7985ee-2b9e31) -----------------------------------------------------------
@@ -123,16 +123,16 @@ ENGLISH_BASELINE: dict[str, int] = {
     "src/web/templates/_macros.html": 3,
     "src/web/templates/activity/jobs.html": 1,
     "src/web/templates/help.html": 4,
+    "src/web/templates/modpacks/_add_ref_form.html": 1,
     "src/web/templates/modpacks/_builds.html": 1,
     "src/web/templates/modpacks/_changes.html": 3,
     "src/web/templates/modpacks/_channels.html": 1,
-    "src/web/templates/modpacks/_import_form.html": 1,
+    "src/web/templates/modpacks/_import_forms.html": 1,
     "src/web/templates/modpacks/_import_result.html": 1,
     "src/web/templates/modpacks/_local_files.html": 2,
     "src/web/templates/modpacks/_mods.html": 2,
     "src/web/templates/modpacks/_replacements.html": 2,
     "src/web/templates/modpacks/_resolution.html": 1,
-    "src/web/templates/modpacks/detail.html": 1,
     "src/web/templates/modpacks/updates.html": 1,
     "src/web/templates/mods/_card.html": 1,
     "src/web/templates/mods/_changelog.html": 2,
@@ -147,24 +147,13 @@ ENGLISH_BASELINE: dict[str, int] = {
 ENGLISH_FUNCTION_WORDS = {"the", "is", "has", "not", "requires", "must", "cannot", "no", "to", "of", "a", "an",
                           "does", "did", "found", "was", "were", "be", "been"}
 SHARED_WITH_SPANISH = {"no", "a"}
-# On 2026-11-30: 41 in 10 files. F2 empties it.
-ENGLISH_ERRORS_BASELINE: dict[str, int] = {
-    "src/routers/web/activity.py": 1,
-    "src/routers/web/servers.py": 2,
-    "src/services/audit.py": 1,
-    "src/services/jobs.py": 1,
-    "src/services/modpack.py": 4,
-    "src/services/modpack_import.py": 1,
-    "src/services/pterodactyl.py": 7,
-    "src/services/update.py": 19,
-    "src/services/update_check.py": 4,
-    "src/services/users.py": 1,
-}
+# On 2026-11-30: 41 in 10 files. F2 task 2 emptied it: a message stays English for /v1, and the rule
+# counts an English message the panel's catalog (src/web/messages.py) has no Spanish text for.
+ENGLISH_ERRORS_BASELINE: dict[str, int] = {}
 
 # On 2026-11-30: 20 in 11 files. F2 empties it.
 DASH_BASELINE: dict[str, int] = {
     "src/web/audit_labels.py": 1,
-    "src/web/templates/_macros.html": 1,
     "src/web/templates/activity/_job_parts.html": 2,
     "src/web/templates/home.html": 1,
     "src/web/templates/modpacks/_changes.html": 2,
@@ -189,14 +178,8 @@ QUOTE_BASELINE: dict[str, int] = {
 # On 2026-11-30: 16 in 9 files. F1 task 6 moved 15 to `text-muted`, and task 2 the last (the
 # `when` macro's dash): it stays empty.
 FAINT_TEXT_BASELINE: dict[str, int] = {}
-# On 2026-11-30: 7 in 5 files (6 of them `| ago`). F2 empties it.
-DATE_BASELINE: dict[str, int] = {
-    "src/web/templates/_job_progress.html": 2,
-    "src/web/templates/modpacks/_resolution.html": 1,
-    "src/web/templates/modpacks/_versions.html": 1,
-    "src/web/templates/servers/_preview_body.html": 1,
-    "src/web/templates/servers/list.html": 2,
-}
+# On 2026-11-30: 7 in 5 files (6 of them `| ago`). F2 task 1 emptied it: it stays empty.
+DATE_BASELINE: dict[str, int] = {}
 # On 2026-11-30: 18 in 13 files, one per word picked by hand. F2 empties it. The inventory's «29
 # plurales armados a mano» (docs/research/2026-11-30-inventario-rediseno-panel.md) lists no places;
 # searching the panel for `== 1`, `!= 1`, `> 1 else`, `(s)`, `(es)`, `'s' if`, `"es" if` and plural
@@ -206,7 +189,6 @@ DATE_BASELINE: dict[str, int] = {
 # that picks a list's shape (`modpacks.py:108`, `:692`): 25, with nothing found for the last 4.
 # None of those is a plural to route through the helper, so they stay out.
 PLURAL_BASELINE: dict[str, int] = {
-    "src/routers/web/modpacks.py": 1,
     "src/web/templates/activity/audit.html": 1,
     "src/web/templates/home.html": 1,
     "src/web/templates/modpacks/_builds.html": 1,
@@ -219,6 +201,16 @@ PLURAL_BASELINE: dict[str, int] = {
     "src/web/templates/servers/_link_confirm.html": 1,
     "src/web/templates/servers/_preview_body.html": 2,
     "src/web/templates/servers/detail.html": 4,
+}
+# On 2026-12-01 (F2 task 1): 8 in 6 files, a number printed before a countable noun («0 archivos»)
+# instead of `plural`/`ui.count`. F2 batch B empties it.
+RAW_COUNT_BASELINE: dict[str, int] = {
+    "src/web/templates/modpacks/_builds.html": 1,
+    "src/web/templates/modpacks/_changes.html": 1,
+    "src/web/templates/modpacks/_import_result.html": 3,
+    "src/web/templates/modpacks/_resolution.html": 1,
+    "src/web/templates/modpacks/build.html": 1,
+    "src/web/templates/servers/detail.html": 1,
 }
 # On 2026-11-30: 18 in 14 files. F2 empties it.
 RAW_ENUM_BASELINE: dict[str, int] = {
@@ -365,7 +357,10 @@ def is_english(message: str) -> bool:
 
 
 def count_english_errors(source: str) -> int:
-    return sum(is_english(message) for message in error_messages(source))
+    """The English messages the panel's catalog does not translate (d-7985ee-9352c3: /v1 keeps them)."""
+    from src.web.messages import in_catalog
+
+    return sum(is_english(message) and not in_catalog(message) for message in error_messages(source))
 
 
 def count_dashes(texts: Iterable[str]) -> int:
@@ -392,8 +387,11 @@ def python_texts(source: str) -> list[str]:
                   and node.body and isinstance(node.body[0], ast.Expr)
                   and isinstance(node.body[0].value, ast.Constant)}
     inside = {id(part) for node in ast.walk(tree) if isinstance(node, ast.JoinedStr) for part in node.values}
+    patterns = regex_patterns(tree)
     texts = []
     for node in ast.walk(tree):
+        if id(node) in patterns:
+            continue
         if isinstance(node, ast.JoinedStr) or (isinstance(node, ast.Constant) and isinstance(node.value, str)
                                                and id(node) not in inside and id(node) not in docstrings):
             text = message_text(node)
@@ -480,6 +478,19 @@ def count_plurals(source: str, python: bool = False) -> int:
         if (statement := IF_STATEMENT.fullmatch(tag.group())) and not re.search(r">\s*1\s*$", statement.group(1)):
             count += against_one(statement.group(1))
     return count
+
+
+# A number printed right before a countable noun of the panel: `{{ x | length }} archivos` says «0
+# archivos» where P12 wants «Sin archivos». Through `plural` or `ui.count` it is not counted.
+RAW_COUNT = re.compile(r"\{\{-?((?:(?!\}\}).)*?)-?\}\}\s*(?:mods?|builds?|servidor(?:es)?|archivos?|problemas?|notas?)\b",
+                       re.S)
+
+
+def count_raw_counts(source: str) -> int:
+    text = without_comments(source)
+    markup = JINJA_TAG.sub(lambda m: blank(m.group()), text)
+    return sum(not re.search(r"\bplural\b|\bcount\(", match.group(1)) and not hidden_at(markup, match.start())
+               for match in RAW_COUNT.finditer(text))
 
 
 ENUM_REFERENCE = re.compile(r"\b[a-z_]\w*(?:\.\w+)*\.(?:kind|status|state|side|loader|mode)(?:\.value)?\b")
@@ -638,6 +649,21 @@ def test_plurals_come_from_the_helper() -> None:
     assert not (problems := ratchet(found, PLURAL_BASELINE, "PLURAL_BASELINE")), "\n".join(problems)
 
 
+def test_counts_go_through_plural() -> None:
+    """P12: a count says its noun through `plural` (or `ui.count`), so zero has its word."""
+    found = per_file(lambda path: count_raw_counts(path.read_text()), templates())
+    assert not (problems := ratchet(found, RAW_COUNT_BASELINE, "RAW_COUNT_BASELINE")), "\n".join(problems)
+
+
+def test_the_raw_count_rule_sees_a_planted_count_and_spares_the_helper() -> None:
+    assert count_raw_counts("<p>{{ build.lock.entries | length }} archivos</p>") == 1
+    assert count_raw_counts("<p>Importado: {{ n }} mods y {{ m }}\n  builds</p>") == 2
+    assert count_raw_counts('<p>{{ n | plural("mod", "mods", "Sin mods") }} · '
+                            '{{ ui.count(n, "nota", "notas", "Sin notas") }}</p>') == 0
+    assert count_raw_counts('<p>{{ ui.when(at) }} · {{ n | length }} diferencias</p>'
+                            '<a hx-get="/x?n={{ n }} mods">Ver</a>{# {{ n }} mods #}') == 0
+
+
 def test_no_raw_enums() -> None:
     found = per_file(lambda path: count_raw_enums(path.read_text()), templates())
     assert not (problems := ratchet(found, RAW_ENUM_BASELINE, "RAW_ENUM_BASELINE")), "\n".join(problems)
@@ -696,8 +722,9 @@ def test_the_copy_rules_see_what_review_found_missing() -> None:
     """Misses found by review on today's tree: short English errors, `| ago` dates, raw buttons and
     confirm labels, table headers, and each word chosen by hand after a `set one = …`."""
     misses = {
-        "no encontrado": count_english_errors("raise BundleError(f\"Bundle '{x}' not found\")"),
-        "no llegó": count_english_errors('raise RuntimeError("it did not reach running")'),
+        # The catalog has «Bundle '…' not found» and «it did not reach running»: these neighbours are not.
+        "no encontrado": count_english_errors("raise BundleError(f\"Recipe '{x}' not found\")"),
+        "no llegó": count_english_errors('raise RuntimeError("it did not reach stopping")'),
         "no guarda": count_english_errors('raise ValueError("staging does not hold what was uploaded")'),
         "ago": count_dates("<p>Lista del panel de {{ panel.fetched_at | ago }}</p>"),
         "ago en un aviso": count_dates('{{ ui.notice("Lista de " ~ (panel.fetched_at | ago), "warning") }}'),
@@ -718,6 +745,29 @@ def test_the_copy_rules_see_what_review_found_missing() -> None:
                                         '<button>{{ label }}</button>') == 0
     assert count_lowercase_labels('{% call ui.table(["Build", ""]) %}{% endcall %}') == 0
     assert count_english_errors('raise ValueError("No se encontró el modpack")') == 0
+
+
+def test_an_english_error_with_a_catalog_entry_is_not_counted() -> None:
+    """F2 task 2: an English message stays for /v1 once the panel's catalog translates it; one
+    the catalog lacks still counts, and so does one that only begins like an entry."""
+    assert count_english_errors("raise HTTP_409_CONFLICT(f\"Bundle '{bundle.id}' has no build\")") == 0
+    assert count_english_errors('raise HTTP_403_FORBIDDEN("This action requires the operator role")') == 0
+    assert count_english_errors('raise JobFailed(f"no backup slot left ({n} of {limit})")') == 0
+    assert count_english_errors("raise HTTP_409_CONFLICT(f\"Bundle '{x}' has no build yet, wait\")") == 1
+    assert count_english_errors('raise HTTP_409_CONFLICT("The widget is not ready")') == 1
+
+
+def test_a_pattern_is_not_visible_text(tmp_path: Path) -> None:
+    """F2 task 2: the catalog's English patterns (`re.compile(…)`, an f-string one too) are matched,
+    never shown; the Spanish next to them is still read by every rule."""
+    module = tmp_path / "catalog.py"
+    module.write_text('import re\nX = [(re.compile(r"Job \'(.+)\' has no backup"), "Haz un rollback del pack"),\n'
+                      '     (re.compile(rf"{Y.pattern}: waiting for rollback"), f"Sin {Z} el jar")]\n')
+    shown = texts_of(module)
+    assert sorted(shown) == ["Haz un rollback del pack", "Sin", "el jar"], shown
+    assert count_english(shown) == 1 and count_glossary(shown) == Counter({"rollback": 1, "pack": 1, "jar": 1})
+    texts = python_texts(module.read_text())
+    assert sorted(texts) == ["Haz un rollback del pack", "Sin {} el jar"] and count_quotes(texts) == 0
 
 
 def test_the_copy_rules_spare_what_is_not_a_violation() -> None:

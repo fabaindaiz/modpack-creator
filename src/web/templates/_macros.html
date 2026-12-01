@@ -201,6 +201,12 @@
    that only reads green (the server in sync) is ui.notice(..., "success") and stays. #}
 {% macro success(message) %}{{ notice(message, "success", autoclose=True) }}{% endmacro %}
 
+{# What is wrong with a field, under it (D5, F2): the field carries aria-invalid="true" and
+   aria-describedby="<id>-error". The message says what is wrong and what to do. #}
+{% macro field_error(id, message) -%}
+<p id="{{ id }}-error" class="text-sm text-danger">{{ message }}</p>
+{%- endmacro %}
+
 {#
   A confirmation dialog (<dialog>). A button with data-dialog-open="<id>" opens it (app.js); the
   form's fields come from the call block, and `form_attrs` says where it goes (hx-post...). The
@@ -297,10 +303,27 @@
 </details>
 {% endmacro %}
 
-{# A date as people read it, in UTC; a dash when there is none. #}
-{% macro when(value) %}
-{% if value %}<time datetime="{{ value.isoformat() }}" class="whitespace-nowrap tabular-nums">{{ value.strftime("%Y-%m-%d %H:%M") }}</time>{% else %}<span class="text-muted">—</span>{% endif %}
-{% endmacro %}
+{# A date (D3, F2): a <time> with its ISO `datetime` that says the UTC time, so a page without
+   JavaScript reads «2026-11-30 17:42 UTC». app.js (formatWhen) says it relative («hace 2 h»), or in
+   local date and time with `data-absolute`: when `absolute` (the audit, the jobs) or when the person
+   chose «Fecha y hora» (the `dates` cookie, D17). A relative date is the label of a button that opens
+   the absolute local time beside it (P19: pointer, finger and keyboard, not only `title`), so it never
+   goes inside a link, a summary, a button or a label (tests/test_web_text.py). «Sin fecha» when there
+   is none. Python writes the same through `when_html`. #}
+{% macro when(value, absolute=False) -%}
+{%- if not value -%}
+<span class="text-muted">Sin fecha</span>
+{%- elif absolute or dates_absolute() -%}
+<time datetime="{{ when_iso(value) }}" data-when data-absolute class="whitespace-nowrap tabular-nums">{{ when_utc(value) }}</time>
+{%- else -%}
+<button type="button" data-when-toggle aria-expanded="false" class="touch-target cursor-pointer rounded underline decoration-dotted underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"><time datetime="{{ when_iso(value) }}" data-when class="whitespace-nowrap tabular-nums">{{ when_utc(value) }}</time></button><span data-when-exact hidden class="ml-1 whitespace-nowrap tabular-nums"></span>
+{%- endif -%}
+{%- endmacro %}
+
+{# A count with its noun (P12): «Sin builds», «1 build», «3 builds» (`plural`, src/web/text.py). #}
+{% macro count(n, one, many, zero) -%}
+{{ plural(n, one, many, zero) }}
+{%- endmacro %}
 
 {# What an import recorded as running (B5, owner 2026-10-09): `on_server` the mods marked «En el
    servidor», `exceptions` project id -> the channel it now accepts. #}

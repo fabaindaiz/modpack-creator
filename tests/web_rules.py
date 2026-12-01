@@ -255,9 +255,18 @@ def _docstrings(tree: ast.Module) -> set[int]:
     return ids
 
 
+def regex_patterns(tree: ast.AST) -> set[int]:
+    """The ids of every node of a `re.compile(…)` pattern, an f-string one included: a pattern is
+    matched, never shown (F2 task 2: the English side of src/web/messages.py)."""
+    return {id(part) for node in ast.walk(tree)
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "compile"
+            and isinstance(node.func.value, ast.Name) and node.func.value.id == "re" and node.args
+            for part in ast.walk(node.args[0])}
+
+
 def _python_strings(source: str) -> list[tuple[int, str]]:
     tree = ast.parse(source)
-    skipped = _docstrings(tree)
+    skipped = _docstrings(tree) | regex_patterns(tree)
     found = [(node.lineno, " ".join(node.value.split())) for node in ast.walk(tree)
              if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in skipped
              and not is_markup(node.value)]

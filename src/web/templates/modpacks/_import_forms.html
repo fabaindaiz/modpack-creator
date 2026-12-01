@@ -1,0 +1,50 @@
+{# The import forms (see _import_form.html). One comes back alone, with the others as they were, when
+   its field is refused: `errors` maps a form's field id (import-file, import-ref, import-code) to
+   what is wrong with it, under the field (D5, F2); `values` to what was typed. #}
+{% import "_macros.html" as ui %}
+{% set FIELD = "mt-1 block w-full rounded-md border-0 bg-raised px-2.5 py-1.5 text-sm text-ink shadow-xs ring-1 ring-inset ring-control placeholder:text-placeholder focus-visible:outline-2 focus-visible:outline-focus" %}
+{% set NONE = {"import-file": "", "import-ref": "", "import-code": ""} %}
+{% set errors = errors if errors is defined else NONE %}
+{% set values = values if values is defined else NONE %}
+<div id="import-forms" class="grid grid-cols-1 gap-4 md:grid-cols-2">
+  <form id="import-file-form" hx-post="/modpacks/importar" hx-encoding="multipart/form-data" hx-target="#import-result" hx-swap="innerHTML" hx-include="#import-target"
+    class="space-y-3 rounded-xl border border-line bg-raised p-4">
+    <div>
+      <label for="import-file" class="text-sm font-medium">Archivo .mrpack{{ ", zip de Prism o de CurseForge" if curseforge else " o zip de Prism" }}</label>
+      <input id="import-file" name="archivo" type="file" accept=".mrpack,.zip" required
+        {%- if errors["import-file"] %} aria-invalid="true" aria-describedby="import-file-error"{% endif %}
+        class="mt-1 block w-full text-sm text-ink-soft file:mr-3 file:rounded-md file:border-0 file:bg-subtle file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-ink">
+      {% if errors["import-file"] %}<div class="mt-1">{{ ui.field_error("import-file", errors["import-file"]) }}</div>{% endif %}
+      <p class="mt-1 text-xs text-muted">.mrpack hasta 50 MiB. El zip de Prism hasta 1 GiB: los mundos no se leen; exportarlo sin saves/ sube más rápido.</p>
+    </div>
+    {{ ui.button("Importar archivo", type="submit", attrs={"data-progress": "Subiendo…"}) }}
+  </form>
+  <form id="import-ref-form" hx-post="/modpacks/importar" hx-target="#import-result" hx-swap="innerHTML" hx-include="#import-target"
+    class="space-y-3 rounded-xl border border-line bg-raised p-4">
+    <div>
+      <label for="import-ref" class="text-sm font-medium">Modpack de Modrinth</label>
+      <input id="import-ref" name="ref" type="text" required maxlength="500"
+        {%- if values["import-ref"] %} value="{{ values['import-ref'] }}"{% endif %}
+        {%- if errors["import-ref"] %} aria-invalid="true" aria-describedby="import-ref-error"{% endif %}
+        placeholder="https://modrinth.com/modpack/…" class="{{ FIELD }}">
+      {% if errors["import-ref"] %}<div class="mt-1">{{ ui.field_error("import-ref", errors["import-ref"]) }}</div>{% endif %}
+      <p class="mt-1 text-xs text-muted">La URL, el slug o el id. Sin versión, se usa la más nueva.</p>
+    </div>
+    {{ ui.button("Importar de Modrinth", type="submit") }}
+  </form>
+  {% if curseforge %}
+  <form id="import-code-form" hx-post="/modpacks/importar" hx-target="#import-result" hx-swap="innerHTML" hx-include="#import-target"
+    class="space-y-3 rounded-xl border border-line bg-raised p-4">
+    <div>
+      <label for="import-code" class="text-sm font-medium">Código de perfil de CurseForge</label>
+      <input id="import-code" name="codigo" type="text" required maxlength="40"
+        {%- if values["import-code"] %} value="{{ values['import-code'] }}"{% endif %}
+        {%- if errors["import-code"] %} aria-invalid="true" aria-describedby="import-code-error"{% endif %}
+        placeholder="ABCD1234" autocomplete="off" class="{{ FIELD }}">
+      {% if errors["import-code"] %}<div class="mt-1">{{ ui.field_error("import-code", errors["import-code"]) }}</div>{% endif %}
+      <p class="mt-1 text-xs text-muted">Dura 7 días desde que lo compartes.</p>
+    </div>
+    {{ ui.button("Importar código", type="submit") }}
+  </form>
+  {% endif %}
+</div>

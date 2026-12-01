@@ -406,12 +406,16 @@ def test_list_survives_an_unreachable_panel() -> None:
     assert "No se pudo consultar el panel" in response.text
 
 
+# A date as ui.when writes it on the server (D3, F2): UTC said; app.js makes it «hace 12 min».
+UTC_WHEN = r"\d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC"
+
+
 def test_the_panel_list_says_its_age_and_offers_the_refresh() -> None:
     # U6 (owner, 2026-10-12): the list is kept 5 minutes; the page says how old it is.
     client, _ = setup()
     text = client.get("/servers").text
     section = " ".join(visible(text[text.index('id="altas"'):]).split())
-    assert "Lista del panel de hace 12 min" in section and "Recargar lista" in section
+    assert re.search("Lista del panel de " + UTC_WHEN, section) and "Recargar lista" in section
     assert 'hx-post="/servers/lista"' in text
 
 
@@ -426,10 +430,11 @@ def test_a_panel_that_does_not_answer_shows_the_kept_list_and_its_age() -> None:
     fakes.ptero.panel_kept_at = datetime.now(timezone.utc) - timedelta(hours=2)
     text = client.get("/servers").text
     section = " ".join(visible(text[text.index('id="altas"'):]).split())
-    assert "El panel no respondió; lista de hace 2 h" in section and 'value="uuid-2"' in text
+    assert re.search("El panel no respondió; lista de " + UTC_WHEN, section) and 'value="uuid-2"' in text
 
 
-REJECTED = "Pterodactyl rechazó la credencial del panel."
+REJECTED = ("Pterodactyl rechazó la credencial del panel. Revisa la clave PTERODACTYL_TOKEN en la configuración "
+            "del panel, o pídele al dueño que lo haga.")
 RETRY = "vuelve a intentarlo en un momento"
 NOT_CLIENT_KEY = ("La clave de Pterodactyl no es de cliente (ptlc_…). Crea una clave de cliente en el panel "
                   "y ponla en PTERODACTYL_TOKEN.")
@@ -461,7 +466,7 @@ def test_a_rejected_credential_with_a_kept_list_says_so_and_its_age() -> None:
     kept_at = datetime.now(timezone.utc) - timedelta(hours=2)
     section = panel_section(client, PanelServers(servers=[fakes.ptero.external[-1]], fetched_at=kept_at,
                                                  failed=True, rejected=True), fakes)
-    assert REJECTED in section and "Lista del panel de hace 2 h" in section
+    assert REJECTED in section and re.search("Lista del panel de " + UTC_WHEN, section)
     assert "El panel no respondió" not in section
 
 
@@ -477,7 +482,7 @@ def test_a_key_that_is_not_a_client_key_is_warned_on_the_page() -> None:
     client, fakes = setup()
     section = panel_section(client, PanelServers(servers=fakes.ptero.external, fetched_at=fakes.ptero.panel_at,
                                                  not_client_key=True), fakes)
-    assert NOT_CLIENT_KEY in section and "Lista del panel de hace 12 min" in section
+    assert NOT_CLIENT_KEY in section and re.search("Lista del panel de " + UTC_WHEN, section)
 
 
 def test_a_client_key_is_not_warned() -> None:
@@ -1301,7 +1306,7 @@ def test_the_dialog_preview_warns_of_the_jars_that_would_stop_the_update() -> No
         "scanned_at": datetime.now(timezone.utc) - timedelta(hours=3)})
     text = client.get(f"/servers/{SERVER_ID}/update/preview", params={"build": 3}, headers=HTMX).text
     assert "La actualización se detendrá antes de tocar el servidor" in text
-    assert "el escaneo de hace 3 h tiene 3 jars que el build no explica" in text
+    assert re.search("el escaneo de " + UTC_WHEN + " tiene 3 jars que el build no explica", " ".join(visible(text).split()))
     assert "/mods/foo-1.2.jar" in text and "/mods/bar.jar" in text and "/mods/local.jar" in text
     assert "Importa el servidor para traer" in text and "crea un build que los incluya" in text
     fakes.modpack.preview = change_preview()

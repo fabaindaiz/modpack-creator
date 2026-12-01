@@ -20,7 +20,7 @@
   </div>
   <p class="text-xs text-muted">
     {%- if busy %}En curso… {% endif -%}
-    {%- if bundle.modrinth_checked_at %}Revisado en Modrinth {{ bundle.modrinth_checked_at | ago }}{% else %}Todavía no se revisa en Modrinth{% endif -%}
+    {%- if bundle.modrinth_checked_at %}Revisado en Modrinth {{ ui.when(bundle.modrinth_checked_at) }}{% else %}Todavía no se revisa en Modrinth{% endif -%}
   </p>
 
   {% if resolution is not none %}

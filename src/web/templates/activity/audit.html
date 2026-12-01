@@ -85,7 +85,7 @@
 {% for event in events %}
 {% call(part) ui.card("event-" ~ event.id, AUDIT_COLS, attrs={"data-audit": event.id | string}) %}
 {% if part == "summary" %}
-<span class="text-xs text-muted">{{ ui.when(event.at) }}</span>
+<span class="text-xs text-muted">{{ ui.when(event.at, absolute=True) }}</span>
 <span class="min-w-0 font-medium">{{ event.actor.name }}</span>
 <span class="min-w-0">{{ AUDIT_ACTIONS[event.action][0] if event.action in AUDIT_ACTIONS else event.action }}</span>
 <span class="min-w-0 text-ink-soft">{{ audit_target(event.target.kind, event.target.id, event.target.name) }}</span>

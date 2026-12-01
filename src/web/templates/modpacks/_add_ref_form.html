@@ -1,0 +1,15 @@
+{# «O por slug o id» (the pack's page): the form comes back whole when its field is refused, with the
+   error under it (D5, F2). `error` is the message, `value` what was typed. #}
+{% import "_macros.html" as ui %}
+{% set error = error if error is defined else None %}
+{% set value = value if value is defined else None %}
+{% set FIELD = "block w-full rounded-md border-0 bg-raised px-2.5 py-1.5 text-sm text-ink shadow-xs ring-1 ring-inset ring-control placeholder:text-placeholder focus-visible:outline-2 focus-visible:outline-focus" %}
+<form id="add-ref-form" hx-post="/modpacks/{{ bundle_id }}/projects" hx-target="#mods" hx-swap="outerHTML" class="flex flex-wrap items-start gap-2 border-t border-line-soft pt-3">
+  <div class="min-w-0 flex-1">
+    <label for="add-ref" class="text-sm font-medium">O por slug o id</label>
+    <input id="add-ref" name="ref" type="text" required maxlength="200" pattern="[A-Za-z0-9_\-]+" placeholder="sodium" class="mt-1 {{ FIELD }}"
+      {%- if value %} value="{{ value }}"{% endif %}{% if error %} aria-invalid="true" aria-describedby="add-ref-error"{% endif %}>
+    {% if error %}<div class="mt-1">{{ ui.field_error("add-ref", error) }}</div>{% endif %}
+  </div>
+  <div class="pt-6">{{ ui.button("Agregar", type="submit", kind="secondary") }}</div>
+</form>

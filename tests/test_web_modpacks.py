@@ -3225,16 +3225,30 @@ def test_approve_and_recommend_on_an_approved_build_says_the_recommended_did_not
 
 
 def test_approving_says_the_builds_age() -> None:
-    """O8 user-walk W12: approving days later says how old the build is."""
+    """O8 user-walk W12: approving days later says how old the build is. The date goes through
+    `ui.when` (D3, F2 task 1): app.js says it relative («hace 5 h»), or absolute with `dates=absolute`."""
     from src.routers.web.modpacks import approve_notice
     from src.services.modpack import ApproveResult
-    now = datetime(2026, 10, 30, 12, 0, tzinfo=timezone.utc)
-    days = ApproveResult(bundle=bundle(), approved=True, in_force=3, newer=[], created_at=now - timedelta(days=3, hours=2))
-    hours = ApproveResult(bundle=bundle(), approved=True, in_force=3, newer=[], created_at=now - timedelta(hours=5))
-    one = ApproveResult(bundle=bundle(), approved=True, in_force=3, newer=[], created_at=now - timedelta(days=1))
-    assert approve_notice(3, days, now=now) == "Build 3 aprobado (creado hace 3 días)."
-    assert approve_notice(3, hours, now=now) == "Build 3 aprobado (creado hace 5 h)."
-    assert approve_notice(3, one, now=now) == "Build 3 aprobado (creado hace 1 día)."
+    from src.web import when_html
+    created = datetime(2026, 10, 30, 7, 0)  # naive, as MongoDB gives it back: UTC
+    result = ApproveResult(bundle=bundle(), approved=True, in_force=3, newer=[], created_at=created)
+    assert approve_notice(3, result) == f"Build 3 aprobado (creado {when_html(created)})."
+    absolute = approve_notice(3, result, absolute=True)
+    assert absolute == f"Build 3 aprobado (creado {when_html(created, absolute=True)})."
+    assert '<time datetime="2026-10-30T07:00:00+00:00" data-when data-absolute' in absolute
+    assert approve_notice(3, ApproveResult(bundle=bundle(), approved=True, in_force=3, newer=[])) == "Build 3 aprobado."
+
+
+def test_the_approve_notice_follows_the_dates_cookie() -> None:
+    from src.services.modpack import ApproveResult
+    client, modpack, _ = setup()
+    modpack.approved = ApproveResult(bundle=modpack.bundle, approved=True, in_force=3, newer=[],
+                                     created_at=datetime(2026, 10, 30, 7, 0, tzinfo=timezone.utc))
+    relative = client.post(f"/modpacks/{BUNDLE_ID}/builds/3/aprobar", headers=HTMX).text
+    assert "Build 3 aprobado (creado <button" in relative and "data-absolute" not in relative
+    client.cookies.set("dates", "absolute")
+    absolute = client.post(f"/modpacks/{BUNDLE_ID}/builds/3/aprobar", headers=HTMX).text
+    assert re.search(r"Build 3 aprobado \(creado <time [^>]*data-when data-absolute", absolute)
 
 
 def test_naming_and_starring_a_build_answer_the_builds() -> None:

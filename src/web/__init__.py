@@ -30,6 +30,8 @@ from src.model.users import Actor
 from src.services.users import OIDC_OPERATOR_GROUPS
 from src.web import audit_labels
 from src.web.help import HELP
+from src.web.messages import GENERIC, job_error_text, translate, upstream_text
+from src.web.text import ABSOLUTE_DATES, dates_absolute, plural, when_day, when_iso, when_utc
 
 WEB_DIR = Path(__file__).resolve().parent
 TEMPLATES_DIR = WEB_DIR / "templates"
@@ -99,10 +101,25 @@ def accent_of(request: Request) -> str:
     return value if value in ACCENTS else DEFAULT_ACCENT
 
 
+# How dates read («Fechas» in Ajustes, D17): relative by default; the `dates` cookie set to
+# `absolute` asks for the date and time. No cookie, or anything else, means relative.
+DATES_COOKIE = "dates"
+ABSOLUTE = "absolute"
+
+
+def dates_of(request: Request) -> str:
+    """`absolute` when this browser asked for absolute dates, else `relative`."""
+    return ABSOLUTE if request.cookies.get(DATES_COOKIE) == ABSOLUTE else "relative"
+
+
 def request_context(request: Request) -> dict[str, Any]:
     """What every template rendered for a request reads besides its own context: the accent, so
-    base.html marks `<html data-accent>` on the server (no flash, no inline script)."""
-    return {"accent": accent_of(request)}
+    base.html marks `<html data-accent>` on the server (no flash, no inline script), and how dates
+    read. `ui.when` is imported without the page's context, so the dates' choice also goes to
+    `src.web.text.ABSOLUTE_DATES` for this request, set on every render so none inherits another's."""
+    dates = dates_of(request)
+    ABSOLUTE_DATES.set(dates == ABSOLUTE)
+    return {"accent": accent_of(request), "dates": dates}
 
 
 templates = Jinja2Templates(env=jinja2.Environment(
@@ -123,16 +140,10 @@ templates.env.globals["asset_url"] = asset_url
 templates.env.globals["static_url"] = static_url
 
 
-def ago(value: Optional[datetime], now: Optional[datetime] = None) -> str:
-    """How long ago, in words for the panel: "hace 3 s", "hace 4 min", "hace 2 h"."""
-    if value is None:
-        return ""
-    seconds = max(0, int(((now or datetime.now(timezone.utc)) - as_utc(value)).total_seconds()))
-    if seconds < 60:
-        return f"hace {seconds} s"
-    if seconds < 3600:
-        return f"hace {seconds // 60} min"
-    return f"hace {seconds // 3600} h"
+def when_html(value: Optional[datetime], absolute: bool = False) -> Markup:
+    """`ui.when` for Python (a notice built by a route): the same markup, from the macro itself. A
+    route that builds it before rendering passes `absolute=dates_of(request) == ABSOLUTE`."""
+    return Markup(templates.env.get_template("_macros.html").module.when(value, absolute))  # type: ignore[attr-defined]
 
 
 def seconds_until(value: Optional[datetime]) -> int:
@@ -183,7 +194,15 @@ def active_bridge(bundle: Any) -> Optional[Bridge]:
     return next((b for b in bridges_for(loader, bundle.version) if b.key in bundle.secondary_loaders), None)
 
 
-templates.env.filters["ago"] = ago
+# Dates and counts (F2 task 1, D3, P12): what `ui.when` and `ui.count` are made of. The macros call
+# globals, looked up when called, so _macros.html still compiles in a bare Environment (a test's);
+# `plural` is a filter for the pages too, and `when_day` is the date of a <select>'s option.
+templates.env.globals["dates_absolute"] = dates_absolute
+templates.env.globals["when_iso"] = when_iso
+templates.env.globals["when_utc"] = when_utc
+templates.env.globals["plural"] = plural
+templates.env.filters["plural"] = plural
+templates.env.filters["when_day"] = when_day
 templates.env.globals["active_bridge"] = active_bridge
 templates.env.globals["AUDIT_ACTIONS"] = audit_labels.ACTIONS
 # The «?» of each section (O3): its text and the anchor of «Cómo funciona».
@@ -256,18 +275,15 @@ def render(request: Request, name: str, actor: Actor, **context: Any) -> HTMLRes
 
 
 def upstream_message(service: str, status: int) -> str:
-    """What the person reads when `service` failed with `status` (never the English detail)."""
-    if status == 404:
-        return f"{service} no encontró lo pedido."
-    if status in (401, 403):
-        return f"{service} rechazó la credencial del panel."
-    if status in (502, 504):
-        return f"{service} no respondió; intenta de nuevo."
-    return f"{service} respondió con un error ({status})."
+    """What the person reads when `service` failed with `status` (never the English detail), with
+    what to do (src/web/messages.py)."""
+    return upstream_text(service, status)
 
 
 # The servers list says a rejected credential in the same words (i-7985ee-b3f343).
 templates.env.globals["upstream_message"] = upstream_message
+# A job's stored error, as text and detail: `{% set text, detail = job.error | job_error %}`.
+templates.env.filters["job_error"] = job_error_text
 
 
 # A credential written outside a URL: a bearer token, or a key=value / key: value whose key names one.
@@ -302,7 +318,9 @@ def _notice_response(request: Request, message: str, status: int, detail: Option
 class WebRoute(APIRoute):
     """A panel route: a 403, 404, 409 or 422 from a service (or a 429/502/503/504 from upstream), or a request that fails validation
     (422, with a fixed message), is shown as a notice: a fragment for htmx (static/app.js swaps
-    it into #notices), a page with the layout otherwise."""
+    it into #notices), a page with the layout otherwise. A service's English message is shown
+    through the catalog (src/web/messages.py), its original under «Ver detalle». A form that
+    re-renders with its errors catches them in its route; INVALID_FORM is the fallback."""
 
     def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
         handler = super().get_route_handler()
@@ -335,10 +353,16 @@ class WebRoute(APIRoute):
             except HTTPException as error:
                 if error.status_code not in NOTICE_STATUSES:
                     raise
-                message = str(error.detail) if error.detail else "No se pudo completar la acción."
+                # A service speaks English for /v1: the catalog says it in Spanish, and the original
+                # goes to «Ver detalle» with the request id (P10, P19, d-7985ee-9352c3).
+                message, original = translate(str(error.detail) if error.detail else "")
                 if error.status_code in UPSTREAM_STATUSES and not isinstance(error, QuotaExceeded):
-                    message = f"{UPSTREAM_DOWN} {error.detail}" if error.detail else UPSTREAM_DOWN
-                response = _notice_response(request, message, error.status_code)
+                    if original is None and error.detail:
+                        message = f"{UPSTREAM_DOWN} {message}"
+                    elif message == GENERIC:
+                        message = UPSTREAM_DOWN
+                english = sanitize_detail(original) if original else None
+                response = _notice_response(request, message, error.status_code, english, current_request_id())
                 if response is None:
                     raise
                 return response

@@ -57,6 +57,10 @@
     if (NOTICE_STATUSES.indexOf(status) !== -1 && !isHtml(evt.detail.xhr)) {
       evt.detail.shouldSwap = false;
       showTemplate('notice-client-error', null, elt);
+    } else if (status === 422 && evt.detail.xhr.getResponseHeader('HX-Retarget')) {
+      // A form that comes back whole, with its error under the field (D5, F2): it replaces itself
+      // where the response says (HX-Retarget), not in the notices' slot.
+      evt.detail.shouldSwap = true;
     } else if (NOTICE_STATUSES.indexOf(status) !== -1 && noticeTarget(elt)) {
       evt.detail.shouldSwap = true;
       evt.detail.target = noticeTarget(elt);
@@ -598,6 +602,72 @@
     var summary = menu.querySelector('summary');
     if (summary) {
       summary.focus();
+    }
+  });
+
+  // Dates (D3, F2): `ui.when` writes a <time datetime> that says UTC; here it reads in local time,
+  // relative («hace un momento», «hace 5 min», «hace 2 h», «ayer, 14:42», «12 nov», «12 nov 2025»), or
+  // as date and time with `data-absolute` (the audit, the jobs, or «Fecha y hora» in Ajustes, D17). The
+  // `title` has the full local date and time; a relative date's button opens it beside it (P19).
+  var RELATIVE = new Intl.RelativeTimeFormat('es', {numeric: 'auto', style: 'short'});
+  var CLOCK = new Intl.DateTimeFormat('es', {hour: '2-digit', minute: '2-digit'});
+  var DAY = new Intl.DateTimeFormat('es', {day: 'numeric', month: 'short'});
+  var DAY_YEAR = new Intl.DateTimeFormat('es', {day: 'numeric', month: 'short', year: 'numeric'});
+  var FULL = new Intl.DateTimeFormat('es', {day: 'numeric', month: 'short', year: 'numeric',
+    hour: '2-digit', minute: '2-digit'});
+
+  function relativeWhen(date, now) {
+    var seconds = (now.getTime() - date.getTime()) / 1000;
+    if (seconds < 60) {
+      return 'hace un momento';
+    }
+    if (seconds < 3600) {
+      return RELATIVE.format(-Math.floor(seconds / 60), 'minute');
+    }
+    if (seconds < 86400) {
+      return RELATIVE.format(-Math.floor(seconds / 3600), 'hour');
+    }
+    var yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+    if (date.getTime() >= yesterday.getTime()) {
+      return RELATIVE.format(-1, 'day') + ', ' + CLOCK.format(date);
+    }
+    return (date.getFullYear() === now.getFullYear() ? DAY : DAY_YEAR).format(date);
+  }
+
+  function formatWhen(root) {
+    var now = new Date();
+    root.querySelectorAll('time[data-when]').forEach(function (time) {
+      var date = new Date(time.getAttribute('datetime'));
+      if (isNaN(date.getTime())) {
+        return;
+      }
+      var full = FULL.format(date);
+      time.title = full;
+      time.textContent = time.hasAttribute('data-absolute') ? full : relativeWhen(date, now);
+      var toggle = time.closest('[data-when-toggle]');
+      var exact = toggle ? toggle.nextElementSibling : null;
+      if (exact && exact.hasAttribute('data-when-exact')) {
+        exact.textContent = full;
+      }
+    });
+  }
+  formatWhen(document);
+  // A fragment htmx swaps in later (the target's or out of band) reads the same; the whole page is
+  // read again, so a swap that replaced its own target is covered and the relative dates stay fresh.
+  document.addEventListener('htmx:afterSwap', function () { formatWhen(document); });
+  document.addEventListener('htmx:oobAfterSwap', function () { formatWhen(document); });
+  // The button of a relative date shows or hides its absolute local date (pointer, finger, keyboard).
+  document.addEventListener('click', function (evt) {
+    var toggle = evt.target instanceof Element ? evt.target.closest('[data-when-toggle]') : null;
+    if (!toggle) {
+      return;
+    }
+    evt.preventDefault();
+    var open = toggle.getAttribute('aria-expanded') !== 'true';
+    toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    var exact = toggle.nextElementSibling;
+    if (exact && exact.hasAttribute('data-when-exact')) {
+      exact.hidden = !open;
     }
   });
 

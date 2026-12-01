@@ -1,0 +1,164 @@
+"""The catalog of service errors (F2 task 2; spec P9, P10, P19; d-7985ee-9352c3): a service raises in
+English, because /v1 is read by scripts, and the panel shows the Spanish text of the catalog, with the
+English original one click away («Ver detalle») next to the request id."""
+import re
+from typing import Any
+
+from dependency_injector import providers
+from fastapi.testclient import TestClient
+
+from src.exceptions import HTTP_403_FORBIDDEN, HTTP_409_CONFLICT, HTTP_422_UNPROCESSABLE_ENTITY
+from tests._actors import EDITOR
+from tests.test_redesign_copy import error_messages, error_sources, is_english, relative
+from tests.test_web_base import FailingPterodactyl, client, default_fakes, reset_overrides  # noqa: F401
+
+GENERIC = "No se pudo completar la acción."
+HX = {"HX-Request": "true"}
+
+
+def visible(text: str) -> str:
+    return " ".join(re.sub(r"<[^>]+>", " ", text).split())
+
+
+def test_every_english_service_error_has_a_spanish_text() -> None:
+    """Each English literal of src/services and src/routers/web has an entry, its holes filled in."""
+    from src.web.messages import in_catalog
+
+    missing = [f"{relative(path)}: {message}" for path in error_sources()
+               for message in error_messages(path.read_text()) if is_english(message) and not in_catalog(message)]
+    assert not missing, "\n".join(missing)
+
+
+def test_the_new_english_messages_are_in_the_catalog_too() -> None:
+    """Messages that reach the panel from outside src/services: the activity cursor (src/database),
+    the database's «not found», the HTTP client's and the worker's."""
+    from src.web.messages import translate
+
+    for english in ("'abc' is not a page cursor", "Bundle '64f0' not found", "Job '64f0' not found",
+                    "Note '64f0' not found", "Server '64f0' not found", "Rate limited: Too Many Requests",
+                    "Request has failed with connection error: x", "no handler for server_scan",
+                    "the lease expired on the last attempt", "the backup did not finish in time",
+                    "Pterodactyl is read-only here: set PTERODACTYL_WRITES to 'enabled' to write"):
+        text, original = translate(english)
+        assert text != GENERIC and original == english, english
+
+
+def test_the_operator_message_says_what_to_do() -> None:
+    from src.web.messages import translate
+
+    assert translate("This action requires the operator role") == (
+        "Esto lo hace un operador. Pídele a uno que lo haga, o que te dé el rol.",
+        "This action requires the operator role")
+
+
+def test_an_unknown_english_message_is_generic_with_the_original_in_detail() -> None:
+    from src.web.messages import translate
+
+    assert translate("Frobnicator exploded while parsing the thing") == (
+        GENERIC, "Frobnicator exploded while parsing the thing")
+    assert translate("Rate limit") == (GENERIC, "Rate limit")
+    assert translate("") == (GENERIC, None)
+    # Spanish passes as it is, without a detail.
+    assert translate("Ya se revirtió con A: solo queda B") == ("Ya se revirtió con A: solo queda B", None)
+    assert translate("Sin cambios") == ("Sin cambios", None)
+
+
+def test_patterns_keep_their_data_and_do_not_match_a_neighbour() -> None:
+    from src.web.messages import translate
+
+    slot, _ = translate("no backup slot left (3 of 3)")
+    assert "3 de 3" in slot
+    project, _ = translate("Modrinth has no project sodium-extra")
+    assert "sodium-extra" in project
+    # Two neighbours: «has no build» and «has no build to compare with» are not the same text.
+    plain, _ = translate("Bundle 'b1' has no build")
+    compare, _ = translate("Bundle 'b1' has no build to compare with")
+    numbered, _ = translate("Bundle 'b1' has no build 7")
+    assert len({plain, compare, numbered}) == 3 and "7" in numbered and "comparar" in compare
+    # The three «not linked» messages each say their own next step.
+    linked = {translate(f"Server 's1' is not linked to a bundle{tail}")[0]
+              for tail in ("", ": link it before importing", ": name one, or link it")}
+    assert len(linked) == 3
+    # A message only begins like an entry: never half translated.
+    assert translate("Bundle 'b1' has no build, and more") == (GENERIC, "Bundle 'b1' has no build, and more")
+
+
+def test_a_failed_check_is_translated_inside_its_sentence() -> None:
+    from src.web.messages import translate
+
+    update, _ = translate("it did not reach running: server stopped, waiting for rollback A or B")
+    assert "Volver al build anterior" in update and "Restaurar el respaldo" in update and "marcha" in update
+    rollback, _ = translate("rollback B: it restarted")
+    assert "B" in rollback and "reinició" in rollback
+
+
+def test_the_job_error_drops_the_type_prefix() -> None:
+    from src.web.messages import job_error_text
+
+    stored = "HTTP_409_CONFLICT: 409: Bundle 'b1' has no build"
+    text, detail = job_error_text(stored)
+    assert text == job_error_text("Bundle 'b1' has no build")[0] and text != GENERIC
+    assert detail == stored
+    text, detail = job_error_text("KeyError: 'filename'")
+    assert (text, detail) == (GENERIC, "KeyError: 'filename'")
+    assert job_error_text("Modrinth respondió con un error (502)") == ("Modrinth respondió con un error (502)", "")
+
+
+def test_the_job_error_filter_is_registered() -> None:
+    from src.web import templates
+
+    rendered = templates.env.from_string("{{ (e | job_error)[0] }}").render(e="ValueError: the backup failed")
+    assert "respaldo" in rendered and "ValueError" not in rendered
+
+
+def test_the_panel_shows_the_spanish_text_with_the_original_and_the_request_id() -> None:
+    _, modpack, jobs = default_fakes()
+    fakes = (FailingPterodactyl(HTTP_409_CONFLICT("Bundle 'b1' has no build")), modpack, jobs)
+    response = client(EDITOR, fakes).get("/", headers=HX)
+    assert response.status_code == 409
+    body = response.text
+    shown = visible(body.split("<details")[0])
+    assert "Bundle" not in shown and "Crea" in shown
+    assert "Ver detalle" in body and "Bundle &#39;b1&#39; has no build" in body
+    assert response.headers["X-Request-ID"] in body
+
+
+def test_an_unknown_english_error_on_a_page_is_generic_never_raw() -> None:
+    _, modpack, jobs = default_fakes()
+    fakes = (FailingPterodactyl(HTTP_403_FORBIDDEN("The frobnicator is not ready")), modpack, jobs)
+    response = client(EDITOR, fakes).get("/")
+    assert response.status_code == 403 and "<html" in response.text
+    shown = visible(response.text.split("<details")[0])
+    assert GENERIC in response.text and "frobnicator" not in shown
+    assert "The frobnicator is not ready" in response.text and response.headers["X-Request-ID"] in response.text
+
+
+def test_a_spanish_error_passes_without_a_detail() -> None:
+    _, modpack, jobs = default_fakes()
+    fakes = (FailingPterodactyl(HTTP_422_UNPROCESSABLE_ENTITY("Elige un modpack primero.")), modpack, jobs)
+    response = client(EDITOR, fakes).get("/", headers=HX)
+    assert "Elige un modpack primero." in response.text and "Ver detalle" not in response.text
+
+
+def test_v1_still_answers_in_english() -> None:
+    """The /v1 routes come in at start (main's lifespan): mounted here as main mounts them."""
+    import main
+    from fastapi import FastAPI
+
+    from src.dependences import get_current_user
+    from src.routers.v1 import include_routers_v1
+
+    class Raising:
+        async def build_get(self, bundle_id: str, number: int) -> Any:
+            raise HTTP_409_CONFLICT("Bundle 'b1' has no build")
+
+    main.container.modpackService.override(providers.Object(Raising()))
+    app = FastAPI()
+    include_routers_v1(app)
+    app.dependency_overrides[get_current_user] = lambda: None
+    try:
+        response = TestClient(app, base_url="https://testserver").get("/v1/modpack/b1/build/2")
+    finally:
+        main.container.modpackService.reset_override()
+    assert response.status_code == 409
+    assert response.json() == {"detail": "Bundle 'b1' has no build"}
