@@ -18,3 +18,5 @@ circle-check
 bell
 circle-help
 shield
+menu
+circle-user

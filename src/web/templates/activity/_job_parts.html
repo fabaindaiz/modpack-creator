@@ -3,7 +3,9 @@
   build sees it), their headings, and the parts of the line.
 #}
 {% import "_macros.html" as ui %}
-{% set COLS = "sm:grid-cols-[minmax(0,1.2fr)_minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_8rem]" %}
+{# «Estado» never narrower than its longest badge, «En curso» (8 characters at 13 px, about 63 px, plus
+   16 px of padding: 4.9 rem), so the badge never overflows its column (tests/test_web_tables.py). #}
+{% set COLS = "sm:grid-cols-[minmax(6.5rem,1.2fr)_minmax(0,2.2fr)_minmax(5.5rem,1fr)_minmax(0,1fr)_minmax(0,1fr)_8rem]" %}
 {% set HEADERS = ["Tipo", "Sobre", "Estado", "Paso", "Pedido por", "Creado"] %}
 
 {# The server a job is about: its payload's, or its key's (`server:<id>`); empty when none. #}
@@ -11,7 +13,7 @@
 {{ job.payload.get("server_id") or (job.key[7:] if job.key and job.key.startswith("server:") else "") }}
 {%- endmacro %}
 
-{# The line of a job: kind, server, status (and the error of a failed one), step, who, when. #}
+{# The line of a job: kind, server, status, step, who, when; under them, the error of a failed one. #}
 {% macro summary_parts(job, server_names) %}
 {% set label, tone = ui.JOB_STATUS.get(job.status, (job.status, "neutral")) %}
 {% set dry_run = job.kind == "server_update" and job.payload.get("dry_run") is not sameas false %}
@@ -24,11 +26,11 @@
   {% elif bundle_id %}<a href="/modpacks/{{ bundle_id }}" class="hover:underline">{{ pack_names.get(bundle_id, "Modpack") if pack_names is defined else "Modpack" }}</a>
   {% else %}<span class="text-muted">—</span>{% endif %}
 </span>
-<span class="min-w-0">
-  {{ ui.badge(label, tone, title=job.status) }}
-  {% if job.status == "failed" and job.error %}<span class="mt-1 block text-xs break-words text-danger">{{ job.error }}</span>{% endif %}
-</span>
+<span class="min-w-0">{{ ui.badge(label, tone, title=job.status) }}</span>
 <span class="text-xs text-muted">{{ ui.JOB_STEP.get(job.step, job.step) if job.step else "—" }}</span>
 <span class="min-w-0 text-xs text-muted">{{ job.requested_by.name if job.requested_by else "programado" }}</span>
 <span class="text-xs text-muted">{{ ui.when(job.created_at) }}</span>
+{# A failed job's error goes under its row, across every column (HIG: the long text of a row goes
+   below it, not in a narrow column; owner, 2026-12-01); its own line in the stacked layout too. #}
+{% if job.status == "failed" and job.error %}<span class="min-w-0 basis-full text-xs break-words text-danger sm:col-span-full">{{ job.error }}</span>{% endif %}
 {% endmacro %}

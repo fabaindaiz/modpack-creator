@@ -34,7 +34,7 @@
     {% for name, label, count, highlight in TABS %}
     {% call ui.mods_view_link(bundle_id, name, "-mb-px inline-flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm font-medium " ~ ("border-accent text-accent-ink" if vista == name else "border-transparent text-muted hover:border-control hover:text-ink"), current=vista == name, attrs={"data-tab": name}) -%}
       {{ label }}
-      {%- if count is not none %} <span class="rounded-full px-1.5 text-xs tabular-nums {{ highlight if highlight and count else 'bg-subtle text-ink-soft' }}">{{ count }}</span>{% endif %}
+      {%- if count is not none %} <span class="rounded-full px-2 py-0.5 text-xs leading-5 tabular-nums {{ highlight if highlight and count else 'bg-subtle text-ink-soft' }}">{{ count }}</span>{% endif %}
     {%- endcall %}
     {% endfor %}
     {% if not current %}<span class="px-2 py-2 text-xs text-muted">Lo pendiente se ve al traer de Modrinth lo que falta</span>{% endif %}

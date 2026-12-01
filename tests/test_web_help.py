@@ -98,6 +98,8 @@ def test_below_1536_px_the_sections_take_a_row_of_their_own_with_how_it_works_in
     assert not [c for c in classes if c.startswith("md:")]
     assert re.search(r'<li>\s*<a href="/como-funciona"[^>]*>.*?Cómo funciona</a>', nav.group(0), re.S)
     header = home[home.index("<header"):home.index("</header>")]
+    # Below `sm:` the «Menú» (D9, a <details>) holds the same sections: the row's twin, not another link.
+    header = re.sub(r"<details\b.*?</details>", "", header, flags=re.S)
     assert header.count('href="/como-funciona"') == 1
 
 

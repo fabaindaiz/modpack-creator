@@ -229,7 +229,8 @@ def test_opening_a_job_card_loads_its_detail_and_closing_it_lets_it_go() -> None
     assert f'id="job-card-{job_id}"' in details and f'data-job-detail="/jobs/{job_id}/row"' in details
     assert "hx-trigger" not in details and "hx-get" not in details
     assert f'id="job-{job_id}"' not in text
-    body = text[text.index("</summary>", text.index(f'data-job="{job_id}"')):text.index("</details>")]
+    card = text.index(f'data-job="{job_id}"')  # after the header's «Menú» (a <details>, D9)
+    body = text[text.index("</summary>", card):text.index("</details>", card)]
     assert f'href="/jobs/{job_id}"' in body and "Abrir página" in body and str(job_id) in body
 
 
@@ -462,7 +463,8 @@ def test_a_finished_dry_run_loads_its_changes_lazily(path: str) -> None:
     assert f'hx-get="/jobs/{jobs.jobs[0].id}/preview"' in text and 'hx-trigger="load"' in text
     assert "Cargando cambios" in text and 'id="changes"' not in text
     # The change block first; the jar lists folded under it (F33).
-    assert text.index("Cargando cambios") < text.index("<details") < text.index("Se instalan")
+    # The page's first <details> after the header's «Menú» (D9); the `/row` partial has no header.
+    assert text.index("Cargando cambios") < text.index("<details", max(text.find("</header>"), 0)) < text.index("Se instalan")
 
 
 def test_the_preview_of_a_finished_dry_run_is_the_changes_of_the_build_it_simulated() -> None:
@@ -697,7 +699,7 @@ def test_the_server_column_of_a_job_card_is_the_widest() -> None:
     parts = Path("src/web/templates/activity/_job_parts.html").read_text()
     cols = re.search(r"sm:grid-cols-\[([^\]]+)\]", parts)
     assert cols is not None
-    shares = [float(f) for f in re.findall(r"minmax\(0,([0-9.]+)fr\)", cols.group(1))]
+    shares = [float(f) for f in re.findall(r"minmax\([^,]+,([0-9.]+)fr\)", cols.group(1))]
     assert shares[1] == max(shares) and shares[1] >= 2 * min(shares)  # Tipo, Servidor, Estado, Paso, Pedido por
 
 

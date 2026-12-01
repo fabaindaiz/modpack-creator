@@ -150,8 +150,9 @@ def test_the_saved_notice_sits_in_the_section_not_the_global_stack() -> None:
 
 def test_the_person_s_name_in_the_header_links_to_the_settings() -> None:
     text = client(EDITOR).get("/").text
-    link = re.search(r'<a\b[^>]*href="/ajustes"[^>]*>\s*<span class="truncate">' + re.escape(EDITOR.name)
-                     + r"</span>\s*</a>", text)
+    # From `sm:` the name, truncated inside; below it an icon with the name sr-only (tests/test_web_header.py).
+    link = re.search(r'<a\b[^>]*href="/ajustes"[^>]*>\s*<svg\b.*?</svg>\s*<span class="max-sm:sr-only sm:truncate">'
+                     + re.escape(EDITOR.name) + r"</span>\s*</a>", text, re.S)
     assert link, "el nombre de la persona no es un enlace a /ajustes, truncado por dentro"
     classes = re.search(r'class="([^"]*)"', link.group())
     assert classes and "touch-target" in classes.group(1).split()

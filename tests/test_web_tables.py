@@ -85,3 +85,167 @@ def test_an_empty_table_has_no_labelled_cell_but_still_stacks() -> None:
     html = templates.env.from_string(
         '{% import "_macros.html" as ui %}{% call ui.table(["Nombre"], empty="Nada.") %}{% endcall %}').render()
     assert assert_cells_labelled(html) == 0 and "Nada." in html
+
+
+# --- Room for the text (owner, 2026-12-01: «el estado tiene muy poco espacio para el tamaño del texto,
+# dale más espacio y verifica que no ocurra en más sitios»; docs/research/2026-12-01-hig-barra-y-tablas.md).
+
+def test_no_heading_truncates() -> None:
+    """HIG typography: avoid truncating; a column heading takes the lines it needs («ÚLTIMO ESCA…»)."""
+    html = templates.env.from_string(
+        '{% import "_macros.html" as ui %}{% call ui.card_list("Nada.", headers=["Último escaneo", "Estado"], '
+        'cols="sm:grid-cols-[1fr_1fr]") %}<li>x</li>{% endcall %}').render()
+    heading = re.search(r'<li aria-hidden="true"[^>]*>.*?</li>', html, re.S)
+    assert heading
+    spans = re.findall(r'<span class="([^"]*)">(?:Último escaneo|Estado)</span>', heading.group(0))
+    assert len(spans) == 2
+    assert all("truncate" not in classes.split() and "break-words" in classes.split() for classes in spans)
+    assert "items-start" in heading.group(0)
+    for path in sorted(TEMPLATES.rglob("*.html")):
+        for tag in re.findall(r"<th\b[^>]*>", path.read_text()):
+            assert "truncate" not in tag, f"{path.name}: a heading that truncates"
+
+
+def summary_children(html: str) -> list[tuple[str, str]]:
+    """The top-level elements of a card's line (inside its grid): their class and their text."""
+    from html.parser import HTMLParser
+
+    grid = re.search(r'<summary\b.*?<div class="[^"]*sm:grid[^"]*">(.*)</div>\s*</summary>', html, re.S)
+    assert grid, "no card line"
+    found: list[tuple[str, str]] = []
+
+    class Parser(HTMLParser):
+        depth = 0
+
+        def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+            if tag in ("br", "img", "use"):
+                return
+            if self.depth == 0:
+                found.append((dict(attrs).get("class") or "", ""))
+            self.depth += 1
+
+        def handle_endtag(self, tag: str) -> None:
+            if tag not in ("br", "img", "use"):
+                self.depth -= 1
+
+        def handle_data(self, data: str) -> None:
+            if self.depth and found:
+                found[-1] = (found[-1][0], found[-1][1] + data)
+
+    Parser().feed(grid.group(1))
+    return found
+
+
+def test_a_failed_jobs_error_goes_under_its_row_across_every_column() -> None:
+    """The dashboard (dark, 1280): «UpstreamError: 503: …» broke mid-word over 7 lines inside «Estado»."""
+    from datetime import datetime, timezone
+
+    from beanie import PydanticObjectId
+
+    from src.model.jobs import Job
+    from tests._actors import OPERATOR
+    from tests.test_web_base import FakeJobs, client, default_fakes
+
+    pterodactyl, modpack, jobs = default_fakes()
+    error = "UpstreamError: 503: Request has failed after several attempts"
+    failed = Job.model_construct(id=PydanticObjectId(), kind="server_scan", key=None, payload={}, status="failed",
+                                 error=error, step="scan", created_at=datetime.now(timezone.utc), attempts=3,
+                                 max_attempts=3, requested_by=None)
+    page = client(OPERATOR, (pterodactyl, modpack, FakeJobs([failed]))).get("/").text
+    card = re.search(r'<details[^>]*id="job-card-' + str(failed.id) + r'".*?</details>', page, re.S)
+    assert card
+    children = summary_children(card.group(0))
+    status = [i for i, (_, text) in enumerate(children) if "Falló" in text]
+    assert len(status) == 1 and error not in children[status[0]][1]
+    classes, text = children[-1]
+    assert error in text and status[0] < len(children) - 1
+    for needed in ("sm:col-span-full", "basis-full", "text-xs", "text-danger", "break-words"):
+        assert needed in classes.split(), f"the error line lacks {needed}"
+
+
+# How wide a short text is, in rem, at the panel's small size (13 px, D7) in Inter: 0.6 em a
+# character for mixed case (Inter's lowercase runs near 0.55 em; ASSUMPTION, no font tool in the
+# gate), 0.75 em for an uppercase heading with `tracking-wide`.
+SMALL_PX = 13
+
+
+def badge_rem(text: str, tone: str) -> float:
+    """A badge: its text, `px-2` on each side, and the green accent's check (14 px + a 4 px gap)."""
+    return (len(text) * 0.6 * SMALL_PX + 16 + (18 if tone == "success" else 0)) / 16
+
+
+def heading_rem(heading: str) -> float:
+    """A heading wraps between words, never inside one: its longest word."""
+    return max(len(word) for word in heading.split()) * 0.75 * SMALL_PX / 16
+
+
+def column_minimums(cols: str) -> list[float]:
+    """The minimum width, in rem, of each column of a `sm:grid-cols-[…]` class (0 when it has none)."""
+    found = re.search(r"sm:grid-cols-\[([^\]]+)\]", cols)
+    assert found
+    minimums = []
+    for column in found.group(1).split("_"):
+        width = re.fullmatch(r"([0-9.]+)rem", column) or re.fullmatch(r"minmax\(([0-9.]+)rem,[^)]+\)", column)
+        minimums.append(float(width.group(1)) if width else 0.0)
+    return minimums
+
+
+def jinja_set(path: str, name: str) -> str:
+    found = re.search(r"\{%\s*set " + name + r'\s*=\s*"([^"]+)"', (TEMPLATES / path).read_text())
+    assert found, f"{path}: no {name}"
+    return found.group(1)
+
+
+def test_every_column_that_holds_a_badge_fits_its_longest_badge_and_heading() -> None:
+    macros = templates.env.get_template("_macros.html").module
+    home = (TEMPLATES / "home.html").read_text()
+    drift_source = re.search(r"\{% set DRIFT = (\{.*?\}) %\}", home, re.S)
+    assert drift_source
+    drift = ast.literal_eval(drift_source.group(1))
+    job_status = getattr(macros, "JOB_STATUS")
+    # (file, columns, column, its heading, the badges it can show)
+    columns = [
+        ("activity/_job_parts.html", "COLS", 2, "Estado", list(job_status.values())),
+        ("home.html", "SERVER_COLS", 2, "Estado", list(drift.values())),
+        ("home.html", "BUILD_COLS", 2, "Recomendado", [("#999", "accent")]),
+    ]
+    for path, name, index, heading, badges in columns:
+        need = max([heading_rem(heading)] + [badge_rem(text, tone) for text, tone in badges])
+        have = column_minimums(jinja_set(path, name))[index]
+        assert have >= need, f"{path} {name}[{index}] ({heading}): {have} rem < {need:.2f} rem"
+
+
+def test_every_card_list_column_set_is_reviewed_for_badges() -> None:
+    """A new card list's columns get reviewed above: those that hold a badge get room for it."""
+    found = set()
+    for path in sorted(TEMPLATES.rglob("*.html")):
+        for name in re.findall(r"\{%\s*set (\w*COLS)\s*=", path.read_text()):
+            found.add((str(path.relative_to(TEMPLATES)), name))
+    assert found == {("activity/_job_parts.html", "COLS"), ("home.html", "SERVER_COLS"),
+                     ("home.html", "BUILD_COLS"), ("activity/audit.html", "AUDIT_COLS")}
+
+
+def test_a_badge_has_room_around_its_text_and_never_splits() -> None:
+    html = templates.env.from_string('{% import "_macros.html" as ui %}{{ ui.badge("Sin comparar") }}').render()
+    classes = re.search(r'<span class="([^"]*)"', html)
+    assert classes
+    for needed in ("px-2", "py-0.5", "leading-5", "whitespace-nowrap"):
+        assert needed in classes.group(1).split(), f"the badge lacks {needed}"
+
+
+def test_the_job_kind_column_fits_its_longest_word() -> None:
+    """«Importación» broke mid-word in a 0-minimum «Tipo» column (F1 sweep of text space, 2026-12-01): about
+    11 characters at 15 px need 6.5 rem."""
+    parts = Path("src/web/templates/activity/_job_parts.html").read_text()
+    cols = re.search(r"sm:grid-cols-\[([^\]]+)\]", parts)
+    assert cols is not None
+    first = cols.group(1).split("_")[0]
+    minimum = re.match(r"minmax\(([0-9.]+)rem,", first)
+    assert minimum and float(minimum.group(1)) >= 6.5, first
+
+
+def test_a_tab_count_has_room_for_its_text() -> None:
+    """The count pill in each tab of a pack had no vertical room, like the badges before (2026-12-01)."""
+    text = Path("src/web/templates/modpacks/_mods.html").read_text()
+    pill = re.search(r'<span class="rounded-full[^"]*tabular-nums[^"]*"', text)
+    assert pill and "py-0.5" in pill.group(0) and "leading-5" in pill.group(0) and "px-2" in pill.group(0)

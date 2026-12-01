@@ -62,7 +62,7 @@ def test_sweep_known_keys_are_context_page_measure() -> None:
     """SWEEP_KNOWN is filled from the first run's report: each key «<context>:<page>:<measure>» names a redesign
     context, a page of `pages()` and a measure the sweep counts, and each value is a count."""
     measures = {"small_targets", "crowded", "primaries_over", "low_contrast", "focus", "layout_shift_milli",
-                "overflow_px"}
+                "overflow_px", "truncated", "wrapped_labels"}
     for key, value in sweep.SWEEP_KNOWN.items():
         parts = key.split(":")
         assert len(parts) == 3, f"{key}: la clave es <contexto>:<página>:<medida>"
@@ -242,7 +242,8 @@ def test_a_missing_focus_says_what_the_browser_computed() -> None:
 def test_sweep_known_holds_the_first_baseline() -> None:
     """F0's last step: SWEEP_KNOWN is filled, every key a context, a page and a measure the sweep counts."""
     assert sweep.SWEEP_KNOWN
-    measures = {"small_targets", "crowded", "primaries_over", "low_contrast", "focus", "layout_shift_milli", "overflow_px"}
+    measures = {"small_targets", "crowded", "primaries_over", "low_contrast", "focus", "layout_shift_milli", "overflow_px",
+                "truncated", "wrapped_labels"}
     for key, count in sweep.SWEEP_KNOWN.items():
         context, page, measure = key.split(":")
         assert measure in measures and count > 0 and page
@@ -317,6 +318,76 @@ def test_sweep_known_covers_every_context_and_page() -> None:
         assert name in contexts, name
     for page in sweep.pages(IDS):
         assert page in pages, page
+
+
+def _segment(start: str, end: str) -> str:
+    js = sweep.MEASURE_JS
+    assert start in js and end in js, (start, end)
+    return js[js.index(start):js.index(end)]
+
+
+def test_truncated_counts_cut_text_that_does_not_fit() -> None:
+    """The owner saw text cut with «…» in the top bar (2026-12-01; docs/research/2026-12-01-hig-barra-y-tablas.md):
+    every visible element whose computed `text-overflow` is `ellipsis`, or that clamps its lines, and whose content
+    does not fit, is counted on every page. Only one that carries its whole text in its own `title` is exempt."""
+    truncated = _segment("const truncated", "const LABELS")
+    assert "[...document.body.querySelectorAll('*')]" in truncated
+    assert "const clamp = style.getPropertyValue('-webkit-line-clamp');" in truncated
+    # Skipped unless it cuts with an ellipsis or clamps its lines, is visible and does not fit.
+    assert "if (style.textOverflow !== 'ellipsis' && !(clamp !== '' && clamp !== 'none')) continue;" in truncated
+    assert "if (!visible(el)) continue;" in truncated
+    assert ("if (!(el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)) continue;"
+            in truncated)
+    # The exemption: the element's own title (not an ancestor's) equal to its full text, whitespace collapsed.
+    assert "const full = el.textContent.trim().replace(/\\s+/g, ' ');" in truncated
+    assert "if (full && (el.getAttribute('title') || '').trim().replace(/\\s+/g, ' ') === full) continue;" in truncated
+    assert "closest('[title]')" not in truncated
+    for field in ("selector: describe(el)", "text: full.slice(0, 60)", "scrollWidth: el.scrollWidth",
+                  "clientWidth: el.clientWidth"):
+        assert field in truncated, field
+
+
+def test_wrapped_labels_counts_short_labels_split_over_lines() -> None:
+    """The owner saw short labels on two lines (2026-12-01): a badge or pill (an inline `rounded-full`), the jobs
+    indicator, a nav link or a button whose visible text is at most 24 characters and whose text spans more than
+    1.6 × its line-height (the union of its visible text nodes' client rects, so padding and a min-height do not count,
+    nor a 1 px `.sr-only` text) is counted on every page."""
+    js = sweep.MEASURE_JS
+    assert ("const LABELS = '[class*=\"rounded-full\"], #my-jobs *, nav a, button, [role=button]';") in js
+    wrapped = _segment("const LABELS", "return {small_targets")
+    assert "el.matches('[class*=\"rounded-full\"]') && !getComputedStyle(el).display.startsWith('inline')" in wrapped
+    assert "if (!visible(node.parentElement)) continue;" in wrapped
+    assert "const range = document.createRange();" in wrapped
+    assert "range.selectNodeContents(node);" in wrapped
+    assert "range.getClientRects()" in wrapped
+    assert "text.length === 0 || text.length > 24" in wrapped
+    # `line-height: normal` resolves to no pixels: 1.2 × the font size stands in.
+    assert "style.lineHeight === 'normal' ? 1.2 * parseFloat(style.fontSize) : parseFloat(style.lineHeight)" in wrapped
+    assert "bottom - top > 1.6 * line" in wrapped
+    for field in ("selector: describe(el)", "text,", "height: Math.round(bottom - top)"):
+        assert field in wrapped, field
+    assert "return {small_targets, crowded, primaries, low_contrast, truncated, wrapped_labels};" in js
+
+
+def test_the_redesign_counts_and_details_carry_truncated_and_wrapped_labels() -> None:
+    import inspect
+    redesign = inspect.getsource(sweep.check_redesign)
+    assert '"truncated": len(found["truncated"])' in redesign
+    assert '"wrapped_labels": len(found["wrapped_labels"])' in redesign
+    assert '"truncated": found["truncated"][:DETAIL_LIMIT]' in redesign
+    assert '"wrapped_labels": found["wrapped_labels"][:DETAIL_LIMIT]' in redesign
+
+
+def test_the_new_measures_are_new_until_the_baseline_takes_them(monkeypatch: Any) -> None:
+    """SWEEP_KNOWN has no key for them yet: the next run reports each as «nuevo» (known 0), and the comment by
+    SWEEP_KNOWN says so; `_new_counts` is not changed for them."""
+    import inspect
+    source = inspect.getsource(sweep)
+    comment = source[:source.index("SWEEP_KNOWN: dict")]
+    comment = comment[comment.rindex("PRIMARY_MAX"):]
+    assert "truncated" in comment and "wrapped_labels" in comment and "«nuevo»" in comment
+    monkeypatch.setattr(sweep, "SWEEP_KNOWN", {"c:p:crowded": 3})
+    assert sweep._new_counts("c:p", {"truncated": 2, "wrapped_labels": 0}) == ["nuevo: truncated 2 (conocido 0)"]
 
 
 def test_the_layout_shift_has_a_margin_for_run_to_run_noise(monkeypatch: Any) -> None:

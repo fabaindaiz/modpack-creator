@@ -506,6 +506,9 @@ PRIMARY_MAX = 2  # at most two primary buttons visible on a page
 # Empty until the first run with MongoDB copies the report's counts here: until then everything is reported
 # (each entry's "measures") and nothing fails.
 # The redesign counts of the sweep of 2026-12-01 (F1 done); the layout shift, the larger of two runs. Only shrinks.
+# `truncated` and `wrapped_labels` (added 2026-12-01, after the owner's notes on cut text and split labels) have no
+# key yet: their next run reports every count above 0 as «nuevo» (known 0). That is expected: the run's counts
+# become their keys here, or the pages get fixed.
 SWEEP_KNOWN: dict[str, int] = {
     'dark-desktop-1280:audit:crowded': 55,
     'dark-desktop-1280:audit:layout_shift_milli': 4,
@@ -1345,7 +1348,55 @@ MEASURE_JS = """({min, primary}) => {""" + _COLOUR_HELPERS + """
         const ratio = contrast(painted(el, rgba(getComputedStyle(el).color)), background(el));
         if (ratio < 4.5) low_contrast.push({selector: describe(el), ratio: Math.round(ratio * 100) / 100});
     }
-    return {small_targets, crowded, primaries, low_contrast};
+    // Text cut with «…» (the owner, 2026-12-01; HIG typography: avoid truncating): a visible element whose computed
+    // `text-overflow` is `ellipsis`, or that clamps its lines, and whose content does not fit. Exempt only when its
+    // own `title` holds its whole text (no version cell is marked: `middle_ellipsis` cuts in the template, not in CSS).
+    const truncated = [];
+    for (const el of [...document.body.querySelectorAll('*')]) {
+        const style = getComputedStyle(el);
+        const clamp = style.getPropertyValue('-webkit-line-clamp');
+        if (style.textOverflow !== 'ellipsis' && !(clamp !== '' && clamp !== 'none')) continue;
+        if (!visible(el)) continue;
+        if (!(el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)) continue;
+        const full = el.textContent.trim().replace(/\\s+/g, ' ');
+        if (full && (el.getAttribute('title') || '').trim().replace(/\\s+/g, ' ') === full) continue;
+        truncated.push({selector: describe(el), text: full.slice(0, 60), scrollWidth: el.scrollWidth,
+                        clientWidth: el.clientWidth});
+    }
+    // Short labels split over lines (the owner, 2026-12-01): a badge or pill (an inline `rounded-full`), the jobs
+    // indicator, a nav link or a button, with at most 24 characters of visible text, whose text spans more than
+    // 1.6 × its line-height. The span is the union of its visible text nodes' client rects: a padding or a
+    // min-height is not a second line, and a 1 px `.sr-only` text (which wraps on every word) is not seen.
+    const LABELS = '[class*="rounded-full"], #my-jobs *, nav a, button, [role=button]';
+    const wrapped_labels = [];
+    for (const el of document.querySelectorAll(LABELS)) {
+        if (!visible(el)) continue;
+        if (el.matches('[class*="rounded-full"]') && !getComputedStyle(el).display.startsWith('inline')) continue;
+        let top = Infinity, bottom = -Infinity, line = 0;
+        const words = [];
+        const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+            if (!node.textContent.trim()) continue;
+            if (!visible(node.parentElement)) continue;
+            words.push(node.textContent.trim());
+            const style = getComputedStyle(node.parentElement);
+            // `line-height: normal` resolves to no pixels: 1.2 × the font size stands in.
+            line = Math.max(line, style.lineHeight === 'normal' ? 1.2 * parseFloat(style.fontSize) : parseFloat(style.lineHeight));
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            for (const rect of range.getClientRects()) {
+                if (rect.width <= 0 || rect.height <= 0) continue;
+                top = Math.min(top, rect.top);
+                bottom = Math.max(bottom, rect.bottom);
+            }
+        }
+        const text = words.join(' ').replace(/\\s+/g, ' ');
+        if (text.length === 0 || text.length > 24 || !(bottom > top)) continue;
+        if (bottom - top > 1.6 * line) {
+            wrapped_labels.push({selector: describe(el), text, height: Math.round(bottom - top), line: Math.round(line)});
+        }
+    }
+    return {small_targets, crowded, primaries, low_contrast, truncated, wrapped_labels};
 }"""
 
 # One step of the Tab walk, on document.activeElement: its problems, as lines for the report.
@@ -1517,14 +1568,17 @@ def check_redesign(browser: Any, base: str, out: Path, ids: dict[str, str],
                 counts = {"small_targets": len(found["small_targets"]), "crowded": len(found["crowded"]),
                           "primaries_over": max(0, found["primaries"] - PRIMARY_MAX),
                           "low_contrast": len(found["low_contrast"]), "focus": len(focus),
-                          "layout_shift_milli": round(shift * 1000), "overflow_px": overflow}
+                          "layout_shift_milli": round(shift * 1000), "overflow_px": overflow,
+                          "truncated": len(found["truncated"]), "wrapped_labels": len(found["wrapped_labels"])}
                 entry = _report(response, errors, _new_counts(f"{context}:{name}", counts))
                 entry["measures"] = counts
                 entry["lowered"] = _lower_counts(f"{context}:{name}", counts)
                 entry["details"] = {"small_targets": found["small_targets"][:DETAIL_LIMIT],
                                     "crowded": found["crowded"][:DETAIL_LIMIT], "primaries": found["primaries"],
                                     "low_contrast": found["low_contrast"][:DETAIL_LIMIT],
-                                    "focus": focus[:DETAIL_LIMIT]}
+                                    "focus": focus[:DETAIL_LIMIT],
+                                    "truncated": found["truncated"][:DETAIL_LIMIT],
+                                    "wrapped_labels": found["wrapped_labels"][:DETAIL_LIMIT]}
                 if context == TEXT_ZOOM:
                     entry["note"] = TEXT_ZOOM_NOTE
                 report[key] = entry

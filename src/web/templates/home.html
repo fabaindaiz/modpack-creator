@@ -17,9 +17,14 @@
   3: ("circle", "text-muted", "secondary"),
 } %}
 {# The columns of the dashboard's cards (written whole, so the build sees them): the long text takes
-   the rest, the short columns (a state, a date, a number) the width of what they hold. #}
-{% set SERVER_COLS = "sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_6.5rem_7rem]" %}
-{% set BUILD_COLS = "sm:grid-cols-[minmax(0,1fr)_7rem_6rem]" %}
+   the rest, the short columns (a state, a date, a number) the width of what they hold
+   (tests/test_web_tables.py; owner, 2026-12-01: «el estado tiene muy poco espacio»):
+   - «Estado», 7.5 rem: its longest badge, «Sin comparar» (12 characters at 13 px, about 94 px, plus
+     16 px of padding: 6.9 rem);
+   - a date, 8 rem: «2026-12-01 14:03» on one line, about 116 px, as in the jobs' «Creado»;
+   - «Recomendado», 7 rem: its heading, one word of 11 capitals (about 107 px), wider than its badge. #}
+{% set SERVER_COLS = "sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_7.5rem_8rem]" %}
+{% set BUILD_COLS = "sm:grid-cols-[minmax(0,1fr)_8rem_7rem]" %}
 
 {% macro attention_card(item) %}
 {% set icon_name, color, kind = SEVERITY.get(item.severity, SEVERITY[3]) %}
