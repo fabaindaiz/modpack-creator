@@ -876,11 +876,11 @@ def test_no_outline_removed_without_the_panel_focus() -> None:
 
 def test_date_inputs_take_the_panel_focus() -> None:
     """P8: a date input's focus lands on one of its own fields (day, month) inside the browser's shadow
-    tree, and Chromium does not match `:focus-visible` on the input then (the sweep found #f-desde and
-    #f-hasta with no focus in any context). The global rule gives those inputs the ring on `:focus`."""
+    tree. The sweep of 2026-12-01 measured `outline: none` on the focused input with a `:focus` rule in place:
+    neither `:focus` nor `:focus-visible` matched the host. `:focus-within` does (focus inside its shadow)."""
     css = re.sub(r"/\*.*?\*/", "", APP_CSS.read_text(), flags=re.S)
-    rule = re.search(r":where\(([^)]*)\):focus\s*\{([^}]*)\}", css)
-    assert rule, "app.css no da el foco a los inputs de fecha con :focus"
+    rule = re.search(r":where\(([^)]*)\):focus-within\s*\{([^}]*)\}", css)
+    assert rule, "app.css no da el foco a los inputs de fecha con :focus-within"
     selectors, body = rule.groups()
     missing = [kind for kind in ("date", "datetime-local", "month", "time", "week")
                if f'input[type="{kind}"]' not in selectors]

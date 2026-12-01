@@ -287,10 +287,10 @@
     outline-offset: 2px;
   }
   /* A date or time input's focus lands on one of its own fields (the day, the month) inside the
-     browser's shadow tree, and Chromium then does not match `:focus-visible` on the input: the sweep
-     found the audit's dates with no focus at all. They take the same ring on `:focus`, as a text
-     field shows it on a click too. */
-  :where(input[type="date"], input[type="datetime-local"], input[type="month"], input[type="time"], input[type="week"]):focus {
+     browser's shadow tree, and Chromium then matches neither `:focus-visible` nor `:focus` on the
+     input: the sweep measured `outline: none` on it (2026-12-01). `:focus-within` matches a focus
+     inside its shadow, so they take the same ring there, as a text field shows it on a click too. */
+  :where(input[type="date"], input[type="datetime-local"], input[type="month"], input[type="time"], input[type="week"]):focus-within {
     outline: 2px solid var(--focus);
     outline-offset: 2px;
   }

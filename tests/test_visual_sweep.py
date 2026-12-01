@@ -256,3 +256,13 @@ def test_the_sweep_shoots_ajustes_and_the_green_accent() -> None:
     for context in ("light-green-desktop-1280", "dark-green-touch-360"):
         assert f'"{context}"' in source or f"'{context}'" in source, context
     assert '"name": "accent", "value": "green"' in source
+
+
+def test_the_layout_shift_has_a_margin_for_run_to_run_noise(monkeypatch: Any) -> None:
+    """The same page shifted 9 and then 52 thousandths in two runs (2026-12-01): a shift is new only above its
+    known value plus SHIFT_MARGIN_MILLI; every other count stays exact."""
+    monkeypatch.setattr(sweep, "SWEEP_KNOWN", {"c:p:layout_shift_milli": 9, "c:p:crowded": 3})
+    assert sweep.SHIFT_MARGIN_MILLI == 50
+    assert sweep._new_counts("c:p", {"layout_shift_milli": 59, "crowded": 3}) == []
+    assert sweep._new_counts("c:p", {"layout_shift_milli": 60, "crowded": 3}) != []
+    assert sweep._new_counts("c:p", {"layout_shift_milli": 0, "crowded": 4}) != []
