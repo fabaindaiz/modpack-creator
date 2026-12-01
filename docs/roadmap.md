@@ -69,8 +69,27 @@ antes de F1). Lo arregla un `@source not` o un `source(...)` explícito.
 
 **Para seguir:** las capturas de F1 (con MongoDB, cuando el dueño lo pida), y después el plan de F2. Cada fase termina con el gate, el barrido y la revisión en contexto limpio; test-mongo, cuando
 el dueño lo pida. Los textos nuevos de la spec esperan la aprobación del dueño en la fase que los introduce. Los
-cinco pendientes de código (cursores de actividad, secretos del aviso de 64 KiB, `force-recreate`, 401/403,
-opcionales de `env_template`) siguen como tanda aparte, fuera de la ronda.
+cinco pendientes de código van ahora, en una tanda corta propia antes de F2, desde `main` y empezando por los
+secretos (el dueño, 2026-12-01):
+- cursores de actividad;
+- secretos del aviso de 64 KiB;
+- `force-recreate`;
+- 401/403;
+- opcionales de `env_template`.
+
+**Barrido de F1 (2026-12-01):**
+- Dos corridas.
+  - La primera encontró la «×» de los avisos (4,11:1), el foco de los campos de fecha de la auditoría y el área de
+    toque del encabezado.
+  - También ruido en las medidas: botones deshabilitados, enlaces dentro de una frase y una carrera del clic
+    central.
+  - Todo arreglado en 4ee62f7. La segunda corrida terminó con 0 problemas y contraste 0.
+- `SWEEP_KNOWN` quedó lleno con la segunda corrida (490 claves). Del salto al cargar se toma el mayor de las dos,
+  porque varía entre corridas.
+- **Sigue abierto:** los campos de fecha de la auditoría siguen sin foco visible en el barrido, aunque la regla está
+  en el CSS compilado. Ahora el barrido anota el contorno y la sombra que calcula el navegador, y la próxima corrida
+  dirá la causa. Entretanto, el foco cuenta 14 en `SWEEP_KNOWN`.
+- El dueño aún no ve las capturas.
 
 **2026-11-30, cierre del equipo local (s-7985ee-51100a): todo en `main`.** `main` tiene O8 completo, la cosecha,
 el bundle 0.0.35, los tests con `httpx2` (un entorno nuevo ya pasa `mypy`) y lo rescatado de la rama local

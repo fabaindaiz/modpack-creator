@@ -59,6 +59,10 @@ superficie debe leerse de un vistazo y no como un formulario.
 - P17. Un reorganizar no quita ninguna función.
 - P18. Una acción muy destructiva confirma **y además** ofrece deshacer, o el camino de vuelta; si no hay vuelta
   posible, el diálogo lo dice («Esto no se puede deshacer») (el dueño, 2026-11-30, al revisar D4).
+- P19. Lo resumido tiene un «ver más» que muestra lo exacto: la fecha y hora absolutas y los detalles técnicos (ids,
+  slugs, `sha512`, la versión exacta del loader). Funciona con el puntero, el dedo y el teclado, nunca solo con
+  `title`. Los ajustes «Detalles técnicos» (D16) y «Fechas» (D17) los dejan siempre a la vista (el dueño,
+  2026-12-01: «que en general el ver más muestre en detalle info absoluta y detalles técnicos»).
 
 ## Objetivos, no objetivos y lo que la haría fracasar
 

@@ -90,16 +90,28 @@ Decisiones: d-7985ee-2b9e31, d-7985ee-9352c3, d-7985ee-21c25a. Rama: `design/f2-
 
 ## Decisiones antes de empezar (el dueño, una por turno)
 
-De `docs/research/2026-12-01-ajustes-candidatos.md` hay dos ajustes que cambian cómo se hace F2:
-- **D16, detalles técnicos:** ¿un ajuste en «Ajustes» para mostrar u ocultar ids, slugs, `sha512` y la versión exacta
-  del loader?
-  - Sí: F2 esconde la jerga tras el ajuste.
-  - No: va a «Ver detalle».
-- **D17, fechas absolutas:** ¿un ajuste para ver la hora absoluta en vez de «hace 2 h»?
-  - Sí: la tarea 1 lee la cookie.
+**Decididas el 2026-12-01** (d-7985ee-8903d2):
+- **D16:** un ajuste «Detalles técnicos» en Ajustes, apagado por defecto y guardado en una cookie como el acento.
+  Encendido, muestra ids, slugs, `sha512` y la versión exacta del loader en su línea.
+- **D17:** un ajuste «Fechas», con «Relativas» por defecto y «Fecha y hora» como alternativa. Lo lee el helper de la
+  tarea 1.
+- **P19, el «ver más»:** aunque el ajuste esté apagado, cada fila resumida tiene un «ver más» que muestra lo exacto:
+  la fecha absoluta y los detalles técnicos. Funciona con el puntero, el dedo y el teclado, nunca solo con `title`.
 
-Se preguntan con la skill `decision-review` antes de la tanda A, con ejemplos y precio. Las respuestas cambian las
-tareas 1 y 4 a 6.
+Lo que cambia en las tareas:
+- **Tarea 1:**
+  - `ui.when` lee la cookie `dates` (`absolute` o nada).
+  - Con fechas relativas, la fecha se abre con un `<button aria-expanded>` (o un `<details>`) que muestra la hora
+    local completa.
+- **Nueva tarea 1b (tanda A):**
+  - El ajuste «Detalles técnicos» en `settings.html` y `src/routers/web/settings.py`: la cookie `tech` y
+    `data-tech="on"` en `<html>`.
+  - El ajuste «Fechas», con la cookie `dates`.
+  - El macro `ui.more(id)` para el «ver más» de una fila, y la variante de Tailwind `tech-on:` para mostrar los
+    detalles en línea.
+  - Los textos nuevos de Ajustes van a la lista del dueño.
+  - Dueña de `settings.*` y `tests/test_web_settings.py`.
+- **Tareas 4 a 6:** la jerga va dentro de `ui.more` de su fila, y no se borra.
 
 ## Tandas y dueños de archivos
 
@@ -241,4 +253,4 @@ Las tres siguen el mismo procedimiento, cada una en sus archivos:
 
 ## Estado
 
-- [ ] D16 · [ ] D17 · [ ] Tarea 1 · [ ] Tarea 2 · [ ] Tarea 3 · [ ] Tarea 4 · [ ] Tarea 5 · [ ] Tarea 6 · [ ] Tarea 7
+- [x] D16 · [x] D17 · [ ] Tarea 1 · [ ] Tarea 1b · [ ] Tarea 2 · [ ] Tarea 3 · [ ] Tarea 4 · [ ] Tarea 5 · [ ] Tarea 6 · [ ] Tarea 7
