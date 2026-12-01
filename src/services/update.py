@@ -293,7 +293,7 @@ class UpdateService():
                 item = by_name[filename]
                 data = await self.downloader.download_file(item["url"])
                 if len(data) != item["size"] or hashlib.sha512(data).hexdigest() != item["sha512"]:
-                    raise JobFailed(f"{filename} downloaded from Modrinth does not match the build: no se actualizó")
+                    raise JobFailed(f"{filename} downloaded from Modrinth does not match the build: nothing was installed")
                 files.append((filename, data))
             if not folder_made:
                 # Only now, after the first batch checked out: a bad download writes nothing.
@@ -352,7 +352,7 @@ class UpdateService():
         await ops.write("power kill", lambda: self.api.server_power(ident, "kill"))
         if await self._wait(lambda: self._state_is(ident, "offline"), self.timing.kill_timeout):
             return {"killed": True}
-        raise JobFailed("the server did not stop, not even killed: a person has to look at it")
+        raise JobFailed("the server did not stop, not even when killed: a person has to look at it")
 
     async def _backup(self, job: Job, server: PterodactylServer, ops: Ops) -> dict[str, Any]:
         """A locked backup, found by its name first so a retry never makes a second one."""
@@ -392,7 +392,7 @@ class UpdateService():
             # old jars must not go out with nothing to put in (code review, 2026-10-09).
             lost = [i["filename"] for i in plan["install"] if i["filename"] not in staged and i["filename"] not in in_mods]
             if lost:
-                raise JobFailed(f"the staging folder no longer holds {', '.join(lost)}: no se actualizó")
+                raise JobFailed(f"the staging folder no longer holds {', '.join(lost)}: nothing was installed")
         names_out = [p.rsplit("/", 1)[-1] for p in plan["remove"]]
         moves_out = [(f"mods/{n}", f"{old}/{n}") for n in names_out if ops.dry_run or n in in_mods]
         moves_in = [(f"mods.staging/{job.id}/{i['filename']}", f"mods/{i['filename']}") for i in plan["install"]
@@ -522,7 +522,7 @@ def _verifiable(item: dict[str, Any]) -> None:
     """A jar to install must carry its sha512 and size: what the real run checks each download
     against (the preflight already refused a host outside the allowed ones). JobFailed otherwise."""
     if not item.get("sha512") or not isinstance(item.get("size"), int):
-        raise JobFailed(f"{item.get('filename')} has no sha512 or size in the build: no se actualizó")
+        raise JobFailed(f"{item.get('filename')} has no sha512 or size in the build: nothing was installed")
 
 
 async def _never() -> None:

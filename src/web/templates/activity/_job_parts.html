@@ -29,7 +29,7 @@
 <span class="min-w-0">{{ ui.badge(label, tone, title=job.status) }}</span>
 <span class="text-xs text-muted">{{ ui.JOB_STEP.get(job.step, job.step) if job.step else "—" }}</span>
 <span class="min-w-0 text-xs text-muted">{{ job.requested_by.name if job.requested_by else "programado" }}</span>
-<span class="text-xs text-muted">{{ ui.when(job.created_at, absolute=True) }}</span>
+<span class="text-xs text-muted">{{ ui.when(job.created_at, absolute=True, article=False) }}</span>
 {# A failed job's error goes under its row, across every column (HIG: the long text of a row goes
    below it, not in a narrow column; owner, 2026-12-01); its own line in the stacked layout too. #}
 {% if job.status == "failed" and job.error %}<span class="min-w-0 basis-full text-xs break-words text-danger sm:col-span-full">{{ job.error }}</span>{% endif %}

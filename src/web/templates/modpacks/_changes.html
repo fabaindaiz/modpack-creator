@@ -31,7 +31,7 @@
   <div class="space-y-1 text-xs" data-change-notes>
     {% for found in said %}
     <p class="flex flex-wrap items-center gap-1.5">{{ ui.verdict(found.verdict) }} <span class="break-words">{{ found.text }}</span>
-      <span class="text-muted">{% if found.server_name %}{{ found.server_name }}, {% endif %}{{ ui.when(found.at) }}</span></p>
+      <span class="text-muted">{% if found.server_name %}{{ found.server_name }}, {% endif %}{{ ui.when(found.at, article=False) }}</span></p>
     {% endfor %}
     <a href="/mods/{{ change.project_id | urlencode }}?pack={{ pack }}" class="text-link hover:underline">Historia →</a>
   </div>

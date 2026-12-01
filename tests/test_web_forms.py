@@ -124,7 +124,9 @@ def test_settings_shows_its_error_under_the_field() -> None:
     html: Any = response.text
     fieldset = re.search(r"<fieldset\b.*?</fieldset>", html, re.S)
     assert fieldset and re.search(r'<p\b[^>]*id="accent-error"[^>]*>\s*Elige Índigo o Verde\.', fieldset.group())
-    assert all('aria-invalid="true"' in radio for radio in re.findall(r'<input\b[^>]*type="radio"[^>]*>', html))
+    # Only the refused field is marked: Ajustes has three fieldsets since task 1b (tests/test_web_settings.py).
+    radios = re.findall(r'<input\b[^>]*type="radio"[^>]*>', fieldset.group())
+    assert radios and all('aria-invalid="true"' in radio for radio in radios)
 
 
 def test_the_generic_notice_stays_as_the_last_resort() -> None:

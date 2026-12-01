@@ -309,14 +309,48 @@
    chose «Fecha y hora» (the `dates` cookie, D17). A relative date is the label of a button that opens
    the absolute local time beside it (P19: pointer, finger and keyboard, not only `title`), so it never
    goes inside a link, a summary, a button or a label (tests/test_web_text.py). «Sin fecha» when there
-   is none. Python writes the same through `when_html`. #}
-{% macro when(value, absolute=False) -%}
+   is none. Python writes the same through `when_html`.
+   `article` (owner, 2026-12-01): an absolute day reads «el 12 nov» in a sentence («Revisado en
+   Modrinth el 12 nov»), a relative date stays bare («hace 2 h», «ayer, 14:42»). The server writes the
+   day's form, which is also right for the UTC date said without JavaScript; app.js puts in
+   `data-relative` when it says the date relative. After a «de» the call drops it and says
+   `article="del"` («el escaneo del 12 nov», «de hace 2 h»); a column or a label with a colon says
+   `article=False` (tests/test_web_text.py).
+   `control=False` (review A, I-1): where the date sits inside a control a macro builds (a card's
+   summary), the relative text with its `title` and no button; that place says the exact date where
+   the keyboard and the finger reach it (the card's body, `absolute=True`). app.js points each
+   button at its exact date (`aria-controls`) and keeps it open, and its focus, across a polled swap. #}
+{% macro when(value, absolute=False, article=True, control=True) -%}
 {%- if not value -%}
 <span class="text-muted">Sin fecha</span>
-{%- elif absolute or dates_absolute() -%}
+{%- else -%}
+{%- if article -%}
+{%- set day, relative = ("del ", "de ") if article == "del" else ("el ", "") -%}
+<span data-when-article data-day="{{ day }}" data-relative="{{ relative }}">{{ day }}</span>
+{%- endif -%}
+{%- if absolute or dates_absolute() -%}
 <time datetime="{{ when_iso(value) }}" data-when data-absolute class="whitespace-nowrap tabular-nums">{{ when_utc(value) }}</time>
+{%- elif not control -%}
+<time datetime="{{ when_iso(value) }}" data-when class="whitespace-nowrap tabular-nums">{{ when_utc(value) }}</time>
 {%- else -%}
 <button type="button" data-when-toggle aria-expanded="false" class="touch-target cursor-pointer rounded underline decoration-dotted underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"><time datetime="{{ when_iso(value) }}" data-when class="whitespace-nowrap tabular-nums">{{ when_utc(value) }}</time></button><span data-when-exact hidden class="ml-1 whitespace-nowrap tabular-nums"></span>
+{%- endif -%}
+{%- endif -%}
+{%- endmacro %}
+
+{# «Ver más» of a summarised row (P19, D16): what is exact (the absolute date, ids, slugs, sha512, the
+   loader's exact version) behind a <details>, which the pointer, the finger and the keyboard open,
+   with or without JavaScript, never only a `title`. With «Detalles técnicos» on (the `tech` cookie)
+   it is in line instead, a <span>. `{% call ui.more(id) %}…{% endcall %}`; `id` is unique on the
+   page. Like a relative date, it never goes inside a summary, a link, a button or a label. #}
+{% macro more(id) -%}
+{%- if tech_shown() -%}
+<span id="{{ id }}" data-more class="text-xs text-muted">{{ caller() }}</span>
+{%- else -%}
+<details id="{{ id }}" data-more class="text-xs text-muted">
+  <summary class="touch-target w-fit cursor-pointer rounded font-medium text-link hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">Ver más</summary>
+  {{ caller() }}
+</details>
 {%- endif -%}
 {%- endmacro %}
 

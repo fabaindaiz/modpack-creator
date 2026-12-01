@@ -4,6 +4,7 @@ English original one click away («Ver detalle») next to the request id."""
 import re
 from typing import Any
 
+import pytest
 from dependency_injector import providers
 from fastapi.testclient import TestClient
 
@@ -43,11 +44,11 @@ def test_the_new_english_messages_are_in_the_catalog_too() -> None:
         assert text != GENERIC and original == english, english
 
 
-def test_the_operator_message_says_what_to_do() -> None:
+def test_the_operator_message_is_translated() -> None:
     from src.web.messages import translate
 
     assert translate("This action requires the operator role") == (
-        "Esto lo hace un operador. Pídele a uno que lo haga, o que te dé el rol.",
+        "Esta acción requiere el rol de operador.",
         "This action requires the operator role")
 
 
@@ -75,7 +76,7 @@ def test_patterns_keep_their_data_and_do_not_match_a_neighbour() -> None:
     compare, _ = translate("Bundle 'b1' has no build to compare with")
     numbered, _ = translate("Bundle 'b1' has no build 7")
     assert len({plain, compare, numbered}) == 3 and "7" in numbered and "comparar" in compare
-    # The three «not linked» messages each say their own next step.
+    # The three «not linked» messages are three texts, as in English.
     linked = {translate(f"Server 's1' is not linked to a bundle{tail}")[0]
               for tail in ("", ": link it before importing", ": name one, or link it")}
     assert len(linked) == 3
@@ -118,7 +119,7 @@ def test_the_panel_shows_the_spanish_text_with_the_original_and_the_request_id()
     assert response.status_code == 409
     body = response.text
     shown = visible(body.split("<details")[0])
-    assert "Bundle" not in shown and "Crea" in shown
+    assert "Bundle" not in shown and "El modpack no tiene builds." in shown
     assert "Ver detalle" in body and "Bundle &#39;b1&#39; has no build" in body
     assert response.headers["X-Request-ID"] in body
 
@@ -137,7 +138,51 @@ def test_a_spanish_error_passes_without_a_detail() -> None:
     _, modpack, jobs = default_fakes()
     fakes = (FailingPterodactyl(HTTP_422_UNPROCESSABLE_ENTITY("Elige un modpack primero.")), modpack, jobs)
     response = client(EDITOR, fakes).get("/", headers=HX)
-    assert "Elige un modpack primero." in response.text and "Ver detalle" not in response.text
+    assert "Elige un modpack primero." in response.text and "font-mono\">Elige" not in response.text
+
+
+@pytest.mark.xfail(strict=True, reason="M-2: waits on the notice macro (_macros.html) showing «Ver detalle» "
+                                       "with only the request id; drop this mark when it lands")
+def test_a_spanish_error_still_shows_its_request_id() -> None:
+    """Review M-2: with no English original there is still a request id, and it is not lost."""
+    _, modpack, jobs = default_fakes()
+    fakes = (FailingPterodactyl(HTTP_422_UNPROCESSABLE_ENTITY("Elige un modpack primero.")), modpack, jobs)
+    for headers in (HX, {}):
+        response = client(EDITOR, fakes).get("/", headers=headers)
+        assert "Ver detalle" in response.text and response.headers["X-Request-ID"] in response.text
+
+
+def test_a_short_spanish_message_passes_as_it_is() -> None:
+    """Review I-2: English needs evidence. A Spanish message without accents nor a listed Spanish
+    word («Ese modpack no existe», src/routers/web/modpacks.py) passes unchanged."""
+    from src.web.messages import job_error_text, translate
+
+    for spanish in ("Ese modpack no existe", "Modrinth no respondio", "Nombre invalido"):
+        assert translate(spanish) == (spanish, None), spanish
+        assert job_error_text(spanish) == (spanish, ""), spanish
+    # English with its evidence still reads as English.
+    for english in ("Rate limit", "Connection refused", "Frobnicator exploded while parsing the thing"):
+        assert translate(english) == (GENERIC, english), english
+
+
+def test_every_spanish_message_the_web_routers_raise_passes_as_it_is() -> None:
+    """Each literal of src/routers/web that is not English and has no entry reaches
+    the person as written, its holes filled in."""
+    from src.web.messages import in_catalog, translate
+
+    changed = [f"{relative(path)}: {message}" for path in error_sources() if "routers" in path.parts
+               for message in error_messages(path.read_text())
+               if not is_english(message) and not in_catalog(message)
+               and translate(filled := message.replace("{}", "x"))[0] != filled.strip()]
+    assert not changed, "\n".join(changed)
+
+
+def test_a_missing_replacement_rule_is_translated() -> None:
+    """Review M-1: the replacement rule's 404 has its entry."""
+    from src.web.messages import translate
+
+    text, original = translate("No replacement rule for project 'sodium'")
+    assert text == "No hay una regla de reemplazo para el proyecto sodium." and original is not None
 
 
 def test_v1_still_answers_in_english() -> None:

@@ -17,6 +17,6 @@
   {% if wait %}<p class="text-warning">Esperando turno: {{ wait }} s (límite de Modrinth)</p>{% endif %}
   <p class="text-xs text-muted">
     {%- if job.requested_by %}pedido por {{ job.requested_by.name }} · {% endif -%}
-    {%- if job.updated_at %}actualizado {{ ui.when(job.updated_at) }}{% else %}en cola {{ ui.when(job.created_at) }}{% endif -%}
+    {%- if job.updated_at %}actualizado {{ ui.when(job.updated_at) }}{% else %}en cola desde {{ ui.when(job.created_at) }}{% endif -%}
   </p>
 </div>

@@ -28,8 +28,8 @@
 {% set rejected = upstream_message("Pterodactyl", 401) %}
 {% if panel.fetched_at %}
 <div class="flex flex-wrap items-center gap-2 text-sm text-muted">
-  {% if panel.failed %}{{ ui.notice(((rejected ~ " Lista del panel de ") if panel.rejected else "El panel no respondió; lista de ") ~ ui.when(panel.fetched_at), "warning") }}
-  {% else %}<span>Lista del panel de {{ ui.when(panel.fetched_at) }}</span><span aria-hidden="true">·</span>{% endif %}
+  {% if panel.failed %}{{ ui.notice(((rejected ~ " Lista del panel ") if panel.rejected else "El panel no respondió; lista ") ~ ui.when(panel.fetched_at, article="del"), "warning") }}
+  {% else %}<span>Lista del panel {{ ui.when(panel.fetched_at, article="del") }}</span><span aria-hidden="true">·</span>{% endif %}
   {{ ui.button("Recargar lista", kind="secondary", small=True, attrs={"hx-post": "/servers/lista", "hx-swap": "none"}) }}
 </div>
 {% endif %}

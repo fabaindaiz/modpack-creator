@@ -797,7 +797,7 @@ class PterodactylService():
     def _scanned(self, scan: ServerScan, path: str) -> ScanFile:
         file = next((f for f in scan.files if f.path == path), None)
         if file is None or file.sha512 is None:
-            raise HTTP_404_NOT_FOUND(f"The latest scan has no hashed file {path}")
+            raise HTTP_404_NOT_FOUND(f"The latest scan has no hash for file {path}")
         return file
 
     @operator_only

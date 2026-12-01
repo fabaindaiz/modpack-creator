@@ -23,7 +23,7 @@
       {% if build.name %}<span class="whitespace-normal break-words">«{{ build.name }}»</span>{% endif %}
       {# Its name (O8 B2), edited in place. #}
       {# When and how big, under it: two columns fit the pack's side column (visual sweep, 2026-10-26). #}
-      <p class="text-xs text-muted">{{ ui.when(build.created_at) }} · {{ build.lock.entries | length }} archivos</p>
+      <p class="text-xs text-muted">{{ ui.when(build.created_at, article=False) }} · {{ build.lock.entries | length }} archivos</p>
       <details class="whitespace-normal">
         <summary class="touch-target cursor-pointer text-xs text-link">{{ "Renombrar" if build.name else "Nombrar" }}</summary>
         <form hx-post="/modpacks/{{ bundle_id }}/builds/{{ build.number }}/nombre" hx-target="#builds" hx-swap="outerHTML" class="mt-1 flex flex-wrap gap-1">

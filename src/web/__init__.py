@@ -31,7 +31,8 @@ from src.services.users import OIDC_OPERATOR_GROUPS
 from src.web import audit_labels
 from src.web.help import HELP
 from src.web.messages import GENERIC, job_error_text, translate, upstream_text
-from src.web.text import ABSOLUTE_DATES, dates_absolute, plural, when_day, when_iso, when_utc
+from src.web.text import (ABSOLUTE_DATES, TECH_DETAILS, dates_absolute, plural, tech_shown, when_day, when_iso,
+                          when_utc)
 
 WEB_DIR = Path(__file__).resolve().parent
 TEMPLATES_DIR = WEB_DIR / "templates"
@@ -105,21 +106,39 @@ def accent_of(request: Request) -> str:
 # `absolute` asks for the date and time. No cookie, or anything else, means relative.
 DATES_COOKIE = "dates"
 ABSOLUTE = "absolute"
+RELATIVE = "relative"
+DATES = (RELATIVE, ABSOLUTE)
 
 
 def dates_of(request: Request) -> str:
     """`absolute` when this browser asked for absolute dates, else `relative`."""
-    return ABSOLUTE if request.cookies.get(DATES_COOKIE) == ABSOLUTE else "relative"
+    return ABSOLUTE if request.cookies.get(DATES_COOKIE) == ABSOLUTE else RELATIVE
+
+
+# «Detalles técnicos» (D16): off by default; the `tech` cookie set to `on` shows ids, slugs, sha512 and
+# the loader's exact version in their line (`<html data-tech="on">`, the `tech-on:` variant, `ui.more`).
+TECH_COOKIE = "tech"
+TECH_ON = "on"
+TECH_OFF = "off"
+TECH = (TECH_OFF, TECH_ON)
+
+
+def tech_of(request: Request) -> str:
+    """`on` when this browser asked for the technical details, else `off`."""
+    return TECH_ON if request.cookies.get(TECH_COOKIE) == TECH_ON else TECH_OFF
 
 
 def request_context(request: Request) -> dict[str, Any]:
-    """What every template rendered for a request reads besides its own context: the accent, so
-    base.html marks `<html data-accent>` on the server (no flash, no inline script), and how dates
-    read. `ui.when` is imported without the page's context, so the dates' choice also goes to
-    `src.web.text.ABSOLUTE_DATES` for this request, set on every render so none inherits another's."""
+    """What every template rendered for a request reads besides its own context: the accent and the
+    technical details, so base.html marks `<html data-accent>` and `<html data-tech>` on the server (no
+    flash, no inline script), and how dates read. `ui.when` and `ui.more` are imported without the
+    page's context, so both choices also go to `src.web.text` (ABSOLUTE_DATES, TECH_DETAILS) for this
+    request, set on every render so none inherits another's."""
     dates = dates_of(request)
+    tech = tech_of(request)
     ABSOLUTE_DATES.set(dates == ABSOLUTE)
-    return {"accent": accent_of(request), "dates": dates}
+    TECH_DETAILS.set(tech == TECH_ON)
+    return {"accent": accent_of(request), "dates": dates, "tech": tech}
 
 
 templates = Jinja2Templates(env=jinja2.Environment(
@@ -140,10 +159,11 @@ templates.env.globals["asset_url"] = asset_url
 templates.env.globals["static_url"] = static_url
 
 
-def when_html(value: Optional[datetime], absolute: bool = False) -> Markup:
+def when_html(value: Optional[datetime], absolute: bool = False, article: bool | str = True) -> Markup:
     """`ui.when` for Python (a notice built by a route): the same markup, from the macro itself. A
-    route that builds it before rendering passes `absolute=dates_of(request) == ABSOLUTE`."""
-    return Markup(templates.env.get_template("_macros.html").module.when(value, absolute))  # type: ignore[attr-defined]
+    route that builds it before rendering passes `absolute=dates_of(request) == ABSOLUTE`; `article`
+    as the macro's («el», `"del"` after «de», False in a column)."""
+    return Markup(templates.env.get_template("_macros.html").module.when(value, absolute, article))  # type: ignore[attr-defined]
 
 
 def seconds_until(value: Optional[datetime]) -> int:
@@ -198,6 +218,7 @@ def active_bridge(bundle: Any) -> Optional[Bridge]:
 # globals, looked up when called, so _macros.html still compiles in a bare Environment (a test's);
 # `plural` is a filter for the pages too, and `when_day` is the date of a <select>'s option.
 templates.env.globals["dates_absolute"] = dates_absolute
+templates.env.globals["tech_shown"] = tech_shown
 templates.env.globals["when_iso"] = when_iso
 templates.env.globals["when_utc"] = when_utc
 templates.env.globals["plural"] = plural
@@ -275,8 +296,8 @@ def render(request: Request, name: str, actor: Actor, **context: Any) -> HTMLRes
 
 
 def upstream_message(service: str, status: int) -> str:
-    """What the person reads when `service` failed with `status` (never the English detail), with
-    what to do (src/web/messages.py)."""
+    """What the person reads when `service` failed with `status` (never the English detail)
+    (src/web/messages.py)."""
     return upstream_text(service, status)
 
 

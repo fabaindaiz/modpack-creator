@@ -32,7 +32,7 @@
   {{ ui.icon(icon_name, "mt-0.5 size-4 " ~ color) }}
   <div class="min-w-0 flex-1">
     <p class="break-words">{{ item.text }}</p>
-    {% if item.at %}<p class="text-xs text-muted">{{ ui.when(item.at) }}</p>{% endif %}
+    {% if item.at %}<p class="text-xs text-muted">{{ ui.when(item.at, article=False) }}</p>{% endif %}
   </div>
   {# A pack's updates wait for Modrinth's changelogs (O6): the link says it is loading. #}
   <div class="shrink-0">{{ ui.link_button(item.action_label, item.href, kind=kind, small=True,
@@ -61,7 +61,7 @@
   {{ ui.icon("circle-check", "mt-0.5 size-4 text-success") }}
   <div class="min-w-0">
     <p class="font-medium">Todo en orden</p>
-    {% if last_check %}<p class="text-xs text-muted">Última revisión de Modrinth: {{ ui.when(last_check) }}</p>{% endif %}
+    {% if last_check %}<p class="text-xs text-muted">Última revisión de Modrinth: {{ ui.when(last_check, article=False) }}</p>{% endif %}
   </div>
 </div>
 {% endif %}
@@ -93,8 +93,10 @@
     </span>
     {% set label, tone = DRIFT[row.state] %}
     <span>{{ ui.badge(label, tone, title=row.drift) }}</span>
-    <span class="text-xs text-muted">{{ ui.when(row.scanned_at) }}</span>
+    {# In the summary, a control: no button (I-1); the body says the exact date (P19). #}
+    <span class="text-xs text-muted">{{ ui.when(row.scanned_at, article=False, control=False) }}</span>
     {% else %}
+    {% if row.scanned_at %}<p class="text-xs text-muted">Escaneado {{ ui.when(row.scanned_at, absolute=True) }}.</p>{% endif %}
     {% if row.drift %}
     <pre class="overflow-x-auto rounded-sm bg-surface p-2 font-mono text-xs whitespace-pre-wrap text-ink-soft">{{ row.drift }}</pre>
     {% elif row.state == "none" %}
@@ -133,7 +135,7 @@
     <span>
       {% if build %}
       <span class="font-medium tabular-nums">#{{ build.number }}</span>
-      <span class="block text-xs text-muted">{{ ui.when(build.created_at) }}</span>
+      <span class="block text-xs text-muted">{{ ui.when(build.created_at, article=False, control=False) }}</span>
       {% else %}
       <span class="text-muted">Sin builds</span>
       {% endif %}
@@ -146,6 +148,7 @@
       {% endif %}
     </span>
     {% else %}
+    {% if build %}<p class="text-xs text-muted">Creado {{ ui.when(build.created_at, absolute=True) }}.</p>{% endif %}
     {% if pending %}
     <p><a href="/modpacks/{{ bundle.id }}/actualizaciones" data-loading="Cargando actualizaciones…" class="hover:underline">{{ ui.badge(pending ~ (" actualización disponible" if pending == 1 else " actualizaciones disponibles"), "warning") }}</a></p>
     {% endif %}

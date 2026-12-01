@@ -39,7 +39,7 @@
     {% else %}
     <span class="text-muted">Sin modpack</span>
     {% endif %}
-    <span>Último escaneo: {% if scan %}{{ ui.when(scan.scanned_at) }}{% else %}<span class="text-muted">Sin escaneo</span>{% endif %}</span>
+    <span>Último escaneo: {% if scan %}{{ ui.when(scan.scanned_at, article=False) }}{% else %}<span class="text-muted">Sin escaneo</span>{% endif %}</span>
     {% if comparison %}
     {% if comparison.in_sync %}{{ ui.badge("Coincide", "success") }}{% else %}{{ ui.badge(differences ~ (" diferencia" if differences == 1 else " diferencias"), "warning") }}{% endif %}
     {% endif %}
@@ -58,7 +58,7 @@
       {% call ui.section("Último escaneo", id="escaneo", help="ultimo-escaneo") %}
       <div class="space-y-3 rounded-xl border border-line bg-raised p-4 text-sm">
         {% if scan %}
-        <p>{{ ui.when(scan.scanned_at) }} · {{ scan.files | length }} archivos{% if scan.full %} · completo{% endif %}</p>
+        <p>{{ ui.when(scan.scanned_at, article=False) }} · {{ scan.files | length }} archivos{% if scan.full %} · completo{% endif %}</p>
         {% if scan.full and scan_reason %}<p class="text-muted">{{ scan_reason }}</p>{% endif %}
         {% else %}
         <p class="text-muted">Sin escaneo.</p>

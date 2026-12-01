@@ -24,5 +24,5 @@ def newest_first(versions: Iterable[str], tags: Iterable[ModrinthGameVersion]) -
     versions = list(versions)
     unknown = [v for v in versions if v not in position]
     if unknown:
-        raise ValueError(f"Game versions Modrinth does not list: {', '.join(unknown)}")
+        raise ValueError(f"Modrinth does not list these game versions: {', '.join(unknown)}")
     return sorted(versions, key=position.__getitem__)

@@ -144,7 +144,7 @@ ENGLISH_BASELINE: dict[str, int] = {
 
 # Function words of an English sentence. "no" and "a" are Spanish too, so a message needs one of the
 # others to count: «No se puede volver a …» is not English.
-ENGLISH_FUNCTION_WORDS = {"the", "is", "has", "not", "requires", "must", "cannot", "no", "to", "of", "a", "an",
+ENGLISH_FUNCTION_WORDS = {"the", "is", "has", "not", "requires", "must", "cannot", "no", "to", "of", "a", "an", "for",
                           "does", "did", "found", "was", "were", "be", "been"}
 SHARED_WITH_SPANISH = {"no", "a"}
 # On 2026-11-30: 41 in 10 files. F2 task 2 emptied it: a message stays English for /v1, and the rule
@@ -755,6 +755,10 @@ def test_an_english_error_with_a_catalog_entry_is_not_counted() -> None:
     assert count_english_errors('raise JobFailed(f"no backup slot left ({n} of {limit})")') == 0
     assert count_english_errors("raise HTTP_409_CONFLICT(f\"Bundle '{x}' has no build yet, wait\")") == 1
     assert count_english_errors('raise HTTP_409_CONFLICT("The widget is not ready")') == 1
+    # Review M-1: «No … for …» is English too, with or without its entry.
+    assert is_english("No replacement rule for project '{}'")
+    assert count_english_errors("raise HTTP_404_NOT_FOUND(f\"No replacement rule for project '{x}'\")") == 0
+    assert count_english_errors("raise HTTP_404_NOT_FOUND(f\"No widget rule for project '{x}'\")") == 1
 
 
 def test_a_pattern_is_not_visible_text(tmp_path: Path) -> None:

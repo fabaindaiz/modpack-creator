@@ -512,16 +512,14 @@ def test_upstream_404_reads_in_spanish_with_a_sanitized_detail() -> None:
 def test_upstream_messages_by_status() -> None:
     from src.web import upstream_message
 
-    # Each says what to do (F2 task 2, P10): the rejected credential names the key to check.
-    rejected = ("Modrinth rechazó la credencial del panel. Revisa la clave MODRINTH_TOKEN en la configuración "
-                "del panel, o pídele al dueño que lo haga.")
+    # Each says what happened, nothing added (owner, 2026-12-01).
+    rejected = "Modrinth rechazó la credencial del panel."
     assert upstream_message("Modrinth", 401) == rejected
     assert upstream_message("Modrinth", 403) == rejected
     assert upstream_message("Modrinth", 502) == "Modrinth no respondió; intenta de nuevo."
     assert upstream_message("Modrinth", 504) == "Modrinth no respondió; intenta de nuevo."
-    assert upstream_message("Modrinth", 400) == ("Modrinth respondió con un error (400). Vuelve a intentarlo; "
-                                                 "si sigue, mira el detalle.")
-    assert upstream_message("Modrinth", 404) == "Modrinth no encontró lo pedido. Recarga la página: puede que ya no exista."
+    assert upstream_message("Modrinth", 400) == "Modrinth respondió con un error (400)."
+    assert upstream_message("Modrinth", 404) == "Modrinth no encontró lo pedido."
     # A service named in lower case still starts the sentence with a capital.
     assert upstream_message("el servicio de loaders", 502) == "El servicio de loaders no respondió; intenta de nuevo."
     assert upstream_message("un servicio externo", 401).startswith("Un servicio externo rechazó la credencial")

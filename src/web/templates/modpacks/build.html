@@ -16,7 +16,7 @@
     {% if build.stable %}{{ ui.badge("estable", "accent") }}{% endif %}
     {% if build.starred %}<span aria-label="Destacado">★</span>{% endif %}
     {% if build.name %}<span class="break-words">«{{ build.name }}»</span>{% endif %}
-    <span class="text-muted">{{ ui.when(build.created_at) }} · {{ build.lock.entries | length }} archivos</span>
+    <span class="text-muted">{{ ui.when(build.created_at, article=False) }} · {{ build.lock.entries | length }} archivos</span>
   </div>
   <div class="flex flex-wrap gap-2">
     {% if previous %}{{ ui.link_button("Comparar con el anterior", "/modpacks/" ~ bundle_id ~ "/builds/compare?de=" ~ previous ~ "&a=" ~ build.number, small=True) }}{% endif %}

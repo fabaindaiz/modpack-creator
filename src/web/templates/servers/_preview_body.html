@@ -8,7 +8,7 @@
 {% set jars = preview.unexplained %}
 {% set count = jars.foreign | length + jars.in_pack | length %}
 <div data-unexplained role="status" class="space-y-1 rounded-xl bg-warning-soft px-3 py-2 text-sm text-warning-ink">
-  <p class="font-semibold">La actualización se detendrá antes de tocar el servidor: el escaneo de {{ ui.when(preview.scanned_at) }} tiene {{ count }} {{ "jar" if count == 1 else "jars" }} que el build no explica.</p>
+  <p class="font-semibold">La actualización se detendrá antes de tocar el servidor: el escaneo {{ ui.when(preview.scanned_at, article="del") }} tiene {{ count }} {{ "jar" if count == 1 else "jars" }} que el build no explica.</p>
   {% if jars.foreign %}
   <p>Importa el servidor para traer al pack:</p>
   <ul class="list-inside list-disc font-mono text-xs break-all">{% for path in jars.foreign %}<li>{{ path }}</li>{% endfor %}</ul>

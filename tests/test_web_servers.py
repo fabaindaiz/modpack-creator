@@ -415,7 +415,8 @@ def test_the_panel_list_says_its_age_and_offers_the_refresh() -> None:
     client, _ = setup()
     text = client.get("/servers").text
     section = " ".join(visible(text[text.index('id="altas"'):]).split())
-    assert re.search("Lista del panel de " + UTC_WHEN, section) and "Recargar lista" in section
+    # «de» + `ui.when(article="del")`: «Lista del panel del 12 nov», «… de hace 2 h» (owner, 2026-12-01).
+    assert re.search("Lista del panel del " + UTC_WHEN, section) and "Recargar lista" in section
     assert 'hx-post="/servers/lista"' in text
 
 
@@ -430,11 +431,10 @@ def test_a_panel_that_does_not_answer_shows_the_kept_list_and_its_age() -> None:
     fakes.ptero.panel_kept_at = datetime.now(timezone.utc) - timedelta(hours=2)
     text = client.get("/servers").text
     section = " ".join(visible(text[text.index('id="altas"'):]).split())
-    assert re.search("El panel no respondió; lista de " + UTC_WHEN, section) and 'value="uuid-2"' in text
+    assert re.search("El panel no respondió; lista del " + UTC_WHEN, section) and 'value="uuid-2"' in text
 
 
-REJECTED = ("Pterodactyl rechazó la credencial del panel. Revisa la clave PTERODACTYL_TOKEN en la configuración "
-            "del panel, o pídele al dueño que lo haga.")
+REJECTED = "Pterodactyl rechazó la credencial del panel."
 RETRY = "vuelve a intentarlo en un momento"
 NOT_CLIENT_KEY = ("La clave de Pterodactyl no es de cliente (ptlc_…). Crea una clave de cliente en el panel "
                   "y ponla en PTERODACTYL_TOKEN.")
@@ -466,7 +466,7 @@ def test_a_rejected_credential_with_a_kept_list_says_so_and_its_age() -> None:
     kept_at = datetime.now(timezone.utc) - timedelta(hours=2)
     section = panel_section(client, PanelServers(servers=[fakes.ptero.external[-1]], fetched_at=kept_at,
                                                  failed=True, rejected=True), fakes)
-    assert REJECTED in section and re.search("Lista del panel de " + UTC_WHEN, section)
+    assert REJECTED in section and re.search("Lista del panel del " + UTC_WHEN, section)
     assert "El panel no respondió" not in section
 
 
@@ -482,7 +482,7 @@ def test_a_key_that_is_not_a_client_key_is_warned_on_the_page() -> None:
     client, fakes = setup()
     section = panel_section(client, PanelServers(servers=fakes.ptero.external, fetched_at=fakes.ptero.panel_at,
                                                  not_client_key=True), fakes)
-    assert NOT_CLIENT_KEY in section and re.search("Lista del panel de " + UTC_WHEN, section)
+    assert NOT_CLIENT_KEY in section and re.search("Lista del panel del " + UTC_WHEN, section)
 
 
 def test_a_client_key_is_not_warned() -> None:
@@ -884,7 +884,9 @@ def test_after_done_a_only_b_with_name_confirmation() -> None:
     failed, done_a = reverted_with_a()
     fakes.jobs.state = RollbackState(update=failed, allowed=["B"], reverted_with_a=done_a)
     text = client.get(f"/servers/{SERVER_ID}").text
-    assert "Revertido con A el" in text and "pierde lo jugado desde entonces" in text
+    # The «el» is the date's own (ui.when, owner 2026-12-01): «el 12 nov», but «hace 2 h» alone.
+    assert re.search("Revertido con A el " + UTC_WHEN, " ".join(visible(text).split()))
+    assert "pierde lo jugado desde entonces" in text
     assert 'name="mode" value="B"' in text and 'name="mode" value="A"' not in text
     assert f'name="update_id" value="{failed.id}"' in text
     assert "rollback-dialog" in text and 'name="confirm"' in text and "<code" in text
@@ -900,7 +902,7 @@ def test_after_done_a_an_editor_sees_b_disabled_without_the_dialog() -> None:
     failed, done_a = reverted_with_a()
     fakes.jobs.state = RollbackState(update=failed, allowed=["B"], reverted_with_a=done_a)
     text = client.get(f"/servers/{SERVER_ID}").text
-    assert "Revertido con A el" in text and "requiere operador" in text
+    assert re.search("Revertido con A el " + UTC_WHEN, " ".join(visible(text).split())) and "requiere operador" in text
     assert "rollback-dialog" not in text and f'hx-post="/servers/{SERVER_ID}/rollback"' not in text
 
 
@@ -1062,7 +1064,8 @@ def test_after_done_a_a_failed_b_attempt_is_said() -> None:
                    error="backup not found")
     fakes.jobs.state = RollbackState(update=failed, allowed=["B"], reverted_with_a=done_a, failed_b=failed_b)
     text = client.get(f"/servers/{SERVER_ID}").text
-    assert "El último intento de B falló el" in text and "backup not found" in text
+    assert re.search("El último intento de B falló el " + UTC_WHEN, " ".join(visible(text).split()))
+    assert "backup not found" in text
     assert text.index("El último intento de B falló") < text.index('name="mode" value="B"')
     fakes.jobs.state = RollbackState(update=failed, allowed=["B"], reverted_with_a=done_a)
     assert "intento de B falló" not in client.get(f"/servers/{SERVER_ID}").text
@@ -1251,7 +1254,8 @@ def test_the_newest_failed_rollback_attempt_is_said(mode: str) -> None:
                   error="panel said no")
     fakes.jobs.state = RollbackState(update=failed, allowed=["A", "B"], last_failed=attempt)
     text = client.get(f"/servers/{SERVER_ID}").text
-    assert f"El último intento de {mode} falló el" in text and "panel said no" in text
+    assert re.search(f"El último intento de {mode} falló el " + UTC_WHEN, " ".join(visible(text).split()))
+    assert "panel said no" in text
     assert text.index(f"El último intento de {mode} falló") < text.index('name="mode" value="A"')
     fakes.jobs.state = RollbackState(update=failed, allowed=["A", "B"])
     assert "El último intento de" not in client.get(f"/servers/{SERVER_ID}").text
@@ -1306,7 +1310,7 @@ def test_the_dialog_preview_warns_of_the_jars_that_would_stop_the_update() -> No
         "scanned_at": datetime.now(timezone.utc) - timedelta(hours=3)})
     text = client.get(f"/servers/{SERVER_ID}/update/preview", params={"build": 3}, headers=HTMX).text
     assert "La actualización se detendrá antes de tocar el servidor" in text
-    assert re.search("el escaneo de " + UTC_WHEN + " tiene 3 jars que el build no explica", " ".join(visible(text).split()))
+    assert re.search("el escaneo del " + UTC_WHEN + " tiene 3 jars que el build no explica", " ".join(visible(text).split()))
     assert "/mods/foo-1.2.jar" in text and "/mods/bar.jar" in text and "/mods/local.jar" in text
     assert "Importa el servidor para traer" in text and "crea un build que los incluya" in text
     fakes.modpack.preview = change_preview()

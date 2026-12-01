@@ -23,7 +23,7 @@
     {% elif check is none %}
     <p class="text-muted">Todavía no se ha revisado este modpack. La revisión compara el build recomendado (o el último) con lo más nuevo que hay en Modrinth.</p>
     {% else %}
-    <p>Última revisión: {{ ui.when(check.checked_at) }}{% if check.build_number %} · build <span class="font-medium tabular-nums">#{{ check.build_number }}</span>{% endif %}</p>
+    <p>Última revisión: {{ ui.when(check.checked_at, article=False) }}{% if check.build_number %} · build <span class="font-medium tabular-nums">#{{ check.build_number }}</span>{% endif %}</p>
     {% if check.error %}
     <p class="break-words text-danger" role="alert">No se pudo revisar: {{ check.error }}</p>
     {% elif not check.updates %}

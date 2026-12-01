@@ -5,6 +5,10 @@
    `<html data-accent="green">`, which base.html sets from the `accent` cookie. */
 @custom-variant accent-green (&:where([data-accent="green"] *));
 
+/* «Detalles técnicos» on (D16, owner 2026-12-01): `tech-on:` applies inside `<html data-tech="on">`,
+   which base.html sets from the `tech` cookie; `hidden tech-on:inline` shows a detail in its line. */
+@custom-variant tech-on (&:where([data-tech="on"] *));
+
 /* Inter, served by the panel (OFL; its license at /static/fonts/LICENSE-Inter.txt). `?v=` is the
    first 12 hex of the font's sha256, so a new font is a new URL (tests/test_web_style.py checks it). */
 @font-face {

@@ -35,7 +35,7 @@ def test_the_settings_page_offers_the_accent_to_every_role(actor: object) -> Non
     response = client(actor).get("/ajustes")  # type: ignore[arg-type]
     assert response.status_code == 200
     text = response.text
-    for label in ("Ajustes", "Color de acento", "Índigo", "Verde", "Guardar", "Se guarda en este navegador."):
+    for label in ("Ajustes", "Color de acento", "Índigo", "Verde", "Guardar", "Se guardan en este navegador."):
         assert label in text, label
     assert re.search(r'<form\b[^>]*method="post"[^>]*action="/ajustes"', text)
     indigo = re.search(r'<input\b[^>]*type="radio"[^>]*name="accent"[^>]*value="indigo"[^>]*>', text)
@@ -194,3 +194,189 @@ def test_the_default_accent_is_marked_recommended() -> None:
     green = [label for label in labels if 'value="green"' in label]
     assert indigo and "(recomendado)" in indigo[0]
     assert green and "(recomendado)" not in green[0]
+
+
+# --- «Fechas» (D17) and «Detalles técnicos» (D16), owner 2026-12-01 -------------------------------
+# Two more settings in the same form, kept as the accent is: a cookie per setting, read on the
+# server. «Fechas»: `dates` = `relative` (the default, «Relativas») or `absolute` («Fecha y hora»).
+# «Detalles técnicos»: `tech` = `off` (the default, «Ocultos») or `on` («Visibles»), which marks
+# `<html data-tech="on">` and shows ids, slugs, sha512 and the loader's exact version in their line.
+# A save sets only what the form sent; a value out of its list is refused by its own field.
+
+SETTINGS = {
+    "dates": ("Fechas", [("relative", "Relativas"), ("absolute", "Fecha y hora")], "Elige Relativas o Fecha y hora."),
+    "tech": ("Detalles técnicos", [("off", "Ocultos"), ("on", "Visibles")], "Elige Ocultos o Visibles."),
+}
+
+
+def fieldset_of(text: str, name: str) -> str:
+    for fieldset in re.findall(r"<fieldset\b.*?</fieldset>", text, re.S):
+        if f'name="{name}"' in fieldset:
+            return str(fieldset)
+    raise AssertionError(f"no hay un fieldset con {name}")
+
+
+def radio(fieldset: str, value: str) -> str:
+    found = re.search(rf'<input\b[^>]*type="radio"[^>]*value="{value}"[^>]*>', fieldset)
+    assert found, value
+    return found.group()
+
+
+def cookie_attributes(cookie: str) -> dict[str, str]:
+    return {part.strip().split("=")[0].lower(): part.strip() for part in cookie.split(";")[1:]}
+
+
+def set_cookies(response: object) -> dict[str, str]:
+    """Each cookie the response sets: its name -> the whole header."""
+    headers = response.headers.get_list("set-cookie")  # type: ignore[attr-defined]
+    return {header.split("=", 1)[0]: header for header in headers}
+
+
+@pytest.mark.parametrize("name", list(SETTINGS))
+def test_each_setting_has_its_legend_options_and_the_default_recommended(name: str) -> None:
+    legend, options, _ = SETTINGS[name]
+    text = client(EDITOR).get("/ajustes").text
+    fieldset = fieldset_of(text, name)
+    assert re.search(rf"<legend\b[^>]*>{legend}</legend>", fieldset)
+    labels = re.findall(r"<label\b[^>]*>(.*?)</label>", fieldset, re.S)
+    assert len(labels) == len(options)
+    for (value, label), markup in zip(options, labels):
+        assert f'value="{value}"' in markup and label in markup
+    (default, _), (other, _) = options
+    assert " checked" in radio(fieldset, default) and " checked" not in radio(fieldset, other)
+    assert "(recomendado)" in labels[0] and "(recomendado)" not in labels[1]
+    hint = re.search(r'<fieldset\b[^>]*aria-describedby="([^"]*)"', fieldset)
+    assert hint and f"{name}-hint" in hint.group(1).split()
+    assert re.search(rf'<p\b[^>]*id="{name}-hint"', fieldset)
+
+
+def test_the_form_says_once_where_the_settings_are_kept() -> None:
+    text = client(EDITOR).get("/ajustes").text
+    # Three settings: «Se guardan» (owner, 2026-12-01).
+    assert text.count("Se guardan en este navegador.") == 1 and "Se guarda en este navegador." not in text
+    for fieldset in re.findall(r"<fieldset\b.*?</fieldset>", text, re.S):
+        described = re.search(r'aria-describedby="([^"]*)"', fieldset)
+        assert described and "settings-hint" in described.group(1).split()
+
+
+@pytest.mark.parametrize(("name", "value"), [("dates", "absolute"), ("tech", "on")])
+def test_the_chosen_option_is_checked_from_its_cookie(name: str, value: str) -> None:
+    test_client = client(EDITOR)
+    test_client.cookies.set(name, value)
+    assert " checked" in radio(fieldset_of(test_client.get("/ajustes").text, name), value)
+
+
+@pytest.mark.parametrize(("name", "value"), [("dates", "absolute"), ("dates", "relative"), ("tech", "on"), ("tech", "off")])
+def test_saving_a_setting_keeps_it_in_its_cookie(name: str, value: str) -> None:
+    response = client(EDITOR).post("/ajustes", data={name: value}, headers=SAME_ORIGIN)
+    assert response.status_code == 303 and response.headers["location"] == "/ajustes?guardado=1"
+    cookies = set_cookies(response)
+    assert list(cookies) == [name], "solo se guarda lo que el formulario mandó"
+    assert cookies[name].startswith(f"{name}={value};")
+    attributes = cookie_attributes(cookies[name])
+    assert attributes["path"] == "Path=/"
+    assert attributes["samesite"].lower() == "samesite=lax"
+    assert attributes["max-age"] == f"Max-Age={ONE_YEAR}"
+    assert "httponly" in attributes and "secure" in attributes
+
+
+def test_the_whole_form_saves_every_setting() -> None:
+    response = client(OPERATOR).post("/ajustes", data={"accent": "green", "dates": "absolute", "tech": "on"},
+                                     headers=SAME_ORIGIN)
+    assert response.status_code == 303
+    cookies = set_cookies(response)
+    assert cookies["accent"].startswith("accent=green;")
+    assert cookies["dates"].startswith("dates=absolute;")
+    assert cookies["tech"].startswith("tech=on;")
+
+
+@pytest.mark.parametrize("name", list(SETTINGS))
+def test_an_unknown_value_is_refused_by_its_own_field(name: str) -> None:
+    _, _, error = SETTINGS[name]
+    response = client(EDITOR).post("/ajustes", data={"accent": "green", name: "x"}, headers=SAME_ORIGIN)
+    assert response.status_code == 422
+    assert "set-cookie" not in response.headers, "un campo inválido no guarda ninguno"
+    fieldset = fieldset_of(response.text, name)
+    assert error in fieldset
+    radios = re.findall(r'<input\b[^>]*type="radio"[^>]*>', fieldset)
+    assert len(radios) == 2 and all('aria-invalid="true"' in r for r in radios)
+    described = re.search(r'<fieldset\b[^>]*aria-describedby="([^"]*)"', fieldset)
+    assert described and f"{name}-error" in described.group(1).split()
+    assert re.search(rf'<p\b[^>]*id="{name}-error"[^>]*>\s*{re.escape(error)}', fieldset)
+    # The other fields are not marked.
+    accent = fieldset_of(response.text, "accent")
+    assert "aria-invalid" not in accent and "accent-error" not in accent
+
+
+@pytest.mark.parametrize("path", ["/", "/ajustes"])
+def test_the_tech_cookie_marks_the_html_element(path: str) -> None:
+    test_client = client(EDITOR)
+    test_client.cookies.set("tech", "on")
+    assert 'data-tech="on"' in html_tag(test_client.get(path).text)
+
+
+@pytest.mark.parametrize("value", [None, "off", "On", "1", "yes", ""])
+def test_any_other_tech_value_shows_no_details(value: str | None) -> None:
+    test_client = client(EDITOR)
+    if value is not None:
+        test_client.cookies.set("tech", value)
+    assert "data-tech" not in html_tag(test_client.get("/").text)
+
+
+def test_a_saved_fecha_y_hora_makes_the_dates_absolute() -> None:
+    """D17 end to end: the cookie the form sets is the one `ui.when` reads."""
+    test_client = client(EDITOR)
+    response = test_client.post("/ajustes", data={"dates": "absolute"}, headers=SAME_ORIGIN)
+    test_client.cookies.set("dates", set_cookies(response)["dates"].split(";")[0].split("=", 1)[1])
+    page = test_client.get("/ajustes").text
+    assert " checked" in radio(fieldset_of(page, "dates"), "absolute")
+
+
+# --- «Ver más» (P19) and `tech-on:` (D16) ---------------------------------------------------------
+
+def render_more(source: str, **context: object) -> str:
+    from src.web import templates
+
+    return templates.env.from_string('{% import "_macros.html" as ui %}' + source).render(**context)
+
+
+def request_with(cookie: str = "") -> object:
+    from starlette.requests import Request
+
+    headers = [(b"cookie", cookie.encode())] if cookie else []
+    return Request({"type": "http", "method": "GET", "path": "/", "headers": headers, "query_string": b""})
+
+
+def test_ver_mas_opens_the_exact_details_with_any_input() -> None:
+    """P19: with the setting off each row has a «Ver más» that shows what is exact. A <details>: the
+    pointer, the finger and the keyboard open it, and it works without JavaScript; never a `title`."""
+    from src.web import request_context
+
+    request_context(request_with())  # type: ignore[arg-type]
+    text = render_more('{% call ui.more("mod-p1") %}<code>sodium</code>{% endcall %}')
+    details = re.fullmatch(r'<details id="mod-p1" data-more[^>]*>\s*<summary\b([^>]*)>Ver más</summary>\s*'
+                           r'(.*?)\s*</details>', text, re.S)
+    assert details, text
+    assert "touch-target" in details.group(1) and "focus-visible:outline" in details.group(1)
+    assert "<code>sodium</code>" in details.group(2)
+    assert "title=" not in text
+
+
+def test_with_tech_on_the_details_are_in_line() -> None:
+    from src.web import request_context
+
+    assert request_context(request_with("tech=on"))["tech"] == "on"  # type: ignore[arg-type]
+    text = render_more('{% call ui.more("mod-p1") %}<code>sodium</code>{% endcall %}')
+    assert "<details" not in text and "Ver más" not in text
+    assert re.fullmatch(r'<span id="mod-p1" data-more[^>]*><code>sodium</code></span>', text), text
+    request_context(request_with())  # type: ignore[arg-type]
+
+
+TECH_ON_VARIANT = re.compile(r"""@custom-variant\s+tech-on\s*\(\s*&:where\(\s*\[data-tech=["']on["']\]\s*\*\s*\)\s*\)\s*;""")
+
+
+def test_app_css_defines_the_tech_on_variant() -> None:
+    """`tech-on:inline` shows a detail in line inside `<html data-tech="on">`, as `accent-green:` does."""
+    from src.web import TEMPLATES_DIR as templates_dir
+
+    assert TECH_ON_VARIANT.search((templates_dir.parent / "assets" / "app.css").read_text())

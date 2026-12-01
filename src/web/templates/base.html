@@ -10,8 +10,9 @@
   ("help", "/como-funciona", "Cómo funciona", "circle-help"),
 ] %}
 <!doctype html>
-{# The accent this browser chose in «Ajustes» (the `accent` cookie, src/web `request_context`); indigo has no attribute. #}
-<html lang="es" class="h-full"{% if (accent | default("indigo")) == "green" %} data-accent="green"{% endif %}>
+{# The accent and the technical details this browser chose in «Ajustes» (the `accent` and `tech` cookies,
+   src/web `request_context`); indigo and details off have no attribute. #}
+<html lang="es" class="h-full"{% if (accent | default("indigo")) == "green" %} data-accent="green"{% endif %}{% if (tech | default("off")) == "on" %} data-tech="on"{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">

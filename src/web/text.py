@@ -20,6 +20,16 @@ def dates_absolute() -> bool:
     return ABSOLUTE_DATES.get()
 
 
+# Set the same way from the `tech` cookie («Detalles técnicos» in Ajustes, D16): off by default.
+TECH_DETAILS: ContextVar[bool] = ContextVar("tech_details", default=False)
+
+
+def tech_shown() -> bool:
+    """Whether this request shows the technical details in line (D16); else `ui.more` keeps them
+    behind «Ver más»."""
+    return TECH_DETAILS.get()
+
+
 def when_iso(value: datetime) -> str:
     """The `datetime` attribute: ISO with its offset. A naive value is UTC (MongoDB gives them back
     so); without the offset a browser would read it as local time."""

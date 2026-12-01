@@ -608,13 +608,20 @@
   // Dates (D3, F2): `ui.when` writes a <time datetime> that says UTC; here it reads in local time,
   // relative («hace un momento», «hace 5 min», «hace 2 h», «ayer, 14:42», «12 nov», «12 nov 2025»), or
   // as date and time with `data-absolute` (the audit, the jobs, or «Fecha y hora» in Ajustes, D17). The
-  // `title` has the full local date and time; a relative date's button opens it beside it (P19).
+  // `title` has the full local date and time; a relative date's button opens it beside it (P19). An
+  // article before it (`data-when-article`) says «el»/«del» before a day and its relative form else.
   var RELATIVE = new Intl.RelativeTimeFormat('es', {numeric: 'auto', style: 'short'});
   var CLOCK = new Intl.DateTimeFormat('es', {hour: '2-digit', minute: '2-digit'});
   var DAY = new Intl.DateTimeFormat('es', {day: 'numeric', month: 'short'});
   var DAY_YEAR = new Intl.DateTimeFormat('es', {day: 'numeric', month: 'short', year: 'numeric'});
   var FULL = new Intl.DateTimeFormat('es', {day: 'numeric', month: 'short', year: 'numeric',
     hour: '2-digit', minute: '2-digit'});
+
+  // Whether the relative form of `date` is a day («12 nov»): a day older than yesterday.
+  function isDay(date, now) {
+    var yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+    return now.getTime() - date.getTime() >= 86400000 && date.getTime() < yesterday.getTime();
+  }
 
   function relativeWhen(date, now) {
     var seconds = (now.getTime() - date.getTime()) / 1000;
@@ -627,8 +634,7 @@
     if (seconds < 86400) {
       return RELATIVE.format(-Math.floor(seconds / 3600), 'hour');
     }
-    var yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-    if (date.getTime() >= yesterday.getTime()) {
+    if (!isDay(date, now)) {
       return RELATIVE.format(-1, 'day') + ', ' + CLOCK.format(date);
     }
     return (date.getFullYear() === now.getFullYear() ? DAY : DAY_YEAR).format(date);
@@ -642,20 +648,84 @@
         return;
       }
       var full = FULL.format(date);
+      var absolute = time.hasAttribute('data-absolute');
       time.title = full;
-      time.textContent = time.hasAttribute('data-absolute') ? full : relativeWhen(date, now);
+      time.textContent = absolute ? full : relativeWhen(date, now);
       var toggle = time.closest('[data-when-toggle]');
       var exact = toggle ? toggle.nextElementSibling : null;
       if (exact && exact.hasAttribute('data-when-exact')) {
         exact.textContent = full;
+        // The button says what it opens (review A, M-8): a page-unique id, set once.
+        if (!exact.getAttribute('id')) {
+          whenIds += 1;
+          exact.setAttribute('id', 'when-exact-' + whenIds);
+        }
+        toggle.setAttribute('aria-controls', exact.getAttribute('id'));
+      }
+      // «el 12 nov», but «hace 2 h» (owner, 2026-12-01): the article's text comes from its
+      // attributes on every pass, so a page read again never piles it up.
+      var article = (toggle || time).previousElementSibling;
+      if (article && article.hasAttribute('data-when-article')) {
+        article.textContent = article.getAttribute(absolute || isDay(date, now) ? 'data-day' : 'data-relative');
+      }
+    });
+  }
+  var whenIds = 0;
+
+  function setWhenOpen(toggle, open) {
+    toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    var exact = toggle.nextElementSibling;
+    if (exact && exact.hasAttribute('data-when-exact')) {
+      exact.hidden = !open;
+    }
+  }
+
+  // A fragment polled every 2-3 s (the job banner, «Mis trabajos») replaces its dates' buttons: the
+  // ones open and the one focused are noted before the swap and come back after it (review A, I-4),
+  // matched by what holds them (its id or `data-job`) and their date.
+  function whenKey(toggle) {
+    var holder = toggle.parentElement ? toggle.parentElement.closest('[id],[data-job]') : null;
+    var time = toggle.querySelector('time[datetime]');
+    return (holder ? holder.getAttribute('id') || holder.getAttribute('data-job') : '') + '|' +
+      (time ? time.getAttribute('datetime') : '');
+  }
+  var whenKept = null;
+
+  function keepWhen(doc) {
+    var open = [];
+    doc.querySelectorAll('[data-when-toggle][aria-expanded="true"]').forEach(function (toggle) {
+      open.push(whenKey(toggle));
+    });
+    var active = doc.activeElement;
+    var focused = active && active.hasAttribute && active.hasAttribute('data-when-toggle') ? whenKey(active) : null;
+    whenKept = {open: open, focused: focused};
+  }
+
+  function restoreWhen(doc) {
+    var kept = whenKept;
+    whenKept = null;
+    if (!kept) {
+      return;
+    }
+    doc.querySelectorAll('[data-when-toggle]').forEach(function (toggle) {
+      var key = whenKey(toggle);
+      if (kept.open.indexOf(key) !== -1) {
+        setWhenOpen(toggle, true);
+      }
+      // Only when the swap took the focus away (to the page), never from where the person moved it.
+      var active = doc.activeElement;
+      if (key === kept.focused && (!active || active === doc.body)) {
+        toggle.focus();
       }
     });
   }
   formatWhen(document);
   // A fragment htmx swaps in later (the target's or out of band) reads the same; the whole page is
   // read again, so a swap that replaced its own target is covered and the relative dates stay fresh.
-  document.addEventListener('htmx:afterSwap', function () { formatWhen(document); });
-  document.addEventListener('htmx:oobAfterSwap', function () { formatWhen(document); });
+  document.addEventListener('htmx:beforeSwap', function () { keepWhen(document); });
+  document.addEventListener('htmx:oobBeforeSwap', function () { keepWhen(document); });
+  document.addEventListener('htmx:afterSwap', function () { formatWhen(document); restoreWhen(document); });
+  document.addEventListener('htmx:oobAfterSwap', function () { formatWhen(document); restoreWhen(document); });
   // The button of a relative date shows or hides its absolute local date (pointer, finger, keyboard).
   document.addEventListener('click', function (evt) {
     var toggle = evt.target instanceof Element ? evt.target.closest('[data-when-toggle]') : null;
@@ -663,12 +733,7 @@
       return;
     }
     evt.preventDefault();
-    var open = toggle.getAttribute('aria-expanded') !== 'true';
-    toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-    var exact = toggle.nextElementSibling;
-    if (exact && exact.hasAttribute('data-when-exact')) {
-      exact.hidden = !open;
-    }
+    setWhenOpen(toggle, toggle.getAttribute('aria-expanded') !== 'true');
   });
 
   // On a narrow screen the section nav scrolls sideways: keep the current section in view.

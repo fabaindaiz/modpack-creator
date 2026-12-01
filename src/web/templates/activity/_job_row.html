@@ -14,7 +14,7 @@
     {{ ui.badge(label, tone, title=job.status) }}
     {% if job.step %}<span class="text-xs text-muted">{{ ui.JOB_STEP.get(job.step, job.step) }}</span>{% endif %}
     <span class="text-xs text-muted">{{ job.requested_by.name if job.requested_by else "programado" }}</span>
-    <span class="text-xs text-muted">{{ ui.when(job.created_at, absolute=True) }}</span>
+    <span class="text-xs text-muted">{{ ui.when(job.created_at, absolute=True, article=False) }}</span>
   </div>
   {% if job.active and job.progress %}
   <p class="break-words text-xs text-muted">{{ job.progress.label }}{% if job.progress.total > 1 %}: {{ job.progress.done }} de {{ job.progress.total }}{% endif %}</p>

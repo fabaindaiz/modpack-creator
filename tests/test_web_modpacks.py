@@ -3245,10 +3245,13 @@ def test_the_approve_notice_follows_the_dates_cookie() -> None:
     modpack.approved = ApproveResult(bundle=modpack.bundle, approved=True, in_force=3, newer=[],
                                      created_at=datetime(2026, 10, 30, 7, 0, tzinfo=timezone.utc))
     relative = client.post(f"/modpacks/{BUNDLE_ID}/builds/3/aprobar", headers=HTMX).text
-    assert "Build 3 aprobado (creado <button" in relative and "data-absolute" not in relative
+    # «creado el 30 oct» (the date's own «el», owner 2026-12-01), «creado hace 5 h» without it.
+    assert re.search(r"Build 3 aprobado \(creado <span data-when-article[^>]*>el </span><button", relative)
+    assert "data-absolute" not in relative
     client.cookies.set("dates", "absolute")
     absolute = client.post(f"/modpacks/{BUNDLE_ID}/builds/3/aprobar", headers=HTMX).text
-    assert re.search(r"Build 3 aprobado \(creado <time [^>]*data-when data-absolute", absolute)
+    assert re.search(r"Build 3 aprobado \(creado <span data-when-article[^>]*>el </span><time [^>]*data-when data-absolute",
+                     absolute)
 
 
 def test_naming_and_starring_a_build_answer_the_builds() -> None:

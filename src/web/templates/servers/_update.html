@@ -77,9 +77,9 @@ Build {{ b.number }}{% if b.test %} · prueba{% endif %}{% if b.name %} · «{{ 
     <p class="font-medium text-danger">La última actualización falló{% if update.error %}: {{ update.error }}{% endif %}</p>
     {% if rollback.reverted_with_a %}
     {% set reverted = rollback.reverted_with_a %}
-    <p class="text-xs text-muted">Revertido con A el {{ ui.when(reverted.finished_at or reverted.created_at) }}. Restaurar el backup previo pierde lo jugado desde entonces.</p>
+    <p class="text-xs text-muted">Revertido con A {{ ui.when(reverted.finished_at or reverted.created_at) }}. Restaurar el backup previo pierde lo jugado desde entonces.</p>
     {% if rollback.failed_b %}
-    <p class="text-xs text-danger">El último intento de B falló el {{ ui.when(rollback.failed_b.finished_at or rollback.failed_b.created_at) }}{% if rollback.failed_b.error %}: {{ rollback.failed_b.error }}{% endif %}</p>
+    <p class="text-xs text-danger">El último intento de B falló {{ ui.when(rollback.failed_b.finished_at or rollback.failed_b.created_at) }}{% if rollback.failed_b.error %}: {{ rollback.failed_b.error }}{% endif %}</p>
     {% endif %}
     <div class="flex flex-wrap gap-2">
       {% if actor.is_operator %}
@@ -102,7 +102,7 @@ Build {{ b.number }}{% if b.test %} · prueba{% endif %}{% if b.name %} · «{{ 
     <p class="text-xs text-muted">A devuelve los jars anteriores; B restaura el backup previo a la actualización.</p>
     {% if rollback.last_failed %}
     {% set attempt = rollback.last_failed %}
-    <p class="text-xs text-danger">El último intento de {{ attempt.payload.get("mode", "?") }} falló el {{ ui.when(attempt.finished_at or attempt.created_at) }}{% if attempt.error %}: {{ attempt.error }}{% endif %}</p>
+    <p class="text-xs text-danger">El último intento de {{ attempt.payload.get("mode", "?") }} falló {{ ui.when(attempt.finished_at or attempt.created_at) }}{% if attempt.error %}: {{ attempt.error }}{% endif %}</p>
     {% endif %}
     <div class="flex flex-wrap gap-2">
       {% for mode, label in [("A", "Rollback A: devolver los jars"), ("B", "Rollback B: restaurar el backup")] %}

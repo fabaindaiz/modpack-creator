@@ -94,7 +94,7 @@ def handle_errors(func: WRAP) -> WRAP:
             # The caller set the cap and says what it means (e.g. "pesa más de 50 MiB").
             raise
         except Exception as e:
-            raise HTTP_500_INTERNAL_SERVER_ERROR(f"Request has failed with unhandled: {e}") from e
+            raise HTTP_500_INTERNAL_SERVER_ERROR(f"Request has failed with an unhandled error: {e}") from e
     return wrapper # type: ignore
 
 # This function is not implemented yet, anyways validation already happens in aiohttp

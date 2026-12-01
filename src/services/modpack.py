@@ -2330,7 +2330,7 @@ class ModpackService():
         try:
             data = write_mrpack(index)
         except ValueError as error:
-            raise HTTP_409_CONFLICT(f"Build {number} does not make a valid .mrpack: {error}") from error
+            raise HTTP_409_CONFLICT(f"Build {number} does not produce a valid .mrpack: {error}") from error
         safe = re.sub(r"[^A-Za-z0-9._-]+", "-", bundle.name).strip("-") or "modpack"
         return f"{safe}-{number}.mrpack", data
 

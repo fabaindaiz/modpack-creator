@@ -78,7 +78,7 @@ def test_the_banner_says_what_is_processed_how_far_and_when_it_last_moved() -> N
     assert '<progress value="80" max="150"' in response.text
     assert f"pedido por {EDITOR.name}" in shown
     # Through ui.when (D3): the UTC time on the server, relative in the browser (app.js).
-    assert f"actualizado {when_utc(modpack.jobs[0].updated_at)}" in shown and "data-when-toggle" in response.text
+    assert f"actualizado el {when_utc(modpack.jobs[0].updated_at)}" in shown and "data-when-toggle" in response.text
     assert 'hx-trigger="every 2s"' in response.text and f'hx-get="/modpacks/{BUNDLE_ID}/trabajo?activo=1"' in response.text
 
 
@@ -94,6 +94,20 @@ def test_a_queued_job_says_it_waits_in_the_queue() -> None:
     modpack.jobs = [job(status="queued")]
     shown = " ".join(visible(client.get(f"/modpacks/{BUNDLE_ID}/trabajo", headers=HTMX).text).split())
     assert "En cola" in shown
+
+
+def test_a_job_never_updated_says_since_when_it_is_queued() -> None:
+    """Owner, 2026-12-01: «en cola desde el 12 nov» / «en cola desde hace 2 h»; without JavaScript
+    «en cola desde el 2026-11-30 17:42 UTC», and the same with «Fecha y hora»."""
+    for cookie in (None, "absolute"):
+        client, modpack, _ = setup()
+        if cookie:
+            client.cookies.set("dates", cookie)
+        queued = job(status="queued")
+        queued.updated_at = None  # type: ignore[assignment]
+        modpack.jobs = [queued]
+        shown = " ".join(visible(client.get(f"/modpacks/{BUNDLE_ID}/trabajo", headers=HTMX).text).split())
+        assert f"en cola desde el {when_utc(queued.created_at)}" in shown, (cookie, shown)
 
 
 def test_when_the_last_job_ends_the_banner_empties_and_the_pack_reloads() -> None:
@@ -121,7 +135,7 @@ def test_the_pack_page_has_the_banner_the_refresh_button_and_reloads_on_job_even
     text = client.get(f"/modpacks/{BUNDLE_ID}").text
     assert f'hx-get="/modpacks/{BUNDLE_ID}/trabajo"' in text and "job-started from:body" in text
     assert f'hx-post="/modpacks/{BUNDLE_ID}/catalogo"' in text and "Traer de Modrinth" in text
-    assert f"Revisado en Modrinth {when_utc(modpack.bundle.modrinth_checked_at)}" in " ".join(visible(text).split())
+    assert f"Revisado en Modrinth el {when_utc(modpack.bundle.modrinth_checked_at)}" in " ".join(visible(text).split())
     assert 'hx-trigger="job-finished from:body, job-started from:body"' in text
 
 

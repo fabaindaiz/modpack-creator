@@ -80,7 +80,7 @@ class JobContext:
             return dict(self.job.checkpoint[name])
         result = await action()
         if not await self.jobs.checkpoint(self.job.id, self.owner, name, result):
-            raise LeaseLost(f"job {self.job.id} is no longer {self.owner}'s")
+            raise LeaseLost(f"job {self.job.id} is no longer held by {self.owner}")
         self.job.checkpoint[name] = result
         return result
 
