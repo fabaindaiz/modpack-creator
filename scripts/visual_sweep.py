@@ -492,7 +492,9 @@ def pages(ids: dict[str, str]) -> dict[str, str]:
              "help": "/como-funciona",
              # O8 tanda 3: the knowledge base, a confirmed entry and a suspicion.
              "knowledge": "/conocimiento", "knowledge-entry": f"/conocimiento/{ids['issue']}",
-             "knowledge-suspicion": f"/conocimiento/{ids['suspicion']}"}
+             "knowledge-suspicion": f"/conocimiento/{ids['suspicion']}",
+             # F1 (d-7985ee-21c25a): the Ajustes page, where the accent is chosen.
+             "settings": "/ajustes"}
 
 
 # F0 of the redesign round (spec 2026-11-30-rediseno-panel-design, «En el barrido»): what only a browser can
@@ -1302,12 +1304,17 @@ def check_redesign(browser: Any, base: str, out: Path, ids: dict[str, str],
                  ("light-forced-colors-1280", "light", 1280, dict(forced_colors="active")),
                  # The 200 % is injected before the page's own CSP could refuse it: this context bypasses the CSP
                  # (TEXT_ZOOM_NOTE).
-                 (TEXT_ZOOM, "light", 1280, dict(bypass_csp=True))]
+                 (TEXT_ZOOM, "light", 1280, dict(bypass_csp=True)),
+                 # The green accent (d-7985ee-21c25a), through its cookie: light at 1280, dark at 360 on touch.
+                 ("light-green-desktop-1280", "light", 1280, {}),
+                 ("dark-green-touch-360", "dark", 360, dict(has_touch=True, is_mobile=True))]
     primary = primary_class()
     report: dict[str, dict[str, Any]] = {}
     for context, scheme, width, options in contexts:
         ctx = browser.new_context(viewport={"width": width, "height": 900}, color_scheme=scheme, **options)
         ctx.add_cookies([{"name": "session", "value": cookies["operator"], "url": base}])
+        if "-green-" in context:
+            ctx.add_cookies([{"name": "accent", "value": "green", "url": base}])
         ctx.route("https://cdn.modrinth.com/**", lambda route: route.fulfill(status=200, content_type="image/png", body=PNG))
         ctx.add_init_script(CSP_LISTENER)
         if context == TEXT_ZOOM:

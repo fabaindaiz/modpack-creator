@@ -245,3 +245,14 @@ def test_sweep_known_holds_the_first_baseline() -> None:
         context, page, measure = key.split(":")
         assert measure in measures and count > 0 and page
         assert context.endswith(("-360", "-1280"))
+
+
+def test_the_sweep_shoots_ajustes_and_the_green_accent() -> None:
+    """The owner's Ajustes page and the green theme (d-7985ee-21c25a) are seen before F1's merge: the page is in
+    every context, and two contexts carry the accent cookie (light at 1280, dark at 360 on touch)."""
+    import inspect
+    assert sweep.pages(IDS)["settings"] == "/ajustes"
+    source = inspect.getsource(sweep.check_redesign)
+    for context in ("light-green-desktop-1280", "dark-green-touch-360"):
+        assert f'"{context}"' in source or f"'{context}'" in source, context
+    assert '"name": "accent", "value": "green"' in source
