@@ -500,6 +500,9 @@ class FakePtero:
     async def server_find(self) -> list[PterodactylServer]:
         return self.servers
 
+    async def linkable_servers(self, actor: Actor) -> list[PterodactylServer]:
+        return [s for s in self.servers if not s.bundle_id]
+
     async def server_link_bundle(self, server_id: str, bundle_id: Optional[str], actor: Actor,
                                  only_unlinked: bool = False) -> PterodactylServer:
         server = next(s for s in self.servers if str(s.id) == server_id)

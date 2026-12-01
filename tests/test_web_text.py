@@ -495,3 +495,69 @@ console.log(JSON.stringify({open: after[1].getAttribute('aria-expanded'), shown:
   focused: doc.activeElement === after[1]}));
 """, tmp_path)
     assert said == {"open": "true", "shown": True, "focused": True}
+
+
+# htmx 2.0.11's order inside one swap (read in dist/htmx.min.js): `htmx:beforeSwap`, then for each
+# out-of-band element `htmx:oobBeforeSwap`, its swap, `htmx:oobAfterSwap`; then the main swap, and
+# `htmx:afterSwap` once all of it is in place. The fake document records app.js's own listeners
+# (`watchWhen`) and fires them in that order.
+POLLED_JOBS = r"""
+var listeners = {};
+var root = new El('div', {});
+doc = {activeElement: null, body: null,
+  querySelectorAll: function (s) { return root.querySelectorAll(s); },
+  addEventListener: function (name, fn) { (listeners[name] = listeners[name] || []).push(fn); }};
+function fire(name) { (listeners[name] || []).forEach(function (fn) { fn({detail: {}}); }); }
+// «Mis trabajos» as _my_jobs.html draws it: the list (one job, its «actualizado» date) and the count.
+function jobs(iso) {
+  var date = when(iso, 'el ', '');
+  return new El('ul', {id: 'my-jobs-list'}, [new El('li', {}, [
+    new El('div', {'data-job': 'j1'}, [new El('p', {}, date)])])]);
+}
+function count() { return new El('span', {id: 'my-jobs-count'}); }
+watchWhen(doc);
+"""
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node to run app.js's dates")
+def test_my_jobs_poll_keeps_an_opened_date_across_its_out_of_band_count(tmp_path: Path) -> None:
+    """Review B, N-1: the «Mis trabajos» poll swaps its out-of-band count before the list. The kept
+    state must survive that and come back only once the list is in place; and the running job's date
+    moved meanwhile (`updated_at`), so the toggle is matched by its job and place, not its datetime."""
+    said = run_dates_js(POLLED_JOBS + """
+var first = jobs(new Date(Date.now() - 3 * 86400e3).toISOString());
+root.append(first); root.append(count());
+formatWhen(root);
+var toggle = first.querySelector('[data-when-toggle]');
+setWhenOpen(toggle, true); toggle.focus();
+fire('htmx:beforeSwap');
+fire('htmx:oobBeforeSwap');
+root.children[1] = count(); root.children[1].parentElement = root;     // the count, out of band
+fire('htmx:oobAfterSwap');
+var next = jobs(new Date(Date.now() - 2 * 86400e3).toISOString());      // the job moved
+root.children[0] = next; next.parentElement = root; doc.activeElement = null;
+fire('htmx:afterSwap');
+var again = next.querySelector('[data-when-toggle]');
+console.log(JSON.stringify({open: again.getAttribute('aria-expanded'),
+  shown: !again.nextElementSibling.hidden, focused: doc.activeElement === again}));
+""", tmp_path)
+    assert said == {"open": "true", "shown": True, "focused": True}
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node to run app.js's dates")
+def test_a_poll_never_opens_a_date_that_was_closed_nor_takes_a_focus_the_person_moved(tmp_path: Path) -> None:
+    """The other side of N-1: a closed date stays closed, and a focus already elsewhere stays there."""
+    said = run_dates_js(POLLED_JOBS + """
+var first = jobs(new Date(Date.now() - 3 * 86400e3).toISOString());
+root.append(first); root.append(count());
+formatWhen(root);
+var elsewhere = new El('a', {});
+elsewhere.focus();
+fire('htmx:beforeSwap');
+var next = jobs(new Date(Date.now() - 2 * 86400e3).toISOString());
+root.children[0] = next; next.parentElement = root;
+fire('htmx:afterSwap');
+var again = next.querySelector('[data-when-toggle]');
+console.log(JSON.stringify({open: again.getAttribute('aria-expanded'), focused: doc.activeElement === elsewhere}));
+""", tmp_path)
+    assert said == {"open": "false", "focused": True}

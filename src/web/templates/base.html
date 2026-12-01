@@ -32,7 +32,7 @@
   {% for key, href, label, icon in NAV %}{% if key == nav_active %}{% set current.label = label %}{% endif %}{% endfor %}
   <header class="border-b border-line bg-raised">
     {# `max-sm:relative`: under `sm:` the jobs dropdown hangs from this row, across it, not from its summary. #}
-    <div class="mx-auto flex max-w-7xl flex-wrap max-sm:relative items-center gap-x-3 gap-y-1 px-4 py-1 sm:gap-x-6 sm:gap-y-2 sm:px-6 sm:py-2">
+    <div class="mx-auto flex max-w-7xl flex-wrap max-sm:relative items-center gap-x-3 gap-y-2 px-4 py-1 sm:gap-x-6 sm:px-6 sm:py-2">
       <a href="/" class="touch-target flex shrink-0 items-center gap-2 font-semibold tracking-tight whitespace-nowrap">
         <span class="inline-block size-3 rounded-sm bg-accent" aria-hidden="true"></span>
         Modpack Creator
@@ -50,8 +50,9 @@
         </ul>
       </nav>
       {# One row under `sm:` (nothing shrinks or wraps); from `sm:` it wraps rather than overflow when the
-         text is large (HIG; with text at 200 % it overflowed 88 px). #}
-      <div class="ml-auto flex min-w-0 items-center gap-1 text-sm max-sm:shrink-0 max-sm:whitespace-nowrap sm:flex-wrap sm:justify-end sm:gap-2">
+         text is large (HIG; with text at 200 % it overflowed 88 px). 8 px between its controls on a phone
+         too, and from «Menú» under them (F2 sweep, `crowded`). #}
+      <div class="ml-auto flex min-w-0 items-center gap-2 text-sm max-sm:shrink-0 max-sm:whitespace-nowrap sm:flex-wrap sm:justify-end">
         {# The person's open jobs (E8): loaded with the page, and again when an action starts or the last one ends. #}
         <div id="my-jobs" hx-get="/trabajos/mios" hx-trigger="load, job-started from:body, my-jobs-done from:body" hx-swap="innerHTML"></div>
         {# The person's name opens «Ajustes» (owner, 2026-12-01): not in the menu, it is theirs, not a section. #}

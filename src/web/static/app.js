@@ -696,12 +696,12 @@
 
   // A fragment polled every 2-3 s (the job banner, «Mis trabajos») replaces its dates' buttons: the
   // ones open and the one focused are noted before the swap and come back after it (review A, I-4),
-  // matched by what holds them (its id or `data-job`) and their date.
+  // matched by what holds them (its id or `data-job`) and their place in it, never by the datetime:
+  // a running job's «actualizado» date moves on every poll (review B, N-1).
   function whenKey(toggle) {
     var holder = toggle.parentElement ? toggle.parentElement.closest('[id],[data-job]') : null;
-    var time = toggle.querySelector('time[datetime]');
-    return (holder ? holder.getAttribute('id') || holder.getAttribute('data-job') : '') + '|' +
-      (time ? time.getAttribute('datetime') : '');
+    var place = holder ? Array.prototype.indexOf.call(holder.querySelectorAll('[data-when-toggle]'), toggle) : -1;
+    return (holder ? holder.getAttribute('id') || holder.getAttribute('data-job') : '') + '|' + place;
   }
   var whenKept = null;
 
@@ -733,13 +733,18 @@
       }
     });
   }
-  formatWhen(document);
   // A fragment htmx swaps in later (the target's or out of band) reads the same; the whole page is
   // read again, so a swap that replaced its own target is covered and the relative dates stay fresh.
-  document.addEventListener('htmx:beforeSwap', function () { keepWhen(document); });
-  document.addEventListener('htmx:oobBeforeSwap', function () { keepWhen(document); });
-  document.addEventListener('htmx:afterSwap', function () { formatWhen(document); restoreWhen(document); });
-  document.addEventListener('htmx:oobAfterSwap', function () { formatWhen(document); restoreWhen(document); });
+  // The open dates and the focus are noted once, before the whole swap, and come back once, after it:
+  // htmx 2 swaps the out-of-band elements first («Mis trabajos»' count) and fires `htmx:afterSwap`
+  // only when the main swap is in place too (review B, N-1).
+  function watchWhen(doc) {
+    doc.addEventListener('htmx:beforeSwap', function () { keepWhen(doc); });
+    doc.addEventListener('htmx:oobAfterSwap', function () { formatWhen(doc); });
+    doc.addEventListener('htmx:afterSwap', function () { formatWhen(doc); restoreWhen(doc); });
+  }
+  formatWhen(document);
+  watchWhen(document);
   // The button of a relative date shows or hides its absolute local date (pointer, finger, keyboard).
   document.addEventListener('click', function (evt) {
     var toggle = evt.target instanceof Element ? evt.target.closest('[data-when-toggle]') : null;

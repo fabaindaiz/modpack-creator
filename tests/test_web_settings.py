@@ -365,11 +365,14 @@ def test_ver_mas_opens_the_exact_details_with_any_input() -> None:
 def test_with_tech_on_the_details_are_in_line() -> None:
     from src.web import request_context
 
-    assert request_context(request_with("tech=on"))["tech"] == "on"  # type: ignore[arg-type]
-    text = render_more('{% call ui.more("mod-p1") %}<code>sodium</code>{% endcall %}')
-    assert "<details" not in text and "Ver más" not in text
-    assert re.fullmatch(r'<span id="mod-p1" data-more[^>]*><code>sodium</code></span>', text), text
-    request_context(request_with())  # type: ignore[arg-type]
+    try:
+        assert request_context(request_with("tech=on"))["tech"] == "on"  # type: ignore[arg-type]
+        text = render_more('{% call ui.more("mod-p1") %}<code>sodium</code>{% endcall %}')
+        assert "<details" not in text and "Ver más" not in text
+        assert re.fullmatch(r'<span id="mod-p1" data-more[^>]*><code>sodium</code></span>', text), text
+    finally:
+        # Review B, N-5: a failed assertion must not leave the details in line for later renders.
+        request_context(request_with())  # type: ignore[arg-type]
 
 
 TECH_ON_VARIANT = re.compile(r"""@custom-variant\s+tech-on\s*\(\s*&:where\(\s*\[data-tech=["']on["']\]\s*\*\s*\)\s*\)\s*;""")

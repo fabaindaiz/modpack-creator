@@ -216,3 +216,37 @@ def test_what_leaving_a_pack_takes_is_counted_before_it_happens() -> None:
     assert asyncio.run(service.link_change(SERVER_ID, str(BUNDLE_ID), OPERATOR)) is None
     servers.server = servers.server.model_copy(update={"bundle_id": None})
     assert asyncio.run(service.link_change(SERVER_ID, str(BUNDLE_ID), OPERATOR)) is None
+
+
+class Listed:
+    """A `server_find` cursor of two servers: one with a pack, one without."""
+
+    def __init__(self) -> None:
+        self.servers = [PterodactylServer.model_construct(id=PydanticObjectId(), name="Survival", bundle_id=str(BUNDLE_ID)),
+                        PterodactylServer.model_construct(id=PydanticObjectId(), name="Libre", bundle_id=None)]
+
+    def server_find(self) -> "Listed":
+        return self
+
+    async def to_list(self) -> list[PterodactylServer]:
+        return self.servers
+
+
+def test_the_servers_a_pack_can_link_are_an_operator_s_and_only_those_with_no_pack() -> None:
+    """Review B, N-6: the pack's «Vincular servidor» list comes from a read that is operator-only
+    itself, so a route asks the role of the service by reading, never by calling a write."""
+    from src.exceptions import HTTP_403_FORBIDDEN
+    from src.library.auth.roles import OPERATOR_METHODS
+    from tests._actors import EDITOR
+
+    service = PterodactylService(pterodactylAPI=cast(Any, None), PterodactylDB=cast(Any, Listed()),
+                                 modrinthAPI=cast(Any, None), modrinthDB=cast(Any, None), modpackDB=cast(Any, None),
+                                 audit=cast(Any, None), jobDB=cast(Any, object()), clock=lambda: NOW)
+    assert "PterodactylService.linkable_servers" in OPERATOR_METHODS
+    assert [s.name for s in asyncio.run(service.linkable_servers(OPERATOR))] == ["Libre"]
+    try:
+        asyncio.run(service.linkable_servers(EDITOR))
+    except HTTP_403_FORBIDDEN:
+        pass
+    else:
+        raise AssertionError("an editor got the servers a pack can link")

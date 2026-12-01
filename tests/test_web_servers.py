@@ -407,8 +407,6 @@ def test_list_survives_an_unreachable_panel() -> None:
     assert "No se pudo consultar el panel" in response.text
 
 
-# A date as ui.when writes it on the server (D3, F2): UTC said; app.js makes it «hace 12 min».
-UTC_WHEN = r"\d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC"
 
 
 def test_the_panel_list_says_its_age_and_offers_the_refresh() -> None:
@@ -875,9 +873,14 @@ def test_rollback_buttons_follow_the_state() -> None:
     assert 'name="mode" value="A"' not in text and 'name="mode" value="B"' in text
 
 
+# When a rollback job ended, apart from when it was asked (T0): the page says the end (review B, N-7).
+FINISHED = T0 + timedelta(hours=1, minutes=35)
+
+
 def reverted_with_a() -> tuple[Job, Job]:
     failed = failed_real_update({"swap": {}, "backup": {}})
     done_a = job("server_rollback", "done", False, {"server_id": str(SERVER_ID), "update_id": str(failed.id), "mode": "A"})
+    done_a.finished_at = FINISHED
     return failed, done_a
 
 
@@ -887,7 +890,7 @@ def test_after_done_a_only_b_with_name_confirmation() -> None:
     fakes.jobs.state = RollbackState(update=failed, allowed=["B"], reverted_with_a=done_a)
     text = client.get(f"/servers/{SERVER_ID}").text
     # The «el» is the date's own (ui.when, owner 2026-12-01): «el 12 nov», but «hace 2 h» alone.
-    assert re.search("Revertido con A el " + UTC_WHEN, " ".join(visible(text).split()))
+    assert "Revertido con A el " + when_utc(FINISHED) in " ".join(visible(text).split())
     assert "pierde lo jugado desde entonces" in text
     assert 'name="mode" value="B"' in text and 'name="mode" value="A"' not in text
     assert f'name="update_id" value="{failed.id}"' in text
@@ -904,7 +907,7 @@ def test_after_done_a_an_editor_sees_b_disabled_without_the_dialog() -> None:
     failed, done_a = reverted_with_a()
     fakes.jobs.state = RollbackState(update=failed, allowed=["B"], reverted_with_a=done_a)
     text = client.get(f"/servers/{SERVER_ID}").text
-    assert re.search("Revertido con A el " + UTC_WHEN, " ".join(visible(text).split())) and "requiere operador" in text
+    assert "Revertido con A el " + when_utc(FINISHED) in " ".join(visible(text).split()) and "requiere operador" in text
     assert "rollback-dialog" not in text and f'hx-post="/servers/{SERVER_ID}/rollback"' not in text
 
 
@@ -1064,9 +1067,10 @@ def test_after_done_a_a_failed_b_attempt_is_said() -> None:
     failed, done_a = reverted_with_a()
     failed_b = job("server_rollback", "failed", False, {"server_id": str(SERVER_ID), "update_id": str(failed.id), "mode": "B"},
                    error="backup not found")
+    failed_b.finished_at = FINISHED + timedelta(minutes=10)
     fakes.jobs.state = RollbackState(update=failed, allowed=["B"], reverted_with_a=done_a, failed_b=failed_b)
     text = client.get(f"/servers/{SERVER_ID}").text
-    assert re.search("El último intento de B falló el " + UTC_WHEN, " ".join(visible(text).split()))
+    assert "El último intento de B falló el " + when_utc(failed_b.finished_at) in " ".join(visible(text).split())
     assert "backup not found" in text
     assert text.index("El último intento de B falló") < text.index('name="mode" value="B"')
     fakes.jobs.state = RollbackState(update=failed, allowed=["B"], reverted_with_a=done_a)
@@ -1254,9 +1258,10 @@ def test_the_newest_failed_rollback_attempt_is_said(mode: str) -> None:
     failed = failed_real_update({"swap": {}, "backup": {}})
     attempt = job("server_rollback", "failed", False, {"server_id": str(SERVER_ID), "update_id": str(failed.id), "mode": mode},
                   error="panel said no")
+    attempt.finished_at = FINISHED
     fakes.jobs.state = RollbackState(update=failed, allowed=["A", "B"], last_failed=attempt)
     text = client.get(f"/servers/{SERVER_ID}").text
-    assert re.search(f"El último intento de {mode} falló el " + UTC_WHEN, " ".join(visible(text).split()))
+    assert f"El último intento de {mode} falló el " + when_utc(FINISHED) in " ".join(visible(text).split())
     assert "panel said no" in text
     assert text.index(f"El último intento de {mode} falló") < text.index('name="mode" value="A"')
     fakes.jobs.state = RollbackState(update=failed, allowed=["A", "B"])

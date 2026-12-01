@@ -64,6 +64,45 @@ console.log(JSON.stringify(focused));
     assert "focusRefusedForm(evt.detail.xhr)" in js and "htmx:afterSwap" in js[js.index("focusRefusedForm(evt.detail.xhr)") - 300:]
 
 
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node to run app.js's swap rules")
+def test_a_refused_form_replaces_itself_where_the_response_says(tmp_path: Path) -> None:
+    """Review B, M-6: app.js's own `htmx:beforeSwap` rules, run in node. A 422 in HTML with
+    `HX-Retarget` swaps where htmx already points it (the form), untouched; the same 422 without it is
+    a notice in the form's slot; a JSON 422 never reaches the page, retarget or not."""
+    js = (Path(__file__).resolve().parent.parent / "src/web/static/app.js").read_text()
+    start = js.index("  function isHtml")
+    rules = js[start:js.index("\n  }\n", start) + 4]
+    start = js.index("  document.addEventListener('htmx:beforeSwap', function (evt) {\n    var status")
+    rules += js[start:js.index("\n  });\n", start) + 6]
+    harness = tmp_path / "swap.js"
+    harness.write_text("""
+var NOTICE_STATUSES = [403, 404, 409, 422, 429, 502, 503, 504];
+var shown = [];
+function noticeTarget(elt) { return 'slot-of-' + elt; }
+function showTemplate(id, extra, elt) { shown.push(id); }
+var handlers = {};
+var document = {addEventListener: function (name, fn) { handlers[name] = fn; }};
+""" + rules + """
+function swap(status, type, retarget) {
+  var headers = {'Content-Type': type, 'HX-Retarget': retarget};
+  var detail = {xhr: {status: status, getResponseHeader: function (n) { return headers[n] || null; }},
+    requestConfig: {elt: 'add-ref-form'}, target: 'the-form', shouldSwap: false};
+  shown = [];
+  handlers['htmx:beforeSwap']({detail: detail});
+  return {swap: detail.shouldSwap, target: detail.target, override: detail.swapOverride || null, shown: shown};
+}
+console.log(JSON.stringify([
+  swap(422, 'text/html; charset=utf-8', '#add-ref-form'),
+  swap(422, 'text/html; charset=utf-8', null),
+  swap(422, 'application/json', '#add-ref-form')]));
+""")
+    run = subprocess.run(["node", str(harness)], capture_output=True, text=True, timeout=30, check=True)
+    retargeted, notice, json_error = json.loads(run.stdout)
+    assert retargeted == {"swap": True, "target": "the-form", "override": None, "shown": []}
+    assert notice == {"swap": True, "target": "slot-of-add-ref-form", "override": "innerHTML", "shown": []}
+    assert json_error == {"swap": False, "target": "the-form", "override": None, "shown": ["notice-client-error"]}
+
+
 def test_the_error_is_what_the_field_is_described_by() -> None:
     """Review I-5, markup: a screen reader reads the error when the field takes the focus."""
     client = setup_all(EDITOR)[0]
@@ -144,20 +183,29 @@ def test_link_server_shows_its_error_under_the_field() -> None:
 
 
 def test_an_editor_gets_the_forbidden_answer_not_the_form_and_its_server_list() -> None:
-    """Review M-3: the role is the service's, and it answers before the invalid-value path."""
+    """Review M-3: the role is the service's, and it answers before the invalid-value path. Review B,
+    N-6: the route asks it through the operator-only read of the linkable servers, never by calling
+    the write (`server_link_bundle`) with the invalid id."""
     from src.exceptions import HTTP_403_FORBIDDEN
 
     client, _, _, _, ptero = setup_all(EDITOR)
     ptero.servers = [PterodactylServer.model_construct(id="srv1", name="Secreto", bundle_id=None,
                                                        is_suspended=False, status=None)]
+    writes: list[Any] = []
 
     async def forbidden(*args: Any, **kwargs: Any) -> None:
         raise HTTP_403_FORBIDDEN("Esta acción requiere operador")
 
-    ptero.server_link_bundle = forbidden  # type: ignore[method-assign, assignment]
-    response = client.post(f"/modpacks/{BUNDLE_ID}/servidores", headers={**HTMX, "HX-Trigger": "link-server-form"},
-                           data={"server_id": "no valido!"})
-    assert response.status_code == 403 and "Secreto" not in response.text and "HX-Retarget" not in response.headers
+    async def write(*args: Any, **kwargs: Any) -> None:
+        writes.append(args)
+        raise HTTP_403_FORBIDDEN("Esta acción requiere operador")
+
+    ptero.linkable_servers = forbidden  # type: ignore[method-assign, assignment]
+    ptero.server_link_bundle = write  # type: ignore[method-assign, assignment]
+    for headers in ({**HTMX, "HX-Trigger": "link-server-form"}, HTMX):
+        response = client.post(f"/modpacks/{BUNDLE_ID}/servidores", headers=headers, data={"server_id": "no valido!"})
+        assert response.status_code == 403 and "Secreto" not in response.text and "HX-Retarget" not in response.headers
+    assert writes == [], "the role was probed with a write"
 
 
 def test_link_server_from_another_form_keeps_the_notice() -> None:

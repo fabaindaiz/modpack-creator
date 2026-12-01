@@ -954,12 +954,10 @@ async def pack_server_link(
     here: its page changes it, and asks first. A value that names no server comes back as the
     form, with the error under its list (D5, F2)."""
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", server_id):
-        if not actor.is_operator:
-            # The role is the service's (operator_only): it refuses before anything is looked at,
-            # so an editor gets the answer of any forbidden write, not the list of servers.
-            await pterodactylService.server_link_bundle(server_id, bundle_id, actor, only_unlinked=True)
+        # The role is the service's: the list is an operator-only read, so an editor gets the
+        # answer of any forbidden action here, before the invalid value and never with the list.
+        linkable = await pterodactylService.linkable_servers(actor)
         if comes_from(request, "link-server-form"):
-            linkable = [s for s in await pterodactylService.server_find() if not s.bundle_id]
             return form_with_error(request, "modpacks/_link_server_form.html", actor, "link-server-form",
                                    bundle_id=bundle_id, linkable=linkable, error=LINK_SERVER_INVALID)
         raise HTTP_422_UNPROCESSABLE_ENTITY(LINK_SERVER_INVALID)

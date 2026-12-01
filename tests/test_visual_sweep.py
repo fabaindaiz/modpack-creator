@@ -138,6 +138,20 @@ def test_targets_count_the_after_box() -> None:
     assert "overflowX" in js and "overflowY" in js
 
 
+def test_a_radio_or_checkbox_is_measured_with_its_label() -> None:
+    """WCAG 2.5.8: a click on its label checks a radio or a checkbox, so its target is the larger of its own reach
+    and its label's (the one that wraps it, else the first of `labels`): «Ajustes»' radios are 13 × 13 inside a
+    `.touch-target` label (F2 sweep). Only the size: where it sits, for `crowded`, stays the input's own box."""
+    js = sweep.MEASURE_JS
+    targets = js[js.index("const labelOf"):js.index("const small_targets")]
+    assert "input[type=radio], input[type=checkbox]" in targets
+    assert "el.closest('label')" in targets and "el.labels" in targets
+    assert "reach(label, label.getBoundingClientRect())" in targets
+    assert "visible(label)" in targets
+    # The neighbours are still measured from the input's own box.
+    assert "top: box.top + scrollY, bottom: box.bottom + scrollY" in targets
+
+
 def test_low_contrast_skips_disabled_controls() -> None:
     """WCAG 1.4.3 exempts the text of an inactive component: a disabled control (one a disabled fieldset disables
     too) or one marked `aria-disabled` is not counted in `low_contrast` (a disabled button at 50 % is meant to look

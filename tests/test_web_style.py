@@ -260,3 +260,22 @@ def test_the_feather_list_names_only_icons_the_panel_uses() -> None:
     paragraph = paragraph[:paragraph.index("</li>")]
     named = set(re.findall(r"<code>([a-z0-9-]+)</code>", paragraph))
     assert named == set(ICONS.read_text().split()) & FEATHER
+
+
+def test_the_header_controls_keep_8px_apart_on_a_phone() -> None:
+    """F2 sweep (`crowded`, 8 px): under `sm:` the header's jobs indicator, the person's name, «Salir» and «Menú»
+    under them stood 4 px apart; with a job running every page counted two more neighbours."""
+    base = (TEMPLATES / "base.html").read_text()
+    header = base[base.index("<header"):base.index("</header>")]
+    row = re.search(r'<div class="mx-auto flex[^"]*"', header)
+    assert row and " gap-y-2 " in row.group() and "gap-y-1" not in row.group(), row
+    cluster = re.search(r'<div class="ml-auto flex[^"]*"', header)
+    assert cluster and " gap-2 " in cluster.group() and " gap-1 " not in cluster.group(), cluster
+
+
+def test_a_build_row_s_date_keeps_8px_from_the_controls_above_and_below() -> None:
+    """F2 sweep (`crowded`, 8 px): the build's date is a button (ui.when) between the star and «#N» above and
+    «Nombrar» below, 0-4 px from them."""
+    builds = (TEMPLATES / "modpacks/_builds.html").read_text()
+    line = re.search(r'<p class="([^"]*)">\{\{ ui\.when\(build\.created_at', builds)
+    assert line and "my-2" in line.group(1).split(), line

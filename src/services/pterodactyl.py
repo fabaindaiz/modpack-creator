@@ -184,6 +184,12 @@ class PterodactylService():
                           origins=len(server_origins_dropped(bundle, str(server.id), server.name)))
 
     @operator_only
+    async def linkable_servers(self, actor: Actor) -> list[PterodactylServer]:
+        """The servers with no pack, which a pack's «Vincular servidor» offers (O9 D8). Only reads.
+        Operators only, as the link it offers: a route asks the role here, never with a write."""
+        return [server for server in await self.pterodactylDB.server_find().to_list() if not server.bundle_id]
+
+    @operator_only
     async def server_link_bundle(self, server_id: str, bundle_id: Optional[str], actor: Actor,
                                  only_unlinked: bool = False) -> PterodactylServer:
         """Link a server to the bundle it runs (404 if the bundle does not exist), or unlink it.
