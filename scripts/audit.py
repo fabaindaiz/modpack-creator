@@ -42,11 +42,10 @@ UNREGISTERED_BASELINE: set[str] = set()
 # Variables opcionales de .env.default que no llevan la marca «Optional», y las que no llevan el
 # default del código. Son líneas que escribió el dueño (i-7985ee-a900ec): el audit no las corrige,
 # las exige al dueño. Solo se achican (i-7985ee-200672).
-ENV_UNMARKED_BASELINE: set[str] = {"MODRINTH_AGENT", "PTERODACTYL_TOKEN", "PTERODACTYL_WRITES",
-                                   "SESSION_HTTPS_ONLY", "SESSION_MAX_AGE"}
-# VERSION muestra un ejemplo ("1.0.0", el código dice "dev"); las tres URLs están cortadas a media
-# línea desde f03d935, igual que varios comentarios de esa sección.
-ENV_DEFAULT_BASELINE: set[str] = {"FABRIC_META_URL", "MODRINTH_API_URL", "QUILT_META_URL", "VERSION"}
+ENV_UNMARKED_BASELINE: set[str] = set()
+# Empty since the template was restored (2026-12-01, d-7985ee-fd8f66): each optional variable is marked and
+# carries the code's default. Only shrinks.
+ENV_DEFAULT_BASELINE: set[str] = set()
 
 MUTABLE_DEFAULT = (ast.Dict, ast.List, ast.Set, ast.DictComp, ast.ListComp, ast.SetComp)
 NON_IDEMPOTENT = {"POST", "PATCH", "PUT", "DELETE"}
