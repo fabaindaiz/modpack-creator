@@ -14,7 +14,9 @@ import re
 import subprocess
 import sys
 import tomllib
+from collections.abc import Collection
 from pathlib import Path
+from typing import Optional
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -36,6 +38,15 @@ ROUTER_ALLOWED_PROVIDERS = {"authlib_oauth"}
 
 # Documents que existen sin registrarse en init_beanie. Solo se achica.
 UNREGISTERED_BASELINE: set[str] = set()
+
+# Variables opcionales de .env.default que no llevan la marca «Optional», y las que no llevan el
+# default del código. Son líneas que escribió el dueño (i-7985ee-a900ec): el audit no las corrige,
+# las exige al dueño. Solo se achican (i-7985ee-200672).
+ENV_UNMARKED_BASELINE: set[str] = {"MODRINTH_AGENT", "PTERODACTYL_TOKEN", "PTERODACTYL_WRITES",
+                                   "SESSION_HTTPS_ONLY", "SESSION_MAX_AGE"}
+# VERSION muestra un ejemplo ("1.0.0", el código dice "dev"); las tres URLs están cortadas a media
+# línea desde f03d935, igual que varios comentarios de esa sección.
+ENV_DEFAULT_BASELINE: set[str] = {"FABRIC_META_URL", "MODRINTH_API_URL", "QUILT_META_URL", "VERSION"}
 
 MUTABLE_DEFAULT = (ast.Dict, ast.List, ast.Set, ast.DictComp, ast.ListComp, ast.SetComp)
 NON_IDEMPOTENT = {"POST", "PATCH", "PUT", "DELETE"}
@@ -122,6 +133,84 @@ def env_template(required: set[str], template: str) -> list[str]:
     """Toda variable obligatoria aparece en .env.default (d-7985ee-2e4d10)."""
     keys = set(re.findall(r"^([A-Z][A-Z0-9_]*):", template, re.MULTILINE))
     return [f"{name}: obligatoria (getenv sin default) y ausente de .env.default" for name in sorted(required - keys)]
+
+
+def _env_name_and_default(node: ast.Call) -> tuple[str, Optional[str]] | None:
+    """(nombre, default literal o None) de una lectura de variable de entorno con default; None si no lo es."""
+    callee = ast.unparse(node.func)
+    if callee not in {"getenv", "getenv_opt", "os.getenv", "os.environ.get"}:
+        return None
+    if not node.args or not isinstance(node.args[0], ast.Constant) or not isinstance(node.args[0].value, str):
+        return None
+    default_node = node.args[1] if len(node.args) > 1 else next(
+        (kw.value for kw in node.keywords if kw.arg == "default"), None)
+    if callee == "getenv" and default_node is None:
+        return None  # sin default: obligatoria (required_env)
+    if isinstance(default_node, ast.Constant) and isinstance(default_node.value, str):
+        return node.args[0].value, default_node.value
+    return node.args[0].value, None
+
+
+def optional_env(source: str) -> dict[str, set[Optional[str]]]:
+    """Variables leídas con default (getenv con default, getenv_opt, os.getenv, os.environ.get): cada
+    nombre con sus defaults literales; None si no hay default o no es un literal (se exige solo el nombre)."""
+    found: dict[str, set[Optional[str]]] = {}
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Call) and (read := _env_name_and_default(node)):
+            found.setdefault(read[0], set()).add(read[1])
+    return found
+
+
+_TEMPLATE_KEY = re.compile(r"^#?\s?([A-Z][A-Z0-9_]*):\s*(.*)$")
+
+
+def _template_entries(template: str) -> dict[str, tuple[Optional[str], bool]]:
+    """Cada variable de la plantilla, activa o comentada: (valor entre comillas o None, marcada «Optional»).
+    La marca es la del bloque de comentarios justo encima (saltando las variables que lo comparten)."""
+    lines = template.splitlines()
+    entries: dict[str, tuple[Optional[str], bool]] = {}
+    for index, line in enumerate(lines):
+        match = _TEMPLATE_KEY.match(line)
+        if not match:
+            continue
+        quoted = re.fullmatch(r'"(.*)"\s*', match.group(2))
+        above = index - 1
+        while above >= 0 and _TEMPLATE_KEY.match(lines[above]):
+            above -= 1
+        comments = []
+        while above >= 0 and lines[above].startswith("#") and not lines[above].startswith("# ──") \
+                and not _TEMPLATE_KEY.match(lines[above]):
+            comments.append(lines[above])
+            above -= 1
+        marked = any(re.match(r"#\s*Optional\b", c) for c in comments)
+        entries.setdefault(match.group(1), (quoted.group(1) if quoted else None, marked))
+    return entries
+
+
+def env_template_optional(optional: dict[str, set[Optional[str]]], template: str,
+                          unmarked_baseline: Collection[str] = (), default_baseline: Collection[str] = ()) -> list[str]:
+    """Toda variable opcional aparece en .env.default (activa o comentada), marcada «Optional», y con el
+    default del código cuando es un literal único (i-7985ee-200672, d-7985ee-fd8f66). Las baselines solo
+    se achican: una entrada que ya cumple también falla."""
+    entries = _template_entries(template)
+    problems = []
+    for name in sorted(optional):
+        if name not in entries:
+            problems.append(f"{name}: opcional (getenv con default) y ausente de .env.default")
+            continue
+        value, marked = entries[name]
+        if not marked and name not in unmarked_baseline:
+            problems.append(f"{name}: opcional, pero .env.default no la marca «Optional»")
+        elif marked and name in unmarked_baseline:
+            problems.append(f"{name}: ya está marcada «Optional»; sácala de ENV_UNMARKED_BASELINE en scripts/audit.py")
+        defaults = optional[name]
+        if len(defaults) == 1 and None not in defaults:
+            default = next(iter(defaults))
+            if value != default and name not in default_baseline:
+                problems.append(f"{name}: .env.default dice {value!r} y el default del código es {default!r}")
+            elif value == default and name in default_baseline:
+                problems.append(f"{name}: ya lleva su default; sácala de ENV_DEFAULT_BASELINE en scripts/audit.py")
+    return problems
 
 
 def python_versions(dockerfile: str, mypy_ini: str, pyproject: str) -> list[str]:
@@ -236,7 +325,15 @@ def main() -> int:
     defined = set().union(*(documents_defined(t) for n, t in sources.items() if n.startswith("src/model/")))
     failures += registration(defined, documents_registered(sources["src/model/__init__.py"]), UNREGISTERED_BASELINE)
     required = set().union(*(required_env(t) for t in sources.values()))
-    failures += env_template(required, (ROOT / ".env.default").read_text())
+    template = (ROOT / ".env.default").read_text()
+    failures += env_template(required, template)
+    optional: dict[str, set[Optional[str]]] = {}
+    for name, text in sources.items():
+        if name == "main.py" or name.startswith("src/"):  # la app, no los scripts ni los tests
+            for var, defaults in optional_env(text).items():
+                optional.setdefault(var, set()).update(defaults)
+    failures += env_template_optional({k: v for k, v in optional.items() if k not in required}, template,
+                                      ENV_UNMARKED_BASELINE, ENV_DEFAULT_BASELINE)
     failures += python_versions((ROOT / "docker/Dockerfile").read_text(), (ROOT / ".mypy.ini").read_text(),
                                 (ROOT / "pyproject.toml").read_text())
     failures += pinned_requirements((ROOT / "requirements.txt").read_text())

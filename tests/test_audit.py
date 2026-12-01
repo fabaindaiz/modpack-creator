@@ -46,6 +46,50 @@ def test_env_template() -> None:
     assert not audit.env_template(required, 'NEEDED: "x"\n')
 
 
+def test_optional_env_collects_every_read_with_a_default() -> None:
+    source = ('import os\nA = getenv("NEEDED")\nB = getenv("WITH_DEFAULT", "d")\nC = getenv_opt("MAYBE")\n'
+              'D = getenv_opt("OPT_DEFAULT", "x")\nE = getenv("COMPUTED", str(7))\nF = os.getenv("RAW", "r")\n'
+              'G = os.environ.get("ENVGET")\nH = getenv(name, "skip")\nI = getenv("KW", default="k")\n')
+    assert audit.optional_env(source) == {"WITH_DEFAULT": {"d"}, "MAYBE": {None}, "OPT_DEFAULT": {"x"},
+                                          "COMPUTED": {None}, "RAW": {"r"}, "ENVGET": {None}, "KW": {"k"}}
+
+
+TEMPLATE = (
+    '# ── Section ───\n'
+    '# Required thing.\n'
+    'NEEDED: ""\n'
+    '# Optional: a tunable, and its partner.\n'
+    'TUNABLE: "5"\n'
+    '# PARTNER: "/docs"\n'
+    '\n'
+    '# Not marked: reads as required.\n'
+    'UNMARKED: "on"\n'
+)
+
+
+def test_env_template_optional() -> None:
+    optional = {"TUNABLE": {"5"}, "PARTNER": {"/docs"}}
+    assert not audit.env_template_optional(optional, TEMPLATE)
+    # An optional variable missing from the template is red.
+    assert audit.env_template_optional({**optional, "MISSING": {"x"}}, TEMPLATE)
+    # Present but not marked «Optional» is red, unless it is in the baseline (which only shrinks).
+    assert audit.env_template_optional({"UNMARKED": {"on"}}, TEMPLATE)
+    assert not audit.env_template_optional({"UNMARKED": {"on"}}, TEMPLATE, unmarked_baseline={"UNMARKED"})
+    assert audit.env_template_optional(optional, TEMPLATE, unmarked_baseline={"TUNABLE"})
+    # A literal default must be the template's value; a computed one (None) needs the name only.
+    assert audit.env_template_optional({"TUNABLE": {"6"}}, TEMPLATE)
+    assert not audit.env_template_optional({"TUNABLE": {None}}, TEMPLATE)
+    assert not audit.env_template_optional({"TUNABLE": {"6"}}, TEMPLATE, default_baseline={"TUNABLE"})
+    assert audit.env_template_optional(optional, TEMPLATE, default_baseline={"PARTNER"})
+    # Two different literal defaults in the code: only the name is required.
+    assert not audit.env_template_optional({"TUNABLE": {"6", "7"}}, TEMPLATE)
+    # The required check keeps working: a required variable missing is still red.
+    assert audit.env_template({"NEEDED"}, TEMPLATE.replace('NEEDED: ""\n', ""))
+    assert not audit.env_template({"NEEDED"}, TEMPLATE)
+    # A required variable only commented out does not count as present.
+    assert audit.env_template({"PARTNER"}, TEMPLATE)
+
+
 def test_python_versions() -> None:
     pyproject = '[tool.hatch.envs.default]\npython = "3.12"\n'
     assert not audit.python_versions("ARG python=python:3.12-slim", "python_version = 3.12", pyproject)
