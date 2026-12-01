@@ -17,7 +17,8 @@ superficie debe leerse de un vistazo y no como un formulario.
 
 **Color**
 - P1. Un color por significado (ok, aviso, falla, información, inactivo), siempre el mismo; el acento no comparte
-  color con ningún estado.
+  color con ningún estado. Excepción del dueño (d-7985ee-21c25a): el tema verde opcional de Ajustes comparte el tono
+  de «ok», y por eso en él cada estado «ok» lleva además un ✓ (P2).
 - P2. Nunca el color solo: cada estado lleva texto o un ícono propio.
 
 **Contraste y accesibilidad**
@@ -26,7 +27,8 @@ superficie debe leerse de un vistazo y no como un formulario.
 - P4. Superficies en niveles y bordes en dos grosores, también en oscuro; en oscuro, una superficie más alta es más
   clara.
 - P5. Lo elegido o abierto se marca con más de un indicio.
-- P6. El tema sigue al sistema, sin selector propio (ya se cumple). Se respetan las preferencias de reducir
+- P6. El claro y el oscuro siguen al sistema, sin selector propio. Ajustes elige solo el color de acento
+  (d-7985ee-21c25a), y los detalles técnicos y las fechas (D16, D17). Se respetan las preferencias de reducir
   movimiento y de más contraste.
 - P7. Objetivos de toque de 44 × 44 en pantallas táctiles (`pointer: coarse`) y de 28 × 28 en escritorio, donde el
   área crece sin agrandar lo visible (D6), y espacio entre ellos. Los controles tienen un alto fijo y reservan lugar para lo
@@ -217,7 +219,7 @@ Safari, y un teléfono real.
 | # | Decisión | Respuesta |
 |---|---|---|
 | D14 | El enfoque y el orden de fases | A, por capas, F0 a F5 |
-| D1 | El acento verde también es «ok» y «Operador» | El acento pasa a índigo (≈ `#4f46e5` claro, `#818cf8` oscuro; valores finales medidos en F1); el verde solo para «ok»; «Operador» neutro con ícono. Las capturas de F1 muestran índigo junto a verde antes del merge |
+| D1 | El acento verde también es «ok» y «Operador» | El acento pasa a índigo (≈ `#4f46e5` claro, `#818cf8` oscuro; valores finales medidos en F1); el verde solo para «ok»; «Operador» neutro con ícono. Las capturas de F1 muestran índigo junto a verde antes del merge. El dueño eligió índigo y dejó el verde como tema opcional en Ajustes, con ✓ en los estados «ok» (d-7985ee-21c25a) |
 | D7 | Tamaño del texto | Cuerpo 15 px, chico 13 px, `h2` 18 px; nada bajo 13 px |
 | D6 | Objetivos de toque | 44 × 44 en `pointer: coarse`; 28 × 28 en escritorio sin agrandar el ícono (24) |
 | D13 | «Instalar build…» rojo y relleno en reposo | «Simular instalación» principal (índigo); «Instalar build…» secundario con texto rojo; el rojo relleno solo en el botón final del diálogo; Enter en el campo del nombre no instala |
@@ -230,6 +232,8 @@ Safari, y un teléfono real.
 | D10 | Cancelar un trabajo | Escaneos, importaciones y búsquedas; una instalación no se cancela |
 | D9 | Menú angosto | Un botón «Menú» con `<details>` que despliega las 7 secciones en lista vertical de 44 px |
 | D11 | Densidad de las cinco pantallas | Diferida a F4: user-walk y bocetos por pantalla |
+| D16 | Detalles técnicos | Un ajuste «Detalles técnicos», apagado por defecto, en una cookie; con él apagado siguen en el «ver más» de cada fila (P19) |
+| D17 | Fechas absolutas | Un ajuste «Fechas», «Relativas» por defecto o «Fecha y hora»; con relativas, la absoluta en el «ver más» (P19) |
 
 **Textos nuevos para que el dueño apruebe** al revisar cada fase: «Instalar en el servidor», «Volver al build
 anterior…», «Restaurar el respaldo…», «Importación cancelada; no se guardó nada», «Esto no se puede deshacer»,

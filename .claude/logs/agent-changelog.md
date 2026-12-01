@@ -86,8 +86,34 @@ se saltan y 2 dan `xfail` (los de F3).
 intentara ejecutar los fragmentos entre comillas invertidas. Borró tres trozos del roadmap, que se repusieron a mano,
 sin otro efecto. Para editar texto con comillas invertidas se usa Edit, no un `-c` del shell.
 
+**Barrido y revisión de F1** (2026-12-01):
+- **Barrido:**
+  - Tres corridas con MongoDB descartable, autorizadas por el dueño. Antes hubo que encender la máquina de Podman.
+  - La primera encontró la «×» a 4,11:1, los campos de fecha sin foco y el área de toque del encabezado, además de
+    ruido en las medidas.
+  - La tercera, con Ajustes y el tema verde, mostró la causa del foco de las fechas: Chromium no cumple `:focus` en
+    el campo, y se arregló con `:focus-within`.
+  - `SWEEP_KNOWN` quedó lleno (651 claves), y el salto al cargar con un margen de 50 milésimas porque varía entre
+    corridas.
+- **Revisión en contexto limpio:** contra el conocimiento y de corrección y spec, pedida por el dueño.
+  - Se arreglaron todos los hallazgos, cada uno con su test primero: el nombre del encabezado que recortaba su propia
+    área, el atenuado que dejaba nítidos avisos viejos, el ✓ que faltaba en los estados «ok» del verde, índigo
+    borrado en vez de guardado, un test que no podía fallar, y exenciones del barrido demasiado amplias.
+  - La spec se actualizó con las excepciones del dueño (P1, P6, D16, D17).
+- **Decisiones del dueño:** D16, D17, P19, los textos de Ajustes, «(recomendado)» (P15) y la tanda de pendientes de
+  código antes de F2.
+
+**Qué salió mal (barrido).**
+- La primera corrida falló porque la máquina de Podman estaba apagada.
+- El arreglo del foco de las fechas se basó en una causa recordada que no era. Recién la medida del navegador, que se
+  agregó al mensaje del barrido, dio la causa real.
+- El barrido no visitaba Ajustes ni el tema verde: las capturas prometidas no existían hasta la tercera corrida.
+- La línea base se escribió antes que su test.
+
 **Sin hacer.**
-- `SWEEP_KNOWN` y las capturas de F1: esperan la primera corrida del barrido con MongoDB.
+- Una cuarta corrida que confirme el foco de las fechas, el ✓ en verde y el encabezado; luego, que el dueño vea las
+  capturas antes del merge.
+- Los tests del barrido leen su JS como texto: solo el barrido prueba su comportamiento real.
 - D11 queda para F4.
 - Ninguna rama está publicada.
 
