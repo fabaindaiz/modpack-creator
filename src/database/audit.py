@@ -61,8 +61,9 @@ class AuditDatabase():
             window["$lt"] = until
         page_match = {**actor_match, **action_match, **target_match}
         if before_id is not None:
+            # A cursor that is not an id is a bad request, not a missing event (as Conocimiento's).
             if not PydanticObjectId.is_valid(before_id):
-                raise HTTP_404_NOT_FOUND(f"Audit event '{before_id}' not found")
+                raise HTTP_422_UNPROCESSABLE_ENTITY(f"'{before_id}' is not a page cursor")
             oid = PydanticObjectId(before_id)
             last = await AuditEvent.get(oid)
             if last is None:

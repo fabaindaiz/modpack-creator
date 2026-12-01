@@ -4,7 +4,17 @@ The dialog opens in #note-dialog, outside the page's lists, so no redraw of #mod
 note. Its form carries a draft key (app.js keeps the draft in localStorage) and an idempotency key.
 Saving answers the note into its list, out of band, and closes the dialog.
 """
+import html
+import json
+import re
+import shutil
+import subprocess
+from pathlib import Path
 from typing import Any, Optional
+
+import pytest
+
+from src.library.notes import ERROR_MAX, cut_error, mask_secrets
 
 from src.model.modpack.note import NoteTarget
 from src.model.users import Actor
@@ -98,6 +108,71 @@ def test_the_size_notice_reacts_to_what_is_pasted() -> None:
     size = js[js.index("function errorSize"):]
     size = size[:size.index("\n  }\n")]
     assert "Math.ceil((length - kept) / 1024)" in size and "Math.round" not in size
+
+
+# Masking shrinks an IP (raw over the limit, masked under) and grows a short token (raw under, masked over).
+SHRINKS = "1.2.3.4 " * 9000     # 72000 characters; masked «*** » x 9000 = 36000
+GROWS = "token=a " * 7000       # 56000 characters; masked «token=*** » x 7000 = 70000
+
+
+def _error_field(text: str) -> str:
+    field = text[text.index('<textarea name="error"'):]
+    return field[:field.index(">")]
+
+
+def test_the_panel_masks_with_the_servers_patterns_before_it_counts() -> None:
+    """Roadmap: the panel counted a pasted error before masking its secrets and the server after (an IP becomes
+    ***), so with secrets the notice differed. The field carries the server's own patterns (one source) and
+    masking with them as app.js does gives the server's text: the same verdict and the same KB cut."""
+    client, _, _, _ = notes_setup()
+    field = _error_field(client.get(f"/modpacks/{BUNDLE_ID}/notas/nueva", params={"build": 15}, headers=HTMX).text)
+    patterns = json.loads(html.unescape(field.split("data-error-mask='")[1].split("'")[0]))
+
+    def panel_masks(text: str) -> str:  # what app.js does: every match becomes its group 1 then ***
+        for source, flags in patterns:
+            text = re.sub(source, r"\1***", text, flags=re.IGNORECASE if "i" in flags else 0)
+        return text
+
+    for text in (SHRINKS, GROWS, "--accessToken eyJ.a /203.0.113.7:5 https://discord.com/api/webhooks/1/x v1.20.1"):
+        assert panel_masks(text) == mask_secrets(text)
+        length = len(panel_masks(text))
+        _, cut = cut_error(mask_secrets(text))
+        assert (length > ERROR_MAX) == (cut > 0)
+    js = (Path(__file__).resolve().parent.parent / "src/web/static/app.js").read_text()
+    size = js[js.index("function errorSize"):]
+    size = size[:size.index("\n  }\n")]
+    assert "maskedError(field)" in size and "field.value" not in size
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node to run app.js's count")
+@pytest.mark.parametrize("text", [SHRINKS, GROWS], ids=["masked-shrinks", "masked-grows"])
+def test_the_panels_notice_runs_to_the_servers_verdict(text: str, tmp_path: Path) -> None:
+    """app.js's own errorSize, run in node over a stand-in field: shown exactly when the server cuts, with its
+    KB."""
+    client, _, _, _ = notes_setup()
+    dialog = client.get(f"/modpacks/{BUNDLE_ID}/notas/nueva", params={"build": 15}, headers=HTMX).text
+    attrs = dict(re.findall(r"(data-error-[a-z]+)=(?:\"([^\"]*)\"|'[^']*')", _error_field(dialog)))
+    mask = _error_field(dialog).split("data-error-mask='")[1].split("'")[0]
+    attrs["data-error-mask"] = html.unescape(mask)
+    js = (Path(__file__).resolve().parent.parent / "src/web/static/app.js").read_text()
+    start = js.index("  // An error over the limit says")
+    functions = js[start:js.index("  document.addEventListener('input'", start)]
+    harness = tmp_path / "count.js"
+    harness.write_text(functions + """
+var attrs = %s;
+var cut = {textContent: ''};
+var notice = {hidden: true, querySelector: function () { return cut; }};
+var field = {value: %s, getAttribute: function (name) { return attrs[name]; },
+             parentElement: {querySelector: function () { return notice; }}};
+errorSize(field);
+console.log(JSON.stringify({shown: !notice.hidden, cut: cut.textContent}));
+""" % (json.dumps(attrs), json.dumps(text)))
+    run = subprocess.run(["node", str(harness)], capture_output=True, text=True, timeout=30, check=True)
+    panel = json.loads(run.stdout)
+    _, server_cut = cut_error(mask_secrets(text))
+    assert panel["shown"] == (server_cut > 0)
+    if server_cut:
+        assert panel["cut"] == str(server_cut)
 
 
 def test_the_form_carries_a_draft_key_and_an_idempotency_key() -> None:

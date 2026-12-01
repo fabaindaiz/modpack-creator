@@ -445,7 +445,20 @@
   }
   // An error over the limit says, as it is pasted or typed, how many KB of its middle are cut (P2 of
   // d-7985ee-a68b5c): the same count the server makes (cut_error), by characters of the value, whose
-  // lines end in LF as the server reads them, rounded up: never «0 KB».
+  // lines end in LF as the server reads them, rounded up: never «0 KB». It counts the value once its secrets
+  // are masked with the server's own patterns (data-error-mask, from mask_secrets), as the server masks
+  // before it cuts: an IP that becomes *** shortens what is kept, a short token made *** lengthens it.
+  function maskedError(field) {
+    var text = field.value;
+    var patterns = [];
+    try {
+      patterns = JSON.parse(field.getAttribute('data-error-mask') || '[]');
+    } catch (e) { /* no patterns: counted as typed */ }
+    patterns.forEach(function (pattern) {
+      text = text.replace(new RegExp(pattern[0], pattern[1].indexOf('i') >= 0 ? 'gi' : 'g'), '$1***');
+    });
+    return text;
+  }
   function errorSize(field) {
     var notice = field.parentElement ? field.parentElement.querySelector('[data-error-over]') : null;
     if (!notice) {
@@ -453,7 +466,7 @@
     }
     var limit = Number(field.getAttribute('data-error-limit'));
     var kept = Number(field.getAttribute('data-error-head')) + Number(field.getAttribute('data-error-tail'));
-    var length = Array.from(field.value).length;
+    var length = Array.from(maskedError(field)).length;
     var cut = notice.querySelector('[data-error-cut]');
     if (cut) {
       cut.textContent = String(Math.ceil((length - kept) / 1024));

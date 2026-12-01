@@ -1,4 +1,5 @@
 import backoff
+import logging
 from aiohttp import FormData
 from datetime import datetime
 from typing import Any, Generator, Optional
@@ -12,6 +13,28 @@ from src.exceptions import *
 
 PTERODACTYL_API_URL = getenv("PTERODACTYL_API_URL")
 PTERODACTYL_TOKEN = getenv_opt("PTERODACTYL_TOKEN")
+
+logger = logging.getLogger("modpack.pterodactyl")
+
+# The prefix of a Client API (account) key: `ApiKey::getPrefixForType` in the panel gives `ptlc_` to
+# an account key and `ptla_` to an application key, and the Client API rejects the latter
+# (`RequireClientApiKey`; docs/research/2026-10-operacion-pterodactyl.md §1).
+CLIENT_KEY_PREFIX = "ptlc_"
+
+
+def not_a_client_key(token: Optional[str]) -> bool:
+    """A key is set and it is not a Client API key. No key is not this case."""
+    return bool(token) and not (token or "").startswith(CLIENT_KEY_PREFIX)
+
+
+def warn_unless_client_key(token: Optional[str]) -> bool:
+    """At start: a key that is not a Client API key is logged as an error, never raised (owner,
+    d-7985ee-fd8f66: «avisar sin bloquear»). Never logs the key nor any part of it."""
+    if not not_a_client_key(token):
+        return False
+    logger.error("PTERODACTYL_TOKEN is not a Pterodactyl Client API key: a key starting with %s is expected, "
+                 "and the panel's Client API rejects any other kind", CLIENT_KEY_PREFIX)
+    return True
 
 def writes_enabled(value: Optional[str]) -> bool:
     """Writes to Pterodactyl happen only when PTERODACTYL_WRITES is exactly "enabled"."""
@@ -31,6 +54,11 @@ class PterodactylAPI(HttpAPI):
         if PTERODACTYL_TOKEN:
             self.session_auth = TokenAuthorization(
                 token=PTERODACTYL_TOKEN)
+        self._not_client_key = not_a_client_key(PTERODACTYL_TOKEN)
+
+    def not_client_key(self) -> bool:
+        """The configured key is not a Client API key: the servers page warns (d-7985ee-fd8f66)."""
+        return self._not_client_key
 
     @backoff_on_rate_limit
     @backoff.on_exception(backoff.expo, Exception, max_tries=2, giveup=not_retryable)

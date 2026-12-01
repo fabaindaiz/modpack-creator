@@ -22,16 +22,21 @@
 {% endcall %}
 
 {% call ui.section("En el panel de Pterodactyl", id="altas", help="panel-pterodactyl") %}
+{% if panel.not_client_key %}
+{{ ui.notice("La clave de Pterodactyl no es de cliente (ptlc_…). Crea una clave de cliente en el panel y ponla en PTERODACTYL_TOKEN.", "warning") }}
+{% endif %}
+{% set rejected = upstream_message("Pterodactyl", 401) %}
 {% if panel.fetched_at %}
 <div class="flex flex-wrap items-center gap-2 text-sm text-muted">
-  {% if panel.failed %}{{ ui.notice("El panel no respondió; lista de " ~ (panel.fetched_at | ago), "warning") }}
+  {% if panel.failed %}{{ ui.notice(((rejected ~ " Lista del panel de ") if panel.rejected else "El panel no respondió; lista de ") ~ (panel.fetched_at | ago), "warning") }}
   {% else %}<span>Lista del panel de {{ panel.fetched_at | ago }}</span><span aria-hidden="true">·</span>{% endif %}
   {{ ui.button("Recargar lista", kind="secondary", small=True, attrs={"hx-post": "/servers/lista", "hx-swap": "none"}) }}
 </div>
 {% endif %}
 {% if panel_failed %}
 <div class="flex flex-wrap items-center gap-2">
-{{ ui.notice("No se pudo consultar el panel de Pterodactyl. La lista de arriba sigue siendo válida; vuelve a intentarlo en un momento.", "warning") }}
+{% if panel.rejected %}{{ ui.notice(rejected ~ " La lista de arriba sigue siendo válida.", "warning") }}
+{% else %}{{ ui.notice("No se pudo consultar el panel de Pterodactyl. La lista de arriba sigue siendo válida; vuelve a intentarlo en un momento.", "warning") }}{% endif %}
 {{ ui.button("Recargar lista", kind="secondary", small=True, attrs={"hx-post": "/servers/lista", "hx-swap": "none"}) }}
 </div>
 {% else %}

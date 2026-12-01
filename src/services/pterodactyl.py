@@ -108,18 +108,22 @@ class PterodactylService():
     async def panel_servers(self, force: bool = False) -> PanelServers:
         """The panel's servers (U6): the kept list while younger than PANEL_LIST_TTL, unless `force`;
         else asked now and kept. If the panel does not answer, the kept list, however old, marked."""
+        not_client_key = self.pterodactylAPI.not_client_key()
         kept = await self.pterodactylDB.panel_list_get()
         kept_at = _utc(kept.fetched_at) if kept is not None else None
         if kept is not None and kept_at is not None and not force and self.clock() - kept_at < PANEL_LIST_TTL:
-            return PanelServers(servers=_servers(kept.servers), fetched_at=kept_at)
+            return PanelServers(servers=_servers(kept.servers), fetched_at=kept_at, not_client_key=not_client_key)
         try:
             servers = await self.server_external()
-        except Exception:
+        except Exception as error:
             logger.warning("The panel's server list failed", exc_info=True)
-            return PanelServers(servers=_servers(kept.servers) if kept else [], fetched_at=kept_at, failed=True)
+            # A 401/403 is the credential, not an outage (i-7985ee-b3f343): asking again won't help.
+            rejected = isinstance(error, UpstreamError) and error.upstream_status in (401, 403)
+            return PanelServers(servers=_servers(kept.servers) if kept else [], fetched_at=kept_at, failed=True,
+                                rejected=rejected, not_client_key=not_client_key)
         now = self.clock()
         await self.pterodactylDB.panel_list_save([s.model_dump(mode="json", exclude={"id", "bundle_id"}) for s in servers], now)
-        return PanelServers(servers=servers, fetched_at=now)
+        return PanelServers(servers=servers, fetched_at=now, not_client_key=not_client_key)
 
     async def panel_refresh(self, actor: Actor) -> PanelServers:
         """«Actualizar lista»: ask the panel now, once a minute; sooner, QuotaExceeded that says when."""

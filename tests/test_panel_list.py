@@ -29,6 +29,9 @@ class Panel:
         self.asked = 0
         self.down = False
 
+    def not_client_key(self) -> bool:
+        return False
+
     async def server_get_many(self) -> list[PterodactylServer]:
         self.asked += 1
         if self.down:

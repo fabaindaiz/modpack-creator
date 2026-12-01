@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import Response
 
 from src.dependences import Dependences, ModrinthService, NoteService, PterodactylService
-from src.library.notes import ERROR_HEAD, ERROR_MAX, ERROR_TAIL
+from src.library.notes import ERROR_HEAD, ERROR_MAX, ERROR_TAIL, SECRET_PATTERNS
 from src.model.modpack.note import NoteTarget, VersionNote
 from src.model.users import Actor
 from src.routers.web.modpacks import _titles
@@ -17,8 +17,9 @@ from src.web import get_web_actor, render
 router = APIRouter()
 
 VERDICTS = {"works", "fails", "issues", "untested"}
-# What the dialog's error field tells app.js, so its notice says how much a paste over the limit loses (P2).
-ERROR_LIMITS = {"limit": ERROR_MAX, "head": ERROR_HEAD, "tail": ERROR_TAIL}
+# What the dialog's error field tells app.js, so its notice says how much a paste over the limit loses (P2):
+# counted, as the server cuts it, after masking with the server's own patterns (P3).
+ERROR_LIMITS = {"limit": ERROR_MAX, "head": ERROR_HEAD, "tail": ERROR_TAIL, "mask": SECRET_PATTERNS}
 
 
 def list_id(note: VersionNote | NoteTarget) -> str:

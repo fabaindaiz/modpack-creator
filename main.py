@@ -36,6 +36,7 @@ from src.services.jobs import FULL_SCAN_DEFAULT_DAYS, Handler, JobWorker
 from src.dependences import Dependences
 from src.services.update_check import schedule_from_env
 from src.services.diagnostics import observed
+from src.library.api.client import pterodactyl as pterodactyl_client
 
 def job_handlers(container: Dependences) -> dict[str, Handler]:
     """Every kind of job a service queues, with its handler: the worker runs these."""
@@ -45,7 +46,10 @@ def job_handlers(container: Dependences) -> dict[str, Handler]:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # First: a bad UPDATE_CHECK_AT or UPDATE_CHECK_TZ stops the start, before anything is opened.
+    # A PTERODACTYL_TOKEN that is not a Client API key (ptlc_) is logged, never stops the start
+    # (owner, d-7985ee-fd8f66: «avisar sin bloquear»); the servers page warns too.
+    pterodactyl_client.warn_unless_client_key(pterodactyl_client.PTERODACTYL_TOKEN)
+    # Then: a bad UPDATE_CHECK_AT or UPDATE_CHECK_TZ stops the start, before anything is opened.
     update_schedule = schedule_from_env()
     dependences.configure_oauth2()
     await model.configure_beanie()

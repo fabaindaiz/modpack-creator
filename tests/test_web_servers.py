@@ -429,6 +429,63 @@ def test_a_panel_that_does_not_answer_shows_the_kept_list_and_its_age() -> None:
     assert "El panel no respondió; lista de hace 2 h" in section and 'value="uuid-2"' in text
 
 
+REJECTED = "Pterodactyl rechazó la credencial del panel."
+RETRY = "vuelve a intentarlo en un momento"
+NOT_CLIENT_KEY = ("La clave de Pterodactyl no es de cliente (ptlc_…). Crea una clave de cliente en el panel "
+                  "y ponla en PTERODACTYL_TOKEN.")
+
+
+def panel_section(client: TestClient, panel: PanelServers, fakes: "Fakes") -> str:
+    async def answer(force: bool = False) -> PanelServers:
+        return panel
+
+    fakes.ptero.panel_servers = answer  # type: ignore[method-assign]
+    text = client.get("/servers").text
+    return " ".join(visible(text[text.index('id="altas"'):]).split())
+
+
+@pytest.mark.parametrize("status", [401, 403])
+def test_a_rejected_credential_is_not_told_to_retry(status: int) -> None:
+    # i-7985ee-b3f343: a 401/403 from the panel is the credential, not a passing outage. The
+    # service marks it (tests/test_pterodactyl_token.py); the page says what upstream_message says.
+    from src.web import upstream_message
+
+    assert upstream_message("Pterodactyl", status) == REJECTED
+    client, fakes = setup()
+    section = panel_section(client, PanelServers(servers=[], fetched_at=None, failed=True, rejected=True), fakes)
+    assert REJECTED in section and RETRY not in section
+
+
+def test_a_rejected_credential_with_a_kept_list_says_so_and_its_age() -> None:
+    client, fakes = setup()
+    kept_at = datetime.now(timezone.utc) - timedelta(hours=2)
+    section = panel_section(client, PanelServers(servers=[fakes.ptero.external[-1]], fetched_at=kept_at,
+                                                 failed=True, rejected=True), fakes)
+    assert REJECTED in section and "Lista del panel de hace 2 h" in section
+    assert "El panel no respondió" not in section
+
+
+def test_an_outage_still_asks_to_retry() -> None:
+    # A 503 (or a timeout): the service marks it failed, not rejected.
+    client, fakes = setup()
+    section = panel_section(client, PanelServers(servers=[], fetched_at=None, failed=True), fakes)
+    assert RETRY in section and REJECTED not in section
+
+
+def test_a_key_that_is_not_a_client_key_is_warned_on_the_page() -> None:
+    # d-7985ee-fd8f66: warn, never block; the list is still shown.
+    client, fakes = setup()
+    section = panel_section(client, PanelServers(servers=fakes.ptero.external, fetched_at=fakes.ptero.panel_at,
+                                                 not_client_key=True), fakes)
+    assert NOT_CLIENT_KEY in section and "Lista del panel de hace 12 min" in section
+
+
+def test_a_client_key_is_not_warned() -> None:
+    client, _ = setup()
+    text = client.get("/servers").text
+    assert "no es de cliente" not in text
+
+
 def test_the_refresh_asks_the_panel_and_goes_back_to_the_list() -> None:
     client, fakes = setup()
     response = client.post("/servers/lista", headers=HTMX)

@@ -10,12 +10,16 @@ ERROR_TAIL = 16 * 1024
 
 # What is masked with *** before a note is stored (P3): a launcher's access token, `token=` and
 # `access_token=` values, Discord webhooks, and IPv4 addresses. Players' names and UUIDs stay.
-_SECRETS = [
-    (re.compile(r"(--accessToken\s+)\S+"), r"\1***"),
-    (re.compile(r"\b((?:access_)?token=)[^\s&]+", re.IGNORECASE), r"\1***"),
-    (re.compile(r"(https://(?:\w+\.)?discord(?:app)?\.com/api/webhooks/)\S+", re.IGNORECASE), r"\1***"),
-    (re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])"), "***"),
+# Each pattern keeps its group 1 and puts *** for the rest, and is written so JavaScript reads it the same:
+# the panel gets these very patterns (SECRET_PATTERNS) and masks with them before it counts an error's size,
+# as the server masks before it cuts (roadmap: an IP turned *** made the panel's notice differ).
+SECRET_PATTERNS: list[tuple[str, str]] = [
+    (r"(--accessToken\s+)\S+", ""),
+    (r"\b((?:access_)?token=)[^\s&]+", "i"),
+    (r"(https://(?:\w+\.)?discord(?:app)?\.com/api/webhooks/)\S+", "i"),
+    (r"()(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])", ""),
 ]
+_SECRETS = [re.compile(source, re.IGNORECASE if "i" in flags else 0) for source, flags in SECRET_PATTERNS]
 
 
 def cut_error(text: str) -> tuple[str, int]:
@@ -31,6 +35,6 @@ def cut_error(text: str) -> tuple[str, int]:
 
 def mask_secrets(text: str) -> str:
     """`text` with its tokens, webhooks and IPv4 addresses replaced by ***."""
-    for pattern, replacement in _SECRETS:
-        text = pattern.sub(replacement, text)
+    for pattern in _SECRETS:
+        text = pattern.sub(r"\1***", text)
     return text

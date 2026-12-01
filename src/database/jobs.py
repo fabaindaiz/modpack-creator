@@ -148,7 +148,10 @@ class JobDatabase():
             query["status"] = {"$eq": status}
         clauses: list[dict[str, Any]] = [query] if query else []
         if before_id is not None:
-            cursor = await self.get(before_id)  # 404 when it is not an id or not a job
+            # A cursor that is not an id is a bad request (422, as Conocimiento's); an id that is no job, a 404.
+            if not PydanticObjectId.is_valid(before_id):
+                raise HTTP_422_UNPROCESSABLE_ENTITY(f"'{before_id}' is not a page cursor")
+            cursor = await self.get(before_id)
             clauses.append({"$or": [{"created_at": {"$lt": cursor.created_at}},
                                     {"created_at": cursor.created_at, "_id": {"$lt": cursor.id}}]})
         return await Job.find({"$and": clauses} if clauses else {}) \

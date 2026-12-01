@@ -266,6 +266,10 @@ def upstream_message(service: str, status: int) -> str:
     return f"{service} respondió con un error ({status})."
 
 
+# The servers list says a rejected credential in the same words (i-7985ee-b3f343).
+templates.env.globals["upstream_message"] = upstream_message
+
+
 # A credential written outside a URL: a bearer token, or a key=value / key: value whose key names one.
 _BEARER = re.compile(r"(?i)\b(bearer)\s+[^\s,;]+")
 _SECRET_PAIR = re.compile(r"(?i)\b((?:x-)?(?:api[-_]?key|token|secret|password|passwd|authorization)\s*[=:]\s*)(?!bearer\b)[^\s,;&]+")

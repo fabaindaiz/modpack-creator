@@ -1,4 +1,5 @@
 """Jobs and audit pages of the panel (stage 4): reads only, with doubles for the services."""
+import html
 import re
 from pathlib import Path
 from datetime import datetime, timezone
@@ -358,6 +359,27 @@ def test_audit_unknown_before_is_a_not_found_notice() -> None:
     client, _, audit, _ = setup()
     audit.error = HTTP_404_NOT_FOUND("bad cursor")
     assert client.get("/audit", params={"before": "zzz"}).status_code == 404
+
+
+@pytest.mark.parametrize("cursor", ["zzz", "12345", "6adf6b88ebaffc946199269"])
+def test_a_malformed_cursor_is_a_bad_request_not_a_missing_page(cursor: str) -> None:
+    """A cursor that is not an id is a 422, as Conocimiento's (review of 2026-10-30): before, «Ver
+    anteriores» with a mangled `before` said the page was missing (404). Real services and databases:
+    the cursor is refused before MongoDB is asked."""
+    import main
+    from src.database.audit import AuditDatabase
+    from src.database.jobs import JobDatabase
+    from src.services.audit import AuditService
+    from src.services.jobs import JobService
+
+    client, *_ = setup()
+    main.container.auditService.override(providers.Object(AuditService(AuditDatabase())))
+    main.container.jobService.override(providers.Object(
+        JobService(JobDatabase(), None, None, None)))  # type: ignore[arg-type]
+    for path in ("/audit", "/jobs"):
+        response = client.get(path, params={"before": cursor})
+        assert response.status_code == 422, path
+        assert f"'{cursor}' is not a page cursor" in html.unescape(response.text), path
 
 
 def test_audit_details_are_escaped() -> None:
