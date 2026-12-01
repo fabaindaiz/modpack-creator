@@ -51,14 +51,25 @@ def test_the_dashboard_s_links_to_the_updates_say_they_are_loading() -> None:
 
 
 def test_another_build_s_preview_shows_that_it_loads() -> None:
+    """The preview itself is the indicator (owner, 2026-12-01): a separate «Cargando cambios…» said it
+    twice on first load and kept a blank line the rest of the time. While another build loads, what
+    the preview shows is dimmed by its `htmx-request` (app.css), with no new text."""
     client, _ = servers_setup(OPERATOR)
     text = client.get(f"/servers/{SERVER_ID}").text
     select = tag_with(text, f'hx-get="/servers/{SERVER_ID}/update/preview" hx-trigger="change"')
-    assert 'hx-indicator="#update-preview-loading"' in select
-    indicator = tag_with(text, 'id="update-preview-loading"')
-    assert 'class="htmx-indicator' in indicator and "style=" not in indicator
-    after = text[text.index('id="update-preview-loading"'):]
-    assert after[after.index(">") + 1:].startswith("Cargando cambios…")
+    assert 'hx-indicator="#update-preview"' in select
+    assert 'id="update-preview-loading"' not in text
+    dialog = text.split('id="update-dialog-direct"', 1)[1].split("</dialog>", 1)[0]
+    assert dialog.count("Cargando cambios…") == 1
+    preview = re.search(r'<div id="update-preview"[^>]*>', text)
+    assert preview is not None and "dim-while-loading" in preview.group(0) and "style=" not in preview.group(0)
+    # The first load's «Cargando cambios…» is a status a screen reader announces, and it is never
+    # dimmed: at half opacity muted text falls under 4.5:1 (F1 review of the indicator fix).
+    assert re.search(r'<p role="status"[^>]*>Cargando cambios…</p>', dialog), "el primer aviso es un status"
+    css = re.sub(r"/\*.*?\*/", "", (ROOT / "src/web/assets/app.css").read_text(), flags=re.S)
+    assert not re.search(r"\.dim-while-loading\.htmx-request\s*\{", css), "se atenúa el contenedor entero, aviso incluido"
+    rule = re.search(r'\.dim-while-loading\.htmx-request\s*>\s*:not\(\[role="status"\]\)\s*\{([^}]*)\}', css)
+    assert rule and re.search(r"opacity\s*:", rule.group(1)), "la vista previa se atenúa mientras carga, salvo el aviso"
 
 
 def test_the_indicator_keeps_its_place() -> None:
@@ -103,6 +114,18 @@ def test_the_live_search_says_it_is_searching() -> None:
     assert 'class="htmx-indicator' in indicator and 'role="status"' in indicator
     after = text[text.index('id="search-loading"'):]
     assert after[after.index(">") + 1:].startswith("Buscando en Modrinth…")
+
+
+def test_the_search_indicator_shares_the_hint_s_row() -> None:
+    """Owner, 2026-12-01: the indicator now keeps its place, so on a line of its own it left a blank
+    line under the hint. It sits at the end of the hint's row, and drops below it only when narrow."""
+    client, _, _ = modpacks_setup()
+    text = client.get(f"/modpacks/{BUNDLE_ID}").text
+    row = re.search(r'<div class="([^"]*)">\s*<p class="[^"]*">Solo resultados para [^<]*</p>\s*'
+                    r'<p id="search-loading"[^>]*>Buscando en Modrinth…</p>\s*</div>', text)
+    assert row, "el indicador no comparte la fila de «Solo resultados para …»"
+    classes = row.group(1).split()
+    assert {"flex", "flex-wrap", "justify-between"} <= set(classes)
 
 
 def test_an_upload_says_how_far_it_is() -> None:

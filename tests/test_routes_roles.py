@@ -56,9 +56,14 @@ ROLES = ("operador", "editor")
 DECISIONS = Path(__file__).resolve().parent.parent / "docs" / "decisions.md"
 SECTION = "## Acciones y roles"
 ROW = re.compile(r"^\|\s*`(?P<method>[A-Za-z_]\w*\.[A-Za-z_]\w*)`\s*\|\s*(?P<role>[^|]*?)\s*\|\s*(?P<what>[^|]+?)\s*\|\s*$")
-# Rutas que escriben y no llaman a un método de servicio de la tabla. Solo autenticación, y solo si
-# alguna es POST; cada una con su razón. Hoy ninguna lo es, y una nueva tiene que justificarse aquí.
-UNCLASSIFIED_WRITE_ROUTES: dict[tuple[str, str], str] = {}
+# Rutas que escriben y no llaman a un método de servicio de la tabla: solo las que no escriben nada
+# guardado (autenticación, una cookie del navegador), cada una con su razón. Una nueva tiene que
+# justificarse aquí.
+UNCLASSIFIED_WRITE_ROUTES: dict[tuple[str, str], str] = {
+    ("src.routers.web.settings", "settings_save"): (
+        "«Ajustes» (dueño, 2026-12-01): solo pone o borra la cookie `accent` del navegador de quien la "
+        "envía; no llama a ningún servicio ni guarda nada, así que cualquier rol puede usarla"),
+}
 UNSAFE = {"POST", "PUT", "PATCH", "DELETE"}
 # Métodos de operador que solo corre un trabajo, con el método de operador que lo encola: ninguna
 # ruta los llama, la ruta llama al que encola, y el barrido exige esa ruta en su lugar (T1).

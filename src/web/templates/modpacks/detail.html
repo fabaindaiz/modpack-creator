@@ -39,9 +39,13 @@
         <input id="search-q" name="q" type="search" autocomplete="off" maxlength="100" placeholder="Nombre de un mod, shader o pack"
           hx-get="/modpacks/{{ bundle_id }}/search" hx-trigger="input changed delay:300ms" hx-target="#search-results" hx-indicator="#search-loading"
           class="mt-1 {{ FIELD }}">
-        <p class="mt-1 text-xs text-muted">Solo resultados para {{ bundle.version }} y {{ bundle.loader.value }}.</p>
+        {# The indicator keeps its place (F1, P7): on the hint's row, not on a blank line of its own
+           (owner, 2026-12-01); narrow, it drops below the hint. #}
+        <div class="mt-1 flex flex-wrap items-baseline justify-between gap-x-3">
+          <p class="text-xs text-muted">Solo resultados para {{ bundle.version }} y {{ bundle.loader.value }}.</p>
+          <p id="search-loading" class="htmx-indicator text-xs text-muted" role="status">Buscando en Modrinth…</p>
+        </div>
       </div>
-      <p id="search-loading" class="htmx-indicator text-xs text-muted" role="status">Buscando en Modrinth…</p>
       <div id="search-results" aria-live="polite" class="max-h-96 overflow-y-auto"></div>
       <form hx-post="/modpacks/{{ bundle_id }}/projects" hx-target="#mods" hx-swap="outerHTML" class="flex flex-wrap items-end gap-2 border-t border-line-soft pt-3">
         <div class="min-w-0 flex-1">

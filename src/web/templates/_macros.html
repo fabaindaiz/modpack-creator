@@ -116,10 +116,14 @@
 {{ badge(v[0] ~ (" " ~ count if count is not none else " " ~ v[2]), v[1], title=v[2]) }}
 {%- endmacro %}
 
-{# `icon_name`: a Lucide icon before the text (icons.txt), so a role reads by more than its colour. #}
+{# `icon_name`: a Lucide icon before the text (icons.txt), so a role reads by more than its colour.
+   With the green accent (owner, 2026-12-01; `<html data-accent="green">`) the marks are green too, so
+   a success badge shows a check before its text (P2), hidden in indigo; a verdict that already starts
+   with «✔» keeps only that one. #}
 {% macro badge(text, tone="neutral", title=None, icon_name=None) %}
-<span class="inline-flex items-center rounded-full px-1.5 py-0.5 text-xs font-medium whitespace-nowrap ring-1 ring-inset {{ 'gap-1 ' if icon_name else '' }}{{ BADGE_TONES[tone] }}"
-  {%- if title %} title="{{ title }}"{% endif %}>{% if icon_name %}{{ icon(icon_name, "size-3.5") }}{% endif %}{{ text }}</span>
+{% set check = tone == "success" and not icon_name and not (text | string).startswith("✔") %}
+<span class="inline-flex items-center rounded-full px-1.5 py-0.5 text-xs font-medium whitespace-nowrap ring-1 ring-inset {{ 'gap-1 ' if icon_name or check else '' }}{{ BADGE_TONES[tone] }}"
+  {%- if title %} title="{{ title }}"{% endif %}>{% if icon_name %}{{ icon(icon_name, "size-3.5") }}{% elif check %}{{ icon("circle-check", "size-3.5 hidden accent-green:inline") }}{% endif %}{{ text }}</span>
 {% endmacro %}
 
 {#

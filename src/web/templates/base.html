@@ -10,7 +10,8 @@
   ("help", "/como-funciona", "Cómo funciona", "circle-help"),
 ] %}
 <!doctype html>
-<html lang="es" class="h-full">
+{# The accent this browser chose in «Ajustes» (the `accent` cookie, src/web `request_context`); indigo has no attribute. #}
+<html lang="es" class="h-full"{% if (accent | default("indigo")) == "green" %} data-accent="green"{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -44,7 +45,9 @@
       <div class="ml-auto flex min-w-0 items-center gap-2 text-sm">
         {# The person's open jobs (E8): loaded with the page, and again when an action starts or the last one ends. #}
         <div id="my-jobs" hx-get="/trabajos/mios" hx-trigger="load, job-started from:body, my-jobs-done from:body" hx-swap="innerHTML"></div>
-        <span class="max-w-[12rem] truncate text-ink-soft" title="{{ actor.name }}">{{ actor.name }}</span>
+        {# The person's name opens «Ajustes» (owner, 2026-12-01): not in the menu, it is theirs, not a section. #}
+        <a href="/ajustes" class="touch-target max-w-[12rem] truncate rounded-lg px-1 text-ink-soft hover:bg-subtle hover:text-ink hover:underline" title="{{ actor.name }}"
+          {%- if nav_active == "settings" %} aria-current="page"{% endif %}>{{ actor.name }}</a>
         {% if actor.is_operator %}
         {{ ui.badge("Operador", "neutral", title="Puede escribir en los servidores", icon_name="shield") }}
         {% else %}

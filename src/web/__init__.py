@@ -84,13 +84,32 @@ def static_url(name: str) -> str:
     return STATIC.url(name)
 
 
+# The accent colours a person can choose in «Ajustes» (owner, 2026-12-01): indigo is the default, and
+# the choice lives in the browser's `accent` cookie. Anything else in the cookie means the default.
+ACCENT_COOKIE = "accent"
+DEFAULT_ACCENT = "indigo"
+ACCENTS = (DEFAULT_ACCENT, "green")
+
+
+def accent_of(request: Request) -> str:
+    """The accent this browser chose: its `accent` cookie when it names one of ACCENTS, else indigo."""
+    value = request.cookies.get(ACCENT_COOKIE)
+    return value if value in ACCENTS else DEFAULT_ACCENT
+
+
+def request_context(request: Request) -> dict[str, Any]:
+    """What every template rendered for a request reads besides its own context: the accent, so
+    base.html marks `<html data-accent>` on the server (no flash, no inline script)."""
+    return {"accent": accent_of(request)}
+
+
 templates = Jinja2Templates(env=jinja2.Environment(
     loader=jinja2.FileSystemLoader(TEMPLATES_DIR),
     autoescape=True,
     undefined=jinja2.StrictUndefined,
     trim_blocks=True,
     lstrip_blocks=True,
-))
+), context_processors=[request_context])
 # What a Modrinth project id or slug may look like; the routes and the templates share it.
 MODRINTH_REF = r"^[A-Za-z0-9_\-]+$"
 templates.env.tests["modrinth_ref"] = lambda value: (

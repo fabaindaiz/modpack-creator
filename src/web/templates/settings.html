@@ -1,0 +1,30 @@
+{# «Ajustes» (owner, 2026-12-01): what a person sets for their own browser, opened from their name in
+   the header. One setting, the accent colour, kept in the `accent` cookie (src/routers/web/settings.py).
+   A plain form: the page comes back whole, so `<html data-accent>` changes with it. #}
+{% extends "base.html" %}
+{% block title %}Ajustes{% endblock %}
+
+{% set OPTIONS = [("indigo", "Índigo", "bg-swatch-indigo"), ("green", "Verde", "bg-swatch-green")] %}
+
+{% block content %}
+{{ ui.page_header("Ajustes") }}
+<section class="max-w-prose space-y-3" aria-labelledby="accent-legend">
+  <form method="post" action="/ajustes" class="space-y-3 rounded-xl border border-line bg-raised p-4">
+    <fieldset class="space-y-1" aria-describedby="accent-hint{{ ' accent-error' if error else '' }}">
+      <legend id="accent-legend" class="mb-1 text-lg font-semibold text-ink-soft">Color de acento</legend>
+      {% for value, label, swatch in OPTIONS %}
+      <label class="touch-target flex w-fit cursor-pointer items-center gap-2 rounded-lg px-1 py-1 hover:bg-subtle">
+        <input type="radio" name="accent" value="{{ value }}"{% if value == chosen %} checked{% endif %}{% if error %} aria-invalid="true"{% endif %}>
+        <span class="inline-block size-4 shrink-0 rounded-full ring-1 ring-inset ring-control {{ swatch }}" aria-hidden="true"></span>
+        {{ label }}
+      </label>
+      {% endfor %}
+      <p id="accent-hint" class="text-xs text-muted">Se guarda en este navegador.</p>
+      {% if error %}<p id="accent-error" class="text-xs font-medium text-danger">{{ error }}</p>{% endif %}
+    </fieldset>
+    {{ ui.button("Guardar", type="submit") }}
+  </form>
+  {# D5: the result next to what changed, not in the stack at the top right. #}
+  {% if saved %}{{ ui.success("Ajustes guardados.") }}{% endif %}
+</section>
+{% endblock %}

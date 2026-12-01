@@ -350,3 +350,24 @@ def tokens(dark: bool) -> dict[str, str]:
     body = text[text.index("{", text.index(":root", start)) + 1:]
     body = body[:body.index("}")]
     return dict(re.findall(r"--([\w-]+):\s*([^;]+);", body))
+
+
+ACCENT_BLOCK = r""":root\[data-accent="{name}"\]\s*\{{([^}}]*)\}}"""
+DARK_OPENING = re.compile(r"@media\s*\(\s*prefers-color-scheme:\s*dark\s*\)\s*\{\s*$")
+
+
+def accent_block(dark: bool, accent: str, css: str | None = None) -> dict[str, str]:
+    """What an accent theme redefines in a scheme: app.css's `:root[data-accent="<accent>"]` block,
+    or the one nested in `prefers-color-scheme: dark`, name to value."""
+    css = APP_CSS.read_text() if css is None else css
+    found = {}
+    for block in re.finditer(ACCENT_BLOCK.format(name=re.escape(accent)), css):
+        found[bool(DARK_OPENING.search(css[:block.start()]))] = block.group(1)
+    if dark not in found:
+        raise AssertionError(f"app.css no define el acento {accent} en el tema {'oscuro' if dark else 'claro'}")
+    return dict(re.findall(r"--([\w-]+):\s*([^;]+);", found[dark]))
+
+
+def accent_tokens(dark: bool, accent: str, css: str | None = None) -> dict[str, str]:
+    """The scheme's tokens with an accent theme's redefinitions on top (`accent_block`)."""
+    return {**tokens(dark), **accent_block(dark, accent, css)}

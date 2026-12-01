@@ -16,8 +16,8 @@ from pathlib import Path
 
 import pytest
 
-from tests.web_rules import (APP_CSS, JINJA_COMMENT, ROOT, STRING_LITERAL, TEMPLATES, contrast, parse_colour,
-                             ratchet, tokens, web_sources)
+from tests.web_rules import (APP_CSS, JINJA_COMMENT, ROOT, STRING_LITERAL, TEMPLATES, accent_block, accent_tokens,
+                             contrast, parse_colour, ratchet, tokens, web_sources)
 
 APP_JS = ROOT / "src/web/static/app.js"
 MACROS = TEMPLATES / "_macros.html"
@@ -208,7 +208,9 @@ def contrast_pairs(focus: set[str] | frozenset[str] = frozenset()) -> list[tuple
               for t in (tone, f"{tone}-ink")]
     pairs += [("accent-ink", "accent-soft", 4.5)]  # the accent badge (F1, D1)
     pairs += [("control", b, 3.0) for b in ("raised", "surface")]
-    pairs += [(mark, b, 3.0) for mark in sorted({"accent", *focus}) for b in ("surface", "raised")]
+    # The swatches of «Ajustes» (owner, 2026-12-01) are marks too: each accent's colour beside its name.
+    pairs += [(mark, b, 3.0) for mark in sorted({"accent", "swatch-indigo", "swatch-green", *focus})
+              for b in ("surface", "raised")]
     return pairs
 
 
@@ -607,6 +609,27 @@ def test_the_contrast_matrix() -> None:
     assert not problems, "\n".join(problems)
 
 
+# What the green accent theme (owner, 2026-12-01, «Ajustes») redefines: every mark of the accent, so
+# nothing indigo is left beside the green ones.
+GREEN_ACCENT_TOKENS = ("accent", "primary", "primary-hover", "on-primary", "link", "focus", "accent-soft",
+                       "accent-ink")
+
+
+@pytest.mark.parametrize("dark", [
+    pytest.param(False, id="claro"),
+    pytest.param(True, id="oscuro"),
+])
+def test_the_green_accent_meets_the_contrast_matrix(dark: bool) -> None:
+    """P3 for the green accent theme too, in each scheme, with no exceptions: it starts clean."""
+    palette = accent_tokens(dark, "green")
+    missing = [name for name in GREEN_ACCENT_TOKENS if name not in accent_block(dark, "green")]
+    assert not missing, f"el acento verde no redefine: {missing}"
+    indigo = [name for name in GREEN_ACCENT_TOKENS if name != "on-primary" and palette[name] == tokens(dark)[name]]
+    assert not indigo, f"el acento verde deja en índigo: {indigo}"
+    found = failing_pairs(palette, "oscuro" if dark else "claro", control_focus_colours())
+    assert not found, f"el acento verde no llega al contraste: {sorted(found)}"
+
+
 @pytest.mark.parametrize("dark", [
     pytest.param(False, id="claro"),
     pytest.param(True, id="oscuro"),
@@ -826,6 +849,36 @@ def test_the_accent_is_not_a_status_colour() -> None:
     assert not problems, "; ".join(problems)
 
 
+ACCENT_GREEN_VARIANT = re.compile(
+    r"""@custom-variant\s+accent-green\s*\(\s*&:where\(\s*\[data-accent=["']green["']\]\s*\*\s*\)\s*\)\s*;""")
+CHECK_ICON = re.compile(r"""<svg\b[^>]*class="([^"]*)"[^>]*>\s*<use href="[^"]*#circle-check"\s*>""")
+
+
+def render_badge(call: str) -> str:
+    from src.web import templates
+
+    return templates.env.from_string('{% import "_macros.html" as ui %}' + call).render()
+
+
+def test_in_the_green_accent_success_badges_carry_a_check() -> None:
+    """P2, never the colour alone (owner, 2026-12-01): with the green accent the panel's marks are green
+    too, so a state that reads «ok» shows a check icon before its text. The icon is in every success
+    badge, hidden unless `<html data-accent="green">` (the `accent-green` variant): indigo is unchanged
+    (the D1 test above holds the default theme)."""
+    assert ACCENT_GREEN_VARIANT.search(APP_CSS.read_text()), "app.css no define la variante accent-green"
+    assert "circle-check" in (ROOT / "src/web/assets/icons.txt").read_text().split()
+    success = CHECK_ICON.search(render_badge('{{ ui.badge("Listo", "success") }}'))
+    assert success, "la insignia success no lleva el ícono de check"
+    classes = success.group(1).split()
+    assert "hidden" in classes and "accent-green:inline" in classes, classes
+    for call in ('{{ ui.badge("Recomendado", "accent") }}', '{{ ui.badge("Editor", "neutral") }}',
+                 '{{ ui.badge("Falló", "danger") }}'):
+        assert "#circle-check" not in render_badge(call), call
+    # A verdict «✔ funcionó» already starts with its check: a second one would only repeat it.
+    works = render_badge('{{ ui.verdict("works") }}')
+    assert "✔" in works and "#circle-check" not in works
+
+
 # Every badge of the panel that takes the accent or the success tone, classified by hand (D1, review
 # focus 1 of the F1 plan): "estado" is a result or a state a person reads as «ok» (it takes
 # `success`), "marca" is the panel's own mark, a choice or a highlight (it takes the indigo
@@ -956,6 +1009,8 @@ LIGHT = tokens(dark=False)
     ("aria-label en un ui.button", lambda: count_aria_problems(
         '{{ ui.button("Es este", attrs={"aria-label": "Es " ~ title}) }}')),
     ("aria-label en un span", lambda: count_aria_problems('<span aria-label="Destacado">★</span>')),
+    ("contraste del acento verde", lambda: int("light:link/surface" in failing_pairs(
+        accent_tokens(False, "green", css=':root[data-accent="green"] { --link: #f6f7f8; }'), "light"))),
     ("contraste", lambda: int("light:on-danger/danger-solid" in failing_pairs(
         {**LIGHT, "on-danger": LIGHT["danger-solid"]}, "light"))),
     ("foco", lambda: len(without_focus({"button": '<button class="focus-visible:outline-2">', "otro": "<a>"}))),

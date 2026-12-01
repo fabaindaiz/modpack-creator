@@ -6,6 +6,7 @@ import src.routers.web.modpacks as modpacks
 import src.routers.web.mods as mods
 import src.routers.web.notes as notes
 import src.routers.web.servers as servers
+import src.routers.web.settings as settings
 from src.web import LoginRequired, login_required_handler
 
 WEB_MODULES = [
@@ -16,6 +17,7 @@ WEB_MODULES = [
     notes,
     servers,
     activity,
+    settings,
 ]
 
 def include_routers_web(app: FastAPI) -> None:
