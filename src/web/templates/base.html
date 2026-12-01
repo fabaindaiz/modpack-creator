@@ -26,7 +26,7 @@
   <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-raised focus:px-3 focus:py-1.5 focus:text-sm focus:shadow">Saltar al contenido</a>
   <header class="border-b border-line bg-raised">
     <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2 sm:px-6">
-      <a href="/" class="flex shrink-0 items-center gap-2 font-semibold tracking-tight">
+      <a href="/" class="touch-target flex shrink-0 items-center gap-2 font-semibold tracking-tight">
         <span class="inline-block size-3 rounded-sm bg-accent" aria-hidden="true"></span>
         Modpack Creator
       </a>
@@ -53,7 +53,7 @@
         {% else %}
         {{ ui.badge("Editor", "neutral", title="No escribe en los servidores: eso requiere operador") }}
         {% endif %}
-        <a href="/v1/logout" class="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-muted hover:bg-subtle hover:text-ink">{{ ui.icon("log-out") }}Salir</a>
+        <a href="/v1/logout" class="touch-target inline-flex items-center gap-1 rounded-lg px-2 py-1 text-muted hover:bg-subtle hover:text-ink">{{ ui.icon("log-out") }}Salir</a>
       </div>
     </div>
   </header>

@@ -164,7 +164,7 @@
   <div class="min-w-0 flex-1">
     <p class="break-words whitespace-pre-line">{{ message }}</p>
     {% if detail %}
-    <details class="mt-1 text-xs opacity-80">
+    <details class="mt-1 text-xs">
       <summary class="touch-target cursor-pointer">Ver detalle</summary>
       <p class="mt-1 break-words font-mono">{{ detail }}</p>
       {% if request_id %}<p class="mt-1 break-words">Identificador: <span class="font-mono">{{ request_id }}</span></p>{% endif %}
@@ -180,7 +180,7 @@
    accessible name. #}
 {% macro close_button(label, attrs={}) %}
 <button type="button" data-notice-close aria-label="{{ label }}"
-  class="touch-target -my-0.5 shrink-0 rounded px-1 text-base leading-none opacity-70 hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+  class="touch-target -my-0.5 shrink-0 rounded px-1 text-base leading-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
   {{- attrs | xmlattr }}>&times;</button>
 {% endmacro %}
 

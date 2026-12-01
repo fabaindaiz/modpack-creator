@@ -453,19 +453,22 @@ BUTTON_LIKE = (re.compile(r"(?<![\w:-])rounded(?:-[\w]+)?(?![\w-])"), re.compile
 
 
 def text_controls(text: str) -> list[tuple[int, str, str]]:
-    """(line, tag name, classes) of each `<button>`, `<summary>`, `role="tab"` and `<a>` drawn as a
-    button (rounded, padded and filled or ringed) outside the control macros; `classes` is the tag
+    """(line, tag name, classes) of each `<button>`, `<summary>`, `role="tab"`, `<a>` drawn as a
+    button (rounded, padded and filled or ringed) and `<a>` inside a `<header>` (the panel's name and
+    «Salir»: the sweep found them under D6's minimum) outside the control macros; `classes` is the tag
     with its `{% set NAME = "..." %}` classes added."""
     text = outside_control_macros(without_comments(text))
     sets = {m.group(1): m.group(2) if m.group(2) is not None else m.group(3) for m in STRING_SET.finditer(text)}
     holed = JINJA.sub(lambda m: HOLE * len(m.group()), text)
+    headers = [found.span() for found in re.finditer(r"<header\b.*?</header\s*>", holed, re.S | re.I)]
     found = []
     for tag in TAG.finditer(holed):
         name = tag.group(1).lower()
         original = text[tag.start():tag.end()]
         classes = original + " " + " ".join(value for key, value in sets.items() if re.search(rf"\b{key}\b", original))
         tab = re.search(r"""\srole\s*=\s*["']tab["']""", original)
-        button_like = name == "a" and all(pattern.search(classes) for pattern in BUTTON_LIKE)
+        in_header = any(start <= tag.start() < end for start, end in headers)
+        button_like = name == "a" and (in_header or all(pattern.search(classes) for pattern in BUTTON_LIKE))
         if name in {"button", "summary"} or tab or button_like:
             found.append((text.count("\n", 0, tag.start()) + 1, name, classes))
     return found
@@ -498,6 +501,42 @@ def count_hand_closes(text: str) -> int:
     text = without_comments(text)
     return sum(1 for content in re.findall(r"<button\b[^>]*>(.*?)</button\s*>", text, re.S | re.I)
                if "&times;" in content or "×" in content)
+
+
+OPACITY_CLASS = re.compile(r"(?<![\w-])((?:[\w-]+:)*)opacity-[\w\[\].%/-]+")
+
+
+def control_macro_opacity(macros: str) -> list[str]:
+    """The `opacity-*` classes in the control macros' bodies, but `disabled:opacity-*` (P3: a faded glyph
+    or text is measured as painted; the «×»'s `opacity-70` read 4.11:1 on its notice in light)."""
+    macros = without_comments(macros)
+    found = []
+    for name in CONTROL_MACROS:
+        if re.search(r"\{%-?\s*macro\s+" + re.escape(name) + r"\(", macros):
+            found += [cls.group() for cls in OPACITY_CLASS.finditer(macro_body(macros, name))
+                      if cls.group(1) != "disabled:"]
+    return found
+
+
+OUTLINE_REMOVED = re.compile(r"(?<![\w-])(?:[\w-]+:)*outline-(?:none|0|hidden)(?![\w-])")
+
+
+def count_outline_removed(text: str) -> int:
+    """Tags (with their `{% set NAME = "..." %}` classes) that take the outline away, `outline-none`,
+    `outline-0` or `outline-hidden` under any variant, without `focus-visible:outline-focus` to give the
+    panel's focus back (P8). A `tabindex="-1"` element is not a control: only a script focuses it (a
+    dialog's title, so a reader starts there), and no Tab reaches it."""
+    text = without_comments(text)
+    sets = {m.group(1): m.group(2) if m.group(2) is not None else m.group(3) for m in STRING_SET.finditer(text)}
+    holed = JINJA.sub(lambda m: HOLE * len(m.group()), text)
+    count = 0
+    for tag in TAG.finditer(holed):
+        original = text[tag.start():tag.end()]
+        classes = original + " " + " ".join(value for key, value in sets.items() if re.search(rf"\b{key}\b", original))
+        scripted = re.search(r"""\stabindex\s*=\s*["']-1["']""", original)
+        if OUTLINE_REMOVED.search(classes) and "focus-visible:outline-focus" not in classes and not scripted:
+            count += 1
+    return count
 
 
 STATUS_CLASS = re.compile(r"(?<![\w-])(?:[\w-]+:)*[\w]+-(?:success|warning|danger|info)(?:-[\w]+)?(?:/\d+)?(?![\w-])")
@@ -821,6 +860,35 @@ def test_close_buttons_come_from_the_macro() -> None:
     assert not found, f"«×» a mano, fuera de ui.close_button: {found}"
 
 
+def test_control_macros_fade_nothing() -> None:
+    """P3: a control macro's text keeps its tone's colour (4.5:1 on the notices, in the matrix); an
+    `opacity-*` paints it lighter than the matrix measures. Only a disabled control fades."""
+    found = control_macro_opacity(MACROS.read_text())
+    assert not found, f"opacity en un macro de control: {found}"
+
+
+def test_no_outline_removed_without_the_panel_focus() -> None:
+    """P8: an `outline-none`/`outline-0` leaves a control with no visible focus unless the panel's
+    `focus-visible:outline-focus` takes its place."""
+    found = {source_key(path): n for path in templates() if (n := count_outline_removed(path.read_text()))}
+    assert not found, f"contorno quitado sin el foco del panel: {found}"
+
+
+def test_date_inputs_take_the_panel_focus() -> None:
+    """P8: a date input's focus lands on one of its own fields (day, month) inside the browser's shadow
+    tree, and Chromium does not match `:focus-visible` on the input then (the sweep found #f-desde and
+    #f-hasta with no focus in any context). The global rule gives those inputs the ring on `:focus`."""
+    css = re.sub(r"/\*.*?\*/", "", APP_CSS.read_text(), flags=re.S)
+    rule = re.search(r":where\(([^)]*)\):focus\s*\{([^}]*)\}", css)
+    assert rule, "app.css no da el foco a los inputs de fecha con :focus"
+    selectors, body = rule.groups()
+    missing = [kind for kind in ("date", "datetime-local", "month", "time", "week")
+               if f'input[type="{kind}"]' not in selectors]
+    assert not missing, f"inputs sin el foco en :focus: {missing}"
+    assert "outline: 2px solid var(--focus)" in body and "outline-offset: 2px" in body, \
+        "el foco de los inputs de fecha no es el del panel (--focus, 2 px, a 2 px)"
+
+
 def test_every_control_macro_has_a_visible_focus() -> None:
     found = without_focus(control_snippets())
     problems = ratchet(Counter(found), dict.fromkeys(FOCUS_BASELINE, 1), "FOCUS_BASELINE")
@@ -1089,6 +1157,15 @@ LIGHT = tokens(dark=False)
         '<div role="tab">A</div><div role="tab" class="touch-target">B</div>')),
     ("área de toque de un link con forma de botón", lambda: count_text_controls_without_touch_target(
         '<a href="/" class="rounded-md bg-subtle px-2 py-1">B</a><a href="/" class="rounded px-1 hover:bg-subtle">C</a>')),
+    ("área de toque de un link de la cabecera", lambda: count_text_controls_without_touch_target(
+        '<header><a href="/">Inicio</a><a href="/x" class="touch-target">X</a></header><a href="/y">Y</a>')),
+    ("opacity en un macro de control, y disabled: ni otro macro cuentan", lambda: len(control_macro_opacity(
+        '{% macro close_button(l) %}<button class="opacity-70 disabled:opacity-50">x</button>{% endmacro %}'
+        '{% macro other() %}<p class="opacity-50"></p>{% endmacro %}'))),
+    ("contorno quitado sin el foco del panel, por variable también", lambda: count_outline_removed(
+        '{% set F = "focus:outline-none" %}<input class="{{ F }}">'
+        '<input class="outline-0 focus-visible:outline-focus"><input class="outline-2">'
+        '<h2 tabindex="-1" class="focus:outline-none">T</h2>')),
 ])
 def test_each_visual_rule_sees_a_planted_violation(rule: str, count: object) -> None:
     assert callable(count)

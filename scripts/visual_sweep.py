@@ -613,7 +613,37 @@ MEASURE_JS = """({min, primary}) => {""" + _COLOUR_HELPERS + """
         }
         return [Math.max(box.width, right - left), Math.max(box.height, bottom - top)];
     };
-    const targets = [...document.querySelectorAll(TARGETS)].filter(visible).map((el) => {
+    // The box whose line a node sits on: its nearest ancestor that is not inline (a flex or grid item is
+    // blockified, so a link alone in a flex row is not in a sentence).
+    const blockOf = (node) => {
+        let block = node.parentElement;
+        while (block && ['inline', 'contents'].includes(getComputedStyle(block).display)) block = block.parentElement;
+        return block;
+    };
+    // WCAG 2.5.8 exempts a target in a sentence: a link computed `display: inline`, not dressed as a control
+    // (`.touch-target`, padding), with visible words of its own block beside it. A «·» or a «,» between links is
+    // not a sentence, and another control's text is not either.
+    const inSentence = (el) => {
+        if (el.tagName !== 'A' || el.classList.contains('touch-target')) return false;
+        const style = getComputedStyle(el);
+        if (style.display !== 'inline') return false;
+        const padding = ['Top', 'Right', 'Bottom', 'Left'].some((side) => parseFloat(style['padding' + side]) > 0);
+        if (padding) return false;
+        const block = blockOf(el);
+        if (!block) return false;
+        const words = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+        for (let node = words.nextNode(); node; node = words.nextNode()) {
+            if (el.contains(node) || !/[\\p{L}\\p{N}]/u.test(node.textContent)) continue;
+            const holder = node.parentElement;
+            if (!holder || blockOf(node) !== block || !visible(holder)) continue;
+            // In another control (not one that holds the link too, as a <summary> holds a mod's name).
+            const owner = holder.closest(TARGETS);
+            if (owner && !owner.contains(el)) continue;
+            return true;
+        }
+        return false;
+    };
+    const targets = [...document.querySelectorAll(TARGETS)].filter((el) => visible(el) && !inSentence(el)).map((el) => {
         const box = el.getBoundingClientRect();
         const [w, h] = reach(el, box);
         return {el, w, h, top: box.top + scrollY, bottom: box.bottom + scrollY,
@@ -638,7 +668,9 @@ MEASURE_JS = """({min, primary}) => {""" + _COLOUR_HELPERS + """
     }
     const primaries = [...document.querySelectorAll('button, a')]
         .filter((el) => el.classList.contains(primary) && visible(el)).length;
-    // Every element with text of its own, once.
+    // Every element with text of its own, once. WCAG 1.4.3 exempts the text of an inactive component: a disabled
+    // control, one marked aria-disabled, or anything inside a disabled fieldset.
+    const inactive = (el) => Boolean(el.closest(':disabled, [aria-disabled="true"], fieldset[disabled]'));
     const low_contrast = [];
     const seen = new Set();
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -646,7 +678,7 @@ MEASURE_JS = """({min, primary}) => {""" + _COLOUR_HELPERS + """
         const el = node.parentElement;
         if (!el || seen.has(el) || !node.textContent.trim()) continue;
         seen.add(el);
-        if (!visible(el)) continue;
+        if (!visible(el) || inactive(el)) continue;
         const ratio = contrast(painted(el, rgba(getComputedStyle(el).color)), background(el));
         if (ratio < 4.5) low_contrast.push({selector: describe(el), ratio: Math.round(ratio * 100) / 100});
     }
@@ -1437,6 +1469,12 @@ def check_mod_drawer(page: Any, base: str, out: Path, ids: dict[str, str], prefi
             with page.context.expect_page(timeout=10_000) as opened:
                 link.click(**options)
             tab = opened.value
+            # A tab opened by a click can still be about:blank when its first load ends: wait for its own URL.
+            # If it never comes, the check below names the URL where the tab stayed.
+            try:
+                tab.wait_for_url(f"**/mods/{NEEDS_BETA}*", timeout=10_000)
+            except Exception:
+                pass
             tab.wait_for_load_state()
             if urllib.parse.urlsplit(tab.url).path != f"/mods/{NEEDS_BETA}" or \
                     not tab.locator(f'[data-mod-card="{NEEDS_BETA}"]').count():

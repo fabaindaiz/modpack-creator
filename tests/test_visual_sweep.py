@@ -137,6 +137,45 @@ def test_targets_count_the_after_box() -> None:
     assert "overflowX" in js and "overflowY" in js
 
 
+def test_low_contrast_skips_disabled_controls() -> None:
+    """WCAG 1.4.3 exempts the text of an inactive component: a disabled control, one marked `aria-disabled`, or one
+    inside a disabled fieldset is not counted in `low_contrast` (a disabled button at 50 % is meant to look off)."""
+    js = sweep.MEASURE_JS
+    for marker in (":disabled", '[aria-disabled="true"]', "fieldset[disabled]"):
+        assert marker in js, marker
+    loop = js[js.index("const low_contrast"):js.index("return {small_targets")]
+    assert "inactive(el)" in loop
+    assert loop.index("inactive(el)") < loop.index("contrast(")  # skipped before it is measured
+
+
+def test_inline_links_in_text_are_exempt_from_target_size() -> None:
+    """WCAG 2.5.8 exempts a target in a sentence: a link computed `display: inline` with text of its own block around
+    it (not separators, not other controls' text) is neither a small target nor a crowded neighbour. A link styled as
+    a control (`inline-flex`, `block`, padded, `.touch-target`), a field, a button or a summary still counts."""
+    js = sweep.MEASURE_JS
+    sentence = js[js.index("const inSentence"):js.index("const targets")]
+    assert "tagName !== 'A'" in sentence
+    assert "display !== 'inline'" in sentence
+    assert "touch-target" in sentence and "padding" in sentence
+    assert "closest(TARGETS)" in sentence  # another link's text is not the sentence
+    assert "\\p{L}" in sentence  # a «·» or a «,» between links is not a sentence
+    assert "blockOf(" in sentence  # text in the same block as the link, not in a nested one
+    targets = js[js.index("const targets"):js.index("const small_targets")]
+    assert "!inSentence(el)" in targets  # out of both small_targets and crowded
+
+
+def test_the_middle_click_waits_for_the_tab_s_url() -> None:
+    """A tab opened by a click may still be about:blank when its first load ends: the check waits for its real URL
+    before reading it, and if that never comes, the problem names the URL where the tab stayed."""
+    import inspect
+    source = inspect.getsource(sweep.check_mod_drawer)
+    wait = 'tab.wait_for_url(f"**/mods/{NEEDS_BETA}*", timeout=10_000)'
+    assert wait in source
+    assert source.index("opened.value") < source.index(wait) < source.index("urllib.parse.urlsplit(tab.url)")
+    after = source[source.index(wait):]
+    assert "abrió {tab.url}" in after
+
+
 class Clicked(BaseException):  # past the check's own `except Exception`
     pass
 
