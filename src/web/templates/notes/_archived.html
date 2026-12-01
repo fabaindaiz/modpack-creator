@@ -5,7 +5,7 @@
 <div data-notice data-notice-tone="success" role="status" class="flex items-start gap-3 rounded-xl border px-3 py-2 text-sm shadow-sm {{ ui.NOTICE_TONES['success'] }}">
   <p class="min-w-0 flex-1 break-words">Nota archivada.</p>
   <form hx-post="/notas/{{ found.id }}/recuperar" hx-swap="none" class="shrink-0">
-    <button type="submit" class="rounded px-1 text-sm font-medium underline underline-offset-2">Deshacer</button>
+    <button type="submit" class="touch-target rounded px-1 text-sm font-medium underline underline-offset-2">Deshacer</button>
   </form>
   {{ ui.close_button("Cerrar aviso") }}
 </div>

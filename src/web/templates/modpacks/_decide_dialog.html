@@ -18,7 +18,7 @@
 <dialog id="decide-dialog" aria-labelledby="decide-dialog-title" data-autoopen data-return-focus="build-create"{% if test %} hx-vals='{"prueba": "1"}'{% endif %}
   class="m-auto max-h-[calc(100dvh-2rem)] w-[min(40rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-line bg-raised p-0 text-ink shadow-xl backdrop:bg-scrim/50">
   <div class="space-y-4 p-5">
-    <h2 id="decide-dialog-title" tabindex="-1" autofocus class="text-base font-semibold focus:outline-none">{{ "Todo resuelto" if ready else "Antes de crear el build" }}</h2>
+    <h2 id="decide-dialog-title" tabindex="-1" autofocus class="text-lg font-semibold focus:outline-none">{{ "Todo resuelto" if ready else "Antes de crear el build" }}</h2>
     {% if done %}{{ ui.success(done) }}{% endif %}
     {% if reason %}{{ ui.notice(reason, "warning") }}{% endif %}
 

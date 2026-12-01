@@ -25,7 +25,7 @@
 
   <section class="space-y-2" aria-labelledby="worked">
     <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-      <h2 id="worked" class="text-base font-semibold">¿Funcionó?</h2>
+      <h2 id="worked" class="text-lg font-semibold">¿Funcionó?</h2>
       {{ ui.help_toggle("¿Funcionó?", "notas-build") }}
     </div>
     {% if counts %}
@@ -46,7 +46,7 @@
   </section>
 
   <section class="space-y-2" aria-labelledby="build-mods">
-    <h2 id="build-mods" class="text-base font-semibold">Mods ({{ build.lock.entries | length }})</h2>
+    <h2 id="build-mods" class="text-lg font-semibold">Mods ({{ build.lock.entries | length }})</h2>
     <ul class="divide-y divide-line-soft rounded-xl border border-line bg-raised text-sm">
       {% for entry in build.lock.entries | sort(attribute="project_id") %}
       <li class="flex flex-wrap items-baseline justify-between gap-x-3 px-3 py-1.5">

@@ -420,10 +420,65 @@ def small_controls(text: str) -> list[tuple[str, str]]:
     return found
 
 
+TOUCH_TARGET = re.compile(r"(?<![\w:-])touch-target(?![\w-])")
+HEIGHT_CLASS = re.compile(r"(?<![\w-])((?:[\w-]+:)*)(?:min-h|h|size)-(?:(\d+(?:\.\d+)?)|\[(\d+(?:\.\d+)?)px\])(?![\w.\[-])")
+
+
+def heights(classes: str, variant: str = "") -> list[float]:
+    """The px of each height class (`min-h-`, `h-`, `size-`, a step or `[Npx]`) of some markup under
+    exactly the variants `variant` ("" for none, "pointer-coarse:" for touch screens)."""
+    return [float(step) * 4 if step else float(pixels) for variants, step, pixels in HEIGHT_CLASS.findall(classes)
+            if variants == variant]
+
+
+def meets_touch_target(kind: str, classes: str) -> bool:
+    """D6 for a small control: the `touch-target` class, and for a `<select>` or an `<input>`, which draw
+    no `::after`, a visible height of at least 28 px and of 44 px with `pointer-coarse:` (a utility
+    `min-h-7` outweighs the `.touch-target` component's 44 px, so the touch height is written too)."""
+    if not TOUCH_TARGET.search(classes):
+        return False
+    return kind == "icon" or tall_enough(classes)
+
+
 def count_without_touch_target(text: str) -> int:
-    """Small controls outside the control macros without the `touch-target` class (D6)."""
-    return sum(1 for _, classes in small_controls(text)
-               if not re.search(r"(?<![\w-])touch-target(?![\w-])", classes))
+    """Small controls outside the control macros without the touch target (D6): the `touch-target`
+    class, and for a select or an input a 28 px height of its own (`meets_touch_target`)."""
+    return sum(1 for kind, classes in small_controls(text) if not meets_touch_target(kind, classes))
+
+
+BUTTON_LIKE = (re.compile(r"(?<![\w:-])rounded(?:-[\w]+)?(?![\w-])"), re.compile(r"(?<![\w:-])px-[\d.]+(?![\w.-])"),
+               re.compile(r"(?<![\w:-])(?:bg-(?!transparent)[\w/-]+|ring-1)(?![\w-])"))
+
+
+def text_controls(text: str) -> list[tuple[int, str, str]]:
+    """(line, tag name, classes) of each `<button>`, `<summary>`, `role="tab"` and `<a>` drawn as a
+    button (rounded, padded and filled or ringed) outside the control macros; `classes` is the tag
+    with its `{% set NAME = "..." %}` classes added."""
+    text = outside_control_macros(without_comments(text))
+    sets = {m.group(1): m.group(2) if m.group(2) is not None else m.group(3) for m in STRING_SET.finditer(text)}
+    holed = JINJA.sub(lambda m: HOLE * len(m.group()), text)
+    found = []
+    for tag in TAG.finditer(holed):
+        name = tag.group(1).lower()
+        original = text[tag.start():tag.end()]
+        classes = original + " " + " ".join(value for key, value in sets.items() if re.search(rf"\b{key}\b", original))
+        tab = re.search(r"""\srole\s*=\s*["']tab["']""", original)
+        button_like = name == "a" and all(pattern.search(classes) for pattern in BUTTON_LIKE)
+        if name in {"button", "summary"} or tab or button_like:
+            found.append((text.count("\n", 0, tag.start()) + 1, name, classes))
+    return found
+
+
+def tall_enough(classes: str) -> bool:
+    """A visible height of 28 px, and of 44 px with `pointer-coarse:`, written on the control."""
+    return max(heights(classes), default=0) >= 28 and max(heights(classes, "pointer-coarse:"), default=0) >= 44
+
+
+def count_text_controls_without_touch_target(text: str) -> int:
+    """D6 on touch screens for every control outside the macros: buttons, summaries, tabs and links
+    drawn as buttons without the `touch-target` class. A row's `<summary>` that holds links takes its
+    heights instead (`tall_enough`): the `::after` would lie over those links and catch their taps."""
+    return sum(1 for _, _, classes in text_controls(text) if not (TOUCH_TARGET.search(classes) or tall_enough(classes)))
 
 
 def count_icon_without_focus(text: str) -> int:
@@ -511,18 +566,25 @@ def count_accent_clashes(palette: Mapping[str, str]) -> int:
     return clashes
 
 
+# A shadow (and a `ring-`, which Tailwind draws as a box-shadow) is not a cue: `forced-colors: active`
+# drops it, as it drops the background (F1 review). A transparent border marks nothing either.
 CUE_FAMILIES = {
     "fondo": re.compile(r"^bg-"),
     "peso": re.compile(r"^font-(?:semibold|bold|extrabold|black)$"),
     "subrayado": re.compile(r"^(?:underline|decoration-)"),
-    "borde o marca": re.compile(r"^(?:border|ring|shadow-\[inset|before:|after:|outline-)"),
+    "borde o marca": re.compile(r"^(?:border(?!-transparent$)|before:|after:|outline-)"),
 }
+
+
+def forced_colour_cues(base: str) -> set[str]:
+    """The current section's cues that survive `forced-colors: active`: all but the background."""
+    return current_section_cues(base) - {"fondo"}
 
 
 def current_section_cues(base: str) -> set[str]:
     """The families (background, weight, underline, border or mark) of the classes the menu's
     current link has and the others do not: the true branch of its `key == nav_active` switch, and
-    any `aria-[current=page]:` / `aria-current:` class."""
+    any `aria-[current=page]:` / `aria-current:` class. Shadows and rings are not counted."""
     link = re.search(r"<a\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*aria-current=\"page\"(?:[^>\"']|\"[^\"]*\"|'[^']*')*>", base)
     assert link, "el menú de base.html ya no marca la sección actual con aria-current"
     tag = link.group()
@@ -638,14 +700,72 @@ def body_text_px() -> float:
     return text_size(sizes[0] if sizes else "sm")
 
 
+SIZE_CLASS = re.compile(r"(?<![\w:-])text-(" + "|".join(re.escape(name) for name in DEFAULT_TEXT_PX) + r")(?![\w-])")
+H2_TAG = re.compile(r"""<h2\b(?:[^>"']|"[^"]*"|'[^']*')*>""")
+
+
+def h2_sizes(text: str) -> list[tuple[int, list[float]]]:
+    """(line, px) of each `<h2>` of a template: its unprefixed text size classes, with those of the
+    `{% set NAME = "..." %}` it names (help.html's `H2`)."""
+    text = without_comments(text)
+    sets = {m.group(1): m.group(2) if m.group(2) is not None else m.group(3) for m in STRING_SET.finditer(text)}
+    found = []
+    for tag in H2_TAG.finditer(text):
+        classes = tag.group() + " " + " ".join(value for key, value in sets.items()
+                                              if re.search(rf"\b{key}\b", tag.group()))
+        found.append((text.count("\n", 0, tag.start()) + 1, [text_size(name) for name in SIZE_CLASS.findall(classes)]))
+    return found
+
+
+def count_h2_off_size(text: str) -> int:
+    """`<h2>`s that do not measure exactly 18 px (D7): no size class, or another one."""
+    return sum(1 for _, sizes in h2_sizes(text) if not sizes or any(size != 18 for size in sizes))
+
+
 def test_body_and_h2_sizes() -> None:
+    """D7: the body 15 px, every <h2> 18 px (pages, sections and dialog titles)."""
     body = body_text_px()
-    section = macro_body(MACROS.read_text(), "section")
-    h2_sizes = [text_size(cls[5:]) for classes in re.findall(r"<h2\b[^>]*class=\"([^\"]*)\"", section)
-                for cls in classes.split() if cls.startswith("text-") and cls[5:] in DEFAULT_TEXT_PX]
-    assert h2_sizes, "el H2 de section no tiene un tamaño de texto"
     assert body == 15, f"el cuerpo mide {body} px; D7 pide 15"
-    assert all(size > body for size in h2_sizes), f"el H2 de section ({h2_sizes} px) no es mayor que el cuerpo"
+    off = [f"{source_key(path)}:{line} ({sizes or 'sin tamaño'})" for path in templates()
+           for line, sizes in h2_sizes(path.read_text()) if not sizes or any(size != 18 for size in sizes)]
+    assert not off, f"H2 que no miden 18 px (D7): {off}"
+
+
+# `text-faint` (2.6:1) is for nothing a person must see (P3): not text (test_redesign_copy.py), and not
+# a glyph that carries a state or an affordance (a star, a «not done» circle, a chevron). The purely
+# decorative uses allowed, each with its reason; F1's review left none.
+FAINT_ALLOWED: dict[str, int] = {}
+FAINT = re.compile(r"(?<![\w-])text-faint(?![\w-])")
+
+
+def count_faint(text: str) -> int:
+    return len(FAINT.findall(without_comments(text)))
+
+
+def test_faint_marks_nothing_a_person_must_see() -> None:
+    found = Counter({source_key(path): n for path in templates() if (n := count_faint(path.read_text()))})
+    problems = ratchet(found, FAINT_ALLOWED, "FAINT_ALLOWED")
+    assert not problems, "\n".join(problems)
+
+
+def test_one_focus_colour() -> None:
+    """P8: one focus ring, the `--focus` token: no `focus-visible:outline-<colour>` other than
+    `outline-focus` (width and offset utilities aside)."""
+    found = {f"{source_key(path)}: {colour}" for path in templates()
+             for colour in focus_colours(without_comments(path.read_text())) if colour != "focus"}
+    assert not found, f"colores de foco que no son --focus: {sorted(found)}"
+
+
+# Buttons, summaries, tabs and links drawn as buttons outside the control macros without the touch
+# target (D6), per file. F1's review found them; it stays empty.
+TEXT_CONTROL_BASELINE: dict[str, int] = {}
+
+
+def test_text_controls_carry_the_touch_target() -> None:
+    found = Counter({source_key(path): n for path in templates()
+                     if (n := count_text_controls_without_touch_target(path.read_text()))})
+    problems = ratchet(found, TEXT_CONTROL_BASELINE, "TEXT_CONTROL_BASELINE")
+    assert not problems, "\n".join(problems)
 
 
 def test_control_macros_carry_the_touch_target() -> None:
@@ -807,8 +927,10 @@ def test_aria_labels_contain_the_visible_text() -> None:
 
 
 def test_the_current_section_has_two_cues() -> None:
-    cues = current_section_cues(BASE.read_text())
-    assert len(cues) >= 2, f"la sección actual del menú se marca solo con {sorted(cues)}"
+    """P5: two cues that survive forced colours (a border, an underline, the weight), besides the
+    background, which forced colours replace."""
+    cues = forced_colour_cues(BASE.read_text())
+    assert len(cues) >= 2, f"la sección actual del menú se marca, sin el fondo, solo con {sorted(cues)}"
 
 
 # --- The rules bite --------------------------------------------------------------------------------
@@ -890,6 +1012,28 @@ LIGHT = tokens(dark=False)
     ("insignia verde en una tabla de tonos", lambda: len(accent_or_success_badges(
         '{% set S = {"done": ("Listo", "success"), "failed": ("Falló", "danger")} %}', "t"))),
     ("bordes de un solo peso",lambda: len(border_weight_problems({**LIGHT, "line-soft": LIGHT["line"]}))),
+    ("área de toque, select con la clase y sin su alto", lambda: count_without_touch_target(
+        '<select class="touch-target py-0.5 text-xs"></select>'
+        '<select class="touch-target min-h-7 pointer-coarse:min-h-11 py-0.5 text-xs"></select>')),
+    ("área de toque, select con 28 px y sin los 44 del toque", lambda: count_without_touch_target(
+        '<select class="touch-target min-h-7 py-0.5 text-xs"></select>')),
+    ("sección actual, la sombra no sobrevive a los colores forzados", lambda: len(forced_colour_cues(
+        '<a aria-current="page" class="{{ \'bg-subtle font-semibold shadow-[inset_0_-2px_0_red] ring-1\''
+        ' if key == nav_active else \'font-medium\' }}">'))),
+    ("sección actual, un borde transparente no marca", lambda: len(forced_colour_cues(
+        '<a aria-current="page" class="{{ \'border-transparent underline\' if key == nav_active else \'\' }}">'))),
+    ("H2 de otro tamaño, o sin tamaño, por variable también", lambda: count_h2_off_size(
+        '{% set H2 = "font-semibold text-lg" %}<h2 class="{{ H2 }}">A</h2><h2 class="text-lg sm:text-xl">B</h2>'
+        '<h2 class="text-base font-semibold">C</h2>')),
+    ("H2 sin tamaño", lambda: count_h2_off_size('<h2 class="px-4 font-semibold">A</h2>')),
+    ("text-faint en un glifo", lambda: count_faint('{# text-faint #}<span aria-hidden="true" class="text-faint">▸</span>')),
+    ("área de toque de un botón de texto", lambda: count_text_controls_without_touch_target(
+        '<button class="rounded px-1 underline">Deshacer</button><button class="touch-target">Sí</button>'
+        '<summary class="min-h-7 pointer-coarse:min-h-11">Fila</summary><a href="/" class="text-link">Ir</a>')),
+    ("área de toque de una pestaña", lambda: count_text_controls_without_touch_target(
+        '<div role="tab">A</div><div role="tab" class="touch-target">B</div>')),
+    ("área de toque de un link con forma de botón", lambda: count_text_controls_without_touch_target(
+        '<a href="/" class="rounded-md bg-subtle px-2 py-1">B</a><a href="/" class="rounded px-1 hover:bg-subtle">C</a>')),
 ])
 def test_each_visual_rule_sees_a_planted_violation(rule: str, count: object) -> None:
     assert callable(count)

@@ -57,8 +57,8 @@
    faint (dashes, arrows), placeholder. Surfaces: surface (page), raised (card, field), subtle
    (chips, wells, a hovered control), tint (table heads, a hovered row, the «?» text), scrim
    (behind a dialog). Lines: line (a card's edge), line-soft (inside a card), control (a field's or
-   a secondary button's ring). Indigo (D1, d-7985ee-2b9e31): accent (marks), accent-soft, -ink and
-   -line (the accent badge), focus (the one focus ring), link, primary (+ hover, on-primary); green
+   a secondary button's ring). Indigo (D1, d-7985ee-2b9e31): accent (marks), accent-soft and -ink
+   (the accent badge), focus (the one focus ring), link, primary (+ hover, on-primary); green
    is only a state («ok»), never the accent.
    Tones success, warning, danger, info: the tone (a badge's or a status's text), -ink (text on a
    -soft box), -soft (a tinted box), -line (its border); danger-solid (+ hover, on-danger) is the
@@ -72,9 +72,8 @@
   --line: #e3e6ea;
   --muted: #5b636b;
   --accent: oklch(51.1% 0.23 277); /* #4f46e5: 5.86 on surface, 6.29 on raised */
-  --accent-soft: oklch(96.5% 0.018 277); /* #f0f3ff */
+  --accent-soft: oklch(96.5% 0.018 277); /* #f0f3ff: accent-ink 9.04 on it */
   --accent-ink: oklch(40% 0.2 277); /* #3729af: 9.04 on accent-soft */
-  --accent-line: oklch(80% 0.1 277); /* #adb8fe */
   --focus: oklch(51.1% 0.23 277); /* the accent: 5.86 on surface, 6.29 on raised */
 
   --ink: #16181c;
@@ -120,9 +119,8 @@
     --line: #2a2e33;
     --muted: #9aa1a9;
     --accent: oklch(68% 0.158 277); /* #818cf8: 6.24 on surface, 5.67 on raised */
-    --accent-soft: oklch(27.9% 0.09 277 / 0.6); /* #1d203f over raised */
+    --accent-soft: oklch(27.9% 0.09 277 / 0.6); /* #1d203f over raised (accent-ink 10.94 on it), #191c3b over surface (11.46) */
     --accent-ink: oklch(88% 0.06 277); /* #cdd5ff: 10.94 on accent-soft over raised, 11.46 over surface */
-    --accent-line: oklch(68% 0.158 277 / 0.4); /* #434977 over raised */
     --focus: oklch(68% 0.158 277); /* the accent: 6.24 on surface, 5.67 on raised */
 
     --ink: #e6e8eb;
@@ -202,7 +200,6 @@
   --color-accent: var(--accent);
   --color-accent-soft: var(--accent-soft);
   --color-accent-ink: var(--accent-ink);
-  --color-accent-line: var(--accent-line);
   --color-focus: var(--focus);
 
   --color-ink: var(--ink);

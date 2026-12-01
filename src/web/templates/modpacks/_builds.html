@@ -9,7 +9,7 @@
   <tr data-build="{{ build.number }}">
     <td data-label="Build" class="align-top">
       {# The star says its state and sends the other one, never a toggle (O8 B3, user-walk W14). #}
-      <button type="button" class="touch-target rounded px-0.5 text-base leading-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus {{ 'text-accent' if build.starred else 'text-faint hover:text-ink' }}"
+      <button type="button" class="touch-target rounded px-0.5 text-base leading-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus {{ 'text-accent' if build.starred else 'text-muted hover:text-ink' }}"
         aria-label="{{ ('Quitar el destacado del build ' if build.starred else 'Destacar el build ') ~ build.number }}" aria-pressed="{{ 'true' if build.starred else 'false' }}"
         hx-post="/modpacks/{{ bundle_id }}/builds/{{ build.number }}/destacar" hx-vals='{"estado": "{{ 'no' if build.starred else 'si' }}"}'
         hx-target="#builds" hx-swap="outerHTML">{{ "★" if build.starred else "☆" }}</button>
@@ -25,7 +25,7 @@
       {# When and how big, under it: two columns fit the pack's side column (visual sweep, 2026-10-26). #}
       <p class="text-xs text-muted">{{ ui.when(build.created_at) }} · {{ build.lock.entries | length }} archivos</p>
       <details class="whitespace-normal">
-        <summary class="cursor-pointer text-xs text-link">{{ "Renombrar" if build.name else "Nombrar" }}</summary>
+        <summary class="touch-target cursor-pointer text-xs text-link">{{ "Renombrar" if build.name else "Nombrar" }}</summary>
         <form hx-post="/modpacks/{{ bundle_id }}/builds/{{ build.number }}/nombre" hx-target="#builds" hx-swap="outerHTML" class="mt-1 flex flex-wrap gap-1">
           <input type="text" name="nombre" value="{{ build.name or '' }}" maxlength="60" aria-label="Nombre del build {{ build.number }}"
             class="min-w-0 rounded-md border-0 bg-raised px-2 py-1 text-sm ring-1 ring-inset ring-control">
@@ -116,7 +116,7 @@
   {% endif %}
   {% if view.folded %}
   <details data-folded-builds>
-    <summary class="cursor-pointer text-sm font-medium text-link">{{ view.folded | length }} {{ "build anterior" if view.folded | length == 1 else "builds anteriores" }}</summary>
+    <summary class="touch-target cursor-pointer text-sm font-medium text-link">{{ view.folded | length }} {{ "build anterior" if view.folded | length == 1 else "builds anteriores" }}</summary>
     {% call ui.table(["Build", ""], caption="Builds anteriores") %}
     {% for build in view.folded %}{{ build_row(build) }}{% endfor %}
     {% endcall %}

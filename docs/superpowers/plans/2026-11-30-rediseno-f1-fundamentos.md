@@ -97,7 +97,7 @@ Cada tarea quita de los tests de F0 solo su propia marca `xfail` y vacía solo s
 
 **Interfaces (Produces):**
 - Tokens nuevos, en los dos temas y en `@theme inline`:
-  - `--accent-soft`, `--accent-ink`, `--accent-line` (la insignia de marca);
+  - `--accent-soft`, `--accent-ink` (la insignia de marca; `--accent-line` se quitó en la revisión porque nada lo usaba);
   - `--focus` (el anillo de foco único; igual a `--accent` salvo que la matriz pida otro).
 - `BADGE_TONES` gana `"success"` (`bg-success-soft text-success ring-success/20`). `"accent"` pasa a
   `bg-accent-soft text-accent-ink ring-accent/20`.
@@ -293,4 +293,4 @@ Cada tarea quita de los tests de F0 solo su propia marca `xfail` y vacía solo s
 
 ## Estado
 
-- [ ] Tarea 1 · [ ] Tarea 2 · [ ] Tarea 3 · [ ] Tarea 4 · [ ] Tarea 5 · [ ] Tarea 6 · [ ] Tarea 7
+- [x] Tarea 1 · [x] Tarea 2 · [x] Tarea 3 · [x] Tarea 4 · [x] Tarea 5 · [x] Tarea 6 · [ ] Tarea 7

@@ -7,7 +7,7 @@
   {# From the pack's card or the mod's page: the answer reloads whichever it is (final review, important 2). #}
   <form class="space-y-4 p-5" hx-post="/modpacks/{{ bundle_id }}/pins" hx-swap="none">
     <input type="hidden" name="recargar" value="1">
-    <h2 id="suggestion-title" class="text-base font-semibold" autofocus tabindex="-1">Fijar {{ title }} {{ suggestion.version_number }}</h2>
+    <h2 id="suggestion-title" class="text-lg font-semibold" autofocus tabindex="-1">Fijar {{ title }} {{ suggestion.version_number }}</h2>
     <div class="space-y-2 text-sm text-ink-soft">
       <p>Respaldo: {{ suggestion.why }}</p>
       <p class="text-warning">Si es anterior a la que corre el pack, bajar un mod puede romper mundos y configs.</p>

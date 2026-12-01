@@ -36,7 +36,7 @@
           <li>
             <a href="{{ href }}"
               {%- if key == nav_active %} aria-current="page"{% endif %}
-              class="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 {{ 'bg-subtle font-semibold text-ink shadow-[inset_0_-2px_0_var(--color-accent)]' if key == nav_active else 'font-medium text-muted hover:bg-subtle hover:text-ink' }}">{{ ui.icon(icon) }}{{ label }}</a>
+              class="touch-target flex items-center gap-1.5 rounded-lg border-b-2 px-2.5 py-1.5 {{ 'border-accent bg-subtle font-semibold text-ink' if key == nav_active else 'border-transparent font-medium text-muted hover:bg-subtle hover:text-ink' }}">{{ ui.icon(icon) }}{{ label }}</a>
           </li>
           {% endfor %}
         </ul>

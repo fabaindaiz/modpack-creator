@@ -6,7 +6,7 @@
 {% block content %}
 {{ ui.page_header(warning.text, statuses[issue.status] ~ " · " ~ issue.summary) }}
 <section class="space-y-2" aria-labelledby="entry-sides">
-  <h2 id="entry-sides" class="text-sm font-semibold">{{ "La versión" if not issue.b else "Los mods" }}</h2>
+  <h2 id="entry-sides" class="text-lg font-semibold">{{ "La versión" if not issue.b else "Los mods" }}</h2>
   <dl class="grid grid-cols-1 gap-x-3 gap-y-1 text-sm sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)]">
     {% for side in [issue.a] + ([issue.b] if issue.b else []) %}
     <dt class="font-medium"><a href="/conocimiento?mod={{ side.project_id | urlencode }}" class="text-link hover:underline">{{ side.title }}</a></dt>
@@ -24,7 +24,7 @@
 </section>
 
 <section class="space-y-2" aria-labelledby="entry-notes">
-  <h2 id="entry-notes" class="text-sm font-semibold">Notas que la respaldan</h2>
+  <h2 id="entry-notes" class="text-lg font-semibold">Notas que la respaldan</h2>
   {% if notes %}
   <ul class="space-y-1 text-sm">
     {% for note in notes %}

@@ -18,7 +18,7 @@ Build {{ number }}{% if b and b.test %} · prueba{% endif %}{% if b and b.name %
 {% if preview.summary %}<p data-summary class="text-sm font-medium">{{ preview.summary.text() }}</p>{% endif %}
 {% if preview.request %}
 <section class="space-y-1" aria-labelledby="request-changes">
-  <h2 id="request-changes" class="text-sm font-semibold text-ink-soft">En el pedido</h2>
+  <h2 id="request-changes" class="text-lg font-semibold text-ink-soft">En el pedido</h2>
   <ul class="divide-y divide-line-soft rounded-xl border border-line bg-raised text-sm">
     {% for change in preview.request %}
     <li class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-3 py-2">

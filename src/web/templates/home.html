@@ -14,7 +14,7 @@
   0: ("triangle-alert", "text-danger", "primary"),
   1: ("triangle-alert", "text-warning", "primary"),
   2: ("bell", "text-info", "secondary"),
-  3: ("circle", "text-faint", "secondary"),
+  3: ("circle", "text-muted", "secondary"),
 } %}
 {# The columns of the dashboard's cards (written whole, so the build sees them): the long text takes
    the rest, the short columns (a state, a date, a number) the width of what they hold. #}
@@ -45,7 +45,7 @@
 </ul>
 {% if attention | length > visible %}
 <details class="group">
-  <summary class="cursor-pointer text-sm font-medium text-link hover:underline">Ver todas ({{ attention | length }})</summary>
+  <summary class="touch-target cursor-pointer text-sm font-medium text-link hover:underline">Ver todas ({{ attention | length }})</summary>
   <ul class="mt-2 grid gap-2 lg:grid-cols-2" aria-label="El resto de lo que necesita atención">
     {% for item in attention[visible:] %}{{ attention_card(item) }}{% endfor %}
   </ul>

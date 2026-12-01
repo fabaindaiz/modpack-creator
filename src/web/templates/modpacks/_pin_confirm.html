@@ -11,7 +11,7 @@
 <dialog data-autoopen aria-labelledby="pin-confirm-title"{% if test is defined and test %} hx-vals='{"prueba": "1"}'{% endif %}
   class="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-xl border border-line bg-raised p-0 text-ink shadow-xl backdrop:bg-scrim/50">
   <form class="space-y-4 p-5" hx-post="{{ action }}" hx-target="{{ target }}" hx-swap="{{ swap }}">
-    <h2 id="pin-confirm-title" class="text-base font-semibold" autofocus tabindex="-1">Baja de versión</h2>
+    <h2 id="pin-confirm-title" class="text-lg font-semibold" autofocus tabindex="-1">Baja de versión</h2>
     <div class="space-y-2 text-sm text-ink-soft">
       <p class="font-medium tabular-nums">{{ downgrade.title }} {{ downgrade.floor_number }} → {{ downgrade.pin_number }}</p>
       {% set users = downgrade.used_by | join(" y ") %}

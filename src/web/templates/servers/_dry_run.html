@@ -19,7 +19,7 @@
     <p class="text-sm text-muted">Cargando cambios…</p>
   </div>
   <details>
-    <summary class="cursor-pointer text-xs text-muted">Jars que cambian ({{ plan.install | length }} se instalan, {{ plan.remove | length }} se quitan)</summary>
+    <summary class="touch-target cursor-pointer text-xs text-muted">Jars que cambian ({{ plan.install | length }} se instalan, {{ plan.remove | length }} se quitan)</summary>
     <div class="mt-1 grid gap-3 sm:grid-cols-2">
       <div>
         <h3 class="text-xs font-semibold tracking-wide text-muted uppercase">Se instalan ({{ plan.install | length }})</h3>
@@ -38,7 +38,7 @@
   {% endif %}
   {% if lines %}
   <details>
-    <summary class="cursor-pointer text-xs text-muted">Qué escribiría en el servidor ({{ lines | length }})</summary>
+    <summary class="touch-target cursor-pointer text-xs text-muted">Qué escribiría en el servidor ({{ lines | length }})</summary>
     <ol class="mt-1 list-decimal space-y-0.5 pl-5 font-mono text-xs break-all">
       {% for line in lines %}<li>{{ line }}</li>{% endfor %}
     </ol>
@@ -58,7 +58,7 @@
   <input type="hidden" name="bundle_id" value="{{ plan.bundle_id }}">
   <label for="{{ dialog }}-confirm" class="block font-medium">Escribe el nombre exacto del servidor para confirmar{% if server_name is defined %}: <code class="rounded bg-subtle px-1">{{ server_name }}</code>{% endif %}</label>
   <input id="{{ dialog }}-confirm" name="confirm" type="text" required autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200"
-    class="block w-full rounded-md border-0 bg-raised px-2.5 py-1.5 text-sm ring-1 ring-inset ring-control focus-visible:outline-2 focus-visible:outline-danger-solid">
+    class="block w-full rounded-md border-0 bg-raised px-2.5 py-1.5 text-sm ring-1 ring-inset ring-control focus-visible:outline-2 focus-visible:outline-focus">
   {% endcall %}
   {% elif actor is defined %}
   {{ ui.button("Ejecutar de verdad…", kind="danger", disabled_reason="requiere operador") }}

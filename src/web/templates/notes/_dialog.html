@@ -9,7 +9,7 @@
   <form class="space-y-4 p-5" data-draft="{{ draft }}"
     {%- if editing %} hx-post="/notas/{{ found.id }}"{% else %} hx-post="/modpacks/{{ bundle_id }}/notas"{% endif %}
     hx-target="#note-dialog" hx-swap="innerHTML">
-    <h2 id="note-dialog-title" class="text-base font-semibold" autofocus tabindex="-1">{{ "Editar la nota sobre " if editing else "Nota sobre " }}{{ about }}</h2>
+    <h2 id="note-dialog-title" class="text-lg font-semibold" autofocus tabindex="-1">{{ "Editar la nota sobre " if editing else "Nota sobre " }}{{ about }}</h2>
     {% if editing %}
     <input type="hidden" name="rev" value="{{ found.rev }}">
     {% else %}

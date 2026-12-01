@@ -43,7 +43,7 @@
   {# Between two builds (`de` → `a`): mark what arrived as suspect (D6). #}
   {% if pack and de is defined and a is defined and change.to_version %}
   <button type="button" hx-get="/modpacks/{{ pack }}/conocimiento/marcar?de={{ de }}&amp;a={{ a }}&amp;mod={{ change.project_id | urlencode }}"
-    hx-target="#note-dialog" hx-swap="innerHTML" class="text-xs text-link hover:underline">Marcar como sospechoso</button>
+    hx-target="#note-dialog" hx-swap="innerHTML" class="touch-target text-xs text-link hover:underline">Marcar como sospechoso</button>
   {% endif %}
   {# Why it is there, between two builds (O8 B4). #}
   {% set why = preview.reasons.get(change.project_id) if preview.reasons is defined and preview.reasons else None %}

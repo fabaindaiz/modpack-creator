@@ -18,7 +18,7 @@
 {% if jobs %}{{ job_list() }}<span id="my-jobs-count" hx-swap-oob="true">{{ jobs | length }} en curso</span>{% endif %}
 {% elif jobs %}
 <details class="relative">
-  <summary class="cursor-pointer rounded-md bg-info/15 px-2.5 py-1 text-xs font-medium text-info-ink"><span id="my-jobs-count">{{ jobs | length }} en curso</span></summary>
+  <summary class="touch-target cursor-pointer rounded-md bg-info/15 px-2.5 py-1 text-xs font-medium text-info-ink"><span id="my-jobs-count">{{ jobs | length }} en curso</span></summary>
   {{ job_list() }}
 </details>
 {% endif %}

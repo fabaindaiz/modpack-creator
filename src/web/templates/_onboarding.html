@@ -6,18 +6,18 @@
 <section data-onboarding class="rounded-xl border border-line bg-raised text-sm">
   {% if done == steps | length %}
   <details class="group">
-    <summary class="flex cursor-pointer list-none items-center gap-2 px-4 py-2 text-muted [&::-webkit-details-marker]:hidden">
+    <summary class="touch-target flex cursor-pointer list-none items-center gap-2 px-4 py-2 text-muted [&::-webkit-details-marker]:hidden">
       {{ ui.icon("circle-check", "size-4 text-success") }}<span>Alta completa</span>
     </summary>
   {% else %}
   <div>
-    <h2 class="px-4 pt-3 font-semibold">Para terminar el alta ({{ done }} de {{ steps | length }})</h2>
+    <h2 class="px-4 pt-3 text-lg font-semibold">Para terminar el alta ({{ done }} de {{ steps | length }})</h2>
   {% endif %}
     <ol class="space-y-2 px-4 py-3">
       {% for step in steps %}
       <li class="flex items-start gap-3">
         {% if step.done %}{{ ui.icon("circle-check", "mt-0.5 size-4 text-success") }}
-        {% else %}{{ ui.icon("circle", "mt-0.5 size-4 text-faint") }}{% endif %}
+        {% else %}{{ ui.icon("circle", "mt-0.5 size-4 text-muted") }}{% endif %}
         <div class="min-w-0 flex-1">
           <p class="flex flex-wrap items-baseline gap-x-2">
             <span class="font-medium{% if step.done %} text-muted{% endif %}">{{ step.label }}</span>

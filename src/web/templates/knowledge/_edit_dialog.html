@@ -5,7 +5,7 @@
 <dialog data-autoopen aria-labelledby="edit-issue-title"
   class="m-auto max-h-[calc(100dvh-2rem)] w-[min(36rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-line bg-raised p-0 text-ink shadow-xl backdrop:bg-scrim/50">
   <form class="space-y-4 p-5" hx-post="/conocimiento/{{ issue.id }}/editar">
-    <h2 id="edit-issue-title" class="text-base font-semibold" autofocus tabindex="-1">Editar la entrada</h2>
+    <h2 id="edit-issue-title" class="text-lg font-semibold" autofocus tabindex="-1">Editar la entrada</h2>
     <input type="hidden" name="rev" value="{{ issue.rev }}">
     {% for side in sides %}
     <label class="block space-y-1 text-sm">

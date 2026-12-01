@@ -8,7 +8,7 @@
   <a href="/conocimiento/{{ warning.issue_id }}" class="text-link hover:underline">Ver en Conocimiento</a>
   {%- if warning.broken and pack and project_id %}
   <button type="button" hx-get="/modpacks/{{ pack }}/projects/{{ project_id | urlencode }}/sugerencia" hx-target="#note-dialog" hx-swap="innerHTML"
-    class="text-link hover:underline">Fijar la anterior que funcionó…</button>
+    class="touch-target text-link hover:underline">Fijar la anterior que funcionó…</button>
   {%- endif %}
 </p>
 {% endmacro %}

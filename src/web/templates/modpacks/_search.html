@@ -4,7 +4,7 @@
 {# With a bridge on (batch C, C8): «Nativos», the default, and the bridge's tab, whose count is
    known once it is opened (`opened`). Each tab asks for its own results. #}
 {% if searched and bridge is defined and bridge %}
-{% set TAB = "-mb-px inline-flex items-center gap-1.5 border-b-2 px-3 py-1.5 text-sm font-medium " %}
+{% set TAB = "touch-target -mb-px inline-flex items-center gap-1.5 border-b-2 px-3 py-1.5 text-sm font-medium " %}
 {% set ON = "border-accent text-accent-ink" %}
 {% set OFF = "border-transparent text-muted hover:border-control hover:text-ink" %}
 {% set base = "/modpacks/" ~ bundle_id ~ "/search?q=" ~ (q | urlencode) %}

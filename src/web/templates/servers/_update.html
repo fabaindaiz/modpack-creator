@@ -62,7 +62,7 @@ Build {{ b.number }}{% if b.test %} · prueba{% endif %}{% if b.name %} · «{{ 
     </div>
     <label for="{{ direct }}-confirm" class="block font-medium">Escribe el nombre exacto del servidor para confirmar: <code class="rounded bg-subtle px-1">{{ server.name }}</code></label>
     <input id="{{ direct }}-confirm" name="confirm" type="text" required autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200"
-      class="block w-full rounded-md border-0 bg-raised px-2.5 py-1.5 text-sm ring-1 ring-inset ring-control focus-visible:outline-2 focus-visible:outline-danger-solid">
+      class="block w-full rounded-md border-0 bg-raised px-2.5 py-1.5 text-sm ring-1 ring-inset ring-control focus-visible:outline-2 focus-visible:outline-focus">
     {% endcall %}
     {% endif %}
   </div>
@@ -89,7 +89,7 @@ Build {{ b.number }}{% if b.test %} · prueba{% endif %}{% if b.name %} · «{{ 
       <input type="hidden" name="mode" value="B">
       <label for="{{ dialog }}-confirm" class="block font-medium">Escribe el nombre exacto del servidor para confirmar: <code class="rounded bg-subtle px-1">{{ server.name }}</code></label>
       <input id="{{ dialog }}-confirm" name="confirm" type="text" required autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200"
-        class="block w-full rounded-md border-0 bg-raised px-2.5 py-1.5 text-sm ring-1 ring-inset ring-control focus-visible:outline-2 focus-visible:outline-danger-solid">
+        class="block w-full rounded-md border-0 bg-raised px-2.5 py-1.5 text-sm ring-1 ring-inset ring-control focus-visible:outline-2 focus-visible:outline-focus">
       {% endcall %}
       {% else %}
       {{ ui.button("Rollback B: restaurar el backup…", kind="danger", small=True, disabled_reason=reason) }}
