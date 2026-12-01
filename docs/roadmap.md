@@ -30,23 +30,37 @@ sin merge ni push). Tests en `tests/test_redesign_visual.py`, `tests/test_redesi
 `tests/test_redesign_actions.py`, sobre `tests/web_rules.py`, y las medidas nuevas del barrido. **Falta de F0:**
 `SWEEP_KNOWN`, con la primera corrida del barrido con MongoDB, cuando el dueño la pida.
 
+**F1 implementada** en la rama `design/f1-fundamentos`, desde `design/f0-validaciones` (plan
+`docs/superpowers/plans/2026-11-30-rediseno-f1-fundamentos.md`; e2d89c2 y 4bc5002). Sin merge ni push. Las seis
+marcas `xfail` de F1 están quitadas y sus excepciones vacías. **Falta:** las capturas junto a `main` (necesitan
+MongoDB) y que el dueño las vea antes del merge. En las capturas, el dueño decide:
+- el índigo frente al verde (D1);
+- «en uso» (el origen de una fijación) en índigo, como marca;
+- en angosto, «vieja → nueva» en dos líneas;
+- el hueco que reservan los indicadores: la búsqueda de Modrinth y el diálogo de instalar, donde además repite
+  «Cargando cambios…». El agente propone poner el indicador en la misma línea que la pista, o apuntarlo a
+  `#update-preview`.
+- los selects de fila y de fijar con un alto visible de 28 px (`min-h-7`). Un `<select>` no dibuja `::after`, así que
+  el área invisible no servía (revisión de F1).
+- la sección actual del menú, ahora con un borde inferior índigo: sobrevive al modo de colores forzados, donde la
+  sombra desaparecía.
+- todos los `h2` a 18 px, también los de los diálogos;
+- la estrella vacía, los círculos de «pendiente» y los chevrones, ahora en `text-muted` (3:1) en vez de `faint`.
+
+Fuera de la ronda: Tailwind también lee las clases de ejemplo de `tests/` y las mete en el CSS compilado (ya pasaba
+antes de F1). Lo arregla un `@source not` o un `source(...)` explícito.
+
 **Notas para las fases que siguen:**
-- **F1:**
-  - Cuatro copias a mano del botón de cerrar aviso, fuera del macro `notice`
-    (`modpacks/_mods.html` dos, `modpacks/_undo_notice.html`, `notes/_archived.html`), y la estrella de los builds.
-    Ahora las cuentan `TOUCH_TARGET_BASELINE` y `FOCUS_OUTSIDE_MACROS_BASELINE`; conviene pasarlas al macro.
-  - Bajo su umbral también están:
-    - `control/surface` (1,55 y 1,75);
-    - el foco `faint` de los botones secundarios (2,4 y 2,6 en claro);
-    - `placeholder` en claro.
 - **F2:**
   - Las 21 fechas del inventario pasan por `ui.when`, que es lo que F2 cambia.
   - Las llamadas a `ago(...)` en Python (por ejemplo `routers/web/modpacks.py`, «creado hace…») no las cuenta
     `DATE_BASELINE`: el helper único de fechas de F2 las debe absorber.
+- **F3:** el «alto fijo» de los controles (P7, spec F1) pasa aquí: que una etiqueta que cambia («Subiendo…») no
+  haga saltar el ancho va junto con el progreso. F1 solo reservó el lugar del indicador (revisión de F1, hallazgo 7).
 - **F3:** un control `disabled` cuenta como «con motivo» si lleva `aria-describedby` (`DISABLED_RAW_BASELINE`, decisión
   del agente). Si F3 muestra el motivo de otra forma, la regla cambia con él.
 
-**Para seguir:** el plan de F1, test primero. Cada fase termina con el gate, el barrido y la revisión en contexto limpio; test-mongo, cuando
+**Para seguir:** las capturas de F1 (con MongoDB, cuando el dueño lo pida), y después el plan de F2. Cada fase termina con el gate, el barrido y la revisión en contexto limpio; test-mongo, cuando
 el dueño lo pida. Los textos nuevos de la spec esperan la aprobación del dueño en la fase que los introduce. Los
 cinco pendientes de código (cursores de actividad, secretos del aviso de 64 KiB, `force-recreate`, 401/403,
 opcionales de `env_template`) siguen como tanda aparte, fuera de la ronda.

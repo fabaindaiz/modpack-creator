@@ -57,8 +57,23 @@ gate sobre el árbol completo e hizo un commit por tarea.
 - Es la segunda vez en la sesión (la primera fue del orquestador). La regla está en `AGENTS.md` y en cada
   encargo, y aun así se rompe: candidata a un chequeo, no a más texto.
 
+**F1 ejecutada** (2026-12-01) en la rama `design/f1-fundamentos`, en dos tandas de tres agentes:
+- **A:** los tokens y el acento índigo, los puntos suspensivos en el medio y `faint` fuera del texto.
+- **B:** la tipografía y el movimiento, los objetivos y el foco, el menú y el indicador.
+
+Cada tanda tocó plantillas en común, así que va en un solo commit: e2d89c2 y 4bc5002. Gate: 1574 tests pasan, 558
+se saltan y 2 dan `xfail` (los de F3).
+
+**Qué salió mal (F1).**
+- El plan pedía un commit por tarea, pero las tareas en paralelo compartían archivos (`_mods.html`, `app.css`,
+  `_macros.html`). Hubo un commit por tanda. Un plan con paralelismo debe repartir por archivo, no por tema.
+- Un `sed` de un agente sobre las plantillas fue denegado por el clasificador. No se esquivó: el agente lo rehízo con
+  Edit.
+- La tarea 6 escribió el código antes de ver fallar el test. El agente lo compensó después, volviendo a poner un uso
+  y viendo fallar la regla.
+
 **Sin hacer.**
-- `SWEEP_KNOWN`: espera la primera corrida del barrido con MongoDB.
+- `SWEEP_KNOWN` y las capturas de F1: esperan la primera corrida del barrido con MongoDB.
 - D11 queda para F4.
 - Ninguna rama está publicada.
 
