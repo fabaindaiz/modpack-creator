@@ -499,8 +499,8 @@ async def modpack_import(
                                                    ("import-ref-form", "import-ref", IMPORT_REF_EMPTY, ref),
                                                    ("import-code-form", "import-code", IMPORT_CODE_EMPTY, code)):
                 if comes_from(request, form_id):
-                    return form_with_error(request, "modpacks/_import_forms.html", actor, "import-forms",
-                                           curseforge=importService.curseforge_enabled,
+                    return form_with_error(request, "modpacks/_import_forms.html", actor, form_id,
+                                           only=form_id, curseforge=importService.curseforge_enabled,
                                            errors={**IMPORT_FIELDS, field: message}, values={**IMPORT_FIELDS, field: typed})
             raise HTTP_422_UNPROCESSABLE_ENTITY("Elige un archivo .mrpack o escribe la URL de un modpack de Modrinth")
     response = render(request, "modpacks/_import_job.html", actor, job=job, report=None)
@@ -954,6 +954,10 @@ async def pack_server_link(
     here: its page changes it, and asks first. A value that names no server comes back as the
     form, with the error under its list (D5, F2)."""
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", server_id):
+        if not actor.is_operator:
+            # The role is the service's (operator_only): it refuses before anything is looked at,
+            # so an editor gets the answer of any forbidden write, not the list of servers.
+            await pterodactylService.server_link_bundle(server_id, bundle_id, actor, only_unlinked=True)
         if comes_from(request, "link-server-form"):
             linkable = [s for s in await pterodactylService.server_find() if not s.bundle_id]
             return form_with_error(request, "modpacks/_link_server_form.html", actor, "link-server-form",

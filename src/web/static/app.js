@@ -51,6 +51,20 @@
     return (xhr.getResponseHeader('Content-Type') || '').toLowerCase().indexOf('text/html') === 0;
   }
 
+  // A form redrawn with its error replaces the one that was clicked, so the focus would drop to
+  // <body> and nothing would be read: the first invalid field takes it, and a screen reader reads
+  // its error (aria-describedby) (D5, F2). Only for a refused form (422 with HX-Retarget).
+  function focusRefusedForm(xhr) {
+    var selector = xhr && xhr.status === 422 ? xhr.getResponseHeader('HX-Retarget') : null;
+    var form = selector ? document.querySelector(selector) : null;
+    var field = form ? form.querySelector('[aria-invalid="true"]') : null;
+    if (field) field.focus();
+  }
+
+  document.addEventListener('htmx:afterSwap', function (evt) {
+    focusRefusedForm(evt.detail.xhr);
+  });
+
   document.addEventListener('htmx:beforeSwap', function (evt) {
     var status = evt.detail.xhr.status;
     var elt = evt.detail.requestConfig ? evt.detail.requestConfig.elt : null;

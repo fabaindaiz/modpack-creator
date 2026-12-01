@@ -1,9 +1,14 @@
 """D5 (F2, task 3): a form that fails validation draws itself again with the error under its field,
 not a generic notice in the corner. The field says `aria-invalid` and `aria-describedby` the error;
 the error is `ui.field_error`. `INVALID_FORM` stays the last resort for a form that cannot say."""
+import json
 import re
+import shutil
+import subprocess
+from pathlib import Path
 from typing import Any
 
+import pytest
 from jinja2 import Environment, FileSystemLoader
 
 from src.model.pterodactyl import PterodactylServer
@@ -31,6 +36,42 @@ def assert_error_under(html: str, field_id: str, message: str) -> None:
     assert error and error.group(1) == message, html
     assert NOTICE not in html, "el error va bajo el campo, no en el aviso de la esquina"
     assert html.index(f'id="{field_id}"') < html.index(f'id="{field_id}-error"')
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node to run app.js's focus")
+def test_a_refused_form_gets_the_focus_on_its_first_invalid_field(tmp_path: Path) -> None:
+    """Review I-5: the redrawn form replaces the one that was clicked, so the focus would drop to <body>
+    and nothing would be read. app.js's own focusRefusedForm, run in node over stand-in elements: the
+    first `aria-invalid` field of the form the response retargeted takes the focus."""
+    js = (Path(__file__).resolve().parent.parent / "src/web/static/app.js").read_text()
+    body = js[js.index("  function focusRefusedForm"):]
+    body = body[:body.index("\n  }\n") + 4]
+    harness = tmp_path / "focus.js"
+    harness.write_text(body + """
+var focused = [];
+var field = {focus: function () { focused.push('field'); }};
+var form = {querySelector: function (selector) { return selector === '[aria-invalid="true"]' ? field : null; }};
+global.document = {querySelector: function (selector) { return selector === '#add-ref-form' ? form : null; }};
+function xhr(status, retarget) { return {status: status, getResponseHeader: function (name) { return name === 'HX-Retarget' ? retarget : null; }}; }
+focusRefusedForm(xhr(422, '#add-ref-form'));   // refused form: focus
+focusRefusedForm(xhr(422, null));              // a notice: nothing
+focusRefusedForm(xhr(200, '#add-ref-form'));   // a pin dialog (HX-Retarget, 200): nothing
+focusRefusedForm(xhr(422, '#gone'));           // the form is not there: nothing, and no error
+console.log(JSON.stringify(focused));
+""")
+    run = subprocess.run(["node", str(harness)], capture_output=True, text=True, timeout=30, check=True)
+    assert json.loads(run.stdout) == ["field"]
+    assert "focusRefusedForm(evt.detail.xhr)" in js and "htmx:afterSwap" in js[js.index("focusRefusedForm(evt.detail.xhr)") - 300:]
+
+
+def test_the_error_is_what_the_field_is_described_by() -> None:
+    """Review I-5, markup: a screen reader reads the error when the field takes the focus."""
+    client = setup_all(EDITOR)[0]
+    response = client.post(f"/modpacks/{BUNDLE_ID}/projects", headers={**HTMX, "HX-Trigger": "add-ref-form"},
+                           data={"ref": "a b"})
+    field = tag(response.text, "add-ref")
+    assert 'aria-invalid="true"' in field and 'aria-describedby="add-ref-error"' in field
+    assert 'id="add-ref-error"' in response.text
 
 
 def test_the_macro_writes_the_error_with_its_id() -> None:
@@ -68,10 +109,11 @@ def test_import_shows_its_error_under_the_field() -> None:
     client, fake = import_setup()
     response = client.post("/modpacks/importar", headers={**HTMX, "HX-Trigger": "import-ref-form"}, data={"ref": "  "})
     assert response.status_code == 422 and fake.calls == []
-    assert response.headers["HX-Retarget"] == "#import-forms" and response.headers["HX-Reswap"] == "outerHTML"
+    # Only the failing form is redrawn: what is typed in the others stays where it is (review M-4).
+    assert response.headers["HX-Retarget"] == "#import-ref-form" and response.headers["HX-Reswap"] == "outerHTML"
     assert_error_under(response.text, "import-ref", "Escribe la URL o el identificador del modpack de Modrinth.")
-    # The other forms come back with it, intact.
-    assert 'id="import-file"' in response.text and 'name="archivo"' in response.text
+    assert 'id="import-ref-form"' in response.text and 'id="import-file' not in response.text
+    assert 'id="import-code' not in response.text and 'id="import-forms"' not in response.text
 
 
 def test_import_with_no_file_shows_its_error_under_the_file() -> None:
@@ -99,6 +141,23 @@ def test_link_server_shows_its_error_under_the_field() -> None:
     assert_error_under(response.text, "link-server", "Elige un servidor de la lista.")
     assert '<option value="srv1"' in response.text, "el formulario vuelve con su lista"
     assert getattr(ptero, "linked", []) == []
+
+
+def test_an_editor_gets_the_forbidden_answer_not_the_form_and_its_server_list() -> None:
+    """Review M-3: the role is the service's, and it answers before the invalid-value path."""
+    from src.exceptions import HTTP_403_FORBIDDEN
+
+    client, _, _, _, ptero = setup_all(EDITOR)
+    ptero.servers = [PterodactylServer.model_construct(id="srv1", name="Secreto", bundle_id=None,
+                                                       is_suspended=False, status=None)]
+
+    async def forbidden(*args: Any, **kwargs: Any) -> None:
+        raise HTTP_403_FORBIDDEN("Esta acción requiere operador")
+
+    ptero.server_link_bundle = forbidden  # type: ignore[method-assign, assignment]
+    response = client.post(f"/modpacks/{BUNDLE_ID}/servidores", headers={**HTMX, "HX-Trigger": "link-server-form"},
+                           data={"server_id": "no valido!"})
+    assert response.status_code == 403 and "Secreto" not in response.text and "HX-Retarget" not in response.headers
 
 
 def test_link_server_from_another_form_keeps_the_notice() -> None:

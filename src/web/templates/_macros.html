@@ -176,10 +176,10 @@
   {% if tone == "success" %}{{ ok_check("mt-0.5") }}{% endif %}
   <div class="min-w-0 flex-1">
     <p class="break-words whitespace-pre-line">{{ message }}</p>
-    {% if detail %}
+    {% if detail or request_id %}
     <details class="mt-1 text-xs">
       <summary class="touch-target cursor-pointer">Ver detalle</summary>
-      <p class="mt-1 break-words font-mono">{{ detail }}</p>
+      {% if detail %}<p class="mt-1 break-words font-mono">{{ detail }}</p>{% endif %}
       {% if request_id %}<p class="mt-1 break-words">Identificador: <span class="font-mono">{{ request_id }}</span></p>{% endif %}
     </details>
     {% endif %}

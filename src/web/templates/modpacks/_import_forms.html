@@ -6,7 +6,11 @@
 {% set NONE = {"import-file": "", "import-ref": "", "import-code": ""} %}
 {% set errors = errors if errors is defined else NONE %}
 {% set values = values if values is defined else NONE %}
-<div id="import-forms" class="grid grid-cols-1 gap-4 md:grid-cols-2">
+{# `only` is the id of the one form to draw (a refused field redraws just its own: what is typed in
+   the others stays); without it, all of them in their grid. #}
+{% set only = only if only is defined else None %}
+{% if only is none %}<div id="import-forms" class="grid grid-cols-1 gap-4 md:grid-cols-2">{% endif %}
+  {% if only is none or only == "import-file-form" %}
   <form id="import-file-form" hx-post="/modpacks/importar" hx-encoding="multipart/form-data" hx-target="#import-result" hx-swap="innerHTML" hx-include="#import-target"
     class="space-y-3 rounded-xl border border-line bg-raised p-4">
     <div>
@@ -19,6 +23,8 @@
     </div>
     {{ ui.button("Importar archivo", type="submit", attrs={"data-progress": "Subiendo…"}) }}
   </form>
+  {% endif %}
+  {% if only is none or only == "import-ref-form" %}
   <form id="import-ref-form" hx-post="/modpacks/importar" hx-target="#import-result" hx-swap="innerHTML" hx-include="#import-target"
     class="space-y-3 rounded-xl border border-line bg-raised p-4">
     <div>
@@ -32,7 +38,8 @@
     </div>
     {{ ui.button("Importar de Modrinth", type="submit") }}
   </form>
-  {% if curseforge %}
+  {% endif %}
+  {% if curseforge and (only is none or only == "import-code-form") %}
   <form id="import-code-form" hx-post="/modpacks/importar" hx-target="#import-result" hx-swap="innerHTML" hx-include="#import-target"
     class="space-y-3 rounded-xl border border-line bg-raised p-4">
     <div>
@@ -47,4 +54,4 @@
     {{ ui.button("Importar código", type="submit") }}
   </form>
   {% endif %}
-</div>
+{% if only is none %}</div>{% endif %}

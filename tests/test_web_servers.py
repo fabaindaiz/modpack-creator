@@ -31,6 +31,7 @@ from tests._session import session_cookie
 from tests._tables import assert_cells_labelled
 from tests.conftest import MongoRunner
 from tests.test_web_modpacks import visible
+from src.web.text import when_utc
 
 T0 = datetime(2026, 10, 1, 12, 0, tzinfo=timezone.utc)
 SERVER_ID = PydanticObjectId()
@@ -412,11 +413,11 @@ UTC_WHEN = r"\d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC"
 
 def test_the_panel_list_says_its_age_and_offers_the_refresh() -> None:
     # U6 (owner, 2026-10-12): the list is kept 5 minutes; the page says how old it is.
-    client, _ = setup()
+    client, fakes = setup()
     text = client.get("/servers").text
     section = " ".join(visible(text[text.index('id="altas"'):]).split())
     # «de» + `ui.when(article="del")`: «Lista del panel del 12 nov», «… de hace 2 h» (owner, 2026-12-01).
-    assert re.search("Lista del panel del " + UTC_WHEN, section) and "Recargar lista" in section
+    assert fakes.ptero.panel_at is not None and "Lista del panel del " + when_utc(fakes.ptero.panel_at) in section and "Recargar lista" in section
     assert 'hx-post="/servers/lista"' in text
 
 
@@ -431,7 +432,7 @@ def test_a_panel_that_does_not_answer_shows_the_kept_list_and_its_age() -> None:
     fakes.ptero.panel_kept_at = datetime.now(timezone.utc) - timedelta(hours=2)
     text = client.get("/servers").text
     section = " ".join(visible(text[text.index('id="altas"'):]).split())
-    assert re.search("El panel no respondió; lista del " + UTC_WHEN, section) and 'value="uuid-2"' in text
+    assert "El panel no respondió; lista del " + when_utc(fakes.ptero.panel_kept_at) in section and 'value="uuid-2"' in text
 
 
 REJECTED = "Pterodactyl rechazó la credencial del panel."
@@ -466,7 +467,7 @@ def test_a_rejected_credential_with_a_kept_list_says_so_and_its_age() -> None:
     kept_at = datetime.now(timezone.utc) - timedelta(hours=2)
     section = panel_section(client, PanelServers(servers=[fakes.ptero.external[-1]], fetched_at=kept_at,
                                                  failed=True, rejected=True), fakes)
-    assert REJECTED in section and re.search("Lista del panel del " + UTC_WHEN, section)
+    assert REJECTED in section and "Lista del panel del " + when_utc(kept_at) in section
     assert "El panel no respondió" not in section
 
 
@@ -482,7 +483,8 @@ def test_a_key_that_is_not_a_client_key_is_warned_on_the_page() -> None:
     client, fakes = setup()
     section = panel_section(client, PanelServers(servers=fakes.ptero.external, fetched_at=fakes.ptero.panel_at,
                                                  not_client_key=True), fakes)
-    assert NOT_CLIENT_KEY in section and re.search("Lista del panel del " + UTC_WHEN, section)
+    assert fakes.ptero.panel_at is not None
+    assert NOT_CLIENT_KEY in section and "Lista del panel del " + when_utc(fakes.ptero.panel_at) in section
 
 
 def test_a_client_key_is_not_warned() -> None:
@@ -1305,12 +1307,13 @@ def test_the_dialog_preview_warns_of_the_jars_that_would_stop_the_update() -> No
     from src.library.scan import Unexplained
 
     client, fakes = setup(OPERATOR)
+    scanned_at = datetime.now(timezone.utc) - timedelta(hours=3)
     fakes.modpack.preview = change_preview().model_copy(update={
         "unexplained": Unexplained(in_pack=["/mods/local.jar"], foreign=["/mods/foo-1.2.jar", "/mods/bar.jar"]),
-        "scanned_at": datetime.now(timezone.utc) - timedelta(hours=3)})
+        "scanned_at": scanned_at})
     text = client.get(f"/servers/{SERVER_ID}/update/preview", params={"build": 3}, headers=HTMX).text
     assert "La actualización se detendrá antes de tocar el servidor" in text
-    assert re.search("el escaneo del " + UTC_WHEN + " tiene 3 jars que el build no explica", " ".join(visible(text).split()))
+    assert "el escaneo del " + when_utc(scanned_at) + " tiene 3 jars que el build no explica" in " ".join(visible(text).split())
     assert "/mods/foo-1.2.jar" in text and "/mods/bar.jar" in text and "/mods/local.jar" in text
     assert "Importa el servidor para traer" in text and "crea un build que los incluya" in text
     fakes.modpack.preview = change_preview()
