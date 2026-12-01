@@ -33,19 +33,26 @@ sin merge ni push). Tests en `tests/test_redesign_visual.py`, `tests/test_redesi
 **F1 implementada** en la rama `design/f1-fundamentos`, desde `design/f0-validaciones` (plan
 `docs/superpowers/plans/2026-11-30-rediseno-f1-fundamentos.md`; e2d89c2 y 4bc5002). Sin merge ni push. Las seis
 marcas `xfail` de F1 están quitadas y sus excepciones vacías. **Falta:** las capturas junto a `main` (necesitan
-MongoDB) y que el dueño las vea antes del merge. En las capturas, el dueño decide:
-- el índigo frente al verde (D1);
-- «en uso» (el origen de una fijación) en índigo, como marca;
-- en angosto, «vieja → nueva» en dos líneas;
-- el hueco que reservan los indicadores: la búsqueda de Modrinth y el diálogo de instalar, donde además repite
-  «Cargando cambios…». El agente propone poner el indicador en la misma línea que la pista, o apuntarlo a
-  `#update-preview`.
-- los selects de fila y de fijar con un alto visible de 28 px (`min-h-7`). Un `<select>` no dibuja `::after`, así que
-  el área invisible no servía (revisión de F1).
-- la sección actual del menú, ahora con un borde inferior índigo: sobrevive al modo de colores forzados, donde la
-  sombra desaparecía.
-- todos los `h2` a 18 px, también los de los diálogos;
-- la estrella vacía, los círculos de «pendiente» y los chevrones, ahora en `text-muted` (3:1) en vez de `faint`.
+MongoDB) y que el dueño las vea antes del merge.
+
+**Decidido el 2026-12-01** (d-7985ee-21c25a), en un artifact con bocetos, cada una la recomendada:
+- el índigo se queda como acento predeterminado, y «en uso» va en índigo;
+- a 360 px, «vieja → nueva» ocupa dos líneas;
+- el indicador de la búsqueda va en la línea de la pista, y el del diálogo de instalar es un solo aviso;
+- los selects miden 28 px y el menú lleva un borde inferior.
+
+Por la nota del dueño, se agrega:
+- **«Ajustes»:** una página nueva, enlazada desde el nombre en el encabezado, con el **tema verde** como alternativa,
+  guardado en una cookie. En ese tema, los estados llevan un ✓.
+- **Al roadmap, sin fecha:**
+  - más esquemas de color;
+  - los otros ajustes candidatos de `docs/research/2026-12-01-ajustes-candidatos.md`. La recomendación es proponer
+    «detalles técnicos» y «fechas absolutas» en F2, y «densidad» en F4.
+
+En las capturas falta confirmar lo que el artifact no mostró:
+- todos los `h2` a 18 px;
+- la estrella vacía, los círculos de «pendiente» y los chevrones en `text-muted`;
+- la página de Ajustes y el tema verde.
 
 Fuera de la ronda: Tailwind también lee las clases de ejemplo de `tests/` y las mete en el CSS compilado (ya pasaba
 antes de F1). Lo arregla un `@source not` o un `source(...)` explícito.

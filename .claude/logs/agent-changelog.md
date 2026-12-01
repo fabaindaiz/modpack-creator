@@ -72,6 +72,20 @@ se saltan y 2 dan `xfail` (los de F3).
 - La tarea 6 escribió el código antes de ver fallar el test. El agente lo compensó después, volviendo a poner un uso
   y viendo fallar la regla.
 
+**Decisiones de F1 en un artifact** (2026-12-01, d-7985ee-21c25a):
+- Las siete se respondieron en una página con bocetos y un `db`, leídas con `ArtifactData`.
+- Por la nota del dueño:
+  - la página «Ajustes» con el tema verde, que se guarda en una cookie y lleva ✓ en los estados;
+  - los indicadores, cada uno en su lugar.
+- La lista de otros ajustes posibles quedó en `docs/research/2026-12-01-ajustes-candidatos.md`.
+- El arreglo del diálogo de instalar atenuaba también su primer «Cargando cambios…», que quedaba bajo 4,5:1, y le
+  quitaba el `role="status"`. Se corrigió con un test primero.
+- Texto nuevo para aprobar: «Elige Índigo o Verde.», el error del ajuste.
+
+**Qué salió mal (decisiones).** Un `python3 -c "…"` con comillas invertidas dentro de comillas dobles hizo que el shell
+intentara ejecutar los fragmentos entre comillas invertidas. Borró tres trozos del roadmap, que se repusieron a mano,
+sin otro efecto. Para editar texto con comillas invertidas se usa Edit, no un `-c` del shell.
+
 **Sin hacer.**
 - `SWEEP_KNOWN` y las capturas de F1: esperan la primera corrida del barrido con MongoDB.
 - D11 queda para F4.
