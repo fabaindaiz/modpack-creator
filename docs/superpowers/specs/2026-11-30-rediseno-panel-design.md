@@ -149,7 +149,7 @@ Cada texto nuevo o cambiado va en una lista para el dueño antes de mezclarse.
 como sospechoso» (D11). Cada una pasa por un user-walk y por bocetos que el dueño elige antes de construirse; un
 hecho por vistazo y divulgación progresiva, sin quitar funciones (P17).
 
-**F5. Navegación angosta**: el menú a 360 y 768 px (D9) y lo que resulte de F4.
+**F5. Navegación angosta**: lo que resulte de F4 (el menú angosto, D9, pasó a F1: aparece bajo 640 px; a 768 la fila de secciones cabe).
 
 ## Validaciones
 

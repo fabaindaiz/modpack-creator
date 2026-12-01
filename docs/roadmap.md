@@ -26,14 +26,25 @@ tiene 18 principios, cinco fases y sus validaciones:
 densidad) queda para F4. P18 es nueva: una acción muy destructiva confirma y además ofrece deshacer.
 
 **F0 hecha** en la rama `design/f0-validaciones` (plan `docs/superpowers/plans/2026-11-30-rediseno-f0-validaciones.md`,
-sin merge ni push). Tests en `tests/test_redesign_visual.py`, `tests/test_redesign_copy.py` y
-`tests/test_redesign_actions.py`, sobre `tests/web_rules.py`, y las medidas nuevas del barrido. **Falta de F0:**
-`SWEEP_KNOWN`, con la primera corrida del barrido con MongoDB, cuando el dueño la pida.
+en `main` desde el 2026-12-01). Tests en `tests/test_redesign_visual.py`, `tests/test_redesign_copy.py` y
+`tests/test_redesign_actions.py`, sobre `tests/web_rules.py`, y las medidas nuevas del barrido. `SWEEP_KNOWN` quedó
+lleno con las corridas de F1.
 
-**F1 implementada** en la rama `design/f1-fundamentos`, desde `design/f0-validaciones` (plan
-`docs/superpowers/plans/2026-11-30-rediseno-f1-fundamentos.md`; e2d89c2 y 4bc5002). Sin merge ni push. Las seis
-marcas `xfail` de F1 están quitadas y sus excepciones vacías. **Falta:** las capturas junto a `main` (necesitan
-MongoDB) y que el dueño las vea antes del merge.
+**F1 hecha y en `main`** (2026-12-01; plan `docs/superpowers/plans/2026-11-30-rediseno-f1-fundamentos.md`).
+- Las seis marcas `xfail` de F1 están quitadas.
+- El dueño aprobó las capturas en un artifact, con dos notas: el encabezado a 360 px y el espacio de los estados.
+  Por ellas, D9 («Menú») pasó de F5 a F1, y hubo arreglos de tablas y etiquetas
+  (`docs/research/2026-12-01-hig-barra-y-tablas.md`).
+- Hubo tres revisiones en contexto limpio, todas atendidas, y seis corridas del barrido.
+- **Para el deploy:** sin cambios de datos, modelo ni Docker; basta `./scripts/update.sh`.
+- **Quedó para después:**
+  - **F2:** el texto de la etiqueta «versión del pack, fuera de las etiquetas de Modrinth», más corto (es del dueño).
+  - **F3/F4:** los enlaces a builds de 19 px y los saltos al cargar de la simulación.
+  - **Límite conocido:** los tests del barrido leen su JS como texto.
+  - **F5:** con el texto al 200 %, el tablero desborda 88 px (antes 24). Los anchos mínimos en `rem` de las columnas
+    de estado se duplican con la letra. El arreglo es que las listas con columnas se apilen cuando no caben, con
+    consultas de contenedor de Tailwind (`@container`) en vez de `sm:`, como piden las HIG: menos columnas cuanto
+    más grande la letra.
 
 **Decidido el 2026-12-01** (d-7985ee-21c25a), en un artifact con bocetos, cada una la recomendada:
 - el índigo se queda como acento predeterminado, y «en uso» va en índigo;
@@ -67,7 +78,9 @@ antes de F1). Lo arregla un `@source not` o un `source(...)` explícito.
 - **F3:** un control `disabled` cuenta como «con motivo» si lleva `aria-describedby` (`DISABLED_RAW_BASELINE`, decisión
   del agente). Si F3 muestra el motivo de otra forma, la regla cambia con él.
 
-**Para seguir:** las capturas de F1 (con MongoDB, cuando el dueño lo pida), y después el plan de F2. Cada fase termina con el gate, el barrido y la revisión en contexto limpio; test-mongo, cuando
+**Para seguir:** el deploy de F1 (el dueño corre `./scripts/update.sh` en el servidor), la tanda corta de pendientes
+de código, y F2 con su plan aprobado (`docs/superpowers/plans/2026-12-01-rediseno-f2-lenguaje.md`; D16 y D17 ya
+decididas). Cada fase termina con el gate, el barrido y la revisión en contexto limpio; test-mongo, cuando
 el dueño lo pida. Los textos nuevos de la spec esperan la aprobación del dueño en la fase que los introduce. Los
 cinco pendientes de código van ahora, en una tanda corta propia antes de F2, desde `main` y empezando por los
 secretos (el dueño, 2026-12-01):

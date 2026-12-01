@@ -110,9 +110,37 @@ sin otro efecto. Para editar texto con comillas invertidas se usa Edit, no un `-
 - El barrido no visitaba Ajustes ni el tema verde: las capturas prometidas no existían hasta la tercera corrida.
 - La línea base se escribió antes que su test.
 
+**Aprobación y cierre de F1** (2026-12-01):
+- El dueño aprobó las capturas y el merge en un artifact, con dos notas: el encabezado a 360 px cortaba texto, y los
+  estados tenían poco espacio. Pidió confirmar con las HIG.
+- Se leyeron las HIG desde su fuente, aunque resumidas: `docs/research/2026-12-01-hig-barra-y-tablas.md`.
+- Por las notas:
+  - D9 («Menú») se adelantó de F5 a F1;
+  - la fila de arriba usa íconos en angosto;
+  - los títulos de columna ya no se cortan;
+  - el error de un trabajo va bajo su fila;
+  - las etiquetas tienen margen;
+  - el barrido cuenta el texto cortado y las etiquetas partidas.
+- Una revisión antes del merge encontró ocho puntos, todos atendidos:
+  - el rol de un editor que aún partía la fila;
+  - títulos partidos en medio de palabra entre 640 y 720 px;
+  - la lista de trabajos cortada;
+  - una etiqueta larga que desbordaba;
+  - el «Menú» abierto al volver atrás;
+  - dos medidas del barrido que contaban mal;
+  - la spec.
+- Al barrido se le agregó un contexto de editor.
+- El dueño pidió dejar todo revisado, cerrado y en `main` para el deploy productivo.
+
+**Qué salió mal (cierre).**
+- Dos ediciones con `python3 -c` y escapes dentro del shell fallaron o dejaron avisos. Para un texto con comillas y
+  barras, Edit es más seguro.
+- El sandbox no puede apagar ni listar la máquina de Podman (le niega su archivo de bloqueo), aunque sí la encendió:
+  el dueño la apaga con `!`.
+- No se pudo comprobar `origin/main` desde el sandbox (sin red a GitHub).
+
 **Sin hacer.**
-- Una cuarta corrida que confirme el foco de las fechas, el ✓ en verde y el encabezado; luego, que el dueño vea las
-  capturas antes del merge.
+- El push y el deploy, que corre el dueño.
 - Los tests del barrido leen su JS como texto: solo el barrido prueba su comportamiento real.
 - D11 queda para F4.
 - Ninguna rama está publicada.
