@@ -947,10 +947,10 @@ def test_after_done_b_no_rollback_offered() -> None:
     fakes.jobs.state = None
     text = client.get(f"/servers/{SERVER_ID}").text
     assert 'name="mode"' not in text and "rollback-dialog" not in text and "La última actualización falló" not in text
-    fakes.update.errors = [HTTP_409_CONFLICT("La actualización ya se revirtió con B")]
+    fakes.update.errors = [HTTP_409_CONFLICT("La instalación ya se deshizo restaurando el respaldo.")]
     response = client.post(f"/servers/{SERVER_ID}/rollback", headers=HTMX,
                            data={"update_id": str(PydanticObjectId()), "mode": "A"})
-    assert response.status_code == 409 and "ya se revirtió con B" in response.text
+    assert response.status_code == 409 and "ya se deshizo restaurando el respaldo" in response.text
 
 
 @pytest.mark.parametrize("typed", ["", "survival", "Surv", "Survival 2", "SURVIVAL"])
@@ -1297,10 +1297,10 @@ def test_after_done_a_mode_a_gets_the_service_conflict_not_the_name_error() -> N
     client, fakes = setup(OPERATOR)
     failed, done_a = reverted_with_a()
     fakes.jobs.state = RollbackState(update=failed, allowed=["B"], reverted_with_a=done_a)
-    fakes.update.errors = [HTTP_409_CONFLICT("Ya se revirtió con A: solo queda B")]
+    fakes.update.errors = [HTTP_409_CONFLICT("Ya se deshizo volviendo al build anterior: solo queda restaurar el respaldo.")]
     response = client.post(f"/servers/{SERVER_ID}/rollback", headers=HTMX,
                            data={"update_id": str(failed.id), "mode": "A"})
-    assert response.status_code == 409 and "solo queda B" in response.text
+    assert response.status_code == 409 and "solo queda restaurar el respaldo" in response.text
     assert only(fakes.update.calls, "enqueue_rollback")[1:] == (str(SERVER_ID), str(failed.id), "A", OPERATOR)
 
 

@@ -151,9 +151,9 @@ class UpdateService():
                                     "a later real update superseded it")
         rollbacks = await self.jobDB.rollbacks_of(str(update.id))
         if done_rollback(rollbacks, "B") is not None:
-            raise HTTP_409_CONFLICT("La actualización ya se revirtió con B")
+            raise HTTP_409_CONFLICT("La instalación ya se deshizo restaurando el respaldo.")
         if mode == "A" and done_rollback(rollbacks, "A") is not None:
-            raise HTTP_409_CONFLICT("Ya se revirtió con A: solo queda B")
+            raise HTTP_409_CONFLICT("Ya se deshizo volviendo al build anterior: solo queda restaurar el respaldo.")
         needed = "swap" if mode == "A" else "backup"
         if needed not in update.checkpoint:
             raise HTTP_409_CONFLICT(f"The update never reached its {needed} step: nothing to roll back with {mode}")
@@ -470,10 +470,12 @@ class UpdateService():
             await context.step("verify", lambda: self._verify(ident, ops))
         except CheckFailed as failed:
             await self._stop(ident, ops)
-            await self._notify(f"⚠️ {server.name}: al deshacer la instalación con la opción {mode}, el servidor no quedó "
-                               f"estable ({failed}); quedó parado.", False)
+            # The undo is named by its action, as the panel's buttons name it (owner, 2026-12-02).
+            action = "al volver al build anterior" if mode == "A" else "al restaurar el respaldo"
+            await self._notify(f"⚠️ {server.name}: {action}, el servidor no quedó estable ({failed}); quedó parado.", False)
             raise JobFailed(f"rollback {mode}: {failed}") from failed
-        await self._notify(f"↩️ {server.name}: instalación deshecha con la opción {mode}; el servidor corre.", False)
+        done = "volviendo al build anterior" if mode == "A" else "restaurando el respaldo"
+        await self._notify(f"↩️ {server.name}: instalación deshecha {done}; el servidor corre.", False)
 
     async def _rollback_files(self, ident: str, update: Job, ops: Ops) -> dict[str, Any]:
         """Rollback A: the new jars out to mods.old/<job>/new, the old ones back into mods/."""

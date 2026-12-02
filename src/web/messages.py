@@ -64,6 +64,9 @@ MESSAGES: list[tuple[re.Pattern[str], str]] = [
      "El build {0} no genera un .mrpack válido."),
     (re.compile(r"Modrinth does not list these game versions: (.+)"),
      "Modrinth no tiene estas versiones de Minecraft: {0}."),
+    # Alias: the same error as main worded it before F2 (a stored job error outlives the deploy).
+    (re.compile(r"Game versions Modrinth does not list: (.+)"),
+     "Modrinth no tiene estas versiones de Minecraft: {0}."),
 
     # Servers.
     (re.compile(r"Server '(.+)' is not linked to a bundle"), "El servidor no está asociado a un modpack."),
@@ -89,8 +92,12 @@ MESSAGES: list[tuple[re.Pattern[str], str]] = [
      "Eso fue una simulación: no cambió nada que deshacer."),
     (re.compile(r"Job '(.+)' is not the latest update of server '(.+)': a later real update superseded it"),
      "Esa no es la última instalación del servidor: otra posterior la reemplazó."),
+    (re.compile(r"The update never reached its swap step: nothing to roll back with A"),
+     "La instalación no llegó a ese paso: no hay nada que deshacer volviendo al build anterior."),
+    (re.compile(r"The update never reached its backup step: nothing to roll back with B"),
+     "La instalación no llegó a ese paso: no hay nada que deshacer restaurando el respaldo."),
     (re.compile(r"The update never reached its (.+) step: nothing to roll back with (.+)"),
-     "La instalación no llegó a ese paso: no hay nada que deshacer con la opción {1}."),
+     "La instalación no llegó a ese paso: no hay nada que deshacer."),
     (re.compile(r"the server is not linked to a bundle"), "El servidor no está asociado a un modpack."),
     (re.compile(r"the server is busy \(status (.+)\)"), "El servidor está ocupado (estado {0})."),
     (re.compile(r"no backup slot left \((\d+) of (\d+)\)"), "No quedan respaldos libres ({0} de {1})."),
@@ -128,8 +135,9 @@ MESSAGES: list[tuple[re.Pattern[str], str]] = [
     # A check the list above does not know: the same sentence without its clause.
     (re.compile(r"(.+): server stopped, waiting for rollback A or B"),
      "El servidor quedó detenido, esperando «Volver al build anterior» o «Restaurar el respaldo»."),
-    *[(re.compile(rf"rollback (A|B): {check.pattern}"),
-       f"Al deshacer con la opción {{0}}, el servidor {clause}.")
+    # The undo named by its action, as the panel's buttons name it (owner, 2026-12-02).
+    *[(re.compile(rf"rollback {mode}: {check.pattern}"), f"Al {action}, el servidor {clause}.")
+      for mode, action in (("A", "volver al build anterior"), ("B", "restaurar el respaldo"))
       for check, clause in CHECKS],
 
     # The daily search for updates.
@@ -156,6 +164,9 @@ MESSAGES: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"Request has failed with status error (\d+): (.*)"),
      "Un servicio externo respondió con un error ({0})."),
     (re.compile(r"Request has failed with an unhandled error: (.*)"),
+     "Falló una consulta a un servicio externo."),
+    # Alias: the same error as main worded it before F2 (a stored job error outlives the deploy).
+    (re.compile(r"Request has failed with unhandled: (.*)"),
      "Falló una consulta a un servicio externo."),
 ]
 

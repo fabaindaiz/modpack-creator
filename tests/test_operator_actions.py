@@ -282,7 +282,7 @@ def test_b_after_a_done_is_accepted_and_a_is_refused(mongo: MongoRunner) -> None
     (a_status, same_update, allowed, reverted_with_a, refused, (no_event, no_job), b_status, b_mode,
      one_more_event) = mongo(scenario)
     assert a_status == "done" and same_update and allowed == ["B"] and reverted_with_a
-    assert refused == (409, "Ya se revirtió con A: solo queda B") and no_event and no_job
+    assert refused == (409, "Ya se deshizo volviendo al build anterior: solo queda restaurar el respaldo.") and no_event and no_job
     assert (b_status, b_mode, one_more_event) == ("done", "B", True)
 
 
@@ -301,7 +301,7 @@ def test_nothing_after_b_done(mongo: MongoRunner) -> None:
 
     status, refused, new_events, new_jobs, state = mongo(scenario)
     assert status == "done"
-    assert refused == [(409, "La actualización ya se revirtió con B")] * 2
+    assert refused == [(409, "La instalación ya se deshizo restaurando el respaldo.")] * 2
     assert (new_events, new_jobs, state) == (0, 0, None)
 
 
@@ -317,7 +317,7 @@ def test_nothing_after_b_done_even_after_a_done(mongo: MongoRunner) -> None:
         return refused, len(audit.events), await job_service().rollback_state(s.server_id)
 
     refused, events, state = mongo(scenario)
-    assert refused == [(409, "La actualización ya se revirtió con B")] * 2 and events == 0 and state is None
+    assert refused == [(409, "La instalación ya se deshizo restaurando el respaldo.")] * 2 and events == 0 and state is None
 
 
 def test_an_update_id_in_capitals_is_stored_as_the_update_id(mongo: MongoRunner) -> None:
@@ -332,7 +332,7 @@ def test_an_update_id_in_capitals_is_stored_as_the_update_id(mongo: MongoRunner)
         refused = await refusal(s, Job.model_construct(id=str(update.id).upper()), "B")
         return job.payload["update_id"] == str(update.id), audit.events[0][2]["update_id"] == str(update.id), refused
 
-    assert mongo(scenario) == (True, True, (409, "La actualización ya se revirtió con B"))
+    assert mongo(scenario) == (True, True, (409, "La instalación ya se deshizo restaurando el respaldo."))
 
 
 @pytest.mark.parametrize("failed_mode,requested", [("A", "A"), ("A", "B"), ("B", "A"), ("B", "B")])

@@ -460,35 +460,40 @@ def test_rollback_a_brings_the_old_jars_back(mongo: MongoRunner) -> None:
     status, mods, state, s = mongo(scenario)
     assert (status, state) == ("done", "running")
     assert mods == {"fabric-api-installed.jar": sha512(s.content(s.older))[:8]}
-    assert s.recorder.sent[-1].endswith(": instalación deshecha con la opción A; el servidor corre.")
+    # The owner (2026-12-02): the notice names the action, as the panel's button does, not «la opción A».
+    assert s.recorder.sent[-1].endswith(": instalación deshecha volviendo al build anterior; el servidor corre.")
 
 
-def test_an_undo_that_does_not_hold_says_so_in_the_glossary_s_words(mongo: MongoRunner) -> None:
-    """The owner (2026-12-02): the Discord notice says «deshacer la instalación», not «rollback»."""
+@pytest.mark.parametrize(("mode", "action"), [("A", "al volver al build anterior"), ("B", "al restaurar el respaldo")])
+def test_an_undo_that_does_not_hold_says_so_in_the_glossary_s_words(mongo: MongoRunner, mode: str, action: str) -> None:
+    """The owner (2026-12-02): the Discord notice says what the undo did, as the panel's buttons name it
+    («Volver al build anterior», «Restaurar el respaldo»), not «rollback» nor «la opción A»."""
     async def scenario() -> tuple[str, str, str]:
         s = await setup(crash_after_start=3)
         failed = await s.run(dry_run=False)
-        undo = await s.rollback(failed, "A")
+        undo = await s.rollback(failed, mode)
         return undo.status, s.recorder.sent[-1], undo.error or ""
 
     status, notice, error = mongo(scenario)
-    assert status == "failed" and "rollback A: " in error
-    assert ": al deshacer la instalación con la opción A, el servidor no quedó estable (" in notice
-    assert notice.endswith("); quedó parado.") and "rollback" not in notice
+    assert status == "failed" and f"rollback {mode}: " in error
+    assert f": {action}, el servidor no quedó estable (" in notice, notice
+    assert notice.endswith("); quedó parado.") and "rollback" not in notice and "opción" not in notice
 
 
 def test_rollback_b_restores_the_backup(mongo: MongoRunner) -> None:
-    async def scenario() -> tuple[str, dict[str, bytes], dict[str, bytes], list[str]]:
+    async def scenario() -> tuple[str, dict[str, bytes], dict[str, bytes], list[str], str]:
         s = await setup(crash_after_start=3)
         before = dict(s.panel.files)
         failed = await s.run(dry_run=False)
         s.panel.crash_after_start = None
         rollback = await s.rollback(failed, "B")
         restored = {p: d for p, d in s.panel.files.items() if p.startswith("/mods/")}
-        return rollback.status, restored, {p: d for p, d in before.items() if p.startswith("/mods/")}, s.panel.writes
+        return (rollback.status, restored, {p: d for p, d in before.items() if p.startswith("/mods/")}, s.panel.writes,
+                s.recorder.sent[-1])
 
-    status, restored, before, writes = mongo(scenario)
+    status, restored, before, writes, notice = mongo(scenario)
     assert status == "done" and restored == before
+    assert notice.endswith(": instalación deshecha restaurando el respaldo; el servidor corre."), notice
     assert any(w.startswith("restore") and "truncate=True" in w for w in writes)
 
 

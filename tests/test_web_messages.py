@@ -44,6 +44,15 @@ def test_the_new_english_messages_are_in_the_catalog_too() -> None:
         assert text != GENERIC and original == english, english
 
 
+def test_an_undo_that_cannot_happen_names_the_action_not_a_letter() -> None:
+    from src.web.messages import translate
+
+    assert translate("The update never reached its swap step: nothing to roll back with A")[0] == (
+        "La instalación no llegó a ese paso: no hay nada que deshacer volviendo al build anterior.")
+    assert translate("The update never reached its backup step: nothing to roll back with B")[0] == (
+        "La instalación no llegó a ese paso: no hay nada que deshacer restaurando el respaldo.")
+
+
 def test_the_operator_message_is_translated() -> None:
     from src.web.messages import translate
 
@@ -60,7 +69,7 @@ def test_an_unknown_english_message_is_generic_with_the_original_in_detail() -> 
     assert translate("Rate limit") == (GENERIC, "Rate limit")
     assert translate("") == (GENERIC, None)
     # Spanish passes as it is, without a detail.
-    assert translate("Ya se revirtió con A: solo queda B") == ("Ya se revirtió con A: solo queda B", None)
+    assert translate("Ya se deshizo volviendo al build anterior: solo queda restaurar el respaldo.") == ("Ya se deshizo volviendo al build anterior: solo queda restaurar el respaldo.", None)
     assert translate("Sin cambios") == ("Sin cambios", None)
 
 
@@ -89,8 +98,11 @@ def test_a_failed_check_is_translated_inside_its_sentence() -> None:
 
     update, _ = translate("it did not reach running: server stopped, waiting for rollback A or B")
     assert "Volver al build anterior" in update and "Restaurar el respaldo" in update and "marcha" in update
-    rollback, _ = translate("rollback B: it restarted")
-    assert "B" in rollback and "reinició" in rollback
+    # The undo names its action, as the panel's buttons do (owner, 2026-12-02), not «la opción B».
+    assert translate("rollback A: it restarted")[0] == "Al volver al build anterior, el servidor se reinició."
+    assert translate("rollback B: it restarted")[0] == "Al restaurar el respaldo, el servidor se reinició."
+    assert translate("rollback B: it did not reach running")[0] == (
+        "Al restaurar el respaldo, el servidor no llegó a quedar en marcha.")
 
 
 def test_the_job_error_drops_the_type_prefix() -> None:
@@ -116,6 +128,10 @@ def test_the_job_error_drops_the_type_prefix() -> None:
      "JobFailed: a.jar has no sha512 or size in the build: nothing was installed"),
     ("LeaseLost: job 6650f0c2a1b2c3d4e5f60718 is no longer worker-1's",
      "LeaseLost: job 6650f0c2a1b2c3d4e5f60718 is no longer held by worker-1"),
+    ("HTTP_500_INTERNAL_SERVER_ERROR: 500: Request has failed with unhandled: boom",
+     "HTTP_500_INTERNAL_SERVER_ERROR: 500: Request has failed with an unhandled error: boom"),
+    ("ValueError: Game versions Modrinth does not list: 1.99, 2.0",
+     "ValueError: Modrinth does not list these game versions: 1.99, 2.0"),
 ])
 def test_a_job_error_stored_before_the_f2_wording_reads_as_its_new_form(old: str, new: str) -> None:
     """A job's error is stored when it fails (src/services/jobs.py) and outlives the deploy that reworded its
