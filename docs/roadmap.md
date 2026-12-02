@@ -27,6 +27,19 @@ sus respuestas, d-7985ee-4ccdff y d-7985ee-661782):
 - F4: densidad de las cinco pantallas más cargadas;
 - F5: navegación angosta.
 
+**Ronda visual (i-7985ee-0402c1), decidida el 2026-12-02 y sin código.** Va antes de F4 y en paralelo con las API
+keys. La pidió el dueño: más color, tarjetas, listas y elementos, según sus principios de timemanager y la HIG. La
+investigación está en `docs/research/2026-12-02-ronda-visual.md` y los bocetos en un artifact del dueño.
+- **La barra** en dos filas, con las secciones compactadas por tramos y partidas como red (d-7985ee-dcc0da). El barrido
+  mide a 1024 px (d-7985ee-9fb1d0).
+- **El color:** los tonos de hoy en más lugares, más temas de acento (d-7985ee-a2b193).
+- **Las tarjetas:** las 49 pasan al macro de tarjeta en esta ronda (d-7985ee-00aefe).
+- **Las insignias,** con forma por categoría e ícono por estado (d-7985ee-d57c08).
+- **El botón tintado,** que cuenta como destacado (d-7985ee-17848a).
+- **Las filas alternadas,** solo en las tablas anchas (d-7985ee-3032c1).
+
+Cambian la letra de REQ-2, REQ-14 y REQ-22 de la spec.
+
 **Decidida el 2026-11-30** (d-7985ee-2b9e31, d-7985ee-9352c3): el dueño respondió D1 a D15 una por turno; D11 (la
 densidad) queda para F4. P18 es nueva: una acción muy destructiva confirma y además ofrece deshacer.
 

@@ -137,11 +137,12 @@ Decided in: d-7985ee-4ccdff, d-7985ee-2b9e31 (D1), d-7985ee-21c25a
 
 ### REQ-2 · P2 Nunca el color solo
 
-El panel shall cumplir P2: nunca el color solo; cada estado lleva texto o un ícono propio.
+El panel shall cumplir P2: nunca el color solo; cada estado lleva un ícono propio (✓, ⚠, ✕, ●) además de su texto, en todos los temas, y las insignias tienen una forma por categoría: estado, dato y marca del panel.
 
-Decided in: d-7985ee-4ccdff, d-7985ee-21c25a
+Decided in: d-7985ee-4ccdff, d-7985ee-21c25a, d-7985ee-d57c08
 
 - Scenario: WHEN el tema verde opcional de Ajustes está elegido THEN cada estado «ok» lleva un ✓ además del color.
+- Scenario: WHEN una página muestra un estado en cualquier tema THEN su insignia lleva el ícono de ese estado, y un dato (loader, versión) va en un rectángulo neutro sin ícono.
 
 **Contraste y accesibilidad**
 
@@ -281,10 +282,10 @@ Decided in: d-7985ee-4ccdff, d-7985ee-2b9e31 (D4), d-7985ee-56a529
 
 ### REQ-14 · P14 Uno o dos botones destacados
 
-El panel shall cumplir P14: uno o dos botones destacados por vista. El destructivo nunca es el más destacado en
-reposo. Los botones empiezan con un verbo.
+El panel shall cumplir P14: uno o dos botones destacados por vista; un botón tintado cuenta como destacado. El
+destructivo nunca es el más destacado en reposo. Los botones empiezan con un verbo.
 
-Decided in: d-7985ee-4ccdff, d-7985ee-2b9e31 (D13)
+Decided in: d-7985ee-4ccdff, d-7985ee-2b9e31 (D13), d-7985ee-17848a
 
 - Scenario: WHEN una página se renderiza con datos de ejemplo THEN tiene como mucho dos botones principales, cada
   botón empieza con un verbo de una lista, y ningún `danger` va relleno fuera de un diálogo.
@@ -366,10 +367,11 @@ El panel shall cumplir D9: un botón «Menú» con `<details>` que despliega las
 El dueño lo adelantó de F5 a F1 (2026-12-01), al ver el encabezado a 360 px; en angosto, además, la fila de arriba usa
 íconos con su nombre accesible (`docs/research/2026-12-01-hig-barra-y-tablas.md`).
 
-Decided in: d-7985ee-2b9e31 (D9), d-7985ee-8903d2
+Decided in: d-7985ee-2b9e31 (D9), d-7985ee-8903d2, d-7985ee-dcc0da
 
-- Scenario: WHEN el barrido mira el menú a 360 y a 768 px THEN a 360 aparece el botón «Menú», y a 768 la fila de
-  secciones cabe.
+- Scenario: WHEN el barrido mira el menú a 360, 768 y 1024 px THEN a 360 aparece el botón «Menú», y a ningún ancho
+  la fila de secciones se desplaza de lado: se compacta por tramos y, si aun así no cabe, se parte en dos líneas
+  (d-7985ee-dcc0da, d-7985ee-9fb1d0).
 
 ## Interfaces
 
