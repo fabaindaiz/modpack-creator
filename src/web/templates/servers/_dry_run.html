@@ -15,10 +15,14 @@
   <p class="text-muted">Nada que cambiar: el servidor ya coincide con el build {{ plan.build }} de {{ plan.bundle }}.</p>
   {% else %}
   <p class="text-ink-soft">Pasaría al build {{ plan.build }} de {{ plan.bundle }}.</p>
-  {# Its place holds at least the tallest viewport (`lvh`): what lands there pushes nothing on screen (F2 sweep,
-     layout shift; the changes, with their notes, are most of a screen and often more). #}
-  <div id="preview-{{ job.id }}" class="min-h-lvh space-y-2" aria-live="polite" hx-get="/jobs/{{ job.id }}/preview" hx-trigger="load" hx-target="this" hx-swap="innerHTML">
-    <p class="text-sm text-muted">Cargando cambios…</p>
+  {# While it loads, its placeholder holds at least the tallest viewport (`lvh`): what lands there pushes nothing
+     on screen (F2 sweep, layout shift; the changes, with their notes, are most of a screen and often more). The
+     response replaces the placeholder (innerHTML), so the reserved height goes with it: a short preview leaves
+     no blank screen, nor a dialog a viewport tall. #}
+  <div id="preview-{{ job.id }}" class="space-y-2" aria-live="polite" hx-get="/jobs/{{ job.id }}/preview" hx-trigger="load" hx-target="this" hx-swap="innerHTML">
+    <div class="min-h-lvh">
+      <p class="text-sm text-muted">Cargando cambios…</p>
+    </div>
   </div>
   <details>
     <summary class="touch-target cursor-pointer text-xs text-muted">Archivos que cambian ({{ plan.install | length }} se instalan, {{ plan.remove | length }} se quitan)</summary>

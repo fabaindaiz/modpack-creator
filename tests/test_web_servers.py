@@ -1146,8 +1146,18 @@ def test_a_dry_run_reserves_a_screen_for_what_it_changes() -> None:
     (/jobs/{id}/preview, it may wait for Modrinth) and pushed the folded lists, «Ejecutar de verdad…» and the
     footer down. Its place holds at least the tallest viewport, so nothing under it is on screen when it lands."""
     html = row(finished_dry_run(3), server_name="Survival")
-    holder = re.search(r'<div id="preview-[^"]*" class="([^"]*)"[^>]*hx-get="/jobs/[^"]*/preview"', html)
-    assert holder and "min-h-lvh" in holder.group(1).split(), holder
+    holder = re.search(r'<div id="preview-[^"]*" class="([^"]*)"[^>]*hx-get="/jobs/[^"]*/preview"[^>]*>\s*'
+                       r'<div class="([^"]*)"[^>]*>\s*<p[^>]*>Cargando cambios…</p>\s*</div>', html)
+    assert holder, html
+    # The screen is held by the placeholder the response replaces (innerHTML), never by the container: on the
+    # container it outlived the load, and a short preview (a change or two, Modrinth down) left a blank screen
+    # above «Archivos que cambian» and «Ejecutar de verdad…», and a dialog at least a viewport tall.
+    assert "min-h-lvh" not in holder.group(1).split() and "min-h-lvh" in holder.group(2).split(), holder.groups()
+    from src.web import templates
+
+    fragment = templates.get_template("servers/_preview_body.html")
+    for loaded in (fragment.render(preview_note="No se pudo leer Modrinth."), fragment.render()):
+        assert "min-h-lvh" not in loaded and "min-h-" not in loaded, loaded
 
 
 def test_an_import_candidate_keeps_8px_between_its_link_its_ver_mas_and_its_button() -> None:

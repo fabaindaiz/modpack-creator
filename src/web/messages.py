@@ -111,6 +111,16 @@ MESSAGES: list[tuple[re.Pattern[str], str]] = [
      "El servidor no se detuvo, ni siquiera forzándolo: " + _PERSON_LOOKS),
     (re.compile(r"the restore did not finish in time: a person has to look at it"),
      "Restaurar el respaldo no terminó a tiempo: " + _PERSON_LOOKS),
+    # Aliases: the same errors as main worded them before F2. A job's error is stored when it fails, so the
+    # ones written before the deploy read the same Spanish as their new form.
+    (re.compile(r"(.+) downloaded from Modrinth does not match the build: no se actualizó"),
+     "{0} descargado de Modrinth no coincide con el build: " + _NOTHING_INSTALLED),
+    (re.compile(r"(.+) has no sha512 or size in the build: no se actualizó"),
+     "{0} no tiene huella ni tamaño en el build: " + _NOTHING_INSTALLED),
+    (re.compile(r"the staging folder no longer holds (.+): no se actualizó"),
+     "La carpeta temporal ya no tiene {0}: " + _NOTHING_INSTALLED),
+    (re.compile(r"the server did not stop, not even killed: a person has to look at it"),
+     "El servidor no se detuvo, ni siquiera forzándolo: " + _PERSON_LOOKS),
     *[(re.compile(check.pattern), f"El servidor {clause}.") for check, clause in CHECKS],
     *[(re.compile(rf"{check.pattern}: server stopped, waiting for rollback A or B"),
        f"El servidor {clause}: quedó detenido, esperando «Volver al build anterior» o «Restaurar el respaldo».")
@@ -130,6 +140,8 @@ MESSAGES: list[tuple[re.Pattern[str], str]] = [
 
     # The job runner and the activity record: they should not happen.
     (re.compile(r"job (.+) is no longer held by (.+)"), "Otro proceso tomó este trabajo."),
+    # Alias: the same lease error as main worded it before F2 (a stored job error outlives the deploy).
+    (re.compile(r"job (.+) is no longer (.+)'s"), "Otro proceso tomó este trabajo."),
     (re.compile(r"no handler for (.+)"), "El panel no sabe hacer este tipo de trabajo."),
     (re.compile(r"the lease expired on the last attempt"), "El trabajo se cortó en su último intento."),
     (re.compile(r"audit details must not hold '(.+)'"),

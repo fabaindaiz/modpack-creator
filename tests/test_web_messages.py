@@ -105,6 +105,28 @@ def test_the_job_error_drops_the_type_prefix() -> None:
     assert job_error_text("Modrinth respondió con un error (502)") == ("Modrinth respondió con un error (502)", "")
 
 
+@pytest.mark.parametrize(("old", "new"), [
+    ("JobFailed: a.jar downloaded from Modrinth does not match the build: no se actualizó",
+     "JobFailed: a.jar downloaded from Modrinth does not match the build: nothing was installed"),
+    ("JobFailed: the server did not stop, not even killed: a person has to look at it",
+     "JobFailed: the server did not stop, not even when killed: a person has to look at it"),
+    ("JobFailed: the staging folder no longer holds a.jar, b.jar: no se actualizó",
+     "JobFailed: the staging folder no longer holds a.jar, b.jar: nothing was installed"),
+    ("JobFailed: a.jar has no sha512 or size in the build: no se actualizó",
+     "JobFailed: a.jar has no sha512 or size in the build: nothing was installed"),
+    ("LeaseLost: job 6650f0c2a1b2c3d4e5f60718 is no longer worker-1's",
+     "LeaseLost: job 6650f0c2a1b2c3d4e5f60718 is no longer held by worker-1"),
+])
+def test_a_job_error_stored_before_the_f2_wording_reads_as_its_new_form(old: str, new: str) -> None:
+    """A job's error is stored when it fails (src/services/jobs.py) and outlives the deploy that reworded its
+    raise: the text main wrote reads the same Spanish as the text this branch writes, not GENERIC."""
+    from src.web.messages import job_error_text
+
+    text, detail = job_error_text(old)
+    assert text == job_error_text(new)[0] and text != GENERIC, text
+    assert detail == old
+
+
 def test_the_job_error_filter_is_registered() -> None:
     from src.web import templates
 
