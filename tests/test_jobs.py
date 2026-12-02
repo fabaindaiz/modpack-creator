@@ -363,7 +363,7 @@ def test_find_filters_by_exact_server_kind_and_status_and_pages_by_id(mongo: Mon
     total, s1_kinds, both, failed, literal_only, kind_pattern, paged, ordered, clamped, bad = mongo(scenario)
     assert total == 6 and s1_kinds == ["server_update", "server_scan", "server_scan"]
     assert both == 1 and failed == 1 and literal_only and kind_pattern == 0
-    assert paged == ordered[:4] and clamped == 1 and bad == 404
+    assert paged == ordered[:4] and clamped == 1 and bad == 422
 
 
 # Avance visible (spec 2026-10-09-economia-de-requests, E7–E8): qué se procesa, cuánto va y si

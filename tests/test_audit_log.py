@@ -93,7 +93,8 @@ def test_page_pages_through_events_sharing_a_millisecond(mongo: MongoRunner) -> 
     assert seen == sorted(seen, reverse=True)
 
 
-def test_page_unknown_before_id_is_404(mongo: MongoRunner) -> None:
+def test_page_malformed_before_id_is_422_and_unknown_is_404(mongo: MongoRunner) -> None:
+    """A cursor that is not an id is a bad request; an id of no event, a 404 (d-7985ee-fd8f66)."""
     async def scenario() -> list[int]:
         service = _service([])
         codes = []
@@ -104,7 +105,7 @@ def test_page_unknown_before_id_is_404(mongo: MongoRunner) -> None:
                 codes.append(error.status_code)
         return codes
 
-    assert mongo(scenario) == [404, 404]
+    assert mongo(scenario) == [422, 404]
 
 
 def test_limit_is_clamped_to_200(mongo: MongoRunner) -> None:
