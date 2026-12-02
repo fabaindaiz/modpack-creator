@@ -5,6 +5,107 @@ introducción. Los commits de este repositorio fueron `wip` sin cuerpo: el *por 
 no quedaba en ninguna parte, y una sesión no ve lo que otra aprendió. La referencia del formato
 está al final del archivo, para que nada entre este párrafo y la primera entrada capture texto.
 
+## 2026-12-02 · s-7985ee-2aaa89 — F2 closed and merged, bundle 0.0.40 adopted, API keys and visual round designed and planned
+
+**Qué.**
+- **F2 cerrada:** las tareas que quedaban, la aprobación de los textos (dos veces), la revisión final, y el merge en
+  `main` como cdd4189. Los avisos de deshacer nombran la acción en vez de «opción A/B».
+- **Bundle 0.0.40 adoptado:** la sonda visual, el hook contra stdin y la carpeta de uso por portador
+  (p-6dcb654509, que el dueño quiso como regla para todos). La spec del rediseño, convertida al formato del bundle.
+- **Tres observaciones del dueño después del push**, resueltas como diseño:
+  - la barra que se desplazaba de lado;
+  - las API keys con la API documentada;
+  - una ronda visual con más color.
+- **Dos investigaciones:** `docs/research/2026-12-02-ronda-visual.md` y `docs/research/2026-12-02-api-keys.md`.
+- **Las decisiones del dueño:** temas de hasta cuatro, más un inventario de acciones que él pidió clasificar
+  (`docs/research/2026-12-02-inventario-acciones-api.md`, d-7985ee-658aa9). Unas 30 filas nuevas en
+  `docs/decisions.md`; REQ-2, REQ-14 y REQ-22 enmendados.
+- **Dos planes con la plantilla del bundle**, leídos contra el código en contexto limpio y corregidos:
+  - `docs/superpowers/plans/2026-12-02-ronda-visual.md`: 15 tareas;
+  - `docs/superpowers/plans/2026-12-02-api-keys.md`: 16 tareas.
+
+  Sin código: el dueño pidió no implementar todavía.
+
+**Áreas.** `docs/decisions.md`, `docs/roadmap.md`, `docs/research/`, `docs/superpowers/plans/` y `specs/`;
+`tests/conftest.py`, `src/web/` (los textos de F2), `.agents/proposals/` y `.claude/settings.json` (el dueño).
+
+**Por qué.** Los pedidos del dueño del 2026-12-02: cerrar F2 y desplegar, completar 0.0.40, y sus tres
+observaciones usando el panel ya desplegado.
+
+**Arquitectura.** ✅ Cumple. Esta parte no tiene código. Los planes nombran cada invariante que tocan:
+- roles en los servicios;
+- routers que solo inyectan servicios;
+- registro de `Document`;
+- configuración opcional (`env_template_optional`);
+- ninguna escritura reintentada;
+- Pterodactyl de solo lectura para las claves.
+
+**Qué salió mal en el camino.**
+- **Tests viejos:** 8 tests de MongoDB fallaban también en `main`. Algunos tenían la 422 vieja; los otros fallaban
+  porque `scripts/test-mongo.sh`, al correr fuera del sandbox, dejaba que `main.py` cargara el `.env.yaml` real del
+  dueño. Arreglado en 75218d6. Es el segundo incidente de `.env.yaml` alcanzado por otro camino (i-7985ee-5bf19e).
+- **Un id de roadmap inventado** (i-7985ee-c7a2f1), en vez de acuñarlo con `bundle.py id`. Se reemplazó por
+  i-7985ee-426068.
+- **Los bocetos no mostraban colores:** las variables CSS en clases del `helmet` no se aplicaban en el canvas. El
+  dueño lo vio antes que yo. Se rehicieron con estilos en línea y un tablero claro y otro oscuro.
+- **Más delegados a la vez de los permitidos:** `bundle.py close` cuenta 4 delegados al mismo tiempo en algún
+  momento de la sesión, sobre los 3 de `[delegates]` en `carrier.toml`, y 83 lanzados en total. Lo encontró el chequeo
+  del cierre, no yo; no se puede corregir hacia atrás, y el cierre queda en rojo por eso. Al repartir los planes en
+  carriles hay que contar todos los agentes vivos, también los de lectura.
+- **Una propuesta editada después de escrita:** `verify` falló, así que se borró y se volvió a proponer.
+- **El primer borrador de los planes no estaba listo.** La lectura en contexto limpio encontró tres bloqueantes en
+  el de API keys:
+  - un nombre de método que choca con `test_routes_roles`;
+  - tareas que dependen de tareas posteriores;
+  - trabajos en segundo plano que pierden la clave.
+
+  También encontró en el visual un test que la tarea 2 rompe sin declararlo, y clases Tailwind armadas por
+  interpolación.
+
+**Qué quedó sin hacer.**
+- **Implementar los dos planes:** el dueño pidió verificar y dejar listo.
+- **Abiertas en el plan de API keys:** A2, A5, A7, A8, A9 y A13 (el login reciente con SSO, antes de la tarea 7).
+- **La dependencia del SDK de MCP:** se pregunta antes de la tarea 12.
+- **Los textos nuevos de los dos planes:** están marcados como gate del dueño y nadie los ha visto todavía.
+
+**Desvío del plan.** Ninguno. Los planes se escribieron después de las decisiones, como pide `plan`.
+
+**No verificado.**
+- El deploy de F2 en el servidor y el CI verde en `main`: el sandbox no llega a api.github.com.
+- Los contrastes de violeta y fucsia salen de un script de borrador; los mide el test de la tarea 12 visual.
+
+**Medido.**
+- **Planes sin calibrar:** `plan calibrate` no encontró tareas terminadas con su tiempo real en los planes anteriores,
+  así que ninguno de los dos tiene calibración.
+- **Estimación de la ronda visual:** 1220 min.
+- **Estimación de las API keys:** 1410 min. La revisión estima la tarea 5 en 4 a 6 h y la 9 en unas 4 h, contra
+  2 h cada una en el plan.
+- **El gate:** 1908 pasan, 560 se saltan.
+
+**Tarjetas y chequeos.**
+- **Chequeos:** el gate en cada commit; `bundle.py decisions`, `ids`, `spec`, `docs lint`, `plan page` y `privacy`.
+- **Tarjetas:** la investigación de las API keys se apoyó en las de autenticación y en `in-process-guarantees`
+  (d-7985ee-eab7de).
+
+**Revisión.**
+- **API keys:** un agente leyó los dos planes contra el código, en contexto limpio. Encontró 3 bloqueantes, 8 por
+  corregir y 4 menores; todos se corrigieron en el plan.
+- **Ronda visual:** 0 bloqueantes, 6 por corregir y 2 menores, también corregidos.
+- **Pendiente:** la revisión de seguridad en contexto limpio con `knowledge-reviewer` está declarada como gate antes
+  del merge de las API keys.
+
+**Aprendido.**
+- **General:** una carpeta de componentes en un canvas de diseño puede no aplicar los estilos con clases. Para que el
+  dueño vea los colores, los bocetos van con estilos en línea, un tablero por tema.
+- **General:** una lectura en contexto limpio de un plan antes de construir encontró tres bloqueantes que el autor
+  no vio, y cada uno costaba minutos en el plan y horas en el código.
+- **Local:** las dos memorias que `memory-diff` ve solo en esta máquina («mostrar todas las opciones» e «investigar
+  antes de cambiar») ya están en `AGENTS.md`, con otras palabras (§ Método y conocimiento).
+- **Local:** que `test-mongo.sh` corra fuera del sandbox y cargue `.env.yaml` es un problema de proceso; quedó en el
+  roadmap (i-7985ee-5bf19e).
+
+Captured: roadmap i-7985ee-5bf19e; los dos aprendizajes generales quedan para la próxima cosecha.
+
 ## 2026-12-02 · s-7985ee-2ca234 — harvest through 2026-12-02
 
 **Qué.** La cosecha que debía la actualización a 0.0.40 (`.agents/method/prompt-harvest.md`), del 2026-11-25 al

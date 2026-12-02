@@ -96,39 +96,20 @@ antes de F1). Lo arregla un `@source not` o un `source(...)` explícito.
 - **F3:** un control `disabled` cuenta como «con motivo» si lleva `aria-describedby` (`DISABLED_RAW_BASELINE`, decisión
   del agente). Si F3 muestra el motivo de otra forma, la regla cambia con él.
 
-**F2 en curso (2026-12-01, rama `design/f2-lenguaje`, sin merge ni push).**
-- **Hechas:** las tandas A (tareas 1, 1b, 2, 3) y B (4, 5, 6), con dos rondas de revisión de la A arregladas.
-- **El dueño aprobó** el catálogo (72 textos), Ajustes, las fechas y los errores bajo el campo (d-7985ee-74424b).
-- **El primer paso de la próxima sesión** es la tarea 7 del plan:
-  - Juntar `docs/superpowers/plans/2026-12-01-f2-textos/f2-textos-{4,5,6}.json` (264 entradas, 14 nuevas; claves
-    `archivo`, `línea`, `antes`, `después`, `regla`) en un artifact para que el dueño los apruebe. El diff
-    `5cc0783..851cac6` muestra el mismo trabajo.
-  - Una decisión del dueño: la tarea 5 cambió «Traer los mods del servidor» a «Importar…», que revierte su O9 D5
-    del 2026-10-26.
-  - Las palabras nuevas de la tarea 4 para la jerga técnica, también del dueño:
-    - slug → «nombre corto»;
-    - lock → «lista de archivos»;
-    - changelog → «notas de la versión»;
-    - Issues → «Incidencias»;
-    - Overrides → «Configuraciones»;
-    - release → «estable»;
-    - «Respaldo:» → «Por qué:».
-  - Después: la revisión en contexto limpio de la tanda B, un barrido visual y el merge.
-- **La limpieza que dejó la tanda B:**
-  - «versión del pack» en `src/library/pins.py` (`ORIGIN_LABEL`) y `resolution.py` (`OUTSIDE_TAGS`);
-  - el ancla `#actualizar`, que comparten `servers/detail.html`, `onboarding.py` y `attention.py`;
-  - «al actualizar» → «instalar» en la ayuda, y «Construir como prueba» si queda alguna;
-  - el filtro de la auditoría con el «· pack» viejo;
-  - un diccionario `LOADERS` global en vez de cinco copias;
-  - `src/library/onboarding.py`, que quizá dice «traer»;
-  - las insignias de categoría de Modrinth, que siguen en inglés;
-  - los errores de trabajos guardados con el inglés viejo, que se leen con el texto genérico (el original queda en
-    «Ver detalle»).
-- **El barrido visual no es determinista:**
-  - el layout shift de la simulación es bimodal (alrededor de 92 o 145);
-  - la página de trabajos cambia según las filas que trae el polling;
-  - sus claves volvieron a los valores de `main`;
-  - hace falta un margen o varias corridas antes de bajar un `SWEEP_KNOWN` de una medida que depende del tiempo.
+**F2 cerrada (2026-12-02):** mergeada en `main` como cdd4189 y empujada por el dueño. Los textos están aprobados y la
+limpieza de la tanda B, hecha. El barrido es determinista desde 6793e03 y 0a17c24. El deploy (`./scripts/update.sh` en el
+servidor) y el CI verde en `main` quedan por confirmar del dueño.
+
+**Siguiente (2026-12-02, rama `design/f3-visual-y-api`, sin código):** dos planes listos, leídos contra el código en
+contexto limpio y corregidos, para correr en paralelo:
+- `docs/superpowers/plans/2026-12-02-ronda-visual.md`: 15 tareas, unas 20 h (i-7985ee-0402c1);
+- `docs/superpowers/plans/2026-12-02-api-keys.md`: 16 tareas, unas 23 h (i-7985ee-426068). Su inventario de acciones
+  está en `docs/research/2026-12-02-inventario-acciones-api.md` (d-7985ee-658aa9).
+
+El dueño pidió no implementar todavía. **El primer paso de la próxima sesión** es la respuesta del dueño a lo que sigue
+abierto en el plan de API keys: A2, A5, A7, A8, A9 y A13 (el login reciente con SSO, antes de la tarea 7), cada una con
+su recomendación en el plan. Después: los carriles (`lanes`), con hasta tres agentes. La dependencia del SDK de MCP se
+pregunta antes de la tarea 12.
 
 El deploy de F1 y de la tanda de pendientes (el dueño corre `./scripts/update.sh` en el servidor);
 el test de roles que falla según el orden: la causa (un override que se filtraba) se arregló en F2, en
@@ -741,10 +722,13 @@ viejo con el `id` de un objeto recién parseado (`None`), así que el dato nuevo
 - **Qué decidir primero:** ¿se acepta `mongomock-motor`, o un MongoDB en CI (servicio de GitHub
   Actions)?
 
-### API keys por usuario y una API documentada para código y herramientas de IA — Diseñada (2026-12-02), sin código · i-7985ee-426068
+### API keys por usuario y una API documentada para código y herramientas de IA — Diseñada y planeada (2026-12-02), sin código · i-7985ee-426068
 Pedido del dueño (2026-12-02): cada usuario genera API keys para usar la API por código, por ejemplo con Claude para
 consultar y modificar modpacks, con la API documentada para eso. Investigación:
-`docs/research/2026-12-02-api-keys.md`.
+`docs/research/2026-12-02-api-keys.md`. Plan: `docs/superpowers/plans/2026-12-02-api-keys.md`. Lo que el plan sumó:
+la página propia (d-7985ee-309db6), el área Servidores de lectura (d-7985ee-8b8143), `llms.txt` con auth
+(d-7985ee-176d33), el campo `code` en los errores (d-7985ee-ca8f3c) y el inventario clasificado (d-7985ee-058658,
+d-7985ee-658aa9).
 
 Decidido en la revisión del 2026-12-02:
 - **Rol:** una clave nunca es de operador (d-7985ee-4c05dc).
@@ -1522,6 +1506,15 @@ sesión. Cualquier cuenta del proveedor opera los servidores de Pterodactyl.
 ## Proceso y herramientas
 
 Fricción vista al menos dos veces, con su costo.
+
+### `.env.yaml` alcanzado por un comando fuera del sandbox — Abierta (2026-12-02) · i-7985ee-5bf19e
+- **Dos incidentes** (contados en el registro, no de memoria): el 2026-10-04 un agente cargó `.env.yaml` dentro del
+  contenedor del deploy local; el 2026-12-02 `scripts/test-mongo.sh`, que corre fuera del sandbox, hizo que
+  `main.py` cargara el `.env.yaml` real del dueño dentro de los tests (arreglado en 75218d6: `tests/conftest.py` ya no
+  lo carga).
+- **Lo que falta:** un test que falle si un test importa `main` con `load_env(".env.yaml")` activo (por ejemplo,
+  que `conftest` reemplace `load_env` y el test lo compruebe), y revisar los otros comandos de `excludedCommands`
+  (`visual-sweep.sh`, `visual-probe.sh`) por el mismo camino. Costo: unos 30 min.
 
 ### Un deny global sobre la plantilla de configuración deja el gate en rojo — Hecha (2026-10-12) · i-7985ee-a900ec
 - **En qué quedó (d-7985ee-9b97fa):** el dueño angostó su deny de usuario a los archivos con secretos;
