@@ -140,7 +140,8 @@ Modrinth, Pterodactyl o CurseForge, el límite de cuerpo del proxy (1 GiB) y el 
 contenedor, y el aspecto del panel: los tests miran el HTML, no cómo se ve, así que
 la revisión visual (anchos de 360, 768 y 1280 px, claro y oscuro) es manual:
 `./scripts/visual-sweep.sh [salida]` (no va en el gate; requiere Docker y Chromium, ver el README,
-"Revisión visual"). La imagen Docker no la cubre `check.sh` sino el job `image` de CI (construye, importa `main`,
+"Revisión visual"). `./scripts/visual-probe.sh <página> [<contexto>]` mide una página en un contexto y corre
+fuera del sandbox como el barrido (`excludedCommands`), con argumentos validados contra listas fijas. La imagen Docker no la cubre `check.sh` sino el job `image` de CI (construye, importa `main`,
 revisa los assets y el compose); el despliegue real sigue sin verificarse. Skill `verify`.
 
 ## Commits

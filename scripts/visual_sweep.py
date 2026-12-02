@@ -23,6 +23,7 @@ import threading
 import time
 import urllib.parse
 import urllib.request
+from collections import defaultdict
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -1584,15 +1585,19 @@ REDESIGN_CONTEXTS: list[tuple[str, str, int, dict[str, Any]]] = [
 
 
 def check_redesign(browser: Any, base: str, out: Path, ids: dict[str, str], cookies: dict[str, str],
-                   frozen_at: datetime) -> dict[str, dict[str, Any]]:
+                   frozen_at: datetime, only_page: Optional[str] = None,
+                   only_context: Optional[str] = None) -> dict[str, dict[str, Any]]:
     """The redesign round's measures (F0), as the operator, on every page of `pages(ids)`, in every context of
-    REDESIGN_CONTEXTS. Each page: MEASURE_JS, the layout shift, a capture with the context's name, then the Tab
+    REDESIGN_CONTEXTS (`only_page` and `only_context`, when given, keep just that page and that context: the
+    probe, scripts/visual-probe.sh). Each page: MEASURE_JS, the layout shift, a capture with the context's name, then the Tab
     walk. On fixed data (measure_fixed: the app's worker off) and without refresh: every poll is held
     (HOLD_POLLS_INIT) and the browser's clock is `frozen_at`, the seed's time, so a relative date reads the same in
     every context and run (Playwright's `clock.set_fixed_time`: `Date` is fixed, the timers keep running)."""
     primary = primary_class()
     report: dict[str, dict[str, Any]] = {}
     for context, scheme, width, options in REDESIGN_CONTEXTS:
+        if only_context is not None and context != only_context:
+            continue
         ctx = browser.new_context(viewport={"width": width, "height": 900}, color_scheme=scheme, **options)
         ctx.add_cookies([{"name": "session", "value": cookies["editor" if "-editor-" in context else "operator"],
                           "url": base}])
@@ -1610,6 +1615,8 @@ def check_redesign(browser: Any, base: str, out: Path, ids: dict[str, str], cook
         page.on("console", lambda m, errors=errors: errors.append(m.text) if m.type == "error" else None)
         try:
             for name, path in pages(ids).items():
+                if only_page is not None and name != only_page:
+                    continue
                 response = page.goto(base + path)
                 page.wait_for_load_state("networkidle")
                 page.wait_for_timeout(300)
@@ -1750,10 +1757,11 @@ def warm_up(browser: Any, base: str, ids: dict[str, str], cookies: dict[str, str
 
 
 def measure_fixed(base: str, out: Path, ids: dict[str, str], cookies: dict[str, str],
-                  frozen_at: datetime) -> dict[str, dict[str, Any]]:
+                  frozen_at: datetime, only_page: Optional[str] = None,
+                  only_context: Optional[str] = None) -> dict[str, dict[str, Any]]:
     """The redesign's measures on fixed data (the owner, 2026-12-02, «Datos fijos y sin refresco»): `base` is an app
     with its worker off, on the seeded data alone, before any of the sweep's checks starts a job. A warm-up first,
-    then check_redesign."""
+    then check_redesign (only the page and the context named, when given: the probe)."""
     # Imported here: playwright lives only in the `visual` hatch env, not in the gate's.
     from playwright.sync_api import sync_playwright
 
@@ -1762,7 +1770,9 @@ def measure_fixed(base: str, out: Path, ids: dict[str, str], cookies: dict[str, 
         browser = p.chromium.launch(executable_path=chromium)
         try:
             warm_up(browser, base, ids, cookies)
-            return check_redesign(browser, base, out, ids, cookies, frozen_at)
+            if only_page is None and only_context is None:
+                return check_redesign(browser, base, out, ids, cookies, frozen_at)
+            return check_redesign(browser, base, out, ids, cookies, frozen_at, only_page, only_context)
         finally:
             browser.close()
 
@@ -2531,7 +2541,57 @@ def demo(mongo_uri: str, port: int) -> int:
     return 0
 
 
+DEFAULT_PROBE_CONTEXT = "light-desktop-1280"
+
+
+def probe_args(args: list[str]) -> tuple[str, str]:
+    """The probe's arguments (`<page> [<context>]`), untrusted: each must equal, exactly, a name of the sweep's own
+    lists (the keys of `pages`, the names of REDESIGN_CONTEXTS). Never interpolated into a command or a path before
+    this passes; raises ValueError, whose message lists the valid names, when it does not."""
+    page_names = list(pages(defaultdict(str)))
+    context_names = [context[0] for context in REDESIGN_CONTEXTS]
+    if len(args) not in (1, 2):
+        raise ValueError("uso: visual-probe.sh <página> [<contexto>]\n"
+                         f"páginas: {' '.join(page_names)}\ncontextos: {' '.join(context_names)}")
+    page, context = args[0], args[1] if len(args) == 2 else DEFAULT_PROBE_CONTEXT
+    if page not in page_names:
+        raise ValueError(f"página desconocida; las válidas: {' '.join(page_names)}")
+    if context not in context_names:
+        raise ValueError(f"contexto desconocido; los válidos: {' '.join(context_names)}")
+    return page, context
+
+
+def probe(mongo_uri: str, out: Path, page: str, context: str) -> int:
+    """One page in one context, on the sweep's fixed data (the app's worker off): its capture
+    `redesign-<context>-<page>.png` and `probe.json` with that entry's measures, `details.layout_shift` included."""
+    out.mkdir(parents=True, exist_ok=True)
+    seeded_at = datetime.now(timezone.utc)
+    ids = asyncio.run(seed(mongo_uri, seeded_at))
+    cookies = {"operator": session_cookie(session_for(OPERATOR), secret=SECRET),
+               "editor": session_cookie(session_for(EDITOR), secret=SECRET)}
+    log = open(out / "app.log", "wb")
+    stub = ModrinthStub()
+    stub.start()
+    try:
+        with serving(mongo_uri, stub.url, log, worker=False) as base:
+            report = measure_fixed(base, out, ids, cookies, seeded_at, only_page=page, only_context=context)
+    finally:
+        stub.stop()
+        log.close()
+    (out / "probe.json").write_text(json.dumps(report, indent=1, ensure_ascii=False))
+    print(json.dumps({key: {"status": value["status"], "measures": value["measures"]} for key, value in report.items()}))
+    return 0
+
+
 def main() -> int:
+    if len(sys.argv) > 1 and sys.argv[1] == "--probe-check":
+        # Validation only: nothing starts. Exit 2 with the valid names on a bad argument.
+        try:
+            probe_args(sys.argv[2:])
+        except ValueError as error:
+            print(f"visual-probe.sh: {error}", file=sys.stderr)
+            return 2
+        return 0
     # The app runs from this directory and must never load the repository's `.env.yaml`.
     repo = Path(__file__).resolve().parent.parent
     if Path.cwd().resolve() == repo or Path(".env.yaml").exists():
@@ -2540,6 +2600,10 @@ def main() -> int:
         return 2
     if sys.argv[1] == "--demo":
         return demo(sys.argv[2], int(sys.argv[3]))
+    if sys.argv[1] == "--probe":
+        # The shell validated the names with --probe-check; checked again here, before anything starts.
+        page, context = probe_args(sys.argv[4:])
+        return probe(sys.argv[2], Path(sys.argv[3]), page, context)
     mongo_uri, out_arg = sys.argv[1], sys.argv[2]
     out = Path(out_arg)
     out.mkdir(parents=True, exist_ok=True)

@@ -77,6 +77,14 @@ las páginas con status distinto de 200, desborde horizontal o errores de consol
 código distinto de 0 si hay alguna. Las capturas quedan en `salida` (por defecto un directorio
 temporal que imprime). Se corre a mano: no va en CI ni en `hatch run gate`.
 
+`./scripts/visual-probe.sh <página> [<contexto>]` es la sonda: levanta la misma pila de demo y mide **una**
+página en **un** contexto (por defecto `light-desktop-1280`), con las mismas medidas del barrido, incluido
+`details.layout_shift` con lo que se movió. Escribe `redesign-<contexto>-<página>.png` y `probe.json` en un
+directorio nuevo bajo `$TMPDIR` e imprime su ruta como última línea. Corre fuera del sandbox, como el barrido;
+sus argumentos no son de confianza: se validan, antes de arrancar nada, contra las listas fijas del barrido
+(las claves de `pages` y los contextos de `REDESIGN_CONTEXTS`), y un nombre que no coincide sale con 2 e
+imprime los válidos.
+
 Para la ronda de rediseño, el barrido corre además siete contextos como operador (`check_redesign` en
 `scripts/visual_sweep.py`):
 - a 360 px táctil (objetivos de 44 px) y a 1280 (de 28), en claro y oscuro;
