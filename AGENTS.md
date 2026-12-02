@@ -185,6 +185,15 @@ qué no se pudo verificar.
 - **Un rechazo de `declined` se reconsidera** cuando una release nueva trae otra vez la misma
   propuesta, o un motivo que ya no se sostiene (dueño, 2026-10-12): se vuelve a poner frente al dueño,
   no se descarta en silencio.
+- **Las skills del bundle** (en `.claude/skills/`, instaladas con `bundle.py install-skills`):
+  - `plan` para un plan de más de una sesión, con su precio;
+  - `lanes` para repartirlo entre agentes en paralelo, hasta tres a la vez (`[delegates]` de `carrier.toml`);
+  - `brief` para pasar el trabajo a otro agente o máquina;
+  - `close` para cerrar la sesión;
+  - `decision-review`, `user-walk` y `next`;
+  - `edit-docs` para la documentación.
+
+  Las propias del repositorio son `verify` y `state-review`.
 
 ## Mapa
 
