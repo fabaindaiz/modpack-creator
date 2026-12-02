@@ -25,7 +25,7 @@ def test_history_keeps_only_changes_and_groups_runs() -> None:
     scans = [ScanPoint(server="Survival", at=day(n), version=v) for n, v in ((2, "1.6.4"), (3, "1.6.4"), (6, "1.7.2"))]
     assert texts(mod_history(builds, scans, [], [], [], [])) == [
         "Servidor Survival · 1.6.4 → 1.7.2",
-        "Build 5 · 1.7.2 · prueba",
+        "Build 5 · 1.7.2 · sin aprobar",
         "Builds 2–4 · 1.6.4 · estable",
         "Servidor Survival · 1.6.4",
         "Build 1 · 1.6.2",

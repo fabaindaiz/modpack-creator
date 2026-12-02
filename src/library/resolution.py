@@ -204,7 +204,7 @@ class Catalog:
             self.by_id[candidate.version_id] = candidate
 
 
-ORIGIN_REASON = {"pack": "en el pack", "admin": "agregado por el admin"}
+ORIGIN_REASON = {"pack": "en el modpack", "admin": "agregado por el admin"}
 # The reason of a lock entry that takes the imported pack's own version outside Modrinth's tags (O2).
 OUTSIDE_TAGS = "versión del modpack, fuera de las etiquetas de Modrinth"
 
@@ -482,7 +482,7 @@ class _Run:
                 # Installed through a bridge the pack turned off: the resolution never changes a mod's
                 # way by itself (d-7985ee-7e602f), nor takes an older native one (final review).
                 self.problems.append(Problem(kind="via_change", project_id=project_id, requested_by=_asked(requester), bridge=off.key,
-                    detail=(f"{project_id} está instalado vía {off.label}, que el pack apagó: reactiva el puente "
+                    detail=(f"{project_id} está instalado vía {off.label}, que el modpack apagó: reactiva el puente "
                             "o quita el mod")))
                 return None
         if missing_floors:
@@ -539,7 +539,7 @@ class _Run:
             older = bool(same_way(allowed))
             self.problems.append(Problem(kind="via_change", project_id=project_id, requested_by=_asked(requester),
                 detail=(f"{project_id} pasó a nativa, pero su versión nativa es anterior a la instalada" if older
-                        else f"{project_id} pasó a nativa, pero no tiene versión nativa en los canales del pack")))
+                        else f"{project_id} pasó a nativa, pero no tiene versión nativa en los canales del modpack")))
         if floor_via is not None:
             natives = [c for c in allowed if target.via(c, project_type) is None]
             if natives:

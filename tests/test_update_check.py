@@ -579,5 +579,5 @@ def test_a_modpack_with_only_test_builds_is_told_to_approve_one(mongo: MongoRunn
             await make(FakeModrinth({})).enqueue(bundle_id, EDITOR)
         return error.value.detail
 
-    assert mongo(scenario) == "Este modpack solo tiene builds de prueba (1): aprueba uno para poder buscar actualizaciones."
+    assert mongo(scenario) == "Este modpack solo tiene builds sin aprobar (1): aprueba uno para poder buscar actualizaciones."
 

@@ -65,7 +65,7 @@ def test_a_resolve_that_needs_modrinth_says_a_job_prepares_it_and_shows_it() -> 
     response = client.get(f"/modpacks/{BUNDLE_ID}/builds/dialogo", headers=HTMX)
     assert response.status_code == 200 and response.headers.get("HX-Trigger") == "job-started"
     assert response.headers.get("HX-Reswap") == "none"
-    assert "Preparando el catálogo de Modrinth para este pack: se resuelve solo al terminar." in response.text
+    assert "Preparando el catálogo de Modrinth para este modpack: se resuelve solo al terminar." in response.text
     assert 'id="job-banner" hx-swap-oob="innerHTML"' in response.text and "Catálogo de Modrinth" in response.text
 
 

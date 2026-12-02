@@ -444,7 +444,9 @@ def test_a_crash_after_start_stops_the_server_and_waits_for_a_human(mongo: Mongo
 
     status, attempts, state, sent, error = mongo(scenario)
     assert (status, attempts, state) == ("failed", 1, "offline")
-    assert "rollback" in sent[-1] and "rollback" in error
+    # The notice in the glossary's words (owner, 2026-12-02); the stored error stays English for /v1.
+    assert sent[-1].endswith("El servidor quedó parado; para deshacer la instalación, elige volver al build "
+                             "anterior o restaurar el respaldo.") and "rollback" in error
 
 
 def test_rollback_a_brings_the_old_jars_back(mongo: MongoRunner) -> None:
@@ -458,6 +460,21 @@ def test_rollback_a_brings_the_old_jars_back(mongo: MongoRunner) -> None:
     status, mods, state, s = mongo(scenario)
     assert (status, state) == ("done", "running")
     assert mods == {"fabric-api-installed.jar": sha512(s.content(s.older))[:8]}
+    assert s.recorder.sent[-1].endswith(": instalación deshecha con la opción A; el servidor corre.")
+
+
+def test_an_undo_that_does_not_hold_says_so_in_the_glossary_s_words(mongo: MongoRunner) -> None:
+    """The owner (2026-12-02): the Discord notice says «deshacer la instalación», not «rollback»."""
+    async def scenario() -> tuple[str, str, str]:
+        s = await setup(crash_after_start=3)
+        failed = await s.run(dry_run=False)
+        undo = await s.rollback(failed, "A")
+        return undo.status, s.recorder.sent[-1], undo.error or ""
+
+    status, notice, error = mongo(scenario)
+    assert status == "failed" and "rollback A: " in error
+    assert ": al deshacer la instalación con la opción A, el servidor no quedó estable (" in notice
+    assert notice.endswith("); quedó parado.") and "rollback" not in notice
 
 
 def test_rollback_b_restores_the_backup(mongo: MongoRunner) -> None:

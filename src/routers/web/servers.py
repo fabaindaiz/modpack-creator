@@ -160,7 +160,7 @@ async def server_detail(
     if server.bundle_id is None:
         compare_note = "El servidor no tiene modpack: vincúlalo para compararlo con un build."
     elif bundle is not None and bundle.latest_build is None and bundle.recommended_build is None and against is None:
-        compare_note = "Este modpack solo tiene builds sin aprobar: apruébalo para compararlo." if tests \
+        compare_note = "Este modpack solo tiene builds sin aprobar: aprueba uno para comparar." if tests \
             else "Este modpack todavía no tiene builds: crea uno para comparar."
     elif scan is None:
         compare_note = "Todavía no hay escaneo para comparar."

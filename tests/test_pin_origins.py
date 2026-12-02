@@ -98,7 +98,7 @@ def test_validation_says_what_the_version_lacks() -> None:
     assert version_problem(cand("x", game="1.20"), target) == "Modrinth no la marca para 1.20.1"
     assert version_problem(cand("x", loader="fabric"), target) == "Modrinth no la marca para forge"
     assert version_problem(cand("x", status="unlisted"), target) == "no está publicada en Modrinth"
-    assert version_problem(cand("x", type="beta"), target) == "es beta, fuera de los canales del pack"
+    assert version_problem(cand("x", type="beta"), target) == "es beta, fuera de los canales del modpack"
     assert version_problem(cand("x", type="beta"), target, exception="beta") is None
 
 

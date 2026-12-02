@@ -33,6 +33,8 @@ FAILED_KIND = {
     "modpack_import": "la importación del modpack",
     "notify": "el aviso",
 }
+# A kind said with a verb reads «No se pudo … de X.», not «Falló … de X.» (owner, 2026-12-02).
+COULD_NOT = frozenset({"server_rollback"})
 
 
 @dataclass(frozen=True)
@@ -133,7 +135,8 @@ def attention(servers: Sequence[ServerFact], packs: Sequence[PackFact], failed: 
                     else "Falló la simulación: el servidor no cambió.")
         else:
             what = FAILED_KIND.get(job.kind, "un trabajo")
-            text = f"Falló {what} de {job.about}." if job.about else f"Falló {what}."
+            lead = "No se pudo" if job.kind in COULD_NOT else "Falló"
+            text = f"{lead} {what} de {job.about}." if job.about else f"{lead} {what}."
         items.append(Attention(FAILED, text, "Ver", f"/jobs/{job.id}", job.at))
     for server in servers:
         if server.state == "drift":

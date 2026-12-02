@@ -141,7 +141,7 @@ def _content(index: dict[str, Any]) -> MrpackContent:
         raise MrpackError("Las dependencias no dicen la versión de minecraft")
     loaders = [(LOADERS[key], value) for key, value in dependencies.items() if key in LOADERS]
     if len(loaders) != 1 or not isinstance(loaders[0][1], str):
-        raise MrpackError("El pack debe pedir exactamente un loader: fabric, quilt, forge o neoforge")
+        raise MrpackError("El modpack debe pedir exactamente un loader: fabric, quilt, forge o neoforge")
     files = index.get("files")
     if not isinstance(files, list):
         raise MrpackError("files debe ser una lista")

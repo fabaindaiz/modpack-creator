@@ -212,7 +212,7 @@ class UpdateService():
         except CheckFailed as failed:
             await self._stop(ident, ops)
             message = (f"⚠️ {server.name}: el build {plan['build']} no quedó estable ({failed}). El servidor quedó "
-                       f"parado; elige rollback A (devolver los jars) o B (restaurar el backup).")
+                       f"parado; para deshacer la instalación, elige volver al build anterior o restaurar el respaldo.")
             await self._notify(message, dry_run)
             raise JobFailed(f"{failed}: server stopped, waiting for rollback A or B") from failed
         await context.step("finish", lambda: self._finish(ident, backup, server, plan, ops))
@@ -470,9 +470,10 @@ class UpdateService():
             await context.step("verify", lambda: self._verify(ident, ops))
         except CheckFailed as failed:
             await self._stop(ident, ops)
-            await self._notify(f"⚠️ {server.name}: el rollback {mode} no quedó estable ({failed}); el servidor quedó parado.", False)
+            await self._notify(f"⚠️ {server.name}: al deshacer la instalación con la opción {mode}, el servidor no quedó "
+                               f"estable ({failed}); quedó parado.", False)
             raise JobFailed(f"rollback {mode}: {failed}") from failed
-        await self._notify(f"↩️ {server.name}: rollback {mode} hecho; el servidor corre.", False)
+        await self._notify(f"↩️ {server.name}: instalación deshecha con la opción {mode}; el servidor corre.", False)
 
     async def _rollback_files(self, ident: str, update: Job, ops: Ops) -> dict[str, Any]:
         """Rollback A: the new jars out to mods.old/<job>/new, the old ones back into mods/."""

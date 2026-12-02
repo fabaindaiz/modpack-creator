@@ -71,7 +71,7 @@ class ViaChangeRefused(HTTP_409_CONFLICT):
 class CatalogPending(HTTP_409_CONFLICT):
     """The pack needs information from Modrinth the catalog lacks: a job brings it (spec
     2026-10-09-economia-de-requests, E6) and the pack resolves when it ends. `job` is that job."""
-    def __init__(self, job: Any, detail: str = "Preparando el catálogo de Modrinth para este pack: se resuelve solo al terminar."):
+    def __init__(self, job: Any, detail: str = "Preparando el catálogo de Modrinth para este modpack: se resuelve solo al terminar."):
         super().__init__(detail)
         self.job = job
 

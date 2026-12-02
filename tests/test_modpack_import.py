@@ -497,7 +497,7 @@ def test_without_a_key_a_curseforge_zip_says_to_export_it_as_mrpack(mongo: Mongo
 
     done = mongo(scenario)
     assert done.status == "failed"
-    assert done.error == "Esta instalación no tiene clave de CurseForge: exporta el pack como .mrpack desde Prism."
+    assert done.error == "Esta instalación no tiene clave de CurseForge: exporta el modpack como .mrpack desde Prism."
 
 
 def test_a_profile_code_is_downloaded_by_the_job_and_one_that_fails_says_so(mongo: MongoRunner) -> None:

@@ -51,6 +51,14 @@ def test_what_failed_is_said_in_the_glossary_s_words() -> None:
     assert FAILED_KIND["update_check"] == "la búsqueda de actualizaciones"
 
 
+def test_a_failed_undo_says_it_could_not_be_done() -> None:
+    """The owner (2026-12-02): «Falló deshacer la instalación de X.» reads «No se pudo …»."""
+    job = FailedJob(id="j1", kind="server_rollback", about="Survival", at=NOW)
+    assert attention([], [], [job], NOW)[0].text == "No se pudo deshacer la instalación de Survival."
+    alone = FailedJob(id="j2", kind="server_rollback", about=None, at=NOW)
+    assert attention([], [], [alone], NOW)[0].text == "No se pudo deshacer la instalación."
+
+
 def test_a_failed_job_older_than_a_day_is_not_shown() -> None:
     job = FailedJob(id="j1", kind="server_scan", about=None, at=NOW - timedelta(hours=25))
     assert attention([], [], [job], NOW) == []

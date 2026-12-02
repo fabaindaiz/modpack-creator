@@ -1975,7 +1975,7 @@ def test_with_only_test_builds_install_preselects_the_newest() -> None:
     text = client.get(f"/servers/{SERVER_ID}").text
     direct = text[text.index('id="update-dialog-direct-build"'):]
     assert re.search(r'<option value="5" selected>', direct[:direct.index("</select>")])
-    assert "Este modpack solo tiene builds sin aprobar: apruébalo para compararlo." in text
+    assert "Este modpack solo tiene builds sin aprobar: aprueba uno para comparar." in text
 
 
 def test_a_server_running_a_test_compares_against_it() -> None:

@@ -180,7 +180,7 @@ class KnowledgeService:
             own |= {str(n.id) for n in await self.noteDB.find_by_ids(repeated, archived_too=True)
                     if n.bundle_id == bundle_id}
         if any(n not in own for n in wanted):
-            raise HTTP_422_UNPROCESSABLE_ENTITY("Una de las notas no es de este pack")
+            raise HTTP_422_UNPROCESSABLE_ENTITY("Una de las notas no es de este modpack")
         return wanted
 
     async def _versions(self, ids: list[str]) -> dict[str, ModrinthVersion]:

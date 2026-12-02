@@ -115,7 +115,7 @@ def test_the_lock_says_where_each_project_came_from(mongo: MongoRunner) -> None:
         return {e.project_id: (e.origin, e.reason) for e in lock.entries}
 
     entries = mongo(scenario)
-    assert entries[IRIS] == ("pack", "en el pack")
+    assert entries[IRIS] == ("pack", "en el modpack")
     assert entries[FABRIC_API] == ("admin", "agregado por el admin")
     assert entries[SODIUM][0] is None and "requerida" in entries[SODIUM][1]
 
@@ -392,7 +392,7 @@ def test_a_test_build_is_announced_as_a_test(mongo: MongoRunner) -> None:
         return recorder.sent
 
     [message] = mongo(scenario)
-    assert message.startswith("🧪 Survival: build de prueba 1 creado, ") and message.endswith(" archivos.")
+    assert message.startswith("🧪 Survival: build 1 creado sin aprobar, ") and message.endswith(" archivos.")
 
 
 async def _normal_test_normal() -> tuple[ModpackService, str]:
@@ -472,7 +472,7 @@ def test_recommending_a_test_is_refused(mongo: MongoRunner) -> None:
         return refused.value.status_code, refused.value.detail, (await service.bundle_get(bundle_id)).recommended_build
 
     # In Spanish: the panel shows it as it is (final review).
-    assert mongo(scenario) == (409, "El build 2 es una prueba: apruébalo primero.", None)
+    assert mongo(scenario) == (409, "El build 2 está sin aprobar: apruébalo primero.", None)
 
 
 def test_an_approved_build_is_announced(mongo: MongoRunner) -> None:
@@ -543,7 +543,7 @@ def test_a_test_is_approved_before_stable(mongo: MongoRunner) -> None:
             await service.build_stable(bundle_id, 2, True, EDITOR)
         return refused.value.status_code, refused.value.detail, (await service.build_get(bundle_id, 2)).stable
 
-    assert mongo(scenario) == (409, "Aprueba la prueba antes de marcarla estable.", False)
+    assert mongo(scenario) == (409, "Aprueba el build antes de marcarlo estable.", False)
 
 
 def test_a_stable_build_suggests_its_version_of_a_mod_unless_pinned_to_it(mongo: MongoRunner) -> None:

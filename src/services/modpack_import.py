@@ -42,7 +42,7 @@ from src.exceptions import HTTP_404_NOT_FOUND, HTTP_409_CONFLICT, HTTP_422_UNPRO
 
 logger = logging.getLogger("modpack.import")
 LIMITS = MrpackLimits()
-NO_CURSEFORGE_KEY = "Esta instalación no tiene clave de CurseForge: exporta el pack como .mrpack desde Prism."
+NO_CURSEFORGE_KEY = "Esta instalación no tiene clave de CurseForge: exporta el modpack como .mrpack desde Prism."
 CF_CODE_FAILED = "CurseForge no respondió al código; expórtalo como .zip"
 # A CurseForge profile code: letters and digits (8 in the ones seen; the format is not documented).
 CF_CODE = re.compile(r"[A-Za-z0-9]{4,32}")
@@ -495,7 +495,7 @@ def _same_target(target: ModpackBundle, content: MrpackContent | CfContent) -> N
     """409, with nothing changed, if the pack is for another Minecraft version or loader."""
     if (target.version, target.loader) != (content.game_version, MinecraftLoaders(content.loader)):
         raise HTTP_409_CONFLICT(
-            f"El archivo es para {content.game_version} con {content.loader}; este pack es "
+            f"El archivo es para {content.game_version} con {content.loader}; este modpack es "
             f"{target.version} con {target.loader.value}. No se cambió nada.")
 
 

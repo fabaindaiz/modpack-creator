@@ -241,7 +241,7 @@ def test_a_mod_whose_bridge_is_off_offers_turning_it_back_on_or_removing_it() ->
     client, modpack, _ = setup()
     bridged(modpack, bridges=())
     text = problems_page(modpack, client, Problem(kind="via_change", project_id="P1", bridge="connector",
-                                                  detail="P1 está instalado vía Connector, que el pack apagó"))
+                                                  detail="P1 está instalado vía Connector, que el modpack apagó"))
     card = problem_card(text, "P1")
     assert "Reactivar el puente" in said(card) and f'hx-post="/modpacks/{BUNDLE_ID}/bridges"' in card
     assert 'name="bridge" value="connector"' in card and 'name="contexto" value="problemas"' in card

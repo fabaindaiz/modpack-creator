@@ -119,8 +119,8 @@ HISTORY_PAGE = 20
 
 
 # A build of the other kind is queued or running (O8 B1, user-walk W6): by whether that one is a test.
-BUILD_OTHER_KIND = {False: "Ya hay un build normal en curso: espera a que termine para construir una prueba.",
-                    True: "Ya hay un build de prueba en curso: espera a que termine para construir uno normal."}
+BUILD_OTHER_KIND = {False: "Ya hay un build normal en curso: espera a que termine para construir uno sin aprobar.",
+                    True: "Ya hay un build sin aprobar en curso: espera a que termine para construir uno normal."}
 
 
 class ChangePreview(BaseModel):
@@ -1588,7 +1588,7 @@ class ModpackService():
                         # none, asked again at the next build), never a failed refresh.
                         logger.warning("loader meta for %s %s failed on refresh", bundle.loader.value,
                                        bundle.version, exc_info=True)
-            await context.progress("Resolviendo el pack", 1, 1)
+            await context.progress("Resolviendo el modpack", 1, 1)
             return {"entries": len(lock.entries), "problems": len(lock.problems), "undecided": len(lock.undecided)}
 
         await context.step("resolve", run)
@@ -2281,7 +2281,7 @@ class ModpackService():
         if self.notifier is not None:
             # A test says so (H4, d-7985ee-3bb53b): not taken for a release.
             await self.notifier.notify(
-                f"🧪 {bundle.name}: build de prueba {number} creado, {len(lock.entries)} archivos." if test
+                f"🧪 {bundle.name}: build {number} creado sin aprobar, {len(lock.entries)} archivos." if test
                 else f"📦 {bundle.name}: build {number} creado, {len(lock.entries)} archivos.")
         return build
 
@@ -2338,7 +2338,7 @@ class ModpackService():
         """Point recommended at an existing build; going back is pointing at an older one. Never at a
         test build (H2, d-7985ee-3bb53b): it is approved first, or with `build_approve(recommend=True)`."""
         if (await self.modpackDB.build_get(bundle_id, number)).test:
-            raise HTTP_409_CONFLICT(f"El build {number} es una prueba: apruébalo primero.")
+            raise HTTP_409_CONFLICT(f"El build {number} está sin aprobar: apruébalo primero.")
         bundle = await self.modpackDB.bundle_recommend_build(bundle_id, number)
         await self.audit.record(actor, "build.recommend", _bundle(bundle_id), {"number": number})
         return bundle
@@ -2353,7 +2353,7 @@ class ModpackService():
         """Mark a build «estable», or take the mark away (O8 tanda 2, T3b of d-7985ee-16be41). A test is
         approved first, as for recommending it (409)."""
         if stable and (await self.modpackDB.build_get(bundle_id, number)).test:
-            raise HTTP_409_CONFLICT("Aprueba la prueba antes de marcarla estable.")
+            raise HTTP_409_CONFLICT("Aprueba el build antes de marcarlo estable.")
         build = await self.modpackDB.build_set(bundle_id, number, {"stable": stable})
         await self.audit.record(actor, "build.stable", _bundle(bundle_id), {"number": number, "stable": stable})
         return build

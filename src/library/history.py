@@ -72,7 +72,7 @@ def _builds(builds: Sequence[BuildPoint]) -> list[HistoryEntry]:
             return
         first, last = run[0], run[-1]
         numbers = f"Build {first.number}" if first is last else f"Builds {first.number}–{last.number}"
-        marks = [m for m, on in (("prueba", any(b.test for b in run)), ("estable", any(b.stable for b in run))) if on]
+        marks = [m for m, on in (("sin aprobar", any(b.test for b in run)), ("estable", any(b.stable for b in run))) if on]
         text = " · ".join([numbers, last.version or "sin este mod", *marks])
         found.append(HistoryEntry(at=last.at, kind="build", text=text, version=last.version, version_id=last.version_id,
                                   key=f"build:{last.number}"))

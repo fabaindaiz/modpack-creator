@@ -153,7 +153,7 @@ def test_an_upload_declared_past_the_limit_is_refused_before_reading_it() -> Non
 
 def test_a_refusal_of_the_service_reaches_the_panel_in_its_words() -> None:
     client, fake = setup()
-    fake.error = HTTP_409_CONFLICT("El archivo es para 1.21.1 con fabric; este pack es 1.20.1 con fabric. No se cambió nada.")
+    fake.error = HTTP_409_CONFLICT("El archivo es para 1.21.1 con fabric; este modpack es 1.20.1 con fabric. No se cambió nada.")
     response = client.post("/modpacks/importar", headers=HTMX, data={"ref": "aventura", "into": str(BUNDLE_ID)})
     assert response.status_code == 409 and "No se cambió nada" in response.text
 
@@ -287,7 +287,7 @@ def test_without_the_key_there_is_no_code_and_a_curseforge_zip_is_queued_for_its
     response = client.post("/modpacks/importar", headers=HTMX, files={"archivo": ("pack.zip", cf_bytes(), "application/zip")})
     assert response.status_code == 200 and [c[0] for c in fake.calls] == ["import_upload"]
     fake.job.status, fake.job.active = "failed", False
-    fake.job.error = "Esta instalación no tiene clave de CurseForge: exporta el pack como .mrpack desde Prism."
+    fake.job.error = "Esta instalación no tiene clave de CurseForge: exporta el modpack como .mrpack desde Prism."
     failed = " ".join(visible(client.get(f"/modpacks/importar/{fake.job.id}", headers=HTMX).text).split())
     assert "No se pudo importar: Esta instalación no tiene clave de CurseForge" in failed
 

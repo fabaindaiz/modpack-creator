@@ -74,7 +74,7 @@ def version_problem(version: Candidate, target: Target, exception: Optional[str]
     if exception is not None:
         channels |= {c for c, rank in CHANNEL_RANK.items() if rank <= CHANNEL_RANK.get(exception, -1)}
     if version.version_type not in channels:
-        return f"es {version.version_type}, fuera de los canales del pack"
+        return f"es {version.version_type}, fuera de los canales del modpack"
     return None
 
 

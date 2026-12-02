@@ -55,12 +55,12 @@ class NoteService:
             except HTTPException as missing:
                 if missing.status_code != 404:
                     raise
-                raise HTTP_422_UNPROCESSABLE_ENTITY(f"El build {target.build_number} no es de este pack") from None
+                raise HTTP_422_UNPROCESSABLE_ENTITY(f"El build {target.build_number} no es de este modpack") from None
         server_name = None
         if server_id and self.pterodactylDB is not None:
             server = await self.pterodactylDB.server_get(server_id)
             if server.bundle_id != bundle_id:
-                raise HTTP_422_UNPROCESSABLE_ENTITY("Ese servidor no está vinculado a este pack")
+                raise HTTP_422_UNPROCESSABLE_ENTITY("Ese servidor no está vinculado a este modpack")
             server_name = server.name
         note = await self.noteDB.insert(VersionNote(
             bundle_id=bundle_id, **target.model_dump(), server_id=server_id or None, server_name=server_name,

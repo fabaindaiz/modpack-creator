@@ -450,6 +450,49 @@ def test_the_glossary() -> None:
     assert not (problems := ratchet(found, GLOSSARY_BASELINE, "GLOSSARY_BASELINE")), "\n".join(problems)
 
 
+# The owner (2026-12-02): the Spanish texts of all of src/ (errors, progress, Discord notices) say
+# «modpack», «sin aprobar» and «deshacer la instalación» too, not only the panel's sources. A build
+# is not «una prueba» either: «construir una prueba», «Aprueba la prueba».
+SPANISH_TEXT_TERMS: dict[str, re.Pattern[str]] = {
+    "pack": GLOSSARY["pack"],
+    "rollback": GLOSSARY["rollback"],
+    "de prueba": GLOSSARY["de prueba"],
+    "una prueba": re.compile(r"\b(?:una|la) prueba\b", re.I),
+}
+# «"«x» queda fuera del pack"»: the archive being imported, not the modpack (left for the owner).
+SPANISH_TEXT_KEPT: dict[str, int] = {"src/library/cf_import.py::pack": 2}
+# A file name is not the word: «mmc-pack.json» (Prism).
+FILE_NAME = re.compile(r"[\w.]*-packs?\.\w+")
+
+
+def count_spanish_text_terms(texts: Iterable[str]) -> Counter[str]:
+    from src.web.messages import looks_spanish
+
+    found: Counter[str] = Counter()
+    for text in texts:
+        if looks_spanish(text):
+            for term, pattern in SPANISH_TEXT_TERMS.items():
+                found[term] += len(pattern.findall(FILE_NAME.sub("", text)))
+    return +found
+
+
+def test_spanish_texts_of_src_use_the_glossary() -> None:
+    found: Counter[str] = Counter()
+    for path in sorted((ROOT / "src").rglob("*.py")):
+        for term, n in count_spanish_text_terms(python_texts(path.read_text())).items():
+            found[f"{relative(path)}::{term}"] = n
+    assert found == Counter(SPANISH_TEXT_KEPT), sorted((found - Counter(SPANISH_TEXT_KEPT)).items())
+
+
+def test_the_spanish_text_sweep_sees_each_term() -> None:
+    assert count_spanish_text_terms(["Una de las notas no es de este pack", "⚠️ el rollback {} no quedó estable",
+                                     "Ya hay un build de prueba en curso", "espera para construir una prueba"]) \
+        == Counter({"pack": 1, "rollback": 1, "de prueba": 1, "una prueba": 1})
+    assert count_spanish_text_terms(["El archivo no es un zip de Prism: le falta mmc-pack.json",
+                                     "server stopped, waiting for rollback A or B",
+                                     "lo que se prueba es lo que se instala"]) == Counter()
+
+
 def test_no_english_in_visible_text() -> None:
     found = per_file(lambda path: count_english(texts_of(path)), web_sources())
     assert not (problems := ratchet(found, ENGLISH_BASELINE, "ENGLISH_BASELINE")), "\n".join(problems)
