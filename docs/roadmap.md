@@ -106,6 +106,8 @@ contexto limpio y corregidos, para correr en paralelo:
 - `docs/superpowers/plans/2026-12-02-api-keys.md`: 16 tareas, unas 23 h (i-7985ee-426068). Su inventario de acciones
   está en `docs/research/2026-12-02-inventario-acciones-api.md` (d-7985ee-658aa9).
 
+Sus páginas (privadas del dueño, regeneradas con `bundle.py plan page`): https://claude.ai/artifact/88ez7U568ewg6uyfRLcSpQ (visual) y https://claude.ai/artifact/AWNnLPoE33XsMMn3Nef3Bt (API keys).
+
 El dueño pidió no implementar todavía. **El primer paso de la próxima sesión** es la respuesta del dueño a lo que sigue
 abierto en el plan de API keys: A2, A5, A7, A8, A9 y A13 (el login reciente con SSO, antes de la tarea 7), cada una con
 su recomendación en el plan. Después: los carriles (`lanes`), con hasta tres agentes. La dependencia del SDK de MCP se
