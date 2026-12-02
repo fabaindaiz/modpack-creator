@@ -728,6 +728,35 @@ viejo con el `id` de un objeto recién parseado (`None`), así que el dato nuevo
 - **Qué decidir primero:** ¿se acepta `mongomock-motor`, o un MongoDB en CI (servicio de GitHub
   Actions)?
 
+### API keys por usuario y una API documentada para código y herramientas de IA — Diseñada (2026-12-02), sin código · i-7985ee-426068
+Pedido del dueño (2026-12-02): cada usuario genera API keys para usar la API por código, por ejemplo con Claude para
+consultar y modificar modpacks, con la API documentada para eso. Investigación:
+`docs/research/2026-12-02-api-keys.md`.
+
+Decidido en la revisión del 2026-12-02:
+- **Rol:** una clave nunca es de operador (d-7985ee-4c05dc).
+- **Autorización:** se guardan los grupos del último login y se revisan en cada uso (d-7985ee-84f6d6).
+- **Permisos:** un selector por área (d-7985ee-949803). Una clave nunca confirma una acción peligrosa (d-7985ee-a6964a).
+  Puede limitarse a ciertos modpacks (d-7985ee-167102).
+- **Caducidad:** la elige el dueño de la clave, con un año como máximo (d-7985ee-4f1e3f).
+- **Controles:** el interruptor `API_KEYS` (d-7985ee-016ae3), un login reciente para crear una clave (d-7985ee-42a7b3) y
+  un operador que revoca cualquier clave (d-7985ee-195bf5).
+- **Documentación:** `/docs` deja de ser público (d-7985ee-747e35). Se documenta con OpenAPI, `llms.txt` y MCP stdio
+  (d-7985ee-e4db22).
+- **Primera tanda de rutas:** d-7985ee-8a1be1.
+- **Decididos por el agente:** el formato `mpc_` con SHA-256 (d-7985ee-36a9c9) y un límite de tasa por clave
+  (d-7985ee-eab7de).
+
+Sigue el plan con la plantilla (d-7985ee-9409ac). Corre en paralelo con la ronda visual.
+
+### Un endpoint MCP por HTTP dentro de la app — Planeada, por investigar · i-7985ee-44ab41
+El dueño (2026-12-02, A8) eligió el servidor MCP stdio y pidió investigar esta opción. Hay que averiguar:
+- qué pide la revisión vigente del spec de MCP (2026-07-28) para el transporte HTTP: OAuth 2.1 y la metadata RFC 9728;
+- si una cabecera `Authorization` fija con una API key basta para Claude Code y para los conectores de claude.ai;
+- qué dependencia agrega y cómo convive con el chequeo de mismo origen y la CSP.
+
+Reabre d-7985ee-e4db22 si resulta más barato que mantener el paquete stdio.
+
 ### API handler for generators — Planeada, sin definir · i-7985ee-1ba498
 Del roadmap original.
 - **Qué decidir primero:** qué es un "generator" aquí. ¿Generar el modpack (`.mrpack` o packwiz) a
