@@ -206,7 +206,7 @@ class Catalog:
 
 ORIGIN_REASON = {"pack": "en el pack", "admin": "agregado por el admin"}
 # The reason of a lock entry that takes the imported pack's own version outside Modrinth's tags (O2).
-OUTSIDE_TAGS = "versión del pack, fuera de las etiquetas de Modrinth"
+OUTSIDE_TAGS = "versión del modpack, fuera de las etiquetas de Modrinth"
 
 
 class ResolveRequest(BaseModel):

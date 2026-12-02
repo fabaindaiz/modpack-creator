@@ -39,8 +39,9 @@ def test_history_says_pins_past_origins_and_removal() -> None:
                        until=day(2))]
     presence = [PresenceEvent(at=day(6), added=False), PresenceEvent(at=day(7), added=True)]
     assert texts(mod_history([], [], pins, past, [], presence)) == [
-        "Vuelto a agregar al pack",
-        "Quitado del pack",
+        # Review C, Important 9 (D2): «modpack».
+        "Vuelto a agregar al modpack",
+        "Quitado del modpack",
         "Sin fijar · Eddie (antes: desconocida)",
         "Fijado 1.6.4 · Eddie (antes: 1.6.2)",
         "Origen pasado: Pack.mrpack 1.6.0",

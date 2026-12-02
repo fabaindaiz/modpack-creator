@@ -27,7 +27,7 @@
     <td data-label="Canal">{{ {"release": "Estable", "beta": "Beta", "alpha": "Alpha"}.get(version.channel, version.channel) }}</td>
     <td data-label="Publicada" class="text-xs">{{ ui.when(version.published, article=False) }}</td>
     <td data-label="Minecraft" class="text-xs break-words">{{ version.game_versions | join(", ") }}</td>
-    <td data-label="Loaders" class="text-xs break-words">{{ version.loaders | join(", ") }}</td>
+    <td data-label="Loaders" class="text-xs break-words">{{ version.loaders | map("loader_name") | join(", ") }}</td>
   </tr>
   {% endfor %}
   {% endcall %}

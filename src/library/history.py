@@ -131,7 +131,7 @@ def mod_history(builds: Sequence[BuildPoint], scans: Sequence[ScanPoint], pins: 
     entries += [HistoryEntry(at=n.at, kind="note", text=n.text, version=n.version_number, version_id=n.version_id, note=n,
                              key=f"note:{n.id}") for n in notes]
     entries += [HistoryEntry(at=e.at, kind="added" if e.added else "removed",
-                             text="Vuelto a agregar al pack" if e.added else "Quitado del pack", key=f"presence:{e.id or i}")
+                             text="Vuelto a agregar al modpack" if e.added else "Quitado del modpack", key=f"presence:{e.id or i}")
                 for i, e in enumerate(presence)]
     return sorted(entries, key=lambda e: (e.at, e.key), reverse=True)
 

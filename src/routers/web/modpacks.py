@@ -593,18 +593,20 @@ async def modpack_search(
     active = active_bridge(bundle)
     opened = active if active is not None and via == active.key else None
 
-    def show(hits: list[SearchHit], failed: bool | str = False) -> Response:
+    def show(hits: list[SearchHit], failed: bool | str = False, failed_detail: Optional[str] = None) -> Response:
         return render(request, "modpacks/_search.html", actor, bundle_id=bundle_id, hits=hits, failed=failed,
-                      searched=True, q=text, bridge=active, opened=opened)
+                      failed_detail=failed_detail, searched=True, q=text, bridge=active, opened=opened)
 
     if not text:
-        return render(request, "modpacks/_search.html", actor, bundle_id=bundle_id, hits=[], failed=False, searched=False)
+        return render(request, "modpacks/_search.html", actor, bundle_id=bundle_id, hits=[], failed=False,
+                      failed_detail=None, searched=False)
     try:
         raw = await modrinthService.search(text, bundle.version, opened.guest if opened else loader, SEARCH_LIMIT)
     except QuotaExceeded as error:
         # Not a failure of Modrinth: no requests left this minute, and it says for how long (E5).
-        # Through the panel's catalog (F2): a Spanish wait passes as it is, English never reaches the page.
-        return show([], translate(str(error.detail))[0])
+        # Through the panel's catalog (F2): a Spanish wait passes as it is; an English one is translated,
+        # with its original under «Ver detalle» (review C).
+        return show([], *translate(str(error.detail)))
     except Exception:
         logger.warning("Modrinth search failed for bundle %s", bundle_id, exc_info=True)
         return show([], True)
@@ -618,12 +620,12 @@ async def modpack_search(
     # its own project when opened. Filling here doubled the Modrinth calls on every keystroke.
     return show([hit for hit in (_hit(item, owned) for item in raw if isinstance(item, dict)) if hit is not None])
 
-ADD_REF_EMPTY = "Escribe el identificador del mod."
-ADD_REF_INVALID = "Escribe solo el identificador del mod, sin espacios ni símbolos."
+ADD_REF_EMPTY = "Escribe el nombre corto o el id del mod."
+ADD_REF_INVALID = "Escribe solo el nombre corto o el id del mod, sin espacios ni símbolos."
 LINK_SERVER_INVALID = "Elige un servidor de la lista."
 IMPORT_FIELDS = {"import-file": "", "import-ref": "", "import-code": ""}
 IMPORT_FILE_EMPTY ="Elige un archivo .mrpack o un zip."
-IMPORT_REF_EMPTY = "Escribe la URL o el identificador del modpack de Modrinth."
+IMPORT_REF_EMPTY = "Escribe la URL, el nombre corto o el id del modpack de Modrinth."
 IMPORT_CODE_EMPTY = "Escribe el código de perfil de CurseForge."
 
 @router.post("/modpacks/{bundle_id}/projects")

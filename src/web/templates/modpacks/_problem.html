@@ -13,7 +13,6 @@
                "incompatible": "Incompatible", "no_file": "Sin archivo",
                "bridge_missing": "Falta el puente", "bridge_dependency": "Solo por el puente",
                "bridge_conflict": "Choca con el puente", "via_change": "Cambio de vía"} %}
-{% set LOADERS = {"fabric": "Fabric", "forge": "Forge", "neoforge": "NeoForge", "quilt": "Quilt"} %}
 {% set loader_name = LOADERS.get(bundle.loader.value, bundle.loader.value | capitalize) %}
 {# The pack's bridge (batch C), for the actions of its problems. #}
 {% set bridge = active_bridge(bundle) %}

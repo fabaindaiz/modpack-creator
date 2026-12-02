@@ -17,7 +17,7 @@ def test_a_new_server_has_every_step_left_and_only_the_first_offers_its_action()
                                 ("simulate", False)]
     assert steps[0].action == ("Escanear", "/servers/s1#escaneo")
     assert steps[1].action == ("Crear o vincular", "/servers/s1#modpack")  # scanning is not required to link
-    assert steps[2].action is None and steps[2].waits_for == "Pack vinculado"
+    assert steps[2].action is None and steps[2].waits_for == "Modpack vinculado"
     assert steps[3].waits_for == "Nada por decidir" and steps[4].waits_for == "Build creado"
 
 
@@ -34,14 +34,14 @@ def test_an_unresolved_pack_leads_to_the_pack_which_resolves_by_itself() -> None
     """O9 D2 (owner, 2026-10-26): no «Resolver» step; opening the pack resolves it."""
     facts = NEW._replace(scanned=True, bundle_id="b1", bundle_name="Survival")
     step = server_steps("s1", facts)[2]
-    assert step.label == "Nada por decidir" and step.action == ("Abrir el pack", "/modpacks/b1#mods-section")
+    assert step.label == "Nada por decidir" and step.action == ("Abrir el modpack", "/modpacks/b1#mods-section")
 
 
 def test_a_build_not_simulated_yet_offers_the_simulation() -> None:
     facts = NEW._replace(scanned=True, bundle_id="b1", resolved=True, latest_build=3, simulated_build=2)
     steps = server_steps("s1", facts)
     assert keys_done(steps)[3:] == [("build", True), ("simulate", False)]
-    assert steps[3].detail == "Build 3" and steps[4].action == ("Simular instalación del build 3", "/servers/s1?build=3#actualizar")
+    assert steps[3].detail == "Build 3" and steps[4].action == ("Simular instalación del build 3", "/servers/s1?build=3#instalar")
 
 
 def test_a_server_whose_last_build_was_simulated_is_set_up() -> None:
@@ -64,7 +64,7 @@ def test_a_pack_s_steps_end_on_a_linked_server_s_simulation() -> None:
     built = empty._replace(projects=4, resolved=True, latest_build=2, linked_servers=(("s1", "Survival"),))
     steps = pack_steps("b1", built)
     assert steps[3].done and steps[3].detail == "Survival"
-    assert steps[4].action == ("Simular instalación del build 2", "/servers/s1?build=2#actualizar")
+    assert steps[4].action == ("Simular instalación del build 2", "/servers/s1?build=2#instalar")
     assert pack_steps("b1", built._replace(simulated=True))[4].done
     unlinked = pack_steps("b1", built._replace(linked_servers=()))
     assert unlinked[3].action == ("Vincular un servidor", "/modpacks/b1#servers-section") and unlinked[4].waits_for == "Servidor vinculado"
@@ -121,7 +121,7 @@ def test_on_the_pack_itself_an_unresolved_pack_waits_instead_of_linking_to_itsel
     waits for what Modrinth still has to bring."""
     facts = PackFacts(projects=2, resolved=False, pending=0, latest_build=None, linked_servers=(), simulated=False)
     step = pack_steps("b1", facts)[1]
-    assert step.action is None and step.detail == "se resuelve al traer de Modrinth lo que falta"
+    assert step.action is None and step.detail == "se resuelve al consultar Modrinth por lo que falta"
 
 
 def test_only_test_builds_say_how_they_count() -> None:
@@ -129,6 +129,25 @@ def test_only_test_builds_say_how_they_count() -> None:
     facts = PackFacts(projects=3, resolved=True, pending=0, latest_build=None, linked_servers=(), simulated=False,
                       test_builds=(5, 4))
     step = pack_steps("b1", facts)[2]
-    assert step.key == "build" and not step.done and step.detail == "Hay builds de prueba (5, 4); aprobar uno lo cuenta."
+    # Review C, Important 9 (D2): «sin aprobar», as the builds list says.
+    assert step.key == "build" and not step.done and step.detail == "Hay builds sin aprobar (5, 4); aprobar uno lo cuenta."
     server = server_steps("s1", NEW._replace(bundle_id="b1", bundle_name="Survival", resolved=True, test_builds=(5,)))[3]
-    assert server.detail == "Hay builds de prueba (5); aprobar uno lo cuenta."
+    assert server.detail == "Hay builds sin aprobar (5); aprobar uno lo cuenta."
+
+
+def test_every_text_of_the_steps_says_modpack() -> None:
+    """F2 cleanup, D2's glossary: the guide's labels, reasons and actions say «modpack», never «pack»."""
+    from src.library.onboarding import WHY
+    from tests.test_redesign_copy import GLOSSARY
+
+    linked = NEW._replace(scanned=True, bundle_id="b1", bundle_name="Survival")
+    steps = [*server_steps("s1", NEW), *server_steps("s1", linked), *server_steps("s1", linked, operator=False),
+             *server_steps("s1", linked._replace(resolved=True, test_builds=(5,))),
+             *pack_steps("b1", PackFacts(projects=0, resolved=False, pending=0, latest_build=None, linked_servers=(),
+                                         simulated=False)),
+             *pack_steps("b1", PackFacts(projects=3, resolved=True, pending=0, latest_build=None, linked_servers=(),
+                                         simulated=False, test_builds=(5, 4)))]
+    texts = [*WHY.values(), *(t for s in steps for t in (s.label, s.detail, s.why, s.waits_for, s.note,
+                                                          s.action[0] if s.action else None) if t)]
+    # Review C, Important 9: every term of the glossary, not only «pack» («builds de prueba», «jars»).
+    assert not [(term, t) for t in texts for term, pattern in GLOSSARY.items() if pattern.search(t)]

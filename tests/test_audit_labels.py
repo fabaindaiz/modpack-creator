@@ -22,6 +22,9 @@ def test_each_action_belongs_to_an_area() -> None:
     assert ACTIONS["bundle.pin"] == ("Fijó una versión", "Modpacks")
     assert ACTIONS["server.rollback"] == ("Deshizo una instalación", "Servidores")
     assert ACTIONS["replacement.set"][1] == "Reemplazos" and ACTIONS["build.create"][1] == "Builds"
+    # Review C, Important 3 (D2): approving names the build, as the panel does; never «prueba».
+    assert ACTIONS["build.approve"] == ("Aprobó un build", "Builds")
+    assert not any("prueba" in text for text, _ in ACTIONS.values())
 
 
 def test_the_spec_s_detail_keys_have_their_labels() -> None:
@@ -60,6 +63,9 @@ def test_a_target_reads_by_its_kind_and_name_or_its_id() -> None:
     ("Survival · modpack", (None, "Survival", "bundle")),
     ("Lobby · servidor", (None, "Lobby", "server")),
     ("a · b · modpack", (None, "a · b", "bundle")),
+    # F2 wrote «modpack» for «pack»: a filter typed or bookmarked before still reads as one.
+    ("Survival · pack", (None, "Survival", "bundle")),
+    ("a · b · pack", (None, "a · b", "bundle")),
     ("bundle:b1", (("bundle", "b1"), None, None)),
     ("hora:12", (None, "hora:12", None)),
     ("Survival · cosa", (None, "Survival · cosa", None)),

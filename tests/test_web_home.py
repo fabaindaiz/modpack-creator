@@ -3,6 +3,7 @@ builds y trabajos como tarjetas. Los servicios son los dobles de `tests/test_web
 import asyncio
 import re
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any, cast
 
 from beanie import PydanticObjectId
@@ -46,7 +47,7 @@ def test_the_strip_lists_what_needs_attention_with_one_action_each() -> None:
     section = strip(client(OPERATOR, (pterodactyl, modpack, jobs)).get("/").text)
     assert "Necesita atención" in section
     assert "Survival no coincide con su build." in section
-    assert f'href="/servers/{linked.id}#actualizar"' in section and "Simular" in section
+    assert f'href="/servers/{linked.id}#instalar"' in section and "Simular" in section
     assert "Creativo nunca se ha escaneado." in section and f'href="/servers/{loose.id}#escaneo"' in section
     assert "Creativo no tiene un modpack vinculado." in section and f'href="/servers/{loose.id}#modpack"' in section
     # By severity: the drift before the scan, the scan before the link.
@@ -65,7 +66,7 @@ def test_a_failed_job_of_the_last_day_and_a_pack_to_decide_are_in_the_strip() ->
                               created_at=now - timedelta(days=3), finished_at=now - timedelta(days=3))
     modpack = FakeModpack(default_fakes()[1].rows, {str(BUNDLE_ID): resolution(undecided=2)})
     section = strip(client(OPERATOR, (pterodactyl, modpack, FakeJobs(jobs.jobs, [failed, old]))).get("/").text)
-    assert "Falló la actualización de Survival." in section and f'href="/jobs/{failed.id}"' in section
+    assert "Falló la instalación de Survival." in section and f'href="/jobs/{failed.id}"' in section
     assert f'href="/jobs/{old.id}"' not in section
     assert "Pack Uno tiene 2 mods por decidir." in section
     assert f'href="/modpacks/{BUNDLE_ID}?vista=decidir"' in section
@@ -215,7 +216,12 @@ def test_the_first_time_the_empty_lists_say_what_to_do() -> None:
 
     servers = text[text.index('id="servidores"'):text.index('id="trabajos"')]
     builds = text[text.index('id="builds"'):]
-    assert "No hay servidores." in visible(servers) and 'href="/servers"' in servers and "Registrar uno del panel" in visible(servers)
+    # Review C, Important 6: the button that adds a server says «Agregar», and so does every text about it.
+    assert "No hay servidores." in visible(servers) and 'href="/servers"' in servers and "Agregar uno del panel" in visible(servers)
+    assert "egistr" not in visible(servers)
+    for name in ("home.html", "servers/list.html"):
+        source = (Path(__file__).parent.parent / "src/web/templates" / name).read_text()
+        assert not _re.search(r"\bregistr", source, _re.I), name
     assert "No hay modpacks." in visible(builds) and 'href="/modpacks#nuevo"' in builds and 'href="/modpacks/importar"' in builds
 
 

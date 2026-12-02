@@ -4,7 +4,6 @@
    ends with the next step, to the bundle (F25); the new modpack's result has its own. Every mod it
    names, added or a candidate, opens its card. #}
 {% import "_macros.html" as ui %}
-{% set LOADERS = {"fabric": "Fabric", "forge": "Forge", "neoforge": "NeoForge", "quilt": "Quilt"} %}
 <div id="{{ result_id | default('import-result') }}" class="space-y-4">
   {% if pending_only | default(false) %}
   <p class="text-sm font-medium">Pendientes de tu decisión ({{ result.candidates | length }})</p>

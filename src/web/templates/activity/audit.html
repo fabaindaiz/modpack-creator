@@ -101,7 +101,7 @@
 <p class="text-muted">Sin detalles.</p>
 {% endif %}
 {# The ids are for the «Ver más» of the event (D16, P19); with «Detalles técnicos» on they are in line. #}
-{% call ui.more("event-ids-" ~ event.id) %}<p class="font-mono break-all">{{ event.action }} · objetivo {{ event.target.id }} · persona {{ event.actor.sub }}{% if event.request_id %} · petición {{ event.request_id }}{% endif %}</p>{% endcall %}
+{% call ui.more("event-ids-" ~ event.id) %}<span class="block font-mono break-all">{{ event.action }} · objetivo {{ event.target.kind }}:{{ event.target.id }} · persona {{ event.actor.sub }}{% if event.request_id %} · petición {{ event.request_id }}{% endif %}</span>{% endcall %}
 {% endif %}
 {% endcall %}
 {% endfor %}

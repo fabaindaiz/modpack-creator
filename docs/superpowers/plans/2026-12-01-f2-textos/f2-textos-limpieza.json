@@ -1,0 +1,457 @@
+[
+ {
+  "archivo": "src/library/pins.py",
+  "línea": 27,
+  "antes": "versión del pack",
+  "después": "versión del modpack",
+  "regla": "glosario"
+ },
+ {
+  "archivo": "src/library/resolution.py",
+  "línea": 209,
+  "antes": "versión del pack, fuera de las etiquetas de Modrinth",
+  "después": "versión del modpack, fuera de las etiquetas de Modrinth",
+  "regla": "glosario"
+ },
+ {
+  "archivo": "src/library/onboarding.py",
+  "línea": 123,
+  "antes": "se resuelve al traer de Modrinth lo que falta",
+  "después": "se resuelve al consultar Modrinth por lo que falta",
+  "regla": "glosario"
+ },
+ {
+  "archivo": "src/web/help.py",
+  "línea": 19,
+  "antes": "El recomendado es el que se ofrece al actualizar.",
+  "después": "El recomendado es el que se ofrece al instalar.",
+  "regla": "glosario"
+ },
+ {
+  "archivo": "src/web/help.py",
+  "línea": 20,
+  "antes": "Los servidores que usan este modpack: al actualizar uno se instala un build de este modpack.",
+  "después": "Los servidores que usan este modpack: en cada uno se instala un build de este modpack.",
+  "regla": "glosario"
+ },
+ {
+  "archivo": "src/web/help.py",
+  "línea": 29,
+  "antes": "Se quedan en el servidor al actualizar y nunca se exportan.",
+  "después": "Se quedan en el servidor al instalar y nunca se exportan.",
+  "regla": "glosario"
+ },
+ {
+  "archivo": "src/web/help.py",
+  "línea": 48,
+  "antes": "Ábrelo para vincularlo a un modpack, escanearlo o actualizarlo.",
+  "después": "Ábrelo para vincularlo a un modpack, escanearlo o instalar un build.",
+  "regla": "glosario"
+ },
+ {
+  "archivo": "src/web/templates/help.html",
+  "línea": 83,
+  "antes": "El recomendado es el que se ofrece al actualizar; para volver a uno anterior, recomiéndalo.",
+  "después": "El recomendado es el que se ofrece al instalar; para volver a uno anterior, recomiéndalo.",
+  "regla": "glosario"
+ },
+ {
+  "archivo": "src/web/templates/help.html",
+  "línea": 87,
+  "antes": "Cambia el modpack (fija o agrega un mod) y pulsa «Construir como prueba».",
+  "después": "Cambia el modpack (fija o agrega un mod) y pulsa «Crear build sin aprobar».",
+  "regla": "glosario"
+ },
+ {
+  "archivo": "src/web/templates/help.html",
+  "línea": 102,
+  "antes": "Confirmada, avisa en cualquier modpack que tenga esa combinación, también al actualizar.",
+  "después": "Confirmada, avisa en cualquier modpack que tenga esa combinación, también al instalar.",
+  "regla": "glosario"
+ },
+ {
+  "archivo": "src/web/templates/help.html",
+  "línea": 120,
+  "antes": "Si el servidor ya tiene mods, «Importar el servidor» arma el modpack con lo que tiene.",
+  "después": "Si el servidor ya tiene mods, «Importar los mods del servidor» arma el modpack con lo que tiene.",
+  "regla": "glosario"
+ },
+ {
+  "archivo": "src/web/templates/help.html",
+  "línea": 85,
+  "antes": "Una prueba es un build para probar un cambio sin comprometer el modpack.",
+  "después": "Un build sin aprobar sirve para probar un cambio sin comprometer el modpack.",
+  "regla": "glosario"
+ },
+ {
+  "archivo": "src/web/templates/help.html",
+  "línea": 88,
+  "antes": "Instálala en un servidor de pruebas. Mientras no la apruebes, no es el último build ni sube el piso de versiones.",
+  "después": "Instálalo en un servidor de pruebas. Mientras no lo apruebes, no es el último build ni sube el piso de versiones.",
+  "regla": "glosario"
+ },
+ {
+  "archivo": "src/web/templates/help.html",
+  "línea": 89,
+  "antes": "Si funcionó, pulsa «Aprobar». Si falló, deshaz el cambio en el modpack: la prueba queda marcada y no cuenta.",
+  "después": "Si funcionó, pulsa «Aprobar». Si falló, deshaz el cambio en el modpack: el build queda marcado como sin aprobar y no cuenta.",
+  "regla": "glosario"
+ },
+ {
+  "archivo": "src/library/onboarding.py",
+  "línea": 28,
+  "antes": "El pack es la lista de lo que debería correr; se puede crear desde lo escaneado.",
+  "después": "El modpack es la lista de lo que debería correr; se puede crear desde lo escaneado.",
+  "regla": "glosario"
+ },
+ {
+  "archivo": "src/library/onboarding.py",
+  "línea": 29,
+  "antes": "Los mods del pack; sus dependencias las agrega la resolución.",
+  "después": "Los mods del modpack; sus dependencias las agrega la resolución.",
+  "regla": "glosario"
+ },
+ {
+  "archivo": "src/library/onboarding.py",
+  "línea": 30,
+  "antes": "El pack se resuelve solo con cada cambio: elige una versión para cada mod y sus dependencias; lo que queda por decidir es tuyo.",
+  "después": "El modpack se resuelve solo con cada cambio: elige una versión para cada mod y sus dependencias; lo que queda por decidir es tuyo.",
+  "regla": "glosario"
+ },
+ {
+  "archivo": "src/library/onboarding.py",
+  "línea": 32,
+  "antes": "El build se prueba e instala en un servidor vinculado al pack.",
+  "después": "El build se prueba e instala en un servidor vinculado al modpack.",
+  "regla": "glosario"
+ },
+ {
+  "archivo": "src/library/onboarding.py",
+  "línea": 128,
+  "antes": "Abrir el pack",
+  "después": "Abrir el modpack",
+  "regla": "glosario"
+ },
+ {
+  "archivo": "src/library/onboarding.py",
+  "línea": 146,
+  "antes": "Pack vinculado",
+  "después": "Modpack vinculado",
+  "regla": "glosario"
+ },
+ {
+  "archivo": "src/web/audit_labels.py",
+  "línea": 29,
+  "antes": "Aprobó una prueba",
+  "después": "Aprobó un build",
+  "regla": "glosario"
+ },
+ {
+  "archivo": "src/web/help.py",
+  "línea": 15,
+  "antes": "Agrega mods buscándolos o por su identificador: el modpack se resuelve solo y elige la versión de cada uno.",
+  "después": "Agrega mods buscándolos o por su nombre corto: el modpack se resuelve solo y elige la versión de cada uno.",
+  "regla": "glosario (un nombre por idea)"
+ },
+ {
+  "archivo": "src/routers/web/modpacks.py",
+  "línea": 623,
+  "antes": "Escribe el identificador del mod.",
+  "después": "Escribe el nombre corto o el id del mod.",
+  "regla": "glosario (un nombre por idea)"
+ },
+ {
+  "archivo": "src/routers/web/modpacks.py",
+  "línea": 624,
+  "antes": "Escribe solo el identificador del mod, sin espacios ni símbolos.",
+  "después": "Escribe solo el nombre corto o el id del mod, sin espacios ni símbolos.",
+  "regla": "glosario (un nombre por idea)"
+ },
+ {
+  "archivo": "src/routers/web/modpacks.py",
+  "línea": 628,
+  "antes": "Escribe la URL o el identificador del modpack de Modrinth.",
+  "después": "Escribe la URL, el nombre corto o el id del modpack de Modrinth.",
+  "regla": "glosario (un nombre por idea)"
+ },
+ {
+  "archivo": "src/web/templates/settings.html",
+  "línea": 15,
+  "antes": "Visibles muestra ids, slugs, la huella de cada archivo y la versión exacta del loader en su línea.",
+  "después": "Visibles muestra ids, nombres cortos, la huella de cada archivo y la versión exacta del loader en su línea.",
+  "regla": "glosario (un nombre por idea)"
+ },
+ {
+  "archivo": "src/web/help.py",
+  "línea": 24,
+  "antes": "Qué tan estables pueden ser las versiones que elige la resolución: release, beta o alpha.",
+  "después": "Qué tan estables pueden ser las versiones que elige la resolución: estable, beta o alpha.",
+  "regla": "glosario"
+ },
+ {
+  "archivo": "src/web/templates/help.html",
+  "línea": 49,
+  "antes": "Se elige la más estable y nueva que sirva para la versión de Minecraft y el loader del modpack, dentro de sus canales: release, beta o alpha.",
+  "después": "Se elige la más estable y nueva que sirva para la versión de Minecraft y el loader del modpack, dentro de sus canales: estable, beta o alpha.",
+  "regla": "glosario"
+ },
+ {
+  "archivo": "src/web/templates/home.html",
+  "línea": 75,
+  "antes": "No hay servidores. Registrar uno del panel",
+  "después": "No hay servidores. Agregar uno del panel",
+  "regla": "un verbo por sentido"
+ },
+ {
+  "archivo": "src/web/templates/home.html",
+  "línea": 77,
+  "antes": "No hay servidores registrados.",
+  "después": "No hay servidores.",
+  "regla": "un verbo por sentido"
+ },
+ {
+  "archivo": "src/web/help.py",
+  "línea": 47,
+  "antes": "Los servidores registrados aquí.",
+  "después": "Los servidores agregados aquí.",
+  "regla": "un verbo por sentido"
+ },
+ {
+  "archivo": "src/web/help.py",
+  "línea": 49,
+  "antes": "Los servidores de tu panel de Pterodactyl que todavía no están registrados aquí.",
+  "después": "Los servidores de tu panel de Pterodactyl que todavía no están agregados aquí.",
+  "regla": "un verbo por sentido"
+ },
+ {
+  "archivo": "src/web/help.py",
+  "línea": 50,
+  "antes": "Registrarlo no cambia nada en el servidor.",
+  "después": "Agregarlo no cambia nada en el servidor.",
+  "regla": "un verbo por sentido"
+ },
+ {
+  "archivo": "src/web/templates/help.html",
+  "línea": 119,
+  "antes": "Los servidores vienen de tu panel de Pterodactyl: primero lo registras aquí y después, desde su página, lo vinculas a un modpack.",
+  "después": "Los servidores vienen de tu panel de Pterodactyl: primero lo agregas aquí y después, desde su página, lo vinculas a un modpack.",
+  "regla": "un verbo por sentido"
+ },
+ {
+  "archivo": "src/web/templates/help.html",
+  "línea": 83,
+  "antes": "El recomendado es el que se ofrece al instalar; para volver a uno anterior, recomiéndalo.",
+  "después": "El recomendado es el que se ofrece al instalar; para ofrecer otro, recomiéndalo.",
+  "regla": "glosario (un término por idea)"
+ },
+ {
+  "archivo": "src/web/templates/servers/detail.html",
+  "línea": 14,
+  "antes": "node-1 · installing",
+  "después": "node-1 · Instalando",
+  "regla": "enum"
+ },
+ {
+  "archivo": "src/web/templates/servers/detail.html",
+  "línea": 14,
+  "antes": "node-1 · sin estado especial",
+  "después": "node-1 · Sin estado especial",
+  "regla": "enum"
+ },
+ {
+  "archivo": "src/web/templates/servers/detail.html",
+  "línea": 14,
+  "antes": "node-1 · sin estado especial (un servidor suspendido)",
+  "después": "node-1 · Suspendido",
+  "regla": "enum"
+ },
+ {
+  "archivo": "src/web/templates/servers/detail.html",
+  "línea": 64,
+  "antes": "hace 2 h · Sin archivos",
+  "después": "hace 2 h · sin archivos",
+  "regla": "mayúsculas"
+ },
+ {
+  "archivo": "src/web/templates/modpacks/_replacements.html",
+  "línea": 25,
+  "antes": "Old Mod; OLDMOD solo con «Detalles técnicos» visibles",
+  "después": "Old Mod, y «Ver más» que abre OLDMOD (en línea con «Detalles técnicos» visibles)",
+  "regla": "D16, P19"
+ },
+ {
+  "archivo": "src/web/templates/modpacks/_replacements.html",
+  "línea": 30,
+  "antes": "New Mod; NEWMOD solo con «Detalles técnicos» visibles",
+  "después": "New Mod, y «Ver más» que abre NEWMOD (en línea con «Detalles técnicos» visibles)",
+  "regla": "D16, P19"
+ },
+ {
+  "archivo": "src/web/templates/_macros.html",
+  "línea": 43,
+  "antes": "Actualización (tipo de trabajo)",
+  "después": "Instalación",
+  "regla": "glosario"
+ },
+ {
+  "archivo": "src/web/templates/_macros.html",
+  "línea": 44,
+  "antes": "Rollback (tipo de trabajo)",
+  "después": "Deshacer una instalación",
+  "regla": "glosario"
+ },
+ {
+  "archivo": "src/web/templates/_macros.html",
+  "línea": 45,
+  "antes": "Revisión de actualizaciones (tipo de trabajo)",
+  "después": "Búsqueda de actualizaciones",
+  "regla": "glosario"
+ },
+ {
+  "archivo": "src/web/templates/_macros.html",
+  "línea": 54,
+  "antes": "Build de prueba (tipo de trabajo)",
+  "después": "Build sin aprobar",
+  "regla": "glosario"
+ },
+ {
+  "archivo": "src/web/templates/_macros.html",
+  "línea": 260,
+  "antes": "Hay una actualización fallida sin revertir: si sigues, el rollback A/B deja de ofrecerse y el backup se restaura a mano en Pterodactyl.",
+  "después": "Hay una instalación fallida sin deshacer: si sigues, «Volver al build anterior» y «Restaurar el respaldo» dejan de ofrecerse y el respaldo se restaura a mano en Pterodactyl.",
+  "regla": "glosario"
+ },
+ {
+  "archivo": "src/library/attention.py",
+  "línea": 28,
+  "antes": "Falló la actualización de Survival.",
+  "después": "Falló la instalación de Survival.",
+  "regla": "glosario"
+ },
+ {
+  "archivo": "src/library/attention.py",
+  "línea": 29,
+  "antes": "Falló el rollback de Survival.",
+  "después": "Falló deshacer la instalación de Survival.",
+  "regla": "glosario"
+ },
+ {
+  "archivo": "src/library/attention.py",
+  "línea": 30,
+  "antes": "Falló la revisión de actualizaciones de Pack Uno.",
+  "después": "Falló la búsqueda de actualizaciones de Pack Uno.",
+  "regla": "glosario"
+ },
+ {
+  "archivo": "src/library/onboarding.py",
+  "línea": 33,
+  "antes": "Simular la instalación muestra qué cambia, las bajas y los jars sin explicar, antes de tocar el servidor.",
+  "después": "Simular la instalación muestra qué cambia, las bajas y los archivos sin explicar, antes de tocar el servidor.",
+  "regla": "glosario"
+ },
+ {
+  "archivo": "src/library/onboarding.py",
+  "línea": 135,
+  "antes": "Hay builds de prueba (5, 4); aprobar uno lo cuenta.",
+  "después": "Hay builds sin aprobar (5, 4); aprobar uno lo cuenta.",
+  "regla": "glosario"
+ },
+ {
+  "archivo": "src/library/history.py",
+  "línea": 134,
+  "antes": "Vuelto a agregar al pack",
+  "después": "Vuelto a agregar al modpack",
+  "regla": "glosario"
+ },
+ {
+  "archivo": "src/library/history.py",
+  "línea": 134,
+  "antes": "Quitado del pack",
+  "después": "Quitado del modpack",
+  "regla": "glosario"
+ },
+ {
+  "archivo": "src/web/templates/modpacks/_mods.html",
+  "línea": 129,
+  "antes": "fabric, quilt (loaders del mod)",
+  "después": "Fabric, Quilt",
+  "regla": "enum"
+ },
+ {
+  "archivo": "src/web/templates/mods/_card.html",
+  "línea": 47,
+  "antes": "fabric, quilt (loaders del mod)",
+  "después": "Fabric, Quilt",
+  "regla": "enum"
+ },
+ {
+  "archivo": "src/web/templates/mods/_versions.html",
+  "línea": 30,
+  "antes": "fabric, quilt (columna Loaders)",
+  "después": "Fabric, Quilt",
+  "regla": "enum"
+ },
+ {
+  "archivo": "src/web/templates/servers/_new_modpack.html",
+  "línea": 19,
+  "antes": "5 de 8 archivos identificados son fabric",
+  "después": "5 de 8 archivos identificados son Fabric",
+  "regla": "enum"
+ },
+ {
+  "archivo": "src/web/templates/knowledge/_mark_dialog.html",
+  "línea": 36,
+  "antes": "Solo en fabric",
+  "después": "Solo en Fabric",
+  "regla": "enum"
+ },
+ {
+  "archivo": "src/web/templates/modpacks/_import_job.html",
+  "línea": 17,
+  "antes": "Ver detalle (sin anillo de foco)",
+  "después": "Ver detalle (enlace con el anillo de foco de los trabajos), que abre el original en inglés",
+  "regla": "un solo «Ver detalle»"
+ },
+ {
+  "archivo": "src/web/templates/modpacks/_job_banner.html",
+  "línea": 16,
+  "antes": "Ver detalle (sin anillo de foco)",
+  "después": "Ver detalle (enlace con el anillo de foco de los trabajos), que abre el original en inglés",
+  "regla": "un solo «Ver detalle»"
+ },
+ {
+  "archivo": "src/web/templates/modpacks/updates.html",
+  "línea": 33,
+  "antes": "Ver detalle (sin anillo de foco)",
+  "después": "Ver detalle (enlace con el anillo de foco de los trabajos), que abre el original en inglés",
+  "regla": "un solo «Ver detalle»"
+ },
+ {
+  "archivo": "src/web/templates/servers/_preview_body.html",
+  "línea": 38,
+  "antes": "El modpack no tiene el build 9. (sin el original)",
+  "después": "El modpack no tiene el build 9. Ver detalle (abre «Bundle 'b1' has no build 9»)",
+  "regla": "el original nunca se pierde"
+ },
+ {
+  "archivo": "src/web/templates/servers/detail.html",
+  "línea": 83,
+  "antes": "No se pudo completar la acción. (sin el original)",
+  "después": "No se pudo completar la acción. Ver detalle (abre el error original en inglés)",
+  "regla": "el original nunca se pierde"
+ },
+ {
+  "archivo": "src/web/templates/modpacks/_search.html",
+  "línea": 19,
+  "antes": "Un servicio externo limitó las consultas. (sin el original)",
+  "después": "Un servicio externo limitó las consultas. Ver detalle (abre «Rate limited: …»)",
+  "regla": "el original nunca se pierde"
+ },
+ {
+  "archivo": "src/web/templates/activity/audit.html",
+  "línea": 104,
+  "antes": "bundle.pin · objetivo b1 · persona s · petición r1",
+  "después": "bundle.pin · objetivo bundle:b1 · persona s · petición r1",
+  "regla": "D16 (el valor guardado, bajo «Ver más»)"
+ }
+]

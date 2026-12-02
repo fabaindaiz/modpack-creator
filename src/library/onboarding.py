@@ -25,12 +25,12 @@ async def fact(read: Awaitable[T], default: T) -> T:
 
 WHY = {
     "scan": "El escaneo dice qué corre hoy: es el punto de partida, y ningún mod baja de lo que ya corre.",
-    "pack": "El pack es la lista de lo que debería correr; se puede crear desde lo escaneado.",
-    "mods": "Los mods del pack; sus dependencias las agrega la resolución.",
-    "resolve": "El pack se resuelve solo con cada cambio: elige una versión para cada mod y sus dependencias; lo que queda por decidir es tuyo.",
+    "pack": "El modpack es la lista de lo que debería correr; se puede crear desde lo escaneado.",
+    "mods": "Los mods del modpack; sus dependencias las agrega la resolución.",
+    "resolve": "El modpack se resuelve solo con cada cambio: elige una versión para cada mod y sus dependencias; lo que queda por decidir es tuyo.",
     "build": "Un build congela lo que se instala: lo que se prueba es exactamente lo que se instala.",
-    "server": "El build se prueba e instala en un servidor vinculado al pack.",
-    "simulate": "Simular la instalación muestra qué cambia, las bajas y los jars sin explicar, antes de tocar el servidor.",
+    "server": "El build se prueba e instala en un servidor vinculado al modpack.",
+    "simulate": "Simular la instalación muestra qué cambia, las bajas y los archivos sin explicar, antes de tocar el servidor.",
 }
 
 
@@ -120,19 +120,19 @@ def _resolve_step(bundle_id: Optional[str], resolved: bool, pending: int,
     detail = f"{pending} por decidir o con problemas" if resolved and pending else ""
     if here and not resolved:
         # On the pack's own page it already tried to resolve: it waits for Modrinth (sweep, 2026-10-26).
-        return "resolve", "Nada por decidir", False, "se resuelve al traer de Modrinth lo que falta", None
+        return "resolve", "Nada por decidir", False, "se resuelve al consultar Modrinth por lo que falta", None
     # The tab with what is pending, problems first, as the dashboard (O9 user-walk, A4). No «Resolver»
     # (O9 D2): the pack resolves by itself, and opening it resolves one that is not yet.
     vista = "problemas" if problems else "decidir"
     action = ("Decidir", f"/modpacks/{bundle_id}?vista={vista}") if resolved \
-        else ("Abrir el pack", f"/modpacks/{bundle_id}#mods-section")
+        else ("Abrir el modpack", f"/modpacks/{bundle_id}#mods-section")
     return "resolve", "Nada por decidir", done, detail, action
 
 
 def _build_step(builds: str, latest: Optional[int], tests: tuple[int, ...]) -> Any:
     """«Build creado»: done with a build that is not a test; with only tests, it says how they count."""
     detail = f"Build {latest}" if latest is not None else \
-        f"Hay builds de prueba ({', '.join(str(n) for n in tests)}); aprobar uno lo cuenta." if tests else ""
+        f"Hay builds sin aprobar ({', '.join(str(n) for n in tests)}); aprobar uno lo cuenta." if tests else ""
     return "build", "Build creado", latest is not None, detail, ("Crear build", builds)
 
 
@@ -143,13 +143,13 @@ def server_steps(server_id: str, facts: ServerFacts, operator: bool = True) -> l
     return _chain([
         ("scan", "Escaneado", facts.scanned, f"{facts.identified} mods identificados" if facts.scanned else "",
          ("Escanear", f"/servers/{server_id}#escaneo")),
-        ("pack", "Pack vinculado", facts.bundle_id is not None, facts.bundle_name or "",
+        ("pack", "Modpack vinculado", facts.bundle_id is not None, facts.bundle_name or "",
          ("Crear o vincular", f"/servers/{server_id}#modpack")),
         _resolve_step(facts.bundle_id, facts.resolved, facts.pending, facts.problems),
         _build_step(f"/modpacks/{facts.bundle_id}#builds", facts.latest_build, facts.test_builds),
         # The build the guide counts is the one it offers (O9 D3).
         ("simulate", "Simulado en este servidor", simulated, "",
-         (f"Simular instalación del build {facts.latest_build}", f"/servers/{server_id}?build={facts.latest_build}#actualizar")),
+         (f"Simular instalación del build {facts.latest_build}", f"/servers/{server_id}?build={facts.latest_build}#instalar")),
     ], NEEDS["server"], OPERATOR_STEPS["server"], operator)
 
 
@@ -166,7 +166,7 @@ def pack_steps(bundle_id: str, facts: PackFacts, operator: bool = True) -> list[
         ("server", "Servidor vinculado", bool(facts.linked_servers),
          ", ".join(name for _, name in facts.linked_servers), ("Vincular un servidor", f"/modpacks/{bundle_id}#servers-section")),
         ("simulate", "Simulado", facts.simulated, "",
-         (f"Simular instalación del build {facts.latest_build}", f"/servers/{first}?build={facts.latest_build}#actualizar") if first else ("Vincular un servidor", f"/modpacks/{bundle_id}#servers-section")),
+         (f"Simular instalación del build {facts.latest_build}", f"/servers/{first}?build={facts.latest_build}#instalar") if first else ("Vincular un servidor", f"/modpacks/{bundle_id}#servers-section")),
     ], NEEDS["pack"], OPERATOR_STEPS["pack"], operator)
 
 

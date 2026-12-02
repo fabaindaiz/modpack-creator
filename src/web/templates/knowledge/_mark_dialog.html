@@ -33,7 +33,7 @@
     <fieldset class="space-y-1 text-sm">
       <legend class="font-medium">Dónde se vio (opcional)</legend>
       <label class="flex items-center gap-1.5"><input type="checkbox" name="mc" value="{{ game_version }}"> Solo en Minecraft {{ game_version }}</label>
-      <label class="flex items-center gap-1.5"><input type="checkbox" name="loader" value="{{ loader }}"> Solo en {{ loader }}</label>
+      <label class="flex items-center gap-1.5"><input type="checkbox" name="loader" value="{{ loader }}"> Solo en {{ loader | loader_name }}</label>
     </fieldset>
     <label class="block space-y-1 text-sm">
       <span class="font-medium">Qué pasa, en una línea</span>

@@ -679,3 +679,58 @@ def test_a_form_disables_its_submit_buttons_while_it_is_sent() -> None:
     text = TestClient(main.app, base_url="https://testserver").get("/static/app.js").text
     assert "htmx:beforeRequest" in text and "button[type=submit]" in text and "data-busy" in text
     assert "addEventListener('submit'" in text and "setTimeout" in text
+
+
+def test_the_loaders_names_are_one_global_of_the_templates() -> None:
+    """F2 cleanup: the loaders' names were a `LOADERS` copied in ten templates; now one global, and a
+    template sets none of its own."""
+    from src.model.utils import MinecraftLoaders
+    from src.web import templates
+
+    loaders = templates.env.globals["LOADERS"]
+    assert loaders == {"fabric": "Fabric", "forge": "Forge", "neoforge": "NeoForge", "quilt": "Quilt"}
+    assert set(loaders) <= {loader.value for loader in MinecraftLoaders}
+    folder = Path(__file__).resolve().parent.parent / "src/web/templates"
+    copies = [str(p.relative_to(folder)) for p in folder.rglob("*.html") if re.search(r"\{%-?\s*set\s+LOADERS\b", p.read_text())]
+    assert not copies, copies
+
+
+def test_every_loader_a_page_prints_goes_through_its_name() -> None:
+    """Review C, Minor 4: a mod's or a version's loaders, and a loader picked from a scan, read as the
+    panel writes them («Fabric, NeoForge»), through `loader_name`; one Modrinth adds later reads
+    capitalised."""
+    from src.web import templates
+
+    name = templates.env.filters["loader_name"]
+    assert [name(x) for x in ("fabric", "neoforge", "datapack")] == ["Fabric", "NeoForge", "Datapack"]
+    rendered = templates.env.from_string('{{ ["fabric", "quilt"] | map("loader_name") | join(", ") }}').render()
+    assert rendered == "Fabric, Quilt"
+    folder = Path(__file__).resolve().parent.parent / "src/web/templates"
+    raw = []
+    for path in folder.rglob("*.html"):
+        source = re.sub(r"\{#.*?#\}", "", path.read_text(), flags=re.S)
+        # A list printed as stored, or a bare `loader` printed into a sentence.
+        raw += [f"{path.relative_to(folder)}: {m.group()}" for m in re.finditer(r"\{\{-?\s*[\w.]*loaders\s*\|\s*join\b[^}]*\}\}", source)]
+        raw += [f"{path.relative_to(folder)}: {m.group()}" for m in re.finditer(r'(?<!=")\{\{-?\s*loader\s*-?\}\}', source)]
+    assert not raw, raw
+
+
+def test_a_server_s_status_is_one_global_of_the_templates() -> None:
+    """Review C, Important 7: the server page and the modpack page read Pterodactyl's status from one
+    `SERVER_STATUS`, which no template copies."""
+    from src.web import SERVER_STATUS as status, templates
+
+    assert templates.env.globals["SERVER_STATUS"] is status
+    assert status["installing"] == "Instalando" and status["suspended"] == "Suspendido"
+    folder = Path(__file__).resolve().parent.parent / "src/web/templates"
+    copies = [str(p.relative_to(folder)) for p in folder.rglob("*.html") if re.search(r"\{%-?\s*set\s+SERVER_STATUS\b", p.read_text())]
+    assert not copies, copies
+
+
+def test_ver_detalle_is_written_once() -> None:
+    """Review C, Minor 5: a failed job's original goes under `error_detail` (or `ui.notice(detail=…)`),
+    one look and one focus ring; no template writes its own «Ver detalle»."""
+    folder = Path(__file__).resolve().parent.parent / "src/web/templates"
+    own = [str(p.relative_to(folder)) for p in folder.rglob("*.html")
+           if re.search(r"<summary\b[^>]*>\s*Ver detalle\s*</summary>", p.read_text())]
+    assert sorted(own) == ["_macros.html", "activity/_job_parts.html"], own

@@ -125,10 +125,14 @@ def test_how_it_works_says_what_a_test_build_is() -> None:
     client, _, _ = modpacks_page.setup()
     shown = " ".join(visible(client.get("/como-funciona").text).split())
     # F2 task 6, D2: «modpack» for «pack»; the sentences are otherwise the accepted ones.
-    assert 'Una prueba es un build para probar un cambio sin comprometer el modpack.' in shown
-    assert 'Cambia el modpack (fija o agrega un mod) y pulsa «Construir como prueba».' in shown
-    assert 'Instálala en un servidor de pruebas. Mientras no la apruebes, no es el último build ni sube el piso de versiones.' in shown
-    assert 'Si funcionó, pulsa «Aprobar». Si falló, deshaz el cambio en el modpack: la prueba queda marcada y no cuenta.' in shown
+    # F2 cleanup: the panel names it «build sin aprobar»; the grammar follows (masculine).
+    assert 'Un build sin aprobar sirve para probar un cambio sin comprometer el modpack.' in shown
+    # F2 cleanup: the button it names is «Crear build sin aprobar» now.
+    assert 'Cambia el modpack (fija o agrega un mod) y pulsa «Crear build sin aprobar».' in shown
+    assert "Construir como prueba" not in shown
+    assert 'Instálalo en un servidor de pruebas. Mientras no lo apruebes, no es el último build ni sube el piso de versiones.' in shown
+    assert 'Si funcionó, pulsa «Aprobar». Si falló, deshaz el cambio en el modpack: el build queda marcado como sin aprobar y no cuenta.' in shown
+    assert "Una prueba es" not in shown and "la prueba queda" not in shown
 
 
 def test_how_it_works_says_what_the_knowledge_base_is() -> None:
@@ -137,7 +141,7 @@ def test_how_it_works_says_what_the_knowledge_base_is() -> None:
     for sentence in ("La base de conocimiento guarda las combinaciones que fallan: dos mods que no funcionan juntos, o una versión que falla sola. Vale para todos los modpacks.",
                      "Al comparar un build que funcionó con uno que falló, pulsa «Marcar como sospechoso» junto al mod que crees culpable.",
                      "Un operador la confirma o la descarta. Mientras sea sospecha, solo se ve aquí y al comparar.",
-                     "Confirmada, avisa en cualquier modpack que tenga esa combinación, también al actualizar. Solo avisa: nunca cambia ni bloquea nada.",
+                     "Confirmada, avisa en cualquier modpack que tenga esa combinación, también al instalar. Solo avisa: nunca cambia ni bloquea nada.",
                      "Cuando una versión nueva lo arregla, anótala en «Arreglado en»: deja de avisar a quien ya la tiene."):
         assert sentence in text
     assert 'href="#conocimiento"' in text  # the page's index links it, as every section
@@ -156,6 +160,49 @@ def test_the_owner_s_help_texts_of_2026_10_30() -> None:
     assert HELP["notas-build"] == ("Anota si este build funcionó, falló o tuvo problemas, con lo que viste y el error si "
                                    "lo hay. Las notas ayudan a comparar builds y a marcar sospechas en «Conocimiento».",
                                    "build")
+
+
+def test_the_help_says_instalar_for_a_build_on_a_server() -> None:
+    """F2 cleanup, D2's glossary: a build is installed («instalar»), never «actualizar» a server; the
+    «Instalar» section and its help are `#instalar`; the buttons it quotes are today's."""
+    for key, (text, _) in HELP.items():
+        assert not re.search(r"\bactualizar(?:lo)?\b", text), key
+    assert "actualizar" not in HELP and HELP["instalar"][1] == "instalar"
+    assert HELP["builds"][0].endswith("El recomendado es el que se ofrece al instalar.")
+    assert HELP["archivos-locales"][0] == "Archivos del servidor que no están en Modrinth. Se quedan en el servidor al instalar y nunca se exportan."
+    assert HELP["servidores"][0] == "Los servidores agregados aquí. Ábrelo para vincularlo a un modpack, escanearlo o instalar un build."
+    assert HELP["servidores-vinculados"][0] == ("Los servidores que usan este modpack: en cada uno se instala un build de este "
+                                                "modpack. Se vinculan desde la página de cada servidor.")
+    text = base_client(EDITOR).get("/como-funciona").text
+    shown = " ".join(visible(text).split())
+    assert 'id="instalar"' in text and 'href="#instalar"' in text and 'id="actualizar"' not in text
+    assert not re.search(r"\bactualizar\b", shown)
+    # Review C, Minor 3: «volver a uno anterior» is the glossary's reversion A; recommending offers another.
+    assert "El recomendado es el que se ofrece al instalar; para ofrecer otro, recomiéndalo." in shown
+    assert "volver a uno anterior" not in shown
+
+
+def test_the_help_uses_the_panel_s_names() -> None:
+    """Review C (Important 4, 5 and 6, D2, P9): one name per idea, the one the panel shows. The slug is
+    «nombre corto»; the stable channel «estable»; a server is added with «Agregar», never registered."""
+    text = base_client(EDITOR).get("/como-funciona").text
+    # The page's own sections; the layout's «avisa con este identificador» is a request's id, not a slug.
+    content = text[text.index('aria-label="En esta página"'):]
+    shown = " ".join(visible(content[:content.index("</section>", content.index('id="deshacer"'))]).split())
+    helps_text = " ".join(t for t, _ in HELP.values())
+    for said in (helps_text, shown):
+        assert not re.search(r"\bidentificador\b", said)
+        assert not re.search(r"\brelease\b", said)
+        assert not re.search(r"\bregistr", said, re.I)
+    assert "Agrega mods buscándolos o por su nombre corto:" in HELP["mods"][0]
+    assert HELP["canales"][0].startswith("Qué tan estables pueden ser las versiones que elige la resolución: estable, beta o alpha.")
+    assert "dentro de sus canales: estable, beta o alpha." in shown
+    assert HELP["panel-pterodactyl"][0] == ("Los servidores de tu panel de Pterodactyl que todavía no están agregados aquí. "
+                                            "Agregarlo no cambia nada en el servidor.")
+    assert "primero lo agregas aquí y después, desde su página, lo vinculas a un modpack." in shown
+    # Review C, Minor 2: the anchor's attributes are apart (an HTML parse error otherwise).
+    assert '<h2 id="deshacer" class=' in text
+    assert "Si el servidor ya tiene mods, «Importar los mods del servidor» arma el modpack con lo que tiene." in shown
 
 
 def test_the_knowledge_page_and_a_build_s_notes_have_their_help() -> None:

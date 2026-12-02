@@ -41,7 +41,8 @@ HTMX = {"HX-Request": "true", **SAME_ORIGIN}
 EXACT_NAME = "Survival"
 # The bundle the page was planned for: both update forms send it back.
 LINKED = {"bundle_id": str(BUNDLE_ID)}
-PENDING_ROLLBACK = "Hay una actualización fallida sin revertir"
+# Review C, Important 9 (D2): an installation is undone, never «revertir»; the two ways back by their names.
+PENDING_ROLLBACK = "Hay una instalación fallida sin deshacer"
 
 
 def server(name: str = EXACT_NAME, bundle_id: Optional[str] = str(BUNDLE_ID), uuid: str = "uuid-1",
@@ -395,6 +396,25 @@ def test_list_shows_servers_and_additions_from_the_panel() -> None:
     assert 'action="/servers"' in response.text
 
 
+@pytest.mark.parametrize(("status", "suspended", "shown"), [
+    (None, False, "node-1 · Sin estado especial"),
+    ("installing", False, "node-1 · Instalando"),
+    ("restoring_backup", False, "node-1 · Restaurando un respaldo"),
+    ("some_new_state", False, "node-1 · Some new state"),
+    (None, True, "node-1 · Suspendido"),
+])
+def test_the_server_page_says_its_panel_status_as_the_modpack_page(status: Optional[str], suspended: bool, shown: str) -> None:
+    """Review C, Important 7 (P9, D12): Pterodactyl's status goes through the same `SERVER_STATUS` the
+    modpack page uses, never its raw English value."""
+    client, fakes = setup()
+    fakes.ptero.server = server().model_copy(update={"status": status, "is_suspended": suspended})
+    text = client.get(f"/servers/{SERVER_ID}").text
+    header = " ".join(visible(text[text.index("<h1"):text.index('id="server-main"')]).split())
+    assert shown in header
+    if status:
+        assert status not in header
+
+
 def test_list_survives_an_unreachable_panel() -> None:
     client, fakes = setup()
 
@@ -534,6 +554,15 @@ def test_the_last_scan_says_why_it_was_full_when_it_can_say_it_plainly() -> None
     assert "Escaneo completo" not in client.get(f"/servers/{SERVER_ID}").text
 
 
+def test_an_empty_scan_says_sin_archivos_in_lower_case_after_its_date() -> None:
+    """Review C, Minor 8: the zero word sits mid-line, after «·», so it starts in lower case."""
+    client, fakes = setup()
+    assert fakes.ptero.scan is not None
+    fakes.ptero.scan = fakes.ptero.scan.model_copy(update={"files": [], "full": False})
+    shown = " ".join(visible(client.get(f"/servers/{SERVER_ID}").text).split())
+    assert " · sin archivos" in shown and "Sin archivos" not in shown
+
+
 def test_detail_without_scan_or_bundle_says_so() -> None:
     client, fakes = setup()
     fakes.ptero.server = server(bundle_id=None)
@@ -607,7 +636,7 @@ def test_server_main_reloads_itself_and_keeps_each_jobs_answer_under_its_button(
     assert f'hx-get="/jobs/{running.id}/row"' in scan
     # The order of the process: the pack, its scan, how it compares, installing, bringing its mods.
     order = [text.index(f'id="{section}"') for section in
-             ("server-summary", "modpack", "escaneo", "comparacion", "actualizar", "importar")]
+             ("server-summary", "modpack", "escaneo", "comparacion", "instalar", "importar")]
     assert main_at < order[0] and order == sorted(order)
     assert 'id="server-job"' not in text
 
@@ -1188,7 +1217,9 @@ def test_direct_update_dialog_warns_when_a_rollback_is_pending() -> None:
     text = client.get(f"/servers/{SERVER_ID}").text
     start = text.index('id="update-dialog-direct"')
     assert start < text.index(PENDING_ROLLBACK, start) < text.index('name="confirm"', start)
-    assert "el backup se restaura a mano en Pterodactyl" in text
+    assert ("si sigues, «Volver al build anterior» y «Restaurar el respaldo» dejan de ofrecerse y el respaldo "
+            "se restaura a mano en Pterodactyl.") in text
+    assert "rollback" not in visible(text).lower() and "backup" not in visible(text).lower()
 
 
 def test_dry_run_dialog_warns_when_a_rollback_is_pending() -> None:
@@ -1560,15 +1591,17 @@ def test_the_detail_keeps_the_link_form() -> None:
 
 def section_order(text: str) -> list[str]:
     return [m for m in re.findall(r'<section class="space-y-2" id="([a-z]+)"', text)
-            if m in ("actualizar", "modpack", "escaneo", "importar")]
+            if m in ("instalar", "modpack", "escaneo", "importar")]
 
 
 def test_the_sections_follow_the_process_with_or_without_a_modpack() -> None:
-    """O9 D7 (owner, 2026-10-26): the pack, its scan, installing, bringing its mods; one order."""
+    """O9 D7 (owner, 2026-10-26): the pack, its scan, installing, bringing its mods; one order. The
+    install section's anchor is `#instalar` (F2 cleanup, D2's glossary); an old `#actualizar` bookmark
+    only loses its scroll."""
     client, fakes = setup(OPERATOR)
-    assert section_order(client.get(f"/servers/{SERVER_ID}").text) == ["modpack", "escaneo", "actualizar", "importar"]
+    assert section_order(client.get(f"/servers/{SERVER_ID}").text) == ["modpack", "escaneo", "instalar", "importar"]
     unlinked(fakes)
-    assert section_order(client.get(f"/servers/{SERVER_ID}").text) == ["modpack", "escaneo", "actualizar", "importar"]
+    assert section_order(client.get(f"/servers/{SERVER_ID}").text) == ["modpack", "escaneo", "instalar", "importar"]
 
 
 def test_the_in_sync_status_does_not_close_itself() -> None:
@@ -1945,15 +1978,31 @@ def test_the_previews_note_from_an_english_error_reads_in_spanish() -> None:
     client, fakes = setup(OPERATOR)
     fakes.modpack.preview_error = HTTP_404_NOT_FOUND("Bundle 'b1' has no build 9")
     text = client.get(f"/servers/{SERVER_ID}/update/preview", params={"build": 9}, headers=HTMX).text
-    assert "El modpack no tiene el build 9." in text and "has no build" not in text
+    assert "El modpack no tiene el build 9." in text and "has no build" not in outside_ver_detalle(text)
+    # Review C, Minor 6: the original is never lost; it is under «Ver detalle».
+    assert "Bundle &#39;b1&#39; has no build 9" in ver_detalle(text)
     fakes.modpack.preview_error = HTTP_409_CONFLICT("something nobody wrote a text for")
     text = client.get(f"/servers/{SERVER_ID}/update/preview", params={"build": 9}, headers=HTMX).text
-    assert "No se pudo completar la acción." in text and "nobody wrote" not in text
+    assert "No se pudo completar la acción." in text and "nobody wrote" not in outside_ver_detalle(text)
+    assert "something nobody wrote a text for" in ver_detalle(text)
+    fakes.modpack.preview_error = HTTP_409_CONFLICT("Escanea el servidor antes de comparar")
+    assert "Ver detalle" not in client.get(f"/servers/{SERVER_ID}/update/preview", params={"build": 9}, headers=HTMX).text
+
+
+def ver_detalle(text: str) -> str:
+    """What the «Ver detalle» blocks of a page hold."""
+    return " ".join(re.findall(r"<details\b[^>]*>\s*<summary\b[^>]*>Ver detalle</summary>(.*?)</details>", text, re.S))
+
+
+def outside_ver_detalle(text: str) -> str:
+    return re.sub(r"<details\b[^>]*>\s*<summary\b[^>]*>Ver detalle</summary>.*?</details>", "", text, flags=re.S)
 
 
 def test_the_comparison_note_from_an_english_error_reads_in_spanish() -> None:
     client, fakes = setup(OPERATOR)
     fakes.ptero.comparison = None  # the fake raises «not linked» (409)
     text = client.get(f"/servers/{SERVER_ID}").text
-    assert "No se pudo completar la acción." in text and "not linked" not in text
+    assert "No se pudo completar la acción." in text and "not linked" not in outside_ver_detalle(text)
+    # Review C, Minor 6: the original is never lost; it is under «Ver detalle».
+    assert "not linked" in ver_detalle(text)
 

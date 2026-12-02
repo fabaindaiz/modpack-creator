@@ -125,7 +125,8 @@ def test_add_by_id_shows_its_error_under_the_field() -> None:
                            data={"ref": "no es un slug"})
     assert response.status_code == 422
     assert response.headers["HX-Retarget"] == "#add-ref-form" and response.headers["HX-Reswap"] == "outerHTML"
-    assert_error_under(response.text, "add-ref", "Escribe solo el identificador del mod, sin espacios ni símbolos.")
+    # Review C, Important 4: the field is «O por nombre corto o id», and its error names the same.
+    assert_error_under(response.text, "add-ref", "Escribe solo el nombre corto o el id del mod, sin espacios ni símbolos.")
     assert 'value="no es un slug"' in response.text, "lo escrito se conserva"
     assert modpack.calls == []
 
@@ -134,7 +135,7 @@ def test_add_by_id_with_nothing_sent_shows_its_error_too() -> None:
     client = setup_all(EDITOR)[0]
     response = client.post(f"/modpacks/{BUNDLE_ID}/projects", headers={**HTMX, "HX-Trigger": "add-ref-form"}, data={})
     assert response.status_code == 422
-    assert_error_under(response.text, "add-ref", "Escribe el identificador del mod.")
+    assert_error_under(response.text, "add-ref", "Escribe el nombre corto o el id del mod.")
 
 
 def test_a_search_hit_keeps_its_notice() -> None:
@@ -150,7 +151,8 @@ def test_import_shows_its_error_under_the_field() -> None:
     assert response.status_code == 422 and fake.calls == []
     # Only the failing form is redrawn: what is typed in the others stays where it is (review M-4).
     assert response.headers["HX-Retarget"] == "#import-ref-form" and response.headers["HX-Reswap"] == "outerHTML"
-    assert_error_under(response.text, "import-ref", "Escribe la URL o el identificador del modpack de Modrinth.")
+    # Review C, Important 4: the field's hint says «La URL, el nombre corto o el id».
+    assert_error_under(response.text, "import-ref", "Escribe la URL, el nombre corto o el id del modpack de Modrinth.")
     assert 'id="import-ref-form"' in response.text and 'id="import-file' not in response.text
     assert 'id="import-code' not in response.text and 'id="import-forms"' not in response.text
 

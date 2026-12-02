@@ -4,7 +4,6 @@
 {% block title %}Conocimiento{% endblock %}
 
 {% block content %}
-{% set LOADERS = {"fabric": "Fabric", "forge": "Forge", "neoforge": "NeoForge", "quilt": "Quilt"} %}
 {{ ui.page_header(warning.text, statuses[issue.status] ~ " · " ~ issue.summary) }}
 <section class="space-y-2" aria-labelledby="entry-sides">
   <h2 id="entry-sides" class="text-lg font-semibold">{{ "La versión" if not issue.b else "Los mods" }}</h2>

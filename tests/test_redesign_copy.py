@@ -40,23 +40,13 @@ GLOSSARY: dict[str, re.Pattern[str]] = {
 }
 
 # On 2026-11-30: 195 in 70 keys. F2 empties it.
-GLOSSARY_BASELINE: dict[str, int] = {
-    "src/web/templates/_macros.html::backup": 1,
-    "src/web/templates/_macros.html::de prueba": 1,
-    "src/web/templates/_macros.html::revisión": 1,
-    "src/web/templates/_macros.html::rollback": 3,
-    # The `#actualizar` anchor of servers/detail.html's «Instalar» section: renamed with its id, which
-    # src/library/onboarding.py and attention.py also link (F2 task 4 left it for one shared change).
-    "src/web/templates/modpacks/_builds.html::actualizar un servidor": 1,
-    "src/web/templates/modpacks/detail.html::actualizar un servidor": 1,
-}
+# Review C (Important 9) emptied the last keys, `_macros.html`'s: it stays empty.
+GLOSSARY_BASELINE: dict[str, int] = {}
 
 ENGLISH = {"slug", "changelog", "lock", "worker", "hash", "sha512", "overrides", "issues", "rollback", "backup"}
 ENGLISH_WORD = re.compile(r"\b(?:" + "|".join(sorted(ENGLISH)) + r")\b", re.I)
 # On 2026-11-30: 49 in 23 files. F2 empties it.
-ENGLISH_BASELINE: dict[str, int] = {
-    "src/web/templates/_macros.html": 3,
-}
+ENGLISH_BASELINE: dict[str, int] = {}
 
 # Function words of an English sentence. "no" and "a" are Spanish too, so a message needs one of the
 # others to count: «No se puede volver a …» is not English.
@@ -362,12 +352,17 @@ def enclosing(expression: str, offset: int) -> tuple[str, str]:
     return "", ""
 
 
+# What `ui.more` holds: the exact, stored values (P19, D16), shown as they are on purpose.
+MORE_BODY = re.compile(r"\{%-?\s*call\s+ui\.more\(.*?%\}.*?\{%-?\s*endcall\s*-?%\}", re.S)
+
+
 def count_raw_enums(source: str) -> int:
     """A kind, status, state, side, loader or mode printed as stored: not through a dictionary
     (`DICT[x]`, `DICT.get(x, …)`), a filter (`x | label`) or a comparison. As an argument it counts
-    only in a badge, which prints it."""
+    only in a badge, which prints it. Inside a `ui.more` (the stored value under «Ver más») it does
+    not count (review C, Minor 9)."""
     count = 0
-    for expression in printed_expressions(source):
+    for expression in printed_expressions(MORE_BODY.sub(lambda m: blank(m.group()), source)):
         expression = STRING.sub(lambda m: '"' + " " * (len(m.group()) - 2) + '"', expression)
         for match in ENUM_REFERENCE.finditer(expression):
             if NOT_PRINTED_AFTER.match(expression, match.end()) \
@@ -640,3 +635,12 @@ def test_the_copy_rules_spare_what_is_not_a_violation() -> None:
     assert count_plurals("return 'día' if days == 1 else 'días'", python=True) == 1
     assert count_plurals("{% if job.progress.total > 1 %}: {{ done }} de {{ total }}{% endif %}") == 0
     assert count_raw_enums('{{ (m.loader ~ " ✓") if m.ok else ("no soporta " ~ m.loader) }}') == 2
+
+
+def test_a_stored_value_under_ver_mas_is_not_a_raw_enum() -> None:
+    """Review C, Minor 9: what `ui.more` holds is the exact, stored value (P19, D16: ids, slugs, the
+    target's kind), so it is not translated; the same value outside it still counts."""
+    inside = '{% call ui.more("e-1") %}<span>objetivo {{ event.target.kind }}:{{ event.target.id }}</span>{% endcall %}'
+    assert count_raw_enums(inside) == 0
+    assert count_raw_enums(inside + "<p>{{ event.target.kind }}</p>") == 1
+    assert count_raw_enums('{%- call ui.more("x") -%}{{ a.kind }}{%- endcall -%}<p>{{ job.status }}</p>') == 1

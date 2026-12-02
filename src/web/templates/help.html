@@ -15,7 +15,7 @@
     <ul class="flex flex-wrap gap-x-3 gap-y-1">
       {% for anchor, label in [("sesion", "Una sesión típica"), ("modpack", "Modpack"), ("resolver", "Resolver"),
                                ("fijar", "Fijar"), ("origenes", "Orígenes"), ("build", "Build"), ("conocimiento", "Conocimiento"), ("puente", "Puente"),
-                               ("vincular", "Vincular"), ("escanear", "Escanear"), ("actualizar", "Instalar"),
+                               ("vincular", "Vincular"), ("escanear", "Escanear"), ("instalar", "Instalar"),
                                ("deshacer", "Deshacer una instalación")] %}
       <li><a href="#{{ anchor }}" class="font-medium text-link hover:underline">{{ label }}</a></li>
       {% endfor %}
@@ -46,7 +46,7 @@
   <section class="space-y-2" aria-labelledby="resolver">
     <h2 id="resolver" class="{{ H2 }}">Qué es resolver</h2>
     <div class="{{ TEXT }}">
-      <p>Resolver es elegir una versión para cada mod y traer sus dependencias. Se elige la más estable y nueva que sirva para la versión de Minecraft y el loader del modpack, dentro de sus canales: release, beta o alpha.</p>
+      <p>Resolver es elegir una versión para cada mod y traer sus dependencias. Se elige la más estable y nueva que sirva para la versión de Minecraft y el loader del modpack, dentro de sus canales: estable, beta o alpha.</p>
       <p>Nunca baja un mod: si un build o un servidor ya usa una versión, no elige una anterior.</p>
       <p>Lo que no se puede resolver aparece como problema, con las acciones que lo arreglan. Algunos mods quedan «por decidir»: tú eliges si van en el servidor o solo en el cliente. Resolver solo calcula: no cambia ningún servidor.</p>
       <p>El modpack se resuelve solo cada vez que cambia, con lo que ya se sabe de Modrinth; «Consultar Modrinth» pide lo más nuevo.</p>
@@ -80,13 +80,13 @@
     <h2 id="build" class="{{ H2 }}">Qué es un build</h2>
     <div class="{{ TEXT }}">
       <p>Un build es una resolución congelada y numerada (build 1, build 2…). Es lo que se instala en un servidor y lo que se exporta como .mrpack.</p>
-      <p>Un build no cambia nunca: para cambiar algo, resuelves de nuevo y creas otro. El recomendado es el que se ofrece al actualizar; para volver a uno anterior, recomiéndalo.</p>
+      <p>Un build no cambia nunca: para cambiar algo, resuelves de nuevo y creas otro. El recomendado es el que se ofrece al instalar; para ofrecer otro, recomiéndalo.</p>
       {# O8 B1: the owner's accepted text (2026-10-26). #}
-      <p>Una prueba es un build para probar un cambio sin comprometer el modpack.</p>
+      <p>Un build sin aprobar sirve para probar un cambio sin comprometer el modpack.</p>
       <ol class="list-decimal space-y-1 pl-5">
-        <li>Cambia el modpack (fija o agrega un mod) y pulsa «Construir como prueba».</li>
-        <li>Instálala en un servidor de pruebas. Mientras no la apruebes, no es el último build ni sube el piso de versiones.</li>
-        <li>Si funcionó, pulsa «Aprobar». Si falló, deshaz el cambio en el modpack: la prueba queda marcada y no cuenta.</li>
+        <li>Cambia el modpack (fija o agrega un mod) y pulsa «Crear build sin aprobar».</li>
+        <li>Instálalo en un servidor de pruebas. Mientras no lo apruebes, no es el último build ni sube el piso de versiones.</li>
+        <li>Si funcionó, pulsa «Aprobar». Si falló, deshaz el cambio en el modpack: el build queda marcado como sin aprobar y no cuenta.</li>
       </ol>
     </div>
   </section>
@@ -99,7 +99,7 @@
       <ol class="list-decimal space-y-1 pl-5">
         <li>Al comparar un build que funcionó con uno que falló, pulsa «Marcar como sospechoso» junto al mod que crees culpable.</li>
         <li>Un operador la confirma o la descarta. Mientras sea sospecha, solo se ve aquí y al comparar.</li>
-        <li>Confirmada, avisa en cualquier modpack que tenga esa combinación, también al actualizar. Solo avisa: nunca cambia ni bloquea nada.</li>
+        <li>Confirmada, avisa en cualquier modpack que tenga esa combinación, también al instalar. Solo avisa: nunca cambia ni bloquea nada.</li>
       </ol>
       <p>Cuando una versión nueva lo arregla, anótala en «Arreglado en»: deja de avisar a quien ya la tiene.</p>
     </div>
@@ -116,8 +116,8 @@
   <section class="space-y-2" aria-labelledby="vincular">
     <h2 id="vincular" class="{{ H2 }}">Vincular un servidor</h2>
     <div class="{{ TEXT }}">
-      <p>Los servidores vienen de tu panel de Pterodactyl: primero lo registras aquí y después, desde su página, lo vinculas a un modpack.</p>
-      <p>Vincularlo no instala nada: dice con qué modpack compararlo y qué builds ofrecerle. Si el servidor ya tiene mods, «Importar el servidor» arma el modpack con lo que tiene.</p>
+      <p>Los servidores vienen de tu panel de Pterodactyl: primero lo agregas aquí y después, desde su página, lo vinculas a un modpack.</p>
+      <p>Vincularlo no instala nada: dice con qué modpack compararlo y qué builds ofrecerle. Si el servidor ya tiene mods, «Importar los mods del servidor» arma el modpack con lo que tiene.</p>
     </div>
   </section>
 
@@ -129,8 +129,8 @@
     </div>
   </section>
 
-  <section class="space-y-2" aria-labelledby="actualizar">
-    <h2 id="actualizar" class="{{ H2 }}">Qué es instalar</h2>
+  <section class="space-y-2" aria-labelledby="instalar">
+    <h2 id="instalar" class="{{ H2 }}">Qué es instalar</h2>
     <div class="{{ TEXT }}">
       <p>Instalar pone un build en un servidor. Primero conviene «Simular instalación»: muestra qué mods se agregan, se quitan o cambian, sin tocar nada.</p>
       <p>Instalar de verdad apaga el servidor, hace un respaldo, cambia los mods y lo vuelve a encender. Solo un operador puede hacerlo.</p>
@@ -138,7 +138,7 @@
   </section>
 
   <section class="space-y-2" aria-labelledby="deshacer">
-    <h2 id="deshacer"class="{{ H2 }}">Cómo se deshace una instalación</h2>
+    <h2 id="deshacer" class="{{ H2 }}">Cómo se deshace una instalación</h2>
     <div class="{{ TEXT }}">
       <p>Si una instalación falla, el servidor queda detenido y el panel avisa. Nada se deshace solo: una persona elige «Volver al build anterior…» o «Restaurar el respaldo…».</p>
       <p>«Volver al build anterior…» devuelve los mods de antes; el mundo puede guardar datos de los mods nuevos. «Restaurar el respaldo…» restaura el respaldo hecho al empezar; se pierde lo jugado desde entonces. Solo un operador puede hacerlo.</p>

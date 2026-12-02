@@ -16,7 +16,6 @@
   "exclude": ("Solo en el cliente", "neutral"),
   "admin": ("Por decidir", "warning"),
 } %}
-{% set LOADERS = {"fabric": "Fabric", "forge": "Forge", "neoforge": "NeoForge", "quilt": "Quilt"} %}
 {% set loader_name = LOADERS.get(bundle.loader.value, bundle.loader.value | capitalize) %}
 {% set LINK = "font-medium text-link hover:underline" %}
 {% set saved = mods.resolution.lock if mods.resolution is not none else none %}
@@ -127,7 +126,7 @@
             <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
               <dt class="font-medium">Loaders</dt>
               <dd class="break-words">
-                {{- row.loaders | join(", ") if row.loaders else "Ninguno" }}
+                {{- row.loaders | map("loader_name") | join(", ") if row.loaders else "Ninguno" }}
                 {%- if row.supports_loader is true %} · <span class="text-success">{{ loader_name }} ✓</span>
                 {%- elif row.supports_loader is false %} · <span class="text-danger">no soporta {{ loader_name }}</span>{% endif -%}
               </dd>

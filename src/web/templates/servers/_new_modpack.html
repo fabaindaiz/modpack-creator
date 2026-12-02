@@ -16,7 +16,7 @@
   {{ ui.button("Escanear para deducir", kind="secondary", small=True, attrs={"hx-post": "/servers/" ~ server_id ~ "/scan", "hx-target": "#scan-job", "hx-swap": "innerHTML"}) }}
   {% elif deduction and deduction.identified %}
   <p class="text-muted">
-    {%- if loader %}{{ deduction.loader_votes[loader] }} de {{ plural(deduction.identified, "archivo identificado es", "archivos identificados son", "Sin archivos") }} {{ loader }}{% else %}Los archivos identificados no deciden el loader: elige uno{% endif %};
+    {%- if loader %}{{ deduction.loader_votes[loader] }} de {{ plural(deduction.identified, "archivo identificado es", "archivos identificados son", "Sin archivos") }} {{ loader | loader_name }}{% else %}Los archivos identificados no deciden el loader: elige uno{% endif %};
     {% if game_version %}{{ deduction.version_votes[game_version] }} de {{ plural(deduction.identified, "archivo soporta", "archivos soportan", "Sin archivos") }} {{ game_version }}{% else %}no deciden la versión de Minecraft: elige una{% endif %}.</p>
   {% else %}
   <p class="text-muted">El último escaneo no tiene archivos identificados: elige el loader y la versión de Minecraft.</p>

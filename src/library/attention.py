@@ -25,9 +25,9 @@ TIDY = 3  # a loose end: a server without a pack
 FAILED_KIND = {
     "server_scan": "el escaneo",
     "server_import": "la importación",
-    "server_update": "la actualización",
-    "server_rollback": "el rollback",
-    "update_check": "la revisión de actualizaciones",
+    "server_update": "la instalación",
+    "server_rollback": "deshacer la instalación",
+    "update_check": "la búsqueda de actualizaciones",
     "catalog_refresh": "la carga del catálogo",
     "build_create": "el build",
     "modpack_import": "la importación del modpack",
@@ -137,7 +137,7 @@ def attention(servers: Sequence[ServerFact], packs: Sequence[PackFact], failed: 
         items.append(Attention(FAILED, text, "Ver", f"/jobs/{job.id}", job.at))
     for server in servers:
         if server.state == "drift":
-            label, href = ("Simular instalación", f"/servers/{server.id}#actualizar") if operator else ("Ver", f"/servers/{server.id}")
+            label, href = ("Simular instalación", f"/servers/{server.id}#instalar") if operator else ("Ver", f"/servers/{server.id}")
             items.append(Attention(BLOCKING, f"{server.name} no coincide con su build.", label, href, server.scanned_at))
         if server.state == "none":
             items.append(Attention(AVAILABLE, f"{server.name} nunca se ha escaneado.", "Escanear",

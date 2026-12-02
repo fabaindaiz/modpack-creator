@@ -207,6 +207,20 @@ def middle_ellipsis(value: str, limit: int = 18) -> str:
     return value[:head] + "…" + (value[-tail:] if tail > 0 else "")
 
 
+LOADERS = {"fabric": "Fabric", "forge": "Forge", "neoforge": "NeoForge", "quilt": "Quilt"}
+
+
+def loader_name(value: str) -> str:
+    """A loader as the panel writes it: «NeoForge»; one Modrinth lists and `LOADERS` lacks, capitalised."""
+    return LOADERS.get(value, str(value).capitalize())
+
+
+# Pterodactyl's special states of a server (its `status`); none is «Sin estado especial».
+SERVER_STATUS = {"installing": "Instalando", "install_failed": "Falló la instalación",
+                 "reinstall_failed": "Falló la reinstalación", "restoring_backup": "Restaurando un respaldo",
+                 "suspended": "Suspendido"}
+
+
 def active_bridge(bundle: Any) -> Optional[Bridge]:
     """The bridge a pack has on and that works for its loader and Minecraft version (batch C), or
     None: a loader has at most one."""
@@ -225,6 +239,11 @@ templates.env.globals["plural"] = plural
 templates.env.filters["plural"] = plural
 templates.env.filters["when_day"] = when_day
 templates.env.globals["active_bridge"] = active_bridge
+# The loaders' names as the panel writes them (F2 cleanup): one dictionary for every template.
+templates.env.globals["LOADERS"] = LOADERS
+templates.env.filters["loader_name"] = loader_name
+# Pterodactyl's status, one dictionary for the server's and the modpack's pages (review C).
+templates.env.globals["SERVER_STATUS"] = SERVER_STATUS
 templates.env.globals["AUDIT_ACTIONS"] = audit_labels.ACTIONS
 # The «?» of each section (O3): its text and the anchor of «Cómo funciona».
 templates.env.globals["HELP"] = HELP

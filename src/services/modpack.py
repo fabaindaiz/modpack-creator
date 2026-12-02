@@ -719,7 +719,7 @@ class ModpackService():
     async def pins_from_pack(self, bundle_id: str, versions: Mapping[str, ModrinthVersion], label: str,
                              actor: Actor) -> PackPins:
         """
-        Pin each mod of an imported pack to the pack's own version (O2): its «versión del pack»
+        Pin each mod of an imported pack to the pack's own version (O2): its «versión del modpack»
         origin, checked as the resolver checks the pack (`version_problem`) and kept with that
         result. A version that does not pass is still used, and marked. It is put in use only where
         nothing else was chosen (no pin, or the pack's version already in use) and only where it is

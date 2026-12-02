@@ -1341,7 +1341,7 @@ def test_a_new_build_offers_simulating_on_linked_servers() -> None:
     modpack.builds[0].created_at = datetime.now(timezone.utc) - timedelta(seconds=20)  # its job just made it
     text = client.get(f"/modpacks/{BUNDLE_ID}").text
     # The build it offers is the new one, by number (O9 D3).
-    assert "Simular instalación del build 2 en Survival" in text and 'href="/servers/srv1?build=2#actualizar"' in text
+    assert "Simular instalación del build 2 en Survival" in text and 'href="/servers/srv1?build=2#instalar"' in text
     assert "Otro" not in text
     modpack.builds[0].created_at = datetime.now(timezone.utc) - timedelta(minutes=10)
     assert "Simular instalación del build 2 en Survival" not in client.get(f"/modpacks/{BUNDLE_ID}").text
@@ -1387,6 +1387,24 @@ def test_replacements_page_lists_the_rules() -> None:
     assert response.status_code == 200
     assert "OLDMOD" in response.text and "NEWMOD" in response.text and "DROPPED" in response.text
     assert 'hx-post="/replacements"' in response.text
+
+
+@pytest.mark.parametrize("tech", [None, "on"])
+def test_a_replacement_s_ids_are_behind_ver_mas_or_in_line(tech: Optional[str]) -> None:
+    """Review C, Important 8 (P19, D16): with «Detalles técnicos» off each rule's ids are under its «Ver
+    más»; with it on, in line. Never hidden with no way to reach them."""
+    client, modpack, _ = setup()
+    modpack.titles.update(OLDMOD="Old Mod", NEWMOD="New Mod")
+    if tech:
+        client.cookies.set("tech", tech)
+    text = client.get("/replacements").text
+    row = text[text.index('data-rule="OLDMOD"'):]
+    row = row[:row.index("</tr>")]
+    assert "tech-on:block" not in row and 'class="hidden' not in row
+    mores = re.findall(r'<(details|span) id="[^"]*" data-more[^>]*>(.*?)</\1>', row, re.S)
+    assert [tag for tag, _ in mores] == ["span" if tech else "details"] * 2
+    assert "OLDMOD" in mores[0][1] and "NEWMOD" in mores[1][1]
+    assert all(("Ver más" in body) != bool(tech) for _, body in mores)
 
 
 def test_set_replacement_with_the_actor() -> None:
@@ -2235,7 +2253,7 @@ def test_detail_layout_has_linked_servers_and_renamed_updates_link() -> None:
     ptero.servers = [linked, other]
     text = client.get(f"/modpacks/{BUNDLE_ID}").text
     assert "Servidores vinculados" in text and "Survival" in text and "Creativo" not in text
-    assert f'href="/servers/{linked.id}#actualizar"' in text
+    assert f'href="/servers/{linked.id}#instalar"' in text
     assert "Buscar actualizaciones de mods" in text and ">Actualizaciones<" not in text
     assert "xl:grid-cols-3" in text and "xl:col-span-2" in text
     # The builds first, in one column (O9 D1).
@@ -2812,7 +2830,7 @@ def test_iris_suggested_for_a_shader_says_it_is_needed_not_optional() -> None:
                                     suggestions=[Suggestion(project_id="YL57xq9U", requested_by=["S1"])]))
     text = client.get(f"/modpacks/{BUNDLE_ID}", params={"vista": "sugerencias"}).text
     shown = " ".join(visible(view(text, "sugerencias")).split())
-    assert "Iris · necesario para Complementary" in shown  # F2: no dash and "opcional para Complementary" not in shown
+    assert "Iris · necesario para Complementary" in shown and "opcional para Complementary" not in shown  # F2: no dash
 
 
 def test_a_panel_request_names_its_user_for_the_modrinth_limiter() -> None:
@@ -2839,6 +2857,19 @@ def test_a_user_without_quota_reads_how_long_to_wait_and_nothing_else() -> None:
     response = client.get(f"/modpacks/{BUNDLE_ID}/search", params={"q": "sodium"}, headers=HTMX)
     shown = " ".join(visible(response.text).split())
     assert "Demasiadas consultas a Modrinth: intenta en 30 s" in shown and "no responde" not in shown
+    assert "Ver detalle" not in response.text
+
+
+def test_an_english_quota_message_keeps_its_original_under_ver_detalle() -> None:
+    """Review C, Minor 6: through the catalog, and the original is never lost (it opens under «Ver detalle»)."""
+    from src.exceptions import QuotaExceeded
+
+    client, _, modrinth = setup()
+    modrinth.error = QuotaExceeded("Rate limited: slow down", 30.0)
+    text = client.get(f"/modpacks/{BUNDLE_ID}/search", params={"q": "sodium"}, headers=HTMX).text
+    detail = re.search(r"<details\b[^>]*>\s*<summary\b[^>]*>Ver detalle</summary>(.*?)</details>", text, re.S)
+    assert "Un servicio externo limitó las consultas." in text
+    assert detail is not None and "Rate limited: slow down" in detail.group(1)
 
 
 

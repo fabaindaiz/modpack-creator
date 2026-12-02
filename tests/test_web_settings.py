@@ -209,6 +209,12 @@ SETTINGS = {
 }
 
 
+def test_the_tech_setting_names_the_slug_as_the_panel_does() -> None:
+    """Review C, Important 4 (P9): the slug has one name in the panel, «nombre corto»; never «slug»."""
+    shown = " ".join(re.sub(r"<[^>]+>", " ", fieldset_of(client(EDITOR).get("/ajustes").text, "tech")).split())
+    assert "Visibles muestra ids, nombres cortos, la huella de cada archivo" in shown and "slug" not in shown
+
+
 def fieldset_of(text: str, name: str) -> str:
     for fieldset in re.findall(r"<fieldset\b.*?</fieldset>", text, re.S):
         if f'name="{name}"' in fieldset:

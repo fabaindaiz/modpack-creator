@@ -109,7 +109,8 @@ def test_page_shows_identity_uses_and_partial_versions() -> None:
     # Identity.
     assert "Sodium" in text and "Rendimiento sin cambios visuales" in text and "optimization" in text
     assert 'src="https://cdn.modrinth.com/data/AANobbMI/icon.png"' in text
-    assert "cliente" in text and "fabric, quilt" in text and "1.21.1" in text
+    # Review C, Minor 4: the loaders read as the panel writes them.
+    assert "cliente" in text and "Fabric, Quilt" in text and "1.21.1" in text
     assert 'href="https://modrinth.com/project/AANobbMI"' in text and 'href="https://github.com/x/issues"' in text
     assert "javascript:" not in text  # a source link that is not https is left out
     assert "Fabric API" in text  # its dependencies, by title

@@ -644,9 +644,25 @@ def test_an_open_audit_card_translates_the_details_and_ends_with_the_ids() -> No
                           details={"project_id": "J", "version_id": "V", "downgrade": {"from": "19.57", "to": "19.51"}})]
     body = " ".join(visible(_audit_card(client.get("/audit").text)[1]).split())
     assert "Mod JEI (J)" in body and "Versión 19.51 (V)" in body and "Baja 19.57 → 19.51, confirmada" in body
-    # The ids sit behind «Ver más» (D16, P19) and keep to the id: the kind is already in the target.
-    ids = "bundle.pin · objetivo b1 · persona s · petición r1"
+    # The ids sit behind «Ver más» (D16, P19). Review C, Minor 9: they keep the target's stored kind, as
+    # before F2, since the closed card names it in Spanish and the ids are what is stored.
+    ids = "bundle.pin · objetivo bundle:b1 · persona s · petición r1"
     assert ids in body and body.index(ids) > body.index("Baja") and "Ver más" in body
+
+
+@pytest.mark.parametrize("tech", [None, "on"])
+def test_the_ids_of_a_card_are_valid_html_with_details_off_or_on(tech: Optional[str]) -> None:
+    """Review C, Minor 7: with «Detalles técnicos» on, `ui.more` is a <span>, so what it holds is not a <p>."""
+    client, jobs, audit, _ = setup()
+    if tech:
+        client.cookies.set("tech", tech)
+    audit.events = [event(action="bundle.pin", target=AuditTarget(kind="bundle", id="b1", name="Survival"))]
+    jobs.jobs = [make_job(status="done", active=False)]
+    for page in ("/audit", "/jobs"):
+        text = client.get(page).text
+        mores = re.findall(r'<(span|details) id="[^"]*" data-more[^>]*>(.*?)</\1>', text, re.S)
+        assert mores and all(tag == ("span" if tech else "details") for tag, _ in mores), page
+        assert not [body for _, body in mores if re.search(r"<(?:p|div)\b", body)], page
 
 
 def test_an_unknown_key_or_id_is_shown_raw() -> None:
@@ -795,7 +811,20 @@ def test_the_jobs_are_filtered_by_server_or_pack() -> None:
 
 
 def test_a_test_builds_job_says_so() -> None:
-    """O8 B1, user-walk W21: «Build de prueba» in Trabajos."""
+    """O8 B1, user-walk W21: an unapproved build says so in Trabajos; review C, Important 9 (D2): «Build
+    sin aprobar», as the builds list says, never «de prueba»."""
     client, jobs, _, _ = setup()
     jobs.jobs = [make_job("build_create", key=f"build:{BUNDLE_ID}", payload={"bundle_id": str(BUNDLE_ID), "test": True})]
-    assert "Build de prueba" in client.get("/jobs").text
+    text = client.get("/jobs").text
+    assert "Build sin aprobar" in text and "de prueba" not in text
+
+
+@pytest.mark.parametrize(("kind", "label"), [("server_update", "Instalación"), ("server_rollback", "Deshacer una instalación"),
+                                             ("update_check", "Búsqueda de actualizaciones")])
+def test_a_job_s_kind_is_said_in_the_glossary_s_words(kind: str, label: str) -> None:
+    """Review C, Important 9 (D2): no «Rollback», no «Revisión», and a build is installed on a server."""
+    client, jobs, _, _ = setup()
+    jobs.jobs = [make_job(kind, key="server:s1", payload={"server_id": "s1"})]
+    text = client.get("/jobs").text
+    assert label in visible(text)
+    assert "Rollback" not in text and "Revisión" not in text

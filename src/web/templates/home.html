@@ -8,7 +8,6 @@
   "unknown": ("Sin comparar", "neutral"),
   "none": ("Sin escaneo", "neutral"),
 } %}
-{% set LOADERS = {"fabric": "Fabric", "forge": "Forge", "neoforge": "NeoForge", "quilt": "Quilt"} %}
 {# How each severity of src/library/attention.py reads: its icon and colour (never colour alone:
    the text says what happens). #}
 {% set SEVERITY = {
@@ -73,9 +72,9 @@
     {% call ui.section("Servidores", id="servidores") %}
     {# Empty, it says what to do (O9 D11). #}
     {% if not servers %}
-    <p class="rounded-xl border border-line bg-raised px-3 py-2 text-sm text-muted">No hay servidores. <a href="/servers" class="font-medium text-link hover:underline">Registrar uno del panel</a></p>
+    <p class="rounded-xl border border-line bg-raised px-3 py-2 text-sm text-muted">No hay servidores. <a href="/servers" class="font-medium text-link hover:underline">Agregar uno del panel</a></p>
     {% else %}
-    {% call ui.card_list("No hay servidores registrados.", "Servidores", headers=["Servidor", "Modpack", "Estado", "Último escaneo"], cols=SERVER_COLS) %}
+    {% call ui.card_list("No hay servidores.", "Servidores", headers=["Servidor", "Modpack", "Estado", "Último escaneo"], cols=SERVER_COLS) %}
     {% for row in servers %}
     {% call(part) ui.card("server-card-" ~ row.server.id, SERVER_COLS) %}
     {% if part == "summary" %}

@@ -61,7 +61,9 @@ async def preview_context(modpackService: ModpackService, modrinthService: Modri
     except HTTPException as error:
         if error.status_code not in (404, 409):
             raise
-        return {"preview_note": translate(str(error.detail))[0]}
+        # The original under «Ver detalle» (`preview_detail`): a translated text never loses it (review C).
+        note, detail = translate(str(error.detail))
+        return {"preview_note": note, "preview_detail": detail}
     changes = preview.changes
     titles = await _titles(modrinthService, [c.project_id for c in changes.added + changes.removed + changes.changed])
     return {"preview": preview, "titles": titles}
@@ -154,7 +156,7 @@ async def server_detail(
     tests = tuple(b.number for b in builds if b.test)
     # A server running a test build compares against it, not the build in force (O8, user-walk W10).
     against = installed_build if installed_build in tests else None
-    comparison, compare_note = None, None
+    comparison, compare_note, compare_detail = None, None, None
     if server.bundle_id is None:
         compare_note = "El servidor no tiene modpack: vincúlalo para compararlo con un build."
     elif bundle is not None and bundle.latest_build is None and bundle.recommended_build is None and against is None:
@@ -168,7 +170,7 @@ async def server_detail(
         except HTTPException as error:
             if error.status_code not in (404, 409):
                 raise
-            compare_note = translate(str(error.detail))[0]
+            compare_note, compare_detail = translate(str(error.detail))
     # What the last import job left for a person to decide (T1, S3): it outlives a reload.
     pending_import = await pterodactylService.import_pending(server_id) if server.bundle_id else None
     titles = await _titles(modrinthService, (_comparison_ids(comparison) if comparison else [])
@@ -192,7 +194,7 @@ async def server_detail(
         operator=actor.is_operator)
     game_versions = await modrinthService.game_versions_release() if server.bundle_id is None else None
     return render(request, "servers/detail.html", actor, simulate_build=build, onboarding=onboarding, game_versions=game_versions, server=server, server_id=server_id, bundles=bundles,
-                  bundle=bundle, scan=scan, comparison=comparison, compare_note=compare_note, titles=titles,
+                  bundle=bundle, scan=scan, comparison=comparison, compare_note=compare_note, compare_detail=compare_detail, titles=titles,
                   scan_reason=full_reason_text(scan.full_reason) if scan is not None else None,
                   versions=versions, to_import=to_import, installed_build=installed_build, active_job=active,
                   rollback=rollback, build_number=build_number, builds=builds, deduction=deduction,

@@ -223,7 +223,7 @@ def test_the_problems_of_a_bridge_have_their_actions() -> None:
     assert f'hx-post="/modpacks/{BUNDLE_ID}/projects"' in missing and f'name="ref" value="{CONNECTOR}"' in missing
     assert 'name="contexto" value="problemas"' in missing and "confirm_bridge" not in missing  # the dialog asks
     dependency = problem_card(text, "DEP")
-    assert "Solo por el puente" in said(dependency)  # D12 and "Usar vía Connector" in said(dependency)
+    assert "Solo por el puente" in said(dependency) and "Usar vía Connector" in said(dependency)  # D12
     assert 'name="ref" value="DEP"' in dependency and "confirm_bridge" not in dependency
     conflict = problem_card(text, FABRIC_API)
     assert "Choca con el puente" in said(conflict) and "Quitar Fabric API" in said(conflict)

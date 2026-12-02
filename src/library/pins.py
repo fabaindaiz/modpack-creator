@@ -24,7 +24,7 @@ __all__ = ["ORIGIN_LABEL", "OUTSIDE_TAGS", "PIN_WRITE_TRIES", "PinView", "import
            "pack_target", "server_origins", "server_origins_dropped", "version_problem"]
 
 # How the panel names each origin.
-ORIGIN_LABEL = {PinSource.pack: "versión del pack", PinSource.admin: "elegida a mano",
+ORIGIN_LABEL = {PinSource.pack: "versión del modpack", PinSource.admin: "elegida a mano",
                 PinSource.resolution: "resolución", PinSource.server: "servidor"}
 # The origins whose version the resolver takes although Modrinth does not mark it for the pack.
 UNCHECKED_SOURCES = (PinSource.pack, PinSource.server)

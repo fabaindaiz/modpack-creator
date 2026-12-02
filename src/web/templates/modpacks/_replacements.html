@@ -21,13 +21,13 @@
   <tr data-rule="{{ rule.project_id }}">
     <td data-label="Proyecto" class="max-w-[16rem] break-words">
       <span class="font-medium">{{ ui.mod_link(rule.project_id, titles.get(rule.project_id, rule.project_id)) }}</span>
-      {# The id is a technical detail (D16): shown with «Detalles técnicos» on. #}
-      <div class="hidden font-mono text-xs text-muted tech-on:block">{{ rule.project_id }}</div>
+      {# The id is a technical detail (D16, P19): under the row's «Ver más», in line with «Detalles técnicos» on. #}
+      <div>{% call ui.more("regla-" ~ loop.index ~ "-proyecto") %}<span class="font-mono">{{ rule.project_id }}</span>{% endcall %}</div>
     </td>
     <td data-label="Se reemplaza por" class="max-w-[16rem] break-words">
       {% if rule.replacement %}
       <span class="font-medium">{{ ui.mod_link(rule.replacement, titles.get(rule.replacement, rule.replacement)) }}</span>
-      <div class="hidden font-mono text-xs text-muted tech-on:block">{{ rule.replacement }}</div>
+      <div>{% call ui.more("regla-" ~ loop.index ~ "-reemplazo") %}<span class="font-mono">{{ rule.replacement }}</span>{% endcall %}</div>
       {% else %}
       {{ ui.badge("Se quita", "warning") }}
       {% endif %}

@@ -277,7 +277,8 @@ def test_the_button_enqueues_with_the_actor_and_answers_with_the_job_row() -> No
     response = client.post(f"/modpacks/{BUNDLE_ID}/actualizaciones/buscar", headers=HTMX)
     assert response.status_code == 200
     assert checks.calls == [("enqueue", str(BUNDLE_ID), EDITOR)]
-    assert 'hx-trigger="every 2s"' in response.text and "Revisión de actualizaciones" in response.text
+    # Review C, Important 9 (D2): «buscar actualizaciones», never «revisión».
+    assert 'hx-trigger="every 2s"' in response.text and "Búsqueda de actualizaciones" in response.text
     assert "Eddie Editor" in response.text
 
 
@@ -405,7 +406,7 @@ def test_the_updates_page_shows_the_check_in_progress() -> None:
     modpack.jobs = [asyncio.run(checks.enqueue(str(BUNDLE_ID), EDITOR))]
     text = client.get(f"/modpacks/{BUNDLE_ID}/actualizaciones").text
     part = text[text.index('id="check-job"'):text.index('id="updates-main"')]
-    assert "Revisión de actualizaciones" in part and 'hx-trigger="every 2s"' in part
+    assert "Búsqueda de actualizaciones" in part and 'hx-trigger="every 2s"' in part
 
 
 def test_the_updates_page_warns_from_the_checked_build() -> None:

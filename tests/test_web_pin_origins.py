@@ -13,7 +13,7 @@ from tests.test_web_modpacks import BUNDLE_ID, HTMX, JEI_DOWN, call, card, row, 
 
 
 def origins() -> list[OriginRow]:
-    return [OriginRow(source="pack", label="versión del pack", version_id="mt-pack", version_number="1.0.4",
+    return [OriginRow(source="pack", label="versión del modpack", version_id="mt-pack", version_number="1.0.4",
                       valid=False, problem="Modrinth no la marca para 1.21.1", named_by="Aventura 2.0", in_use=True),
             OriginRow(source="resolution", label="resolución", version_id="mt-2", version_number="1.1.0",
                       valid=True, problem=None, named_by=None, in_use=False)]
@@ -27,7 +27,7 @@ def test_the_card_lists_the_origins_marks_the_one_in_use_and_why_one_does_not_pa
     shown = " ".join(visible(text).split())
     assert "Versión del modpack, fuera de las etiquetas de Modrinth" in shown  # D2, D12
     assert "De dónde sale la versión" in shown
-    assert "versión del pack 1.0.4 (Aventura 2.0) En uso" in shown  # the badge with a capital (D12)
+    assert "versión del modpack 1.0.4 (Aventura 2.0) En uso" in shown  # the badge with a capital (D12)
     assert "Modrinth no la marca para 1.21.1" in shown
     assert "resolución 1.1.0" in shown and "pasa la validación del modpack" in shown  # D2
     # Only the origin not in use offers itself, posted to the origin route.

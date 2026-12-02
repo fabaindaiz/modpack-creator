@@ -5,7 +5,7 @@ of one (what the admin added stays). Its files are identified by hash: the catal
 Modrinth call for every hash it lacks, and the projects in one more. What runs is recorded as with a
 server import (d-7985ee-58801d): env.server seeds the server decision and a beta or alpha outside the
 pack's channels the channel exception, only where nothing is set. Each mod is then pinned to the
-pack's own version, its «versión del pack» origin, validated and marked if it does not pass (O2,
+pack's own version, its «versión del modpack» origin, validated and marked if it does not pass (O2,
 `ModpackService.pins_from_pack`): never over another choice, never going back.
 """
 import asyncio

@@ -205,9 +205,11 @@ def test_importing_selects_only_what_is_known_not_to_go_back() -> None:
 
 
 def test_every_origin_has_a_label() -> None:
+    # F2 cleanup, D2's glossary: «versión del modpack», as the help and the badge say.
     assert {s: ORIGIN_LABEL[s] for s in PinSource} == {
-        PinSource.pack: "versión del pack", PinSource.admin: "elegida a mano", PinSource.resolution: "resolución",
+        PinSource.pack: "versión del modpack", PinSource.admin: "elegida a mano", PinSource.resolution: "resolución",
         PinSource.server: "servidor"}
+    assert OUTSIDE_TAGS == "versión del modpack, fuera de las etiquetas de Modrinth"
 
 
 

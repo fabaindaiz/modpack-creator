@@ -1,7 +1,7 @@
 """Importar fija la versión del pack, con sus orígenes (O2; docs/research/2026-10-21-observaciones-ronda-3.md).
 
 Un pack importado que trae versiones exactas fija cada mod a la versión del pack, con origen
-«versión del pack» y el resultado de validarla; una que Modrinth no marca para el pack se usa igual,
+«versión del modpack» y el resultado de validarla; una que Modrinth no marca para el pack se usa igual,
 marcada. Nunca pisa una elección ni baja un mod: ahí solo se ofrece en la tarjeta. La tarjeta pone en
 uso otro origen, con la misma confirmación de baja de hoy. Contra MongoDB real; Modrinth es el doble
 de `tests/test_modpack_import.py`.

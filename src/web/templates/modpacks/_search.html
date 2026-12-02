@@ -16,7 +16,7 @@
 </div>
 {% endif %}
 {% if failed %}
-{{ ui.notice(failed if failed is string else "Modrinth no respondió; intenta de nuevo", "warning") }}
+{{ ui.notice(failed if failed is string else "Modrinth no respondió; intenta de nuevo", "warning", detail=failed_detail) }}
 {% elif searched and not hits %}
 <p class="text-sm text-muted">Modrinth no encontró nada para ese texto.</p>
 {% elif hits %}

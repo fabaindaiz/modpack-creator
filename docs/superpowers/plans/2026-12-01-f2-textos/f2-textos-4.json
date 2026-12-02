@@ -1,1073 +1,163 @@
 [
- {
-  "archivo": "src/web/templates/modpacks/_add_ref_form.html",
-  "línea": 9,
-  "antes": "O por slug o id",
-  "después": "O por nombre corto o id",
-  "regla": "inglés"
- },
- {
-  "archivo": "src/web/templates/modpacks/_bridges.html",
-  "línea": 17,
-  "antes": "experimental",
-  "después": "Experimental",
-  "regla": "mayúscula"
- },
- {
-  "archivo": "src/web/templates/modpacks/_builds.html",
-  "línea": 17,
-  "antes": "Prueba",
-  "después": "Sin aprobar",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/modpacks/_builds.html",
-  "línea": 19,
-  "antes": "estable",
-  "después": "Estable",
-  "regla": "mayúscula"
- },
- {
-  "archivo": "src/web/templates/modpacks/_builds.html",
-  "línea": 27,
-  "antes": "{n} archivos",
-  "después": "{n} archivos / Sin archivos (ui.count)",
-  "regla": "plural"
- },
- {
-  "archivo": "src/web/templates/modpacks/_builds.html",
-  "línea": 62,
-  "antes": ".mrpack",
-  "después": "Descargar .mrpack",
-  "regla": "verbo"
- },
- {
-  "archivo": "src/web/templates/modpacks/_builds.html",
-  "línea": 72,
-  "antes": "Crear build vuelve a resolver y congela ese lock; no cambia después.",
-  "después": "Crear build vuelve a resolver y guarda la lista de archivos; no cambia después.",
-  "regla": "inglés"
- },
- {
-  "archivo": "src/web/templates/modpacks/_builds.html",
-  "línea": 78,
-  "antes": "Construir como prueba",
-  "después": "Crear build sin aprobar",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/modpacks/_builds.html",
-  "línea": 99,
-  "antes": "Es volver atrás: el build {n} es anterior al recomendado ({m}).",
-  "después": "El build {n} es anterior al recomendado ({m}).",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/modpacks/_builds.html",
-  "línea": 103,
-  "antes": "Todavía no hay builds.",
-  "después": "Sin builds. Crea uno con «Crear build».",
-  "regla": "nuevo (paso siguiente)"
- },
- {
-  "archivo": "src/web/templates/modpacks/_builds.html",
-  "línea": 116,
-  "antes": "Ningún build destacado.",
-  "después": "Sin builds destacados. Destaca uno con su ☆.",
-  "regla": "nuevo (paso siguiente)"
- },
- {
-  "archivo": "src/web/templates/modpacks/_builds.html",
-  "línea": 120,
-  "antes": "{n} build anterior / builds anteriores",
-  "después": "ui.count: 1 build anterior / N builds anteriores",
-  "regla": "plural"
- },
- {
-  "archivo": "src/web/templates/modpacks/_channels.html",
-  "línea": 4,
-  "antes": "release / beta / alpha (valor crudo)",
-  "después": "Estable / Beta / Alpha",
-  "regla": "enum"
- },
- {
-  "archivo": "src/web/templates/modpacks/_channels.html",
-  "línea": 17,
-  "antes": "Elige al menos uno. Cambiarlos afecta al próximo lock.",
-  "después": "Elige al menos uno. Cambiarlos afecta al próximo build.",
-  "regla": "inglés"
- },
- {
-  "archivo": "src/web/templates/modpacks/_changes.html",
-  "línea": 13,
-  "antes": "beta / alpha / estable: deja la beta",
-  "después": "Beta / Alpha / Estable: deja la beta",
-  "regla": "mayúscula"
- },
- {
-  "archivo": "src/web/templates/modpacks/_changes.html",
-  "línea": 22,
-  "antes": "baja, por un pin",
-  "después": "Baja, por estar fijado",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/modpacks/_changes.html",
-  "línea": 22,
-  "antes": "baja",
-  "después": "Baja",
-  "regla": "mayúscula"
- },
- {
-  "archivo": "src/web/templates/modpacks/_changes.html",
-  "línea": 23,
-  "antes": "cambio de rama",
-  "después": "Cambio de rama",
-  "regla": "mayúscula"
- },
- {
-  "archivo": "src/web/templates/modpacks/_changes.html",
-  "línea": 25,
-  "antes": "—",
-  "después": "sin versión",
-  "regla": "raya"
- },
- {
-  "archivo": "src/web/templates/modpacks/_changes.html",
-  "línea": 53,
-  "antes": "fijado / del pack / agregado a mano / dependencia de",
-  "después": "Fijado / Del modpack / Agregado a mano / Dependencia de",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/modpacks/_changes.html",
-  "línea": 61,
-  "antes": "changelog no disponible",
-  "después": "Notas de la versión no disponibles",
-  "regla": "inglés"
- },
- {
-  "archivo": "src/web/templates/modpacks/_changes.html",
-  "línea": 63,
-  "antes": "tardó demasiado; vuelve a intentar",
-  "después": "Tardó demasiado; vuelve a intentar",
-  "regla": "mayúscula"
- },
- {
-  "archivo": "src/web/templates/modpacks/_changes.html",
-  "línea": 69,
-  "antes": "sin changelog",
-  "después": "Sin notas de la versión",
-  "regla": "inglés"
- },
- {
-  "archivo": "src/web/templates/modpacks/_changes.html",
-  "línea": 72,
-  "antes": "Ver el changelog en Modrinth",
-  "después": "Ver las notas en Modrinth",
-  "regla": "inglés"
- },
- {
-  "archivo": "src/web/templates/modpacks/_changes.html",
-  "línea": 95,
-  "antes": "{n} baja / bajas de versión:",
-  "después": "ui.count: 1 baja / N bajas de versión:",
-  "regla": "plural"
- },
- {
-  "archivo": "src/web/templates/modpacks/_changes.html",
-  "línea": 108,
-  "antes": "{n} archivos iguales",
-  "después": "ui.count: 1 archivo igual / N archivos iguales / Ningún archivo igual",
-  "regla": "plural"
- },
- {
-  "archivo": "src/web/templates/modpacks/_decide_dialog.html",
-  "línea": 28,
-  "antes": "Cada acción se aplica y el pack se resuelve de nuevo;",
-  "después": "Cada acción se aplica y el modpack se resuelve de nuevo;",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/modpacks/_decide_dialog.html",
-  "línea": 50,
-  "antes": "Desactivado",
-  "después": "Solo en el cliente",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/modpacks/_import_forms.html",
-  "línea": 37,
-  "antes": "La URL, el slug o el id. Sin versión, se usa la más nueva.",
-  "después": "La URL, el nombre corto o el id. Sin versión, se usa la más nueva.",
-  "regla": "inglés"
- },
- {
-  "archivo": "src/web/templates/modpacks/_import_job.html",
-  "línea": 15,
-  "antes": "No se pudo importar: {job.error}",
-  "después": "No se pudo importar: {texto del catálogo} + «Ver detalle»",
-  "regla": "catálogo (job_error)"
- },
- {
-  "archivo": "src/web/templates/modpacks/_job_banner.html",
-  "línea": 14,
-  "antes": "{tipo} falló: {failed.error}",
-  "después": "{tipo} falló: {texto del catálogo} + «Ver detalle»",
-  "regla": "catálogo (job_error)"
- },
- {
-  "archivo": "src/web/templates/modpacks/_import_result.html",
-  "línea": 6,
-  "antes": "Importado: {n} mods de {fuente}",
-  "después": "Importado: {ui.count: ningún mod / 1 mod / N mods} de {fuente}",
-  "regla": "plural"
- },
- {
-  "archivo": "src/web/templates/modpacks/_import_result.html",
-  "línea": 11,
-  "antes": "Fijados a la versión del pack: {n} mods",
-  "después": "Fijados a la versión del modpack: {ui.count}",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/modpacks/_import_result.html",
-  "línea": 14,
-  "antes": "la versión del pack queda ofrecida en su tarjeta.",
-  "después": "la versión del modpack queda ofrecida en su tarjeta.",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/modpacks/_import_result.html",
-  "línea": 21,
-  "antes": "proyecto {id}, archivo {id}",
-  "después": "Proyecto {id}, archivo {id}",
-  "regla": "mayúscula"
- },
- {
-  "archivo": "src/web/templates/modpacks/_import_result.html",
-  "línea": 26,
-  "antes": "(quedan «Desactivado»)",
-  "después": "(quedan «Solo en el cliente»)",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/modpacks/_import_result.html",
-  "línea": 38,
-  "antes": "Overrides sin importar: {n} archivos",
-  "después": "Configuraciones sin importar: {ui.count}",
-  "regla": "inglés"
- },
- {
-  "archivo": "src/web/templates/modpacks/_local_files.html",
-  "línea": 9,
-  "antes": "columna «sha512»",
-  "después": "Huella: {sha512[:12]} dentro de «Ver más» (ui.more)",
-  "regla": "inglés (D16)"
- },
- {
-  "archivo": "src/web/templates/modpacks/_mod_filters.html",
-  "línea": 7,
-  "antes": "Desactivado",
-  "después": "Solo en el cliente",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/modpacks/_mod_filters.html",
-  "línea": 8,
-  "antes": "canal del pack / con excepción / acepta beta / acepta alpha",
-  "después": "Canal del modpack / Con excepción / Acepta beta / Acepta alpha",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/modpacks/_mod_filters.html",
-  "línea": 9,
-  "antes": "fijados / sin fijar / con baja",
-  "después": "Fijados / Sin fijar / Con baja",
-  "regla": "mayúscula"
- },
- {
-  "archivo": "src/web/templates/modpacks/_mod_filters.html",
-  "línea": 10,
-  "antes": "agregados / del pack / dependencias",
-  "después": "Agregados / Del modpack / Dependencias",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/modpacks/_mod_filters.html",
-  "línea": 11,
-  "antes": "versión del pack ofrecida / fuera de etiquetas",
-  "después": "Versión del modpack ofrecida / Fuera de etiquetas",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/modpacks/_mod_filters.html",
-  "línea": 12,
-  "antes": "nativos / vía puente",
-  "después": "Nativos / Vía puente",
-  "regla": "mayúscula"
- },
- {
-  "archivo": "src/web/templates/modpacks/_mods.html",
-  "línea": 16,
-  "antes": "Desactivado",
-  "después": "Solo en el cliente",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/modpacks/_mods.html",
-  "línea": 19,
-  "antes": "fabric / forge… (enum crudo)",
-  "después": "Fabric / Forge / NeoForge / Quilt",
-  "regla": "enum"
- },
- {
-  "archivo": "src/web/templates/modpacks/_mods.html",
-  "línea": 42,
-  "antes": "Lo pendiente se ve al traer de Modrinth lo que falta",
-  "después": "Lo pendiente se ve al consultar Modrinth",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/modpacks/_mods.html",
-  "línea": 54,
-  "antes": "Lo pendiente se ve al traer de Modrinth lo que falta: … el pack cambió desde la última resolución.",
-  "después": "Lo pendiente se ve al consultar Modrinth: … el modpack cambió desde la última resolución.",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/modpacks/_mods.html",
-  "línea": 68,
-  "antes": "El modpack todavía no tiene mods: búscalos arriba o agrégalos por slug.",
-  "después": "Sin mods. Búscalos arriba o agrégalos por nombre corto.",
-  "regla": "inglés"
- },
- {
-  "archivo": "src/web/templates/modpacks/_mods.html",
-  "línea": 74,
-  "antes": "Ningún mod coincide con los filtros.",
-  "después": "Ningún mod coincide con los filtros. Pulsa «Limpiar» para verlos todos.",
-  "regla": "nuevo (paso siguiente)"
- },
- {
-  "archivo": "src/web/templates/modpacks/_mods.html",
-  "línea": 95,
-  "antes": "agregado / del pack",
-  "después": "Agregado / Del modpack",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/modpacks/_mods.html",
-  "línea": 98,
-  "antes": "vía {puente} ({loader})",
-  "después": "Vía {puente} ({loader})",
-  "regla": "mayúscula"
- },
- {
-  "archivo": "src/web/templates/modpacks/_mods.html",
-  "línea": 99,
-  "antes": "no preferible",
-  "después": "No preferible",
-  "regla": "mayúscula"
- },
- {
-  "archivo": "src/web/templates/modpacks/_mods.html",
-  "línea": 100,
-  "antes": "servidor: probar antes",
-  "después": "Servidor: probar antes",
-  "regla": "mayúscula"
- },
- {
-  "archivo": "src/web/templates/modpacks/_mods.html",
-  "línea": 101,
-  "antes": "versión del pack, fuera de las etiquetas de Modrinth (y su title «El pack trae…»)",
-  "después": "Versión del modpack, fuera de las etiquetas de Modrinth (title «El modpack trae…»)",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/modpacks/_mods.html",
-  "línea": 104,
-  "antes": "dependencia de",
-  "después": "Dependencia de",
-  "regla": "mayúscula"
- },
- {
-  "archivo": "src/web/templates/modpacks/_mods.html",
-  "línea": 130,
-  "antes": "—",
-  "después": "Ninguno (loaders) / Ninguna (Minecraft)",
-  "regla": "raya"
- },
- {
-  "archivo": "src/web/templates/modpacks/_mods.html",
-  "línea": 145,
-  "antes": "Issues",
-  "después": "Incidencias",
-  "regla": "inglés"
- },
- {
-  "archivo": "src/web/templates/modpacks/_mods.html",
-  "línea": 179,
-  "antes": "en uso",
-  "después": "En uso",
-  "regla": "mayúscula"
- },
- {
-  "archivo": "src/web/templates/modpacks/_mods.html",
-  "línea": 180,
-  "antes": "no pasa / pasa la validación del pack",
-  "después": "no pasa / pasa la validación del modpack",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/modpacks/_mods.html",
-  "línea": 216,
-  "antes": "Vino con el pack: desactívalo o crea un reemplazo vacío.",
-  "después": "Vino con el modpack: pásalo a «Solo en el cliente» o crea un reemplazo vacío.",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/modpacks/_pending.html",
-  "línea": 9,
-  "antes": "Lo pendiente se ve al traer de Modrinth lo que falta: … el pack cambió …",
-  "después": "Lo pendiente se ve al consultar Modrinth: … el modpack cambió …",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/modpacks/_pending.html",
-  "línea": 18,
-  "antes": "Todos al servidor",
-  "después": "Poner todos en el servidor",
-  "regla": "verbo"
- },
- {
-  "archivo": "src/web/templates/modpacks/_pending.html",
-  "línea": 19,
-  "antes": "Desactivar todos",
-  "después": "Poner todos solo en el cliente",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/modpacks/_pending.html",
-  "línea": 46,
-  "antes": "Desactivado",
-  "después": "Solo en el cliente",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/modpacks/_pending.html",
-  "línea": 51,
-  "antes": "Guardar la decisión / Guardar las N decisiones",
-  "después": "Guardar 1 decisión / Guardar N decisiones",
-  "regla": "plural"
- },
- {
-  "archivo": "src/web/templates/modpacks/_pin_confirm.html",
-  "línea": 18,
-  "antes": "{Usuarios} usa/usan {versión}, publicada después.",
-  "después": "{versión}, publicada después, está en uso en {usuarios}.",
-  "regla": "plural"
- },
- {
-  "archivo": "src/web/templates/modpacks/_problem.html",
-  "línea": 12,
-  "antes": "sin versión / versión fijada / incompatible / sin archivo / falta el puente / solo por el puente / choca con el puente / cambio de vía",
-  "después": "Sin versión / Versión fijada / Incompatible / Sin archivo / Falta el puente / Solo por el puente / Choca con el puente / Cambio de vía",
-  "regla": "mayúscula"
- },
- {
-  "archivo": "src/web/templates/modpacks/_problem.html",
-  "línea": 77,
-  "antes": "versión fijada / versión pedida",
-  "después": "Versión fijada / Versión pedida",
-  "regla": "mayúscula"
- },
- {
-  "archivo": "src/web/templates/modpacks/_problem.html",
-  "línea": 82,
-  "antes": "No tiene versión para {v} con {fabric} en los canales del pack ({release, beta}); sirve …",
-  "después": "No tiene versión para {v} con {Fabric} en los canales del modpack ({estable, beta}); sirve …",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/modpacks/_problem.html",
-  "línea": 47,
-  "antes": "la versión {n} (release)",
-  "después": "la versión {n} (estable)",
-  "regla": "enum"
- },
- {
-  "archivo": "src/web/templates/modpacks/_problem.html",
-  "línea": 86,
-  "antes": "La versión fijada no es para {v} con {fabric}.",
-  "después": "La versión fijada no es para {v} con {Fabric}.",
-  "regla": "enum"
- },
- {
-  "archivo": "src/web/templates/modpacks/_problem.html",
-  "línea": 99,
-  "antes": "dependencia de {mods}",
-  "después": "Dependencia de {mods}",
-  "regla": "mayúscula"
- },
- {
-  "archivo": "src/web/templates/modpacks/_problem.html",
-  "línea": 157,
-  "antes": "Se descarta {mod} en todos los packs. ¿Seguir?",
-  "después": "Se descarta {mod} en todos los modpacks. ¿Seguir?",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/modpacks/_problem.html",
-  "línea": 168,
-  "antes": "{mods} vino/vinieron con el pack: vuelve/vuelven si se reemplaza el contenido del pack; para que no vuelva, crea un reemplazo vacío.",
-  "después": "Al reemplazar el contenido del modpack vuelve lo que vino con él ({mods}); para evitarlo, crea un reemplazo vacío.",
-  "regla": "plural"
- },
- {
-  "archivo": "src/web/templates/modpacks/_replacements.html",
-  "línea": 8,
-  "antes": "id o slug de Modrinth",
-  "después": "Id o nombre corto de Modrinth",
-  "regla": "inglés"
- },
- {
-  "archivo": "src/web/templates/modpacks/_replacements.html",
-  "línea": 19,
-  "antes": "No hay reglas globales.",
-  "después": "Sin reglas. Guarda una arriba.",
-  "regla": "nuevo (paso siguiente)"
- },
- {
-  "archivo": "src/web/templates/modpacks/_replacements.html",
-  "línea": 25,
-  "antes": "{id del proyecto} visible bajo el nombre",
-  "después": "solo con «Detalles técnicos» (tech-on)",
-  "regla": "inglés (D16)"
- },
- {
-  "archivo": "src/web/templates/modpacks/_replacements.html",
-  "línea": 38,
-  "antes": "¿Borrar la regla de {id}?",
-  "después": "¿Borrar la regla de {título}?",
-  "regla": "inglés (D16)"
- },
- {
-  "archivo": "src/web/templates/modpacks/_resolution.html",
-  "línea": 11,
-  "antes": "Todavía no se resolvió: falta traer de Modrinth lo que el catálogo no tiene. Un build vuelve a resolver y congela ese lock.",
-  "después": "Todavía no se resolvió: falta consultar Modrinth por lo que el catálogo no tiene. Un build vuelve a resolver y guarda la lista de archivos.",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/modpacks/_resolution.html",
-  "línea": 13,
-  "antes": "Resuelto {fecha} · {n} archivos",
-  "después": "Resuelto {fecha} · {ui.count}",
-  "regla": "plural"
- },
- {
-  "archivo": "src/web/templates/modpacks/_resolution.html",
-  "línea": 17,
-  "antes": "Traer de Modrinth",
-  "después": "Consultar Modrinth",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/modpacks/_resolution.html",
-  "línea": 29,
-  "antes": "Esta resolución es vieja: el pack cambió …",
-  "después": "Esta resolución es vieja: el modpack cambió …",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/modpacks/_resolution.html",
-  "línea": 40,
-  "antes": "{n} sugerencia / sugerencias",
-  "después": "plural: 1 sugerencia / N sugerencias",
-  "regla": "plural"
- },
- {
-  "archivo": "src/web/templates/modpacks/_row_selects.html",
-  "línea": 25,
-  "antes": "Desactivado",
-  "después": "Solo en el cliente",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/modpacks/_row_selects.html",
-  "línea": 31,
-  "antes": "canal del pack / acepta beta / acepta alpha",
-  "después": "Canal del modpack / Acepta beta / Acepta alpha",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/modpacks/_row_selects.html",
-  "línea": 45,
-  "antes": "fijado {versión} · pack",
-  "después": "Fijado {versión} · modpack",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/modpacks/_row_selects.html",
-  "línea": 47,
-  "antes": "baja (piso {v})",
-  "después": "Baja (piso {v})",
-  "regla": "mayúscula"
- },
- {
-  "archivo": "src/web/templates/modpacks/_row_selects.html",
-  "línea": 49,
-  "antes": "en uso: no hay una estable más nueva que la instalada",
-  "después": "En uso: no hay una estable más nueva que la instalada",
-  "regla": "mayúscula"
- },
- {
-  "archivo": "src/web/templates/modpacks/_row_selects.html",
-  "línea": 50,
-  "antes": "sin efecto: ya hay versión en los canales del pack",
-  "después": "Sin efecto: ya hay versión en los canales del modpack",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/modpacks/_search.html",
-  "línea": 4,
-  "antes": "{project_type} crudo (mod, shader…)",
-  "después": "Mod / Shader / Paquete de recursos / Paquete de datos / Modpack / Plugin",
-  "regla": "enum"
- },
- {
-  "archivo": "src/web/templates/modpacks/_search.html",
-  "línea": 35,
-  "antes": "{hit.side} (cliente, servidor…)",
-  "después": "Cliente, Servidor… (capitalize)",
-  "regla": "enum"
- },
- {
-  "archivo": "src/web/templates/modpacks/_search.html",
-  "línea": 36,
-  "antes": "vía {puente} ({loader})",
-  "después": "Vía {puente} ({loader})",
-  "regla": "mayúscula"
- },
- {
-  "archivo": "src/web/templates/modpacks/_suggestions.html",
-  "línea": 6,
-  "antes": "Lo pendiente se ve al traer de Modrinth lo que falta: … el pack cambió …",
-  "después": "Lo pendiente se ve al consultar Modrinth: … el modpack cambió …",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/modpacks/_suggestions.html",
-  "línea": 12,
-  "antes": "Mods que otros del pack declaran … e Iris si el pack tiene shaders sin él.",
-  "después": "Mods que otros del modpack declaran … e Iris si el modpack tiene shaders sin él.",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/modpacks/_suggestions.html",
-  "línea": 18,
-  "antes": "— necesario para / opcional para",
-  "después": "· necesario para / opcional para",
-  "regla": "raya"
- },
- {
-  "archivo": "src/web/templates/modpacks/_via_tab.html",
-  "línea": 21,
-  "antes": "vía {puente} ({loader})",
-  "después": "Vía {puente} ({loader})",
-  "regla": "mayúscula"
- },
- {
-  "archivo": "src/web/templates/modpacks/_via_tab.html",
-  "línea": 7,
-  "antes": "hay nativa: se puede pasar / hay nativa más vieja que la instalada / hay nativa en otro canal / sin versión nativa",
-  "después": "Hay nativa: se puede pasar / Hay nativa más vieja que la instalada / Hay nativa en otro canal / Sin versión nativa",
-  "regla": "mayúscula"
- },
- {
-  "archivo": "src/web/templates/modpacks/_via_tab.html",
-  "línea": 38,
-  "antes": "pasó a nativa / ya instalado en su versión nativa",
-  "después": "Pasó a nativa / Ya instalado en su versión nativa",
-  "regla": "mayúscula"
- },
- {
-  "archivo": "src/web/templates/modpacks/build.html",
-  "línea": 14,
-  "antes": "Prueba",
-  "después": "Sin aprobar",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/modpacks/build.html",
-  "línea": 16,
-  "antes": "estable",
-  "después": "Estable",
-  "regla": "mayúscula"
- },
- {
-  "archivo": "src/web/templates/modpacks/build.html",
-  "línea": 19,
-  "antes": "{n} archivos",
-  "después": "ui.count: Sin archivos / 1 archivo / N archivos",
-  "regla": "plural"
- },
- {
-  "archivo": "src/web/templates/modpacks/build.html",
-  "línea": 23,
-  "antes": ".mrpack",
-  "después": "Descargar .mrpack",
-  "regla": "verbo"
- },
- {
-  "archivo": "src/web/templates/modpacks/build.html",
-  "línea": 38,
-  "antes": "Todavía no hay notas.",
-  "después": "Sin notas. Agrega una con «Agregar nota».",
-  "regla": "nuevo (paso siguiente)"
- },
- {
-  "archivo": "src/web/templates/modpacks/compare.html",
-  "línea": 8,
-  "antes": " · prueba / · estable",
-  "después": " · Sin aprobar / · Estable",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/modpacks/detail.html",
-  "línea": 8,
-  "antes": "{fabric} (enum crudo, subtítulo)",
-  "después": "{Fabric}",
-  "regla": "enum"
- },
- {
-  "archivo": "src/web/templates/modpacks/detail.html",
-  "línea": 17,
-  "antes": "Todos los modpacks",
-  "después": "Ver todos los modpacks",
-  "regla": "verbo"
- },
- {
-  "archivo": "src/web/templates/modpacks/detail.html",
-  "línea": 45,
-  "antes": "Nombre de un mod, shader o pack",
-  "después": "Nombre de un mod, shader o modpack",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/modpacks/detail.html",
-  "línea": 51,
-  "antes": "Solo resultados para {v} y {fabric}.",
-  "después": "Solo resultados para {v} y {Fabric}.",
-  "regla": "enum"
- },
- {
-  "archivo": "src/web/templates/modpacks/detail.html",
-  "línea": 11,
-  "antes": "suspendido / {status crudo} / sin estado especial",
-  "después": "Suspendido / Instalando, Falló la instalación, Falló la reinstalación, Restaurando un respaldo / Sin estado especial",
-  "regla": "enum"
- },
- {
-  "archivo": "src/web/templates/modpacks/detail.html",
-  "línea": 87,
-  "antes": "Contenido del pack",
-  "después": "Contenido del modpack",
-  "regla": "glosario (coordinador)"
- },
- {
-  "archivo": "src/web/templates/modpacks/detail.html",
-  "línea": 89,
-  "antes": "Reemplazar con otro pack →",
-  "después": "Reemplazar con otro modpack →",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/modpacks/detail.html",
-  "línea": 90,
-  "antes": "Los mods del pack se reemplazan con los del archivo; …",
-  "después": "Los mods del modpack se reemplazan con los del archivo; …",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/modpacks/detail.html",
-  "línea": 98,
-  "antes": "Loaders secundarios",
-  "después": "Puentes",
-  "regla": "glosario (coordinador)"
- },
- {
-  "archivo": "src/web/templates/modpacks/import.html",
-  "línea": 12,
-  "antes": "Crear un pack nuevo",
-  "después": "Crear un modpack nuevo",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/modpacks/import.html",
-  "línea": 15,
-  "antes": "Pack cuyo contenido se reemplaza",
-  "después": "Modpack cuyo contenido se reemplaza",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/modpacks/import.html",
-  "línea": 20,
-  "antes": "Al reemplazar, los mods del pack se reemplazan …",
-  "después": "Al reemplazar, los mods del modpack se reemplazan …",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/modpacks/list.html",
-  "línea": 11,
-  "antes": "Reemplazos globales (enlace)",
-  "después": "Ver los reemplazos globales",
-  "regla": "verbo"
- },
- {
-  "archivo": "src/web/templates/modpacks/list.html",
-  "línea": 17,
-  "antes": "Todavía no hay modpacks.",
-  "después": "Sin modpacks. Crea uno con «Crear modpack».",
-  "regla": "nuevo (paso siguiente)"
- },
- {
-  "archivo": "src/web/templates/modpacks/list.html",
-  "línea": 25,
-  "antes": "{fabric} (insignia y opciones del select)",
-  "después": "{Fabric}",
-  "regla": "enum"
- },
- {
-  "archivo": "src/web/templates/modpacks/list.html",
-  "línea": 26,
-  "antes": "— (sin último build / sin recomendado)",
-  "después": "Ninguno",
-  "regla": "raya"
- },
- {
-  "archivo": "src/web/templates/modpacks/replacements.html",
-  "línea": 7,
-  "antes": "Modpacks (enlace)",
-  "después": "Ver los modpacks",
-  "regla": "verbo"
- },
- {
-  "archivo": "src/web/templates/modpacks/updates.html",
-  "línea": 17,
-  "antes": "Revisión",
-  "después": "Búsqueda de actualizaciones",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/modpacks/updates.html",
-  "línea": 20,
-  "antes": "Este modpack solo tiene builds de prueba ({n}): …",
-  "después": "Este modpack solo tiene builds sin aprobar ({n}): …",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/modpacks/updates.html",
-  "línea": 24,
-  "antes": "Todavía no se ha revisado este modpack. La revisión compara …",
-  "después": "Todavía no se buscaron actualizaciones. La búsqueda compara …",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/modpacks/updates.html",
-  "línea": 26,
-  "antes": "Última revisión:",
-  "después": "Última búsqueda:",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/modpacks/updates.html",
-  "línea": 31,
-  "antes": "No se pudo revisar: {check.error}",
-  "después": "No se pudo buscar actualizaciones: {texto del catálogo} + «Ver detalle»",
-  "regla": "catálogo (job_error)"
- },
- {
-  "archivo": "src/web/templates/modpacks/updates.html",
-  "línea": 56,
-  "antes": "… puede diferir (pins, reemplazos …). Revisa el lock antes de recomendarlo. …",
-  "después": "… puede diferir (fijaciones, reemplazos …). Revisa sus archivos antes de recomendarlo. …",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/modpacks/updates.html",
-  "línea": 68,
-  "antes": "fijado",
-  "después": "Fijado",
-  "regla": "mayúscula"
- },
- {
-  "archivo": "src/web/templates/mods/_card.html",
-  "línea": 10,
-  "antes": "{fabric} ✓ / no soporta {fabric}",
-  "después": "{Fabric} ✓ / no soporta {Fabric}",
-  "regla": "enum"
- },
- {
-  "archivo": "src/web/templates/mods/_card.html",
-  "línea": 48,
-  "antes": "— (loaders, Minecraft)",
-  "después": "Ninguno / Ninguna",
-  "regla": "raya"
- },
- {
-  "archivo": "src/web/templates/mods/_card.html",
-  "línea": 59,
-  "antes": "Pack",
-  "después": "Modpack",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/mods/_card.html",
-  "línea": 73,
-  "antes": "Issues",
-  "después": "Incidencias",
-  "regla": "inglés"
- },
- {
-  "archivo": "src/web/templates/mods/_card.html",
-  "línea": 84,
-  "antes": "agregado / del pack",
-  "después": "Agregado / Del modpack",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/mods/_card.html",
-  "línea": 87,
-  "antes": "dependencia de",
-  "después": "Dependencia de",
-  "regla": "mayúscula"
- },
- {
-  "archivo": "src/web/templates/mods/_changelog.html",
-  "línea": 6,
-  "antes": "sin changelog",
-  "después": "Sin notas de la versión",
-  "regla": "inglés"
- },
- {
-  "archivo": "src/web/templates/mods/_changelog.html",
-  "línea": 8,
-  "antes": "tardó demasiado / changelog no disponible",
-  "después": "Tardó demasiado / Notas de la versión no disponibles",
-  "regla": "inglés"
- },
- {
-  "archivo": "src/web/templates/mods/_history.html",
-  "línea": 19,
-  "antes": "Changelog",
-  "después": "Notas de la versión",
-  "regla": "inglés"
- },
- {
-  "archivo": "src/web/templates/mods/_history.html",
-  "línea": 46,
-  "antes": "Todavía no hay nada que contar de este mod en el pack.",
-  "después": "Todavía no hay nada que contar de este mod en el modpack.",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/mods/_panel.html",
-  "línea": 9,
-  "antes": "← {mod} / ← volver",
-  "después": "← Volver a {mod} / ← Volver",
-  "regla": "verbo"
- },
- {
-  "archivo": "src/web/templates/mods/_suggestion.html",
-  "línea": 12,
-  "antes": "Respaldo: {por qué}",
-  "después": "Por qué: {por qué}",
-  "regla": "glosario (respaldo es el backup)"
- },
- {
-  "archivo": "src/web/templates/mods/_suggestion.html",
-  "línea": 13,
-  "antes": "Si es anterior a la que corre el pack, …",
-  "después": "Si es anterior a la que corre el modpack, …",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/mods/_versions.html",
-  "línea": 15,
-  "antes": "Lista parcial: las que se bajaron para tus packs, …",
-  "después": "Lista parcial: las que se bajaron para tus modpacks, …",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/web/templates/mods/_versions.html",
-  "línea": 27,
-  "antes": "{channel} crudo (release…)",
-  "después": "Estable / Beta / Alpha",
-  "regla": "enum"
- },
- {
-  "archivo": "src/web/templates/mods/page.html",
-  "línea": 16,
-  "antes": "Historia en el pack",
-  "después": "Historia en el modpack",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/routers/web/modpacks.py",
-  "línea": 297,
-  "antes": "Elige «En el servidor» o «Desactivado» para al menos un mod.",
-  "después": "Elige «En el servidor» o «Solo en el cliente» para al menos un mod.",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/routers/web/modpacks.py",
-  "línea": 659,
-  "antes": "Eso no es un slug ni un id de Modrinth",
-  "después": "Eso no es un nombre corto ni un id de Modrinth",
-  "regla": "inglés"
- },
- {
-  "archivo": "src/routers/web/modpacks.py",
-  "línea": 766,
-  "antes": "Los canales son release, beta y alpha",
-  "después": "Los canales son estable, beta y alpha",
-  "regla": "inglés"
- },
- {
-  "archivo": "src/routers/web/modpacks.py",
-  "línea": 844,
-  "antes": "Loaders secundarios guardados",
-  "después": "Puentes guardados",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/routers/web/modpacks.py",
-  "línea": 1029,
-  "antes": "El mod vuelve a los canales del pack",
-  "después": "El mod vuelve a los canales del modpack",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/routers/web/modpacks.py",
-  "línea": 1479,
-  "antes": "Dependencia descartada en todos los packs",
-  "después": "Dependencia descartada en todos los modpacks",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/routers/web/modpacks.py",
-  "línea": 1001,
-  "antes": "Actualizando desde Modrinth",
-  "después": "Consultando Modrinth",
-  "regla": "glosario"
- },
- {
-  "archivo": "src/routers/web/modpacks.py",
-  "línea": 607,
-  "antes": "str(error.detail) de QuotaExceeded en la búsqueda",
-  "después": "translate(str(error.detail))[0]: el texto del catálogo",
-  "regla": "catálogo"
- }
+{"archivo": "src/web/templates/modpacks/_add_ref_form.html", "línea": 9, "antes": "O por slug o id", "después": "O por nombre corto o id", "regla": "inglés"},
+{"archivo": "src/web/templates/modpacks/_bridges.html", "línea": 17, "antes": "experimental", "después": "Experimental", "regla": "mayúscula"},
+{"archivo": "src/web/templates/modpacks/_builds.html", "línea": 17, "antes": "Prueba", "después": "Sin aprobar", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/_builds.html", "línea": 19, "antes": "estable", "después": "Estable", "regla": "mayúscula"},
+{"archivo": "src/web/templates/modpacks/_builds.html", "línea": 27, "antes": "hace 2 h · 0 archivos", "después": "hace 2 h · Sin archivos", "regla": "plural"},
+{"archivo": "src/web/templates/modpacks/_builds.html", "línea": 62, "antes": ".mrpack", "después": "Descargar .mrpack", "regla": "verbo"},
+{"archivo": "src/web/templates/modpacks/_builds.html", "línea": 72, "antes": "Crear build vuelve a resolver y congela ese lock; no cambia después.", "después": "Crear build vuelve a resolver y guarda la lista de archivos; no cambia después.", "regla": "inglés"},
+{"archivo": "src/web/templates/modpacks/_builds.html", "línea": 78, "antes": "Construir como prueba", "después": "Crear build sin aprobar", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/_builds.html", "línea": 99, "antes": "Es volver atrás: el build {n} es anterior al recomendado ({m}).", "después": "El build {n} es anterior al recomendado ({m}).", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/_builds.html", "línea": 103, "antes": "Todavía no hay builds.", "después": "Sin builds. Crea uno con «Crear build».", "regla": "nuevo (paso siguiente)"},
+{"archivo": "src/web/templates/modpacks/_builds.html", "línea": 116, "antes": "Ningún build destacado.", "después": "Sin builds destacados. Destaca uno con su ☆.", "regla": "nuevo (paso siguiente)"},
+{"archivo": "src/web/templates/modpacks/_builds.html", "línea": 120, "antes": "1 build anterior / 3 builds anteriores", "después": "1 build anterior / 3 builds anteriores (sin cambio a la vista)", "regla": "plural"},
+{"archivo": "src/web/templates/modpacks/_channels.html", "línea": 4, "antes": "release / beta / alpha (valor crudo)", "después": "Estable / Beta / Alpha", "regla": "enum"},
+{"archivo": "src/web/templates/modpacks/_channels.html", "línea": 17, "antes": "Elige al menos uno. Cambiarlos afecta al próximo lock.", "después": "Elige al menos uno. Cambiarlos afecta al próximo build.", "regla": "inglés"},
+{"archivo": "src/web/templates/modpacks/_changes.html", "línea": 13, "antes": "beta / alpha / estable: deja la beta", "después": "Beta / Alpha / Estable: deja la beta", "regla": "mayúscula"},
+{"archivo": "src/web/templates/modpacks/_changes.html", "línea": 22, "antes": "baja, por un pin", "después": "Baja, por estar fijado", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/_changes.html", "línea": 22, "antes": "baja (insignia de una baja de versión)", "después": "Baja", "regla": "mayúscula"},
+{"archivo": "src/web/templates/modpacks/_changes.html", "línea": 23, "antes": "cambio de rama", "después": "Cambio de rama", "regla": "mayúscula"},
+{"archivo": "src/web/templates/modpacks/_changes.html", "línea": 25, "antes": "—", "después": "sin versión", "regla": "raya"},
+{"archivo": "src/web/templates/modpacks/_changes.html", "línea": 52, "antes": "fijado / del pack / agregado a mano / dependencia de", "después": "Fijado / Del modpack / Agregado a mano / Dependencia de", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/_changes.html", "línea": 61, "antes": "changelog no disponible", "después": "Notas de la versión no disponibles", "regla": "inglés"},
+{"archivo": "src/web/templates/modpacks/_changes.html", "línea": 63, "antes": "tardó demasiado; vuelve a intentar", "después": "Tardó demasiado; vuelve a intentar", "regla": "mayúscula"},
+{"archivo": "src/web/templates/modpacks/_changes.html", "línea": 69, "antes": "sin changelog", "después": "Sin notas de la versión", "regla": "inglés"},
+{"archivo": "src/web/templates/modpacks/_changes.html", "línea": 72, "antes": "Ver el changelog en Modrinth", "después": "Ver las notas en Modrinth", "regla": "inglés"},
+{"archivo": "src/web/templates/modpacks/_changes.html", "línea": 95, "antes": "1 baja de versión: / 2 bajas de versión:", "después": "1 baja de versión: / 2 bajas de versión: (sin cambio a la vista)", "regla": "plural"},
+{"archivo": "src/web/templates/modpacks/_changes.html", "línea": 108, "antes": "0 archivos iguales en los dos builds.", "después": "Ningún archivo igual en los dos builds.", "regla": "plural"},
+{"archivo": "src/web/templates/modpacks/_decide_dialog.html", "línea": 28, "antes": "Cada acción se aplica y el pack se resuelve de nuevo;", "después": "Cada acción se aplica y el modpack se resuelve de nuevo;", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/_decide_dialog.html", "línea": 50, "antes": "Desactivado", "después": "Solo en el cliente", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/_import_forms.html", "línea": 37, "antes": "La URL, el slug o el id. Sin versión, se usa la más nueva.", "después": "La URL, el nombre corto o el id. Sin versión, se usa la más nueva.", "regla": "inglés"},
+{"archivo": "src/web/templates/modpacks/_import_job.html", "línea": 15, "antes": "No se pudo importar: {job.error}", "después": "No se pudo importar: {texto del catálogo} + «Ver detalle»", "regla": "catálogo (job_error)"},
+{"archivo": "src/web/templates/modpacks/_job_banner.html", "línea": 14, "antes": "Actualización falló: UpstreamError: 503: Request has failed with status error 503: Service Unavailable", "después": "Actualización falló: Un servicio externo respondió con un error (503). (el original, bajo «Ver detalle»)", "regla": "catálogo (job_error)"},
+{"archivo": "src/web/templates/modpacks/_import_result.html", "línea": 6, "antes": "Importado: 0 mods de Aventura 2.0", "después": "Importado: ningún mod de Aventura 2.0", "regla": "plural"},
+{"archivo": "src/web/templates/modpacks/_import_result.html", "línea": 11, "antes": "Fijados a la versión del pack: 3 mods", "después": "Fijados a la versión del modpack: 3 mods", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/_import_result.html", "línea": 14, "antes": "la versión del pack queda ofrecida en su tarjeta.", "después": "la versión del modpack queda ofrecida en su tarjeta.", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/_import_result.html", "línea": 21, "antes": "proyecto {id}, archivo {id}", "después": "Proyecto {id}, archivo {id}", "regla": "mayúscula"},
+{"archivo": "src/web/templates/modpacks/_import_result.html", "línea": 26, "antes": "Desactivados en Prism: 2 (quedan «Desactivado»)", "después": "Desactivados en Prism: 2 (quedan «Solo en el cliente»)", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/_import_result.html", "línea": 38, "antes": "Overrides sin importar: 37 archivos", "después": "Configuraciones sin importar: 37 archivos", "regla": "inglés"},
+{"archivo": "src/web/templates/modpacks/_local_files.html", "línea": 9, "antes": "3f9a1b2c4d5e (columna «sha512», siempre a la vista)", "después": "Ver más (abre «Huella: 3f9a1b2c4d5e»)", "regla": "inglés (D16)"},
+{"archivo": "src/web/templates/modpacks/_mod_filters.html", "línea": 7, "antes": "Desactivado", "después": "Solo en el cliente", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/_mod_filters.html", "línea": 8, "antes": "canal del pack / con excepción / acepta beta / acepta alpha", "después": "Canal del modpack / Con excepción / Acepta beta / Acepta alpha", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/_mod_filters.html", "línea": 9, "antes": "fijados / sin fijar / con baja", "después": "Fijados / Sin fijar / Con baja", "regla": "mayúscula"},
+{"archivo": "src/web/templates/modpacks/_mod_filters.html", "línea": 10, "antes": "agregados / del pack / dependencias", "después": "Agregados / Del modpack / Dependencias", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/_mod_filters.html", "línea": 11, "antes": "versión del pack ofrecida / fuera de etiquetas", "después": "Versión del modpack ofrecida / Fuera de etiquetas", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/_mod_filters.html", "línea": 12, "antes": "nativos / vía puente", "después": "Nativos / Vía puente", "regla": "mayúscula"},
+{"archivo": "src/web/templates/modpacks/_mods.html", "línea": 16, "antes": "Desactivado", "después": "Solo en el cliente", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/_mods.html", "línea": 19, "antes": "fabric / forge… (enum crudo)", "después": "Fabric / Forge / NeoForge / Quilt", "regla": "enum"},
+{"archivo": "src/web/templates/modpacks/_mods.html", "línea": 42, "antes": "Lo pendiente se ve al traer de Modrinth lo que falta", "después": "Lo pendiente se ve al consultar Modrinth", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/_mods.html", "línea": 54, "antes": "Lo pendiente se ve al traer de Modrinth lo que falta: todavía no se resolvió.", "después": "Lo pendiente se ve al consultar Modrinth: todavía no se resolvió.", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/_mods.html", "línea": 54, "antes": "Lo pendiente se ve al traer de Modrinth lo que falta: el pack cambió desde la última resolución.", "después": "Lo pendiente se ve al consultar Modrinth: el modpack cambió desde la última resolución.", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/_mods.html", "línea": 68, "antes": "El modpack todavía no tiene mods: búscalos arriba o agrégalos por slug.", "después": "Sin mods. Búscalos arriba o agrégalos por nombre corto.", "regla": "inglés"},
+{"archivo": "src/web/templates/modpacks/_mods.html", "línea": 74, "antes": "Ningún mod coincide con los filtros.", "después": "Ningún mod coincide con los filtros. Pulsa «Limpiar» para verlos todos.", "regla": "nuevo (paso siguiente)"},
+{"archivo": "src/web/templates/modpacks/_mods.html", "línea": 95, "antes": "agregado / del pack", "después": "Agregado / Del modpack", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/_mods.html", "línea": 98, "antes": "vía Sinytra Connector (fabric)", "después": "Vía Sinytra Connector (fabric)", "regla": "mayúscula"},
+{"archivo": "src/web/templates/modpacks/_mods.html", "línea": 99, "antes": "no preferible", "después": "No preferible", "regla": "mayúscula"},
+{"archivo": "src/web/templates/modpacks/_mods.html", "línea": 100, "antes": "servidor: probar antes", "después": "Servidor: probar antes", "regla": "mayúscula"},
+{"archivo": "src/web/templates/modpacks/_mods.html", "línea": 101, "antes": "versión del pack, fuera de las etiquetas de Modrinth", "después": "Versión del modpack, fuera de las etiquetas de Modrinth", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/_mods.html", "línea": 101, "antes": "El pack trae esta versión aunque Modrinth no la marca para esta versión de Minecraft o este loader: se usa igual (al pasar el puntero)", "después": "El modpack trae esta versión aunque Modrinth no la marca para esta versión de Minecraft o este loader: se usa igual", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/_mods.html", "línea": 104, "antes": "dependencia de", "después": "Dependencia de", "regla": "mayúscula"},
+{"archivo": "src/web/templates/modpacks/_mods.html", "línea": 130, "antes": "—", "después": "Ninguno (loaders) / Ninguna (Minecraft)", "regla": "raya"},
+{"archivo": "src/web/templates/modpacks/_mods.html", "línea": 145, "antes": "Issues", "después": "Incidencias", "regla": "inglés"},
+{"archivo": "src/web/templates/modpacks/_mods.html", "línea": 179, "antes": "en uso", "después": "En uso", "regla": "mayúscula"},
+{"archivo": "src/web/templates/modpacks/_mods.html", "línea": 180, "antes": "no pasa / pasa la validación del pack", "después": "no pasa / pasa la validación del modpack", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/_mods.html", "línea": 216, "antes": "Vino con el pack: desactívalo o crea un reemplazo vacío.", "después": "Vino con el modpack: pásalo a «Solo en el cliente» o crea un reemplazo vacío.", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/_pending.html", "línea": 9, "antes": "Lo pendiente se ve al traer de Modrinth lo que falta: todavía no se resolvió.", "después": "Lo pendiente se ve al consultar Modrinth: todavía no se resolvió.", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/_pending.html", "línea": 9, "antes": "Lo pendiente se ve al traer de Modrinth lo que falta: el pack cambió desde la última resolución.", "después": "Lo pendiente se ve al consultar Modrinth: el modpack cambió desde la última resolución.", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/_pending.html", "línea": 18, "antes": "Todos al servidor", "después": "Poner todos en el servidor", "regla": "verbo"},
+{"archivo": "src/web/templates/modpacks/_pending.html", "línea": 19, "antes": "Desactivar todos", "después": "Poner todos solo en el cliente", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/_pending.html", "línea": 46, "antes": "Desactivado", "después": "Solo en el cliente", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/_pending.html", "línea": 51, "antes": "Guardar la decisión / Guardar las N decisiones", "después": "Guardar 1 decisión / Guardar N decisiones", "regla": "plural"},
+{"archivo": "src/web/templates/modpacks/_pin_confirm.html", "línea": 18, "antes": "{Usuarios} usa/usan {versión}, publicada después.", "después": "{versión}, publicada después, está en uso en {usuarios}.", "regla": "plural"},
+{"archivo": "src/web/templates/modpacks/_problem.html", "línea": 12, "antes": "sin versión / versión fijada / incompatible / sin archivo / falta el puente / solo por el puente / choca con el puente / cambio de vía", "después": "Sin versión / Versión fijada / Incompatible / Sin archivo / Falta el puente / Solo por el puente / Choca con el puente / Cambio de vía", "regla": "mayúscula"},
+{"archivo": "src/web/templates/modpacks/_problem.html", "línea": 77, "antes": "versión fijada / versión pedida", "después": "Versión fijada / Versión pedida", "regla": "mayúscula"},
+{"archivo": "src/web/templates/modpacks/_problem.html", "línea": 82, "antes": "No tiene versión para 1.21.1 con fabric en los canales del pack (release, beta); sirve {otra versión}.", "después": "No tiene versión para 1.21.1 con Fabric en los canales del modpack (estable, beta); sirve {otra versión}.", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/_problem.html", "línea": 47, "antes": "la versión {n} (release)", "después": "la versión {n} (estable)", "regla": "enum"},
+{"archivo": "src/web/templates/modpacks/_problem.html", "línea": 86, "antes": "La versión fijada no es para {v} con {fabric}.", "después": "La versión fijada no es para {v} con {Fabric}.", "regla": "enum"},
+{"archivo": "src/web/templates/modpacks/_problem.html", "línea": 99, "antes": "dependencia de {mods}", "después": "Dependencia de {mods}", "regla": "mayúscula"},
+{"archivo": "src/web/templates/modpacks/_problem.html", "línea": 157, "antes": "Se descarta {mod} en todos los packs. ¿Seguir?", "después": "Se descarta {mod} en todos los modpacks. ¿Seguir?", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/_problem.html", "línea": 168, "antes": "Sodium vino con el pack: vuelve si se reemplaza el contenido del pack; para que no vuelva, crea un reemplazo vacío.", "después": "Al reemplazar el contenido del modpack vuelve lo que vino con él (Sodium); para evitarlo, crea un reemplazo vacío.", "regla": "plural"},
+{"archivo": "src/web/templates/modpacks/_problem.html", "línea": 168, "antes": "Sodium, Iris vinieron con el pack: vuelven si se reemplaza el contenido del pack; para que no vuelva, crea un reemplazo vacío.", "después": "Al reemplazar el contenido del modpack vuelve lo que vino con él (Sodium, Iris); para evitarlo, crea un reemplazo vacío.", "regla": "plural"},
+{"archivo": "src/web/templates/modpacks/_replacements.html", "línea": 8, "antes": "id o slug de Modrinth", "después": "Id o nombre corto de Modrinth", "regla": "inglés"},
+{"archivo": "src/web/templates/modpacks/_replacements.html", "línea": 19, "antes": "No hay reglas globales.", "después": "Sin reglas. Guarda una arriba.", "regla": "nuevo (paso siguiente)"},
+{"archivo": "src/web/templates/modpacks/_replacements.html", "línea": 25, "antes": "Old Mod, con OLDMOD debajo (siempre a la vista)", "después": "Old Mod; OLDMOD solo con «Detalles técnicos» visibles", "regla": "inglés (D16)"},
+{"archivo": "src/web/templates/modpacks/_replacements.html", "línea": 38, "antes": "¿Borrar la regla de {id}?", "después": "¿Borrar la regla de {título}?", "regla": "inglés (D16)"},
+{"archivo": "src/web/templates/modpacks/_resolution.html", "línea": 11, "antes": "Todavía no se resolvió: falta traer de Modrinth lo que el catálogo no tiene. Un build vuelve a resolver y congela ese lock.", "después": "Todavía no se resolvió: falta consultar Modrinth por lo que el catálogo no tiene. Un build vuelve a resolver y guarda la lista de archivos.", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/_resolution.html", "línea": 13, "antes": "Resuelto hace 2 h · 0 archivos", "después": "Resuelto hace 2 h · Sin archivos", "regla": "plural"},
+{"archivo": "src/web/templates/modpacks/_resolution.html", "línea": 17, "antes": "Traer de Modrinth", "después": "Consultar Modrinth", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/_resolution.html", "línea": 29, "antes": "Esta resolución es vieja: el pack cambió desde la última resolución.", "después": "Esta resolución es vieja: el modpack cambió desde la última resolución.", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/_resolution.html", "línea": 40, "antes": "{n} sugerencia / sugerencias", "después": "plural: 1 sugerencia / N sugerencias", "regla": "plural"},
+{"archivo": "src/web/templates/modpacks/_row_selects.html", "línea": 25, "antes": "Desactivado", "después": "Solo en el cliente", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/_row_selects.html", "línea": 31, "antes": "canal del pack / acepta beta / acepta alpha", "después": "Canal del modpack / Acepta beta / Acepta alpha", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/_row_selects.html", "línea": 45, "antes": "fijado {versión} · pack", "después": "Fijado {versión} · modpack", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/_row_selects.html", "línea": 47, "antes": "baja (piso 1.6.2)", "después": "Baja (piso 1.6.2)", "regla": "mayúscula"},
+{"archivo": "src/web/templates/modpacks/_row_selects.html", "línea": 49, "antes": "en uso: no hay una estable más nueva que la instalada", "después": "En uso: no hay una estable más nueva que la instalada", "regla": "mayúscula"},
+{"archivo": "src/web/templates/modpacks/_row_selects.html", "línea": 50, "antes": "sin efecto: ya hay versión en los canales del pack", "después": "Sin efecto: ya hay versión en los canales del modpack", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/_search.html", "línea": 4, "antes": "{project_type} crudo (mod, shader…)", "después": "Mod / Shader / Paquete de recursos / Paquete de datos / Modpack / Plugin", "regla": "enum"},
+{"archivo": "src/web/templates/modpacks/_search.html", "línea": 35, "antes": "cliente", "después": "Cliente", "regla": "enum"},
+{"archivo": "src/web/templates/modpacks/_search.html", "línea": 36, "antes": "vía Sinytra Connector (fabric)", "después": "Vía Sinytra Connector (Fabric)", "regla": "mayúscula"},
+{"archivo": "src/web/templates/modpacks/_suggestions.html", "línea": 6, "antes": "Lo pendiente se ve al traer de Modrinth lo que falta: todavía no se resolvió.", "después": "Lo pendiente se ve al consultar Modrinth: todavía no se resolvió.", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/_suggestions.html", "línea": 6, "antes": "Lo pendiente se ve al traer de Modrinth lo que falta: el pack cambió desde la última resolución.", "después": "Lo pendiente se ve al consultar Modrinth: el modpack cambió desde la última resolución.", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/_suggestions.html", "línea": 12, "antes": "Mods que otros del pack declaran como dependencia opcional en Modrinth, e Iris si el pack tiene shaders sin él.", "después": "Mods que otros del modpack declaran como dependencia opcional en Modrinth, e Iris si el modpack tiene shaders sin él.", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/_suggestions.html", "línea": 18, "antes": "— necesario para / opcional para", "después": "· necesario para / opcional para", "regla": "raya"},
+{"archivo": "src/web/templates/modpacks/_via_tab.html", "línea": 21, "antes": "vía {puente} ({loader})", "después": "Vía {puente} ({loader})", "regla": "mayúscula"},
+{"archivo": "src/web/templates/modpacks/_via_tab.html", "línea": 7, "antes": "hay nativa: se puede pasar / hay nativa más vieja que la instalada / hay nativa en otro canal / sin versión nativa", "después": "Hay nativa: se puede pasar / Hay nativa más vieja que la instalada / Hay nativa en otro canal / Sin versión nativa", "regla": "mayúscula"},
+{"archivo": "src/web/templates/modpacks/_via_tab.html", "línea": 38, "antes": "pasó a nativa / ya instalado en su versión nativa", "después": "Pasó a nativa / Ya instalado en su versión nativa", "regla": "mayúscula"},
+{"archivo": "src/web/templates/modpacks/build.html", "línea": 14, "antes": "Prueba", "después": "Sin aprobar", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/build.html", "línea": 16, "antes": "estable", "después": "Estable", "regla": "mayúscula"},
+{"archivo": "src/web/templates/modpacks/build.html", "línea": 19, "antes": "hace 2 h · 0 archivos", "después": "hace 2 h · Sin archivos", "regla": "plural"},
+{"archivo": "src/web/templates/modpacks/build.html", "línea": 23, "antes": ".mrpack", "después": "Descargar .mrpack", "regla": "verbo"},
+{"archivo": "src/web/templates/modpacks/build.html", "línea": 38, "antes": "Todavía no hay notas.", "después": "Sin notas. Agrega una con «Agregar nota».", "regla": "nuevo (paso siguiente)"},
+{"archivo": "src/web/templates/modpacks/compare.html", "línea": 8, "antes": " · prueba / · estable", "después": " · Sin aprobar / · Estable", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/detail.html", "línea": 14, "antes": "1.21.1 · fabric (subtítulo)", "después": "1.21.1 · Fabric", "regla": "enum"},
+{"archivo": "src/web/templates/modpacks/detail.html", "línea": 17, "antes": "Todos los modpacks", "después": "Ver todos los modpacks", "regla": "verbo"},
+{"archivo": "src/web/templates/modpacks/detail.html", "línea": 45, "antes": "Nombre de un mod, shader o pack", "después": "Nombre de un mod, shader o modpack", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/detail.html", "línea": 51, "antes": "Solo resultados para {v} y {fabric}.", "después": "Solo resultados para {v} y {Fabric}.", "regla": "enum"},
+{"archivo": "src/web/templates/modpacks/detail.html", "línea": 72, "antes": "suspendido / installing / sin estado especial", "después": "Suspendido / Instalando (Falló la instalación, Falló la reinstalación, Restaurando un respaldo) / Sin estado especial", "regla": "enum"},
+{"archivo": "src/web/templates/modpacks/detail.html", "línea": 87, "antes": "Contenido del pack", "después": "Contenido del modpack", "regla": "glosario (coordinador)"},
+{"archivo": "src/web/templates/modpacks/detail.html", "línea": 89, "antes": "Reemplazar con otro pack →", "después": "Reemplazar con otro modpack →", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/detail.html", "línea": 90, "antes": "Los mods del pack se reemplazan con los del archivo; lo que agregaste a mano se queda.", "después": "Los mods del modpack se reemplazan con los del archivo; lo que agregaste a mano se queda.", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/detail.html", "línea": 98, "antes": "Loaders secundarios", "después": "Puentes", "regla": "glosario (coordinador)"},
+{"archivo": "src/web/templates/modpacks/import.html", "línea": 12, "antes": "Crear un pack nuevo", "después": "Crear un modpack nuevo", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/import.html", "línea": 15, "antes": "Pack cuyo contenido se reemplaza", "después": "Modpack cuyo contenido se reemplaza", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/import.html", "línea": 20, "antes": "Al reemplazar, los mods del pack se reemplazan con los del archivo; lo que agregaste a mano se queda.", "después": "Al reemplazar, los mods del modpack se reemplazan con los del archivo; lo que agregaste a mano se queda.", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/list.html", "línea": 11, "antes": "Reemplazos globales (enlace)", "después": "Ver los reemplazos globales", "regla": "verbo"},
+{"archivo": "src/web/templates/modpacks/list.html", "línea": 17, "antes": "Todavía no hay modpacks.", "después": "Sin modpacks. Crea uno con «Crear modpack».", "regla": "nuevo (paso siguiente)"},
+{"archivo": "src/web/templates/modpacks/list.html", "línea": 25, "antes": "fabric (insignia de la fila)", "después": "Fabric", "regla": "enum"},
+{"archivo": "src/web/templates/modpacks/list.html", "línea": 54, "antes": "fabric (opción del selector de loader)", "después": "Fabric", "regla": "enum"},
+{"archivo": "src/web/templates/modpacks/list.html", "línea": 26, "antes": "— (sin último build / sin recomendado)", "después": "Ninguno", "regla": "raya"},
+{"archivo": "src/web/templates/modpacks/replacements.html", "línea": 7, "antes": "Modpacks (enlace)", "después": "Ver los modpacks", "regla": "verbo"},
+{"archivo": "src/web/templates/modpacks/updates.html", "línea": 17, "antes": "Revisión", "después": "Búsqueda de actualizaciones", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/updates.html", "línea": 20, "antes": "Este modpack solo tiene builds de prueba (5, 4): aprueba uno para poder buscar actualizaciones.", "después": "Este modpack solo tiene builds sin aprobar (5, 4): aprueba uno para poder buscar actualizaciones.", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/updates.html", "línea": 24, "antes": "Todavía no se ha revisado este modpack.", "después": "Todavía no se buscaron actualizaciones.", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/updates.html", "línea": 24, "antes": "La revisión compara el build recomendado (o el último) con lo más nuevo que hay en Modrinth.", "después": "La búsqueda compara el build recomendado (o el último) con lo más nuevo que hay en Modrinth.", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/updates.html", "línea": 26, "antes": "Última revisión:", "después": "Última búsqueda:", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/updates.html", "línea": 31, "antes": "No se pudo revisar: {check.error}", "después": "No se pudo buscar actualizaciones: {texto del catálogo} + «Ver detalle»", "regla": "catálogo (job_error)"},
+{"archivo": "src/web/templates/modpacks/updates.html", "línea": 56, "antes": "El build nuevo sale de la resolución, no de esta lista: puede diferir (pins, reemplazos y lo que decidas para el servidor).", "después": "El build nuevo sale de la resolución, no de esta lista: puede diferir (fijaciones, reemplazos y lo que decidas para el servidor).", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/updates.html", "línea": 56, "antes": "Revisa el lock antes de recomendarlo.", "después": "Revisa sus archivos antes de recomendarlo.", "regla": "glosario"},
+{"archivo": "src/web/templates/modpacks/updates.html", "línea": 68, "antes": "fijado", "después": "Fijado", "regla": "mayúscula"},
+{"archivo": "src/web/templates/mods/_card.html", "línea": 49, "antes": "fabric ✓ / no soporta fabric", "después": "Fabric ✓ / no soporta Fabric", "regla": "enum"},
+{"archivo": "src/web/templates/mods/_card.html", "línea": 48, "antes": "— (loaders, Minecraft)", "después": "Ninguno / Ninguna", "regla": "raya"},
+{"archivo": "src/web/templates/mods/_card.html", "línea": 59, "antes": "Pack", "después": "Modpack", "regla": "glosario"},
+{"archivo": "src/web/templates/mods/_card.html", "línea": 73, "antes": "Issues", "después": "Incidencias", "regla": "inglés"},
+{"archivo": "src/web/templates/mods/_card.html", "línea": 84, "antes": "agregado / del pack", "después": "Agregado / Del modpack", "regla": "glosario"},
+{"archivo": "src/web/templates/mods/_card.html", "línea": 87, "antes": "dependencia de", "después": "Dependencia de", "regla": "mayúscula"},
+{"archivo": "src/web/templates/mods/_changelog.html", "línea": 6, "antes": "sin changelog", "después": "Sin notas de la versión", "regla": "inglés"},
+{"archivo": "src/web/templates/mods/_changelog.html", "línea": 8, "antes": "tardó demasiado / changelog no disponible", "después": "Tardó demasiado / Notas de la versión no disponibles", "regla": "inglés"},
+{"archivo": "src/web/templates/mods/_history.html", "línea": 19, "antes": "Changelog", "después": "Notas de la versión", "regla": "inglés"},
+{"archivo": "src/web/templates/mods/_history.html", "línea": 46, "antes": "Todavía no hay nada que contar de este mod en el pack.", "después": "Todavía no hay nada que contar de este mod en el modpack.", "regla": "glosario"},
+{"archivo": "src/web/templates/mods/_panel.html", "línea": 9, "antes": "← {mod} / ← volver", "después": "← Volver a {mod} / ← Volver", "regla": "verbo"},
+{"archivo": "src/web/templates/mods/_suggestion.html", "línea": 12, "antes": "Respaldo: {por qué}", "después": "Por qué: {por qué}", "regla": "glosario (respaldo es el backup)"},
+{"archivo": "src/web/templates/mods/_suggestion.html", "línea": 13, "antes": "Si es anterior a la que corre el pack, bajar un mod puede romper mundos y configs.", "después": "Si es anterior a la que corre el modpack, bajar un mod puede romper mundos y configs.", "regla": "glosario"},
+{"archivo": "src/web/templates/mods/_versions.html", "línea": 15, "antes": "Lista parcial: las que se bajaron para tus packs, las más nuevas primero (hasta 50).", "después": "Lista parcial: las que se bajaron para tus modpacks, las más nuevas primero (hasta 50).", "regla": "glosario"},
+{"archivo": "src/web/templates/mods/_versions.html", "línea": 27, "antes": "{channel} crudo (release…)", "después": "Estable / Beta / Alpha", "regla": "enum"},
+{"archivo": "src/web/templates/mods/page.html", "línea": 16, "antes": "Historia en el pack (título, sin nombre del pack)", "después": "Historia en el modpack", "regla": "glosario"},
+{"archivo": "src/routers/web/modpacks.py", "línea": 297, "antes": "Elige «En el servidor» o «Desactivado» para al menos un mod.", "después": "Elige «En el servidor» o «Solo en el cliente» para al menos un mod.", "regla": "glosario"},
+{"archivo": "src/routers/web/modpacks.py", "línea": 659, "antes": "Eso no es un slug ni un id de Modrinth", "después": "Eso no es un nombre corto ni un id de Modrinth", "regla": "inglés"},
+{"archivo": "src/routers/web/modpacks.py", "línea": 766, "antes": "Los canales son release, beta y alpha", "después": "Los canales son estable, beta y alpha", "regla": "inglés"},
+{"archivo": "src/routers/web/modpacks.py", "línea": 844, "antes": "Loaders secundarios guardados", "después": "Puentes guardados", "regla": "glosario"},
+{"archivo": "src/routers/web/modpacks.py", "línea": 1029, "antes": "El mod vuelve a los canales del pack", "después": "El mod vuelve a los canales del modpack", "regla": "glosario"},
+{"archivo": "src/routers/web/modpacks.py", "línea": 1479, "antes": "Dependencia descartada en todos los packs", "después": "Dependencia descartada en todos los modpacks", "regla": "glosario"},
+{"archivo": "src/routers/web/modpacks.py", "línea": 1001, "antes": "Actualizando desde Modrinth", "después": "Consultando Modrinth", "regla": "glosario"},
+{"archivo": "src/routers/web/modpacks.py", "línea": 607, "antes": "Demasiadas consultas a Modrinth: intenta en 30 s", "después": "Demasiadas consultas a Modrinth: intenta en 30 s (sin cambio; una espera en inglés pasaría por el catálogo)", "regla": "catálogo"}
 ]

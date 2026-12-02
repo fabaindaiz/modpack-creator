@@ -7,7 +7,6 @@
 {% import "_macros.html" as ui %}
 {% set LINK = "font-medium text-link hover:underline" %}
 {% set TYPES = {"mod": "Mod", "modpack": "Modpack", "resourcepack": "Paquete de recursos", "shader": "Shader"} %}
-{% set LOADERS = {"fabric": "Fabric", "forge": "Forge", "neoforge": "NeoForge", "quilt": "Quilt"} %}
 {% set project = page.project %}
 {% set image = icon(project.icon_url) %}
 {% set side = side_label(project.environment) %}
@@ -45,7 +44,7 @@
     <dd class="break-words">{{ side if side else "Modrinth no lo dice" }}</dd>
     <dt class="font-medium">Loaders</dt>
     <dd class="break-words">
-      {{- project.loaders | join(", ") if project.loaders else "Ninguno" }}
+      {{- project.loaders | map("loader_name") | join(", ") if project.loaders else "Ninguno" }}
       {%- if mark %}{% set loader_name = LOADERS.get(mark.loader, mark.loader | capitalize) %} · <span class="{{ OK if mark.supports_loader else NO }}">{{ (loader_name ~ " ✓") if mark.supports_loader else ("no soporta " ~ loader_name) }}</span>{% endif -%}
     </dd>
     <dt class="font-medium">Minecraft</dt>

@@ -10,7 +10,10 @@
 {% block notices %}{% if link_notice %}{{ ui.success(link_notice) }}{% endif %}{% endblock %}
 
 {% block content %}
-{% call ui.page_header(server.name, server.node ~ " · " ~ (server.status or "sin estado especial")) %}
+{# Pterodactyl's status as the modpack page says it (`SERVER_STATUS`, review C); an unknown one, readable. #}
+{% set server_state = "Suspendido" if server.is_suspended else
+   (SERVER_STATUS.get(server.status, server.status | replace("_", " ") | capitalize) if server.status else "Sin estado especial") %}
+{% call ui.page_header(server.name, server.node ~ " · " ~ server_state) %}
 {{ ui.link_button("Ver servidores", "/servers") }}
 {{ ui.button("Recargar desde el panel", kind="secondary", attrs={"hx-post": "/servers/" ~ server_id ~ "/refresh"}) }}
 {% endcall %}
@@ -58,7 +61,7 @@
       {% call ui.section("Último escaneo", id="escaneo", help="ultimo-escaneo") %}
       <div class="space-y-3 rounded-xl border border-line bg-raised p-4 text-sm">
         {% if scan %}
-        <p>{{ ui.when(scan.scanned_at, article=False) }} · {{ plural(scan.files | length, "archivo", "archivos", "Sin archivos") }}{% if scan.full %} · completo{% endif %}</p>
+        <p>{{ ui.when(scan.scanned_at, article=False) }} · {{ plural(scan.files | length, "archivo", "archivos", "sin archivos") }}{% if scan.full %} · completo{% endif %}</p>
         {% if scan.full and scan_reason %}<p class="text-muted">{{ scan_reason }}</p>{% endif %}
         {% else %}
         <p class="text-muted">Sin escaneo: usa «Escanear ahora».</p>
@@ -74,11 +77,15 @@
       {% if comparison %}
       {% include "servers/_compare.html" %}
       {% else %}
-      <p class="rounded-xl border border-dashed border-control p-4 text-sm text-muted">{{ compare_note }}</p>
+      <div class="rounded-xl border border-dashed border-control p-4 text-sm text-muted">
+        <p>{{ compare_note }}</p>
+        {% from "activity/_job_parts.html" import error_detail %}
+        {{ error_detail(compare_detail, "mt-1 text-xs") }}
+      </div>
       {% endif %}
       {% endcall %}
 
-      {% call ui.section("Instalar", id="actualizar", help="actualizar") %}
+      {% call ui.section("Instalar", id="instalar", help="instalar") %}
       {% include "servers/_update.html" %}
       <div id="install-job" class="space-y-2" aria-live="polite" data-reveal hx-preserve>
         {% if active_slot == "install-job" %}{% set job = active_job %}{% set server_name = server.name %}{% include "activity/_job_row.html" %}{% endif %}

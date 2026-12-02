@@ -33,5 +33,7 @@
   {% include "modpacks/_changes.html" %}
 </div>
 {% elif preview_note is defined and preview_note %}
+{% from "activity/_job_parts.html" import error_detail %}
 <p class="text-sm text-muted">{{ preview_note }}</p>
+{{ error_detail(preview_detail if preview_detail is defined else None) }}
 {% endif %}

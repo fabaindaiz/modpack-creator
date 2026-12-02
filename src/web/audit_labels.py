@@ -26,7 +26,7 @@ ACTIONS: dict[str, tuple[str, str]] = {
     "build.create": ("Creó un build", "Builds"),
     "build.request": ("Pidió un build", "Builds"),
     "build.recommend": ("Recomendó un build", "Builds"),
-    "build.approve": ("Aprobó una prueba", "Builds"),
+    "build.approve": ("Aprobó un build", "Builds"),
     "build.name": ("Nombró un build", "Builds"),
     "build.star": ("Destacó un build", "Builds"),
     "build.stable": ("Marcó un build estable", "Builds"),
@@ -135,7 +135,9 @@ def target_label(kind: str, target_id: str, name: str | None) -> str:
     return f"{KINDS.get(kind, kind)} {target_id}"
 
 
-_KIND_OF_LABEL = {label.lower(): kind for kind, label in KINDS.items()}
+# «pack» is what the list offered before F2 wrote «modpack» (D2): a filter typed or bookmarked then
+# still reads as a modpack.
+_KIND_OF_LABEL = {label.lower(): kind for kind, label in KINDS.items()} | {"pack": "bundle"}
 _SEPARATOR = " · "
 
 

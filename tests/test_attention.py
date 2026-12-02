@@ -27,7 +27,7 @@ def test_nothing_to_attend_is_an_empty_list() -> None:
 def test_a_drifted_server_asks_to_simulate_on_its_page() -> None:
     [item] = attention([srv(state="drift")], [], [], NOW)
     assert item.action_label == "Simular instalación"
-    assert item.href == "/servers/id-Survival#actualizar"
+    assert item.href == "/servers/id-Survival#instalar"
     assert "Survival" in item.text and item.at == NOW
 
 
@@ -35,7 +35,20 @@ def test_a_failed_job_of_the_last_day_asks_to_see_it() -> None:
     job = FailedJob(id="j1", kind="server_update", about="Survival", at=NOW - timedelta(hours=3))
     [item] = attention([], [], [job], NOW)
     assert (item.action_label, item.href) == ("Ver", "/jobs/j1")
-    assert item.text == "Falló la actualización de Survival."
+    # Review C, Important 9 (D2): a build is installed on a server, never «actualizar» a server.
+    assert item.text == "Falló la instalación de Survival."
+
+
+def test_what_failed_is_said_in_the_glossary_s_words() -> None:
+    """Review C, Important 9 (D2): no «rollback» nor «revisión»; undoing an installation and searching
+    for updates, as the audit and the help say."""
+    from src.library.attention import FAILED_KIND
+    from tests.test_redesign_copy import GLOSSARY
+
+    assert not [(kind, text) for kind, text in FAILED_KIND.items() for p in GLOSSARY.values() if p.search(text)]
+    assert FAILED_KIND["server_update"] == "la instalación"
+    assert FAILED_KIND["server_rollback"] == "deshacer la instalación"
+    assert FAILED_KIND["update_check"] == "la búsqueda de actualizaciones"
 
 
 def test_a_failed_job_older_than_a_day_is_not_shown() -> None:
@@ -133,7 +146,7 @@ def test_a_failed_simulation_says_the_server_did_not_change() -> None:
     real = FailedJob(id="j2", kind="server_update", about="Lobby", at=NOW)
     texts = [i.text for i in attention([], [], [simulated, real], NOW)]
     assert "Falló la simulación de Survival: el servidor no cambió." in texts
-    assert "Falló la actualización de Lobby." in texts
+    assert "Falló la instalación de Lobby." in texts
 
 
 def test_failed_job_fact_tells_a_simulation_from_a_real_update() -> None:
