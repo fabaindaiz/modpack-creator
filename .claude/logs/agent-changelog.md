@@ -102,6 +102,44 @@ dos memorias que dice «solo en esta máquina» están en `AGENTS.md`:
 
 Captured: d-7985ee-74424b; el roadmap (pendientes de F2 y el barrido determinista).
 
+## 2026-12-01 · s-7985ee-d0de02 — El bundle a 0.0.40
+
+**Qué.** El bundle de este repositorio pasó de 0.0.35 a 0.0.40, en la rama `chore/agent-guides-0.0.40` cortada de `origin/main`.
+- `release.py splice --write` desde la casa del bundle escribió 140 archivos y no retiró ninguno, con respaldo.
+- `bundle.py proposals --prune` no podó nada (0 propuestas recibidas).
+- `install-skills` instaló `brief`, `edit-docs`, `lanes` y `plan` y reescribió `close`, `decision-review`, `next` y `user-walk`;
+  `.claude/agents/knowledge-reviewer.md` se copió de nuevo desde `.agents/agents/`.
+
+**Áreas.** `.agents/` (generado), `.claude/skills/`, `.claude/agents/knowledge-reviewer.md`, este registro. Nada de `src/`, `tests/` ni `docs/`.
+
+**Por qué.** Llevar la release cerrada; el dueño pidió una rama propia, subida sola, sin fusionar. Excepción de una vez: aquí los
+commits son solo cuando se piden, y esta se hizo por pedido expreso. La rama se cortó en un worktree aparte; el árbol principal,
+con trabajo del dueño sin commitear, no se tocó.
+
+**Arquitectura.** ✅ Cumple. Ningún cambio de código.
+
+**Qué salió mal en el camino.** Nada.
+
+**Qué quedó sin hacer.** Las skills nuevas no se nombran en la sección «Método y conocimiento» de `AGENTS.md`: el audit no lo exige y
+el archivo ya es largo. `lineage` en `carrier.toml` no se tocó.
+
+**No verificado.** Los tests de base se saltaron (561 omitidos: no hubo MongoDB descartable en esta corrida).
+
+**Medido.** 2026-12-01, macOS: `scripts/check.sh` (el gate, sin `scripts/test-mongo.sh`): bundle, ids, decisiones, trailers y audit sin fallos,
+mypy sin errores en 243 archivos, 1698 pruebas pasaron, 561 omitidas, 2 xfail, en 2 min 14 s. 140 archivos empalmados.
+
+**Tarjetas y chequeos.** ninguna.
+
+**Revisión.** Lectura en ejecución de lo que 0.0.40 hace hacer a un agente, junto a las reglas de aquí, sin contexto aparte:
+- **Precedencia no dicha:** `plan` corre antes la ronda de `decision-review` cuando se pide un plan; `AGENTS.md` ya manda preguntar como el §15 y usar
+  `decision-review` si son muchas: coinciden.
+- **Solo redacción:** el skill `close` y `brief` hablan de pausas; no hay skill de pausa propio.
+- Ningún conflicto en ejecución ni referencia rota: el audit no marcó las rutas que traen los skills nuevos.
+
+**Aprendido.** General: ninguno nuevo. Local: nada que encaminar. Captured: 0 learnings, 0 frictions. Nothing needs you.
+
+---
+
 ## 2026-11-30 · s-7985ee-e371a8 — Ronda de rediseño del panel: HIG, inventario, spec y las decisiones del dueño
 
 **Qué.** El dueño pidió una ronda de rediseño con los estándares y la guía de textos de otro proyecto suyo y las HIG
