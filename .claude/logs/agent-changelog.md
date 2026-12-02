@@ -5,6 +5,104 @@ introducción. Los commits de este repositorio fueron `wip` sin cuerpo: el *por 
 no quedaba en ninguna parte, y una sesión no ve lo que otra aprendió. La referencia del formato
 está al final del archivo, para que nada entre este párrafo y la primera entrada capture texto.
 
+## 2026-12-02 · s-7985ee-2ca234 — harvest through 2026-12-02
+
+**Qué.** La cosecha que debía la actualización a 0.0.40 (`.agents/method/prompt-harvest.md`), del 2026-11-25 al
+2026-12-02, en su propia sesión. Trece propuestas en `.agents/proposals/`, escritas con `bundle.py propose`:
+- **Once aprendizajes**:
+  - p-572b9458fa: `absence-is-a-third-value`, `at_once` sin comillas;
+  - p-38cacc04e3: `red-check` solo junta métodos de clase;
+  - p-48c137d5c7: `lookup` y `plan page` solo en inglés;
+  - p-9d70af53ce: el sandbox y el git que reescribe rutas versionadas;
+  - p-ca7470c8fc: `ratchet-in-a-pinned-environment`, ruido del propio sujeto;
+  - p-fbbd2d568e: `repeated-friction-becomes-a-build-check`, el hook contra stdin;
+  - p-becbca056d: la carpeta de uso por portador, como regla de método para todo portador (`prompt-context`, tema
+    `usage-data`) más lo que le falta a la herramienta. El dueño la quiso así: «quiero estandarizar las reglas de
+    agente».
+  - p-be017ea94f: `a-probe-catalogue-is-an-allow-list-not-a-shell`, la sonda visual;
+  - p-f9e4c9332e: `parallel-sessions-partition-by-write-surface`;
+  - p-8018334e51: `an-inventory-of-live-branches-with-its-merge-order`;
+  - p-0466d8ed0e: `cite-or-read-before-asserting`.
+- **Dos rechazos**:
+  - p-fa95428226: opciones combinables ofrecidas como alternativas;
+  - p-0294a387fb: traducciones que agregan lo que el original no dice.
+- `harvested_through` pasó a 2026-12-02. Sin `harvested_gaps`: las transcripciones del período estaban en esta
+  máquina.
+
+**Áreas.** `.agents/proposals/`, la línea `harvested_through` de `.agents/carrier.toml`, este registro.
+
+**Por qué.** El dueño pidió el 2026-12-02 completar la actualización a 0.0.40, y esta incluye la cosecha pendiente.
+Primero se hizo una pasada delegada que solo propuso la lista (paso 3: sin dueño no se escribe nada). Después el dueño
+respondió: «escribe las propuestas y los rechazos en su lugar que complementes sus propuestas respectivas». Por eso:
+- las filas 1 a 11 se escribieron como propuestas;
+- la 14 (comillas invertidas en un `-c`) se sumó a la propuesta del hook (06);
+- la 15 (un override de test que se filtra) se sumó a la del ratchet (05);
+- la 12 no encajó en ninguna y quedó como `refused:`;
+- la 13 (traducciones que agregan información) también quedó como `refused:`, porque repite la decisión local
+  d-7985ee-74424b.
+
+**Arquitectura.** ✅ Cumple. Nada fuera de `.agents/proposals/`, una línea de `carrier.toml` y este registro.
+
+**Qué salió mal en el camino.**
+- **El rechazo, con la acción equivocada:** salió primero con `--action overlaps` sobre un slug nuevo. Se borró antes
+  del commit y se rehízo con `new` (de p-76b9b6f747 a p-fa95428226).
+- **Privacidad:** el chequeo marcó en los borradores una versión fijada («TOML» con número) y una cita textual de la
+  documentación de pytest. Se generalizaron antes de proponer.
+- **El nombre de la clave del host:** el chequeo sobre `.agents` dio FAIL `code-identifier` por el nombre exacto de
+  esa clave en la propuesta 07. Se borró sin commit y la propuesta se rehízo nombrándola por su función. Después la
+  07 se reescribió otra vez como regla estándar, por pedido del dueño: p-9835bec3ab, luego p-4273a13c18, y al final
+  p-becbca056d.
+- **Lo que la triage daba por hecho:** decía que `at_once` sin comillas «se lee como sin techo y no avisa». La
+  reproducción mostró algo más preciso:
+  - `verify` sí rechaza el archivo, aunque con un error de tipo genérico;
+  - el chequeo de delegados se traga ese rechazo y no reporta nada.
+
+**Qué quedó sin hacer.**
+- **Experimentos de `OPEN.md`:** ninguno corrió. El de `ratchet-in-a-pinned-environment` bajo carga frenaría a otra
+  sesión.
+- **Para la próxima sesión:**
+  - el resultado del hook contra stdin después de instalarlo;
+  - la prueba de una ruta con espacio en la lista de escritura del sandbox (propuesta 07).
+
+**Desvío del plan.** Ninguno.
+
+**No verificado.**
+- Las citas de la mayoría de las propuestas dicen «literatura no consultada».
+- Lo de TOML y pytest sí se contrastó: la especificación de TOML (secciones Integer y String) y la guía de pytest
+  sobre el descubrimiento de tests, leídas el 2026-12-02.
+
+**Medido.** Con `bundle.py count`, en entradas que mencionan el término, no en incidentes:
+
+| Término | Entradas |
+|---|---|
+| heredoc | 7 |
+| python3 - | 7 |
+| stdin | 6 |
+| sandbox | 12 |
+| checkout | 8 |
+| datos de uso | 4 |
+| ruido | 3 |
+| intermitente | 3 |
+| comillas invertidas | 3 |
+| por archivo | 1 |
+| causa recordada | 1 |
+
+`at_once` se reprodujo en dos copias de `carrier.toml` en `$TMPDIR`, una con comillas y otra sin ellas.
+
+**Tarjetas y chequeos.**
+- `absence-is-a-third-value` y `ratchet-in-a-pinned-environment`, leídas para delimitar las extensiones.
+- `bundle.py privacy` sobre los borradores y sobre `.agents`, `verify` y `check-local`.
+
+**Revisión.** El dueño eligió las filas de la lista de candidatos. No hubo revisión en contexto limpio.
+
+**Aprendido.**
+- **General:** está en las once propuestas de aprendizaje.
+- **Local:**
+  - el `at_once` de `carrier.toml` va con comillas, como ya está;
+  - la pasada delegada de una cosecha no mueve la frontera: hay que hacer dos pasos.
+
+Captured: 13 proposals (11 learnings, 2 refusals); 0 roadmap items.
+
 ## 2026-12-01 · s-7985ee-45006d — F2 del rediseño: tandas A y B, el catálogo directo y Ajustes
 
 **Qué.** F2 del rediseño (el lenguaje del panel) en la rama `design/f2-lenguaje`, desde `main` (2bab8fe), en
