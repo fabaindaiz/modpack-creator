@@ -27,6 +27,19 @@ reason = _MODULE.reason
     "python3 -I - < script.py",
     "cd repo && cat <<-END\n\tx\nEND",
     "hatch run python -",
+    # A python fed by a pipe, with no script and no -c: it runs what the pipe sends (review, 2026-12-02).
+    "cat x | python3",
+    "cat x | python3 -I",
+    "cat x | python3 -I -u",
+    "cat x | hatch run python",
+    "cat x|python3",
+    "cat x |& python3",
+    # A heredoc inside a command substitution, also when the substitution is double-quoted.
+    "git commit -m \"$(cat <<EOF\nmessage\nEOF\n)\"",
+    "git commit -m \"$(cat <<'EOF'\nmessage\nEOF\n)\"",
+    "echo \"a $(cat <<-END\n\tx\nEND\n) b\"",
+    "x=$(cat <<EOF\ny\nEOF\n)",
+    "echo \"`cat <<EOF\ny\nEOF\n`\"",
 ])
 def test_a_command_that_reads_a_script_from_stdin_is_refused(command: str) -> None:
     assert reason(command)
@@ -42,6 +55,20 @@ def test_a_command_that_reads_a_script_from_stdin_is_refused(command: str) -> No
     "git log --oneline -3",
     "ls -la -- -",
     "echo a - b",
+    # A python in a pipeline that runs a script or -c reads only data from the pipe.
+    "cat x | python3 -I scripts/audit.py",
+    "cat x | python3 -I -c 'import sys; print(sys.stdin.read())'",
+    "cat x | python3 -m json.tool",
+    "python3 -I scripts/audit.py | cat",
+    # Quoted `<<` stays text, also next to a command substitution that holds no heredoc.
+    "grep -c '<<' \"$(git rev-parse --show-toplevel)/docs/roadmap.md\"",
+    "echo \"$(echo '<<EOF')\"",
+    # Arithmetic shifts are not heredocs.
+    "echo $((a<<b))",
+    "echo $((1 << 3))",
+    "echo \"$((a<<2))\"",
+    "((x = a<<b)); echo $x",
+    "echo $(( (1+2)<<3 ))",
     "",
 ])
 def test_an_ordinary_command_passes(command: str) -> None:
