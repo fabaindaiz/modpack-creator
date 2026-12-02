@@ -19,6 +19,8 @@ dice, no se da por verificado.
 ./scripts/test-mongo.sh   # el gate con un MongoDB descartable (docker es podman aquí); sin él los tests de base se saltan
 ```
 
+Cuando el gate corre fuera del árbol de trabajo (un worktree de delegado, `scripts/delegate-gate.sh`, una copia exportada, un MongoDB descartable), lee antes `.agents/method/topics/environment.md`: dice qué cambia del entorno y qué no se puede dar por verificado.
+
 ## Si cambió algo de esto
 
 - **`src/library/api/client/*`** (llamadas a Modrinth o Pterodactyl): el gate no habla con las APIs
