@@ -6,6 +6,10 @@ falsa, para que `.env.yaml` nunca se cargue. Modrinth es un servidor local con e
 `tests/fixtures/modrinth/` (ver `ModrinthStub`); Pterodactyl, OIDC y los loaders, un puerto muerto. Sale con 1 si alguna página no da 200, desborda en
 horizontal, escribe errores en la consola o viola la CSP, o si falla una de sus verificaciones de
 interacción (la ficha en el panel, las pestañas de Mods, el diálogo de build y sus acciones).
+
+La app corre dos veces sobre la misma base (`main`): primero con el worker de trabajos apagado, para
+las medidas del rediseño (`measure_fixed`: datos fijos, sin refresco, el reloj del navegador fijo en
+la hora de la siembra); después con el worker, para las verificaciones que crean trabajos (`shoot`).
 """
 import asyncio
 import hashlib
@@ -19,10 +23,11 @@ import threading
 import time
 import urllib.parse
 import urllib.request
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Iterator, Optional
 
 from pymongo import AsyncMongoClient
 
@@ -189,9 +194,10 @@ def free_port() -> int:
         return int(s.getsockname()[1])
 
 
-def app_env(mongo_uri: str, modrinth_url: str) -> dict[str, str]:
+def app_env(mongo_uri: str, modrinth_url: str, worker: bool = True) -> dict[str, str]:
     """The fake configuration of the app: Pterodactyl and OIDC point at a dead port, Modrinth at
-    the local stub (`ModrinthStub`)."""
+    the local stub (`ModrinthStub`). `worker` False turns the job worker off: no job runs or changes
+    state while the redesign's measures read the pages (`measure_fixed`)."""
     return {
         "PATH": os.environ.get("PATH", ""),
         "PYTHONPATH": str(Path(__file__).resolve().parent.parent),
@@ -209,9 +215,10 @@ def app_env(mongo_uri: str, modrinth_url: str) -> dict[str, str]:
         "OIDC_METADATA_URL": "http://127.0.0.1:1/.well-known/openid-configuration",
         "OIDC_ALLOWED_GROUPS": "modpack-admins",
         "OIDC_OPERATOR_GROUPS": "modpack-operators",
-        # On: builds, imports and the catalog are jobs (spec 2026-10-09-economia-de-requests). The seeded
-        # jobs are kept out of its reach (a live lease, a later availability).
-        "JOBS_WORKER": "on",
+        # On for the sweep's checks: builds, imports and the catalog are jobs (spec
+        # 2026-10-09-economia-de-requests). The seeded jobs are kept out of its reach (a live lease, a
+        # later availability). Off for the redesign's measures (the owner, 2026-12-02: fixed data).
+        "JOBS_WORKER": "on" if worker else "off",
     }
 
 
@@ -221,7 +228,7 @@ def _entry(project_id: str, version_id: str) -> LockEntry:
                      requested_by=[])
 
 
-async def seed_builds(bundle: ModpackBundle) -> None:
+async def seed_builds(bundle: ModpackBundle, now: datetime) -> None:
     """Two builds whose locks differ, and the changelogs of what arrives in the catalog, so the
     comparison page needs no network: one long, one with HTML, one without text."""
     request = ResolveRequest(target=Target(game_version="26.3", loader="fabric", channels=frozenset({"release"})),
@@ -236,7 +243,7 @@ async def seed_builds(bundle: ModpackBundle) -> None:
     pinned = request.model_copy(update={"pins": {"sodium": "sod-2"}})
     requests = {1: request, 2: pinned, 3: pinned}
     for number, entries in locks.items():
-        await ModpackBuild(bundle_id=bundle.id, number=number, created_at=datetime.now(timezone.utc),  # type: ignore[arg-type]
+        await ModpackBuild(bundle_id=bundle.id, number=number, created_at=now,  # type: ignore[arg-type]
                            loader_version="0.16.0", request=requests[number], **marks[number],
                            lock=Lock(entries=entries, problems=[], suggestions=[], needs_projects=set(),
                                      needs_types=set(), needs_versions=set())).insert()
@@ -250,10 +257,9 @@ async def seed_builds(bundle: ModpackBundle) -> None:
             dependencies=[], files=[], changelog=text).insert()
 
 
-async def seed_knowledge(bundle: ModpackBundle) -> dict[str, str]:
+async def seed_knowledge(bundle: ModpackBundle, now: datetime) -> dict[str, str]:
     """O8 tanda 3: a confirmed pair in build 2's versions (a card, the build's page and the comparison warn of it)
     and a suspicion of a version alone (only in «Conocimiento» and the comparison)."""
-    now = datetime.now(timezone.utc)
     start = IssueVersion(version_id="sod-2", version_number="sod-2", published=datetime(2026, 1, 1, tzinfo=timezone.utc),
                          game_versions=["26.3"], loaders=["fabric"])
     confirmed = await KnownIssue(a=IssueSide(project_id="new-mod", title="Un mod nuevo con un nombre bastante largo"),
@@ -287,9 +293,10 @@ async def seed_bridged(sodium: dict[str, Any], now: datetime) -> str:
     return str(bridged.id)
 
 
-async def seed(mongo_uri: str) -> dict[str, str]:
-    """Demo data through the app's own models; returns the ids the sweep visits."""
-    now = datetime.now(timezone.utc)
+async def seed(mongo_uri: str, now: datetime) -> dict[str, str]:
+    """Demo data through the app's own models; returns the ids the sweep visits. Every time it writes is `now` or
+    counted from it: the sweep fixes the browser's clock at the same `now` while it measures (check_redesign), so a
+    relative date («hace 10 min») reads the same in every context and every run."""
     client: AsyncMongoClient = AsyncMongoClient(mongo_uri)
     await init_databases(client)
     big = ModpackBundle(
@@ -329,8 +336,8 @@ async def seed(mongo_uri: str) -> dict[str, str]:
         await ModrinthProject.parse(**{**sodium, "id": f"mod-{i:03d}-{'x' * i}", "slug": f"mod-{i}",
                                        "title": f"Mod de ejemplo {i} con un título algo largo",
                                        "downloads": 12_345 * i}).insert()
-    await seed_builds(big)
-    issues = await seed_knowledge(big)
+    await seed_builds(big, now)
+    issues = await seed_knowledge(big, now)
     big.latest_build = big.recommended_build = 2
     await big.save()
     # sod-1, the version the servers run, published after sod-2: the comparison, the updates and the
@@ -364,7 +371,7 @@ async def seed(mongo_uri: str) -> dict[str, str]:
         id="lith-2", project_id="lith", author_id="a", name="lith-2", version_number="0.15.2", version_type="release",
         status="listed", downloads=1, game_versions=["26.3"], loaders=["fabric"], featured=False,
         date_published="2026-01-01T00:00:00Z", dependencies=[], files=[], changelog="Un arreglo pequeño").insert()
-    await UpdateCheck(bundle_id=big.id, build_number=2, checked_at=datetime.now(timezone.utc),  # type: ignore[arg-type]
+    await UpdateCheck(bundle_id=big.id, build_number=2, checked_at=now,  # type: ignore[arg-type]
                       updates=[AvailableUpdate(project_id="sodium", title="Sodium", from_version="sod-1", to_version="sod-2",
                                                from_version_id="sod-1", to_version_id="sod-2", kind="leaves_beta"),
                                AvailableUpdate(project_id="lith", title="Lithium con un nombre bastante largo",
@@ -509,6 +516,10 @@ PRIMARY_MAX = 2  # at most two primary buttons visible on a page
 # `truncated` and `wrapped_labels` (added 2026-12-01, after the owner's notes on cut text and split labels) have no
 # key yet: their next run reports every count above 0 as «nuevo» (known 0). That is expected: the run's counts
 # become their keys here, or the pages get fixed.
+# Since 2026-12-02 (fixed data, no refresh) the counts are taken before the sweep's own checks, with the worker off:
+# the jobs those checks used to leave (and their running state) are no longer on the pages measured, and a pack's
+# catalog job stays queued (its banner; the editor's «en curso», since the warm-up queues them as the editor). The first run after it rebases these keys, both
+# ways, on the owner's word: what moved was the measurement, not the pages.
 SWEEP_KNOWN: dict[str, int] = {
     'dark-desktop-1280:audit:crowded': 55,
     'dark-desktop-1280:audit:layout_shift_milli': 1,
@@ -1452,14 +1463,59 @@ FOCUS_WALK_JS = """() => {""" + _COLOUR_HELPERS + """
 
 # Added to every document before its scripts: the page's layout shifts add up while it loads and its lazy
 # fragments and htmx indicators come and go. A shift right after input (a click, a key) is not counted.
+# Each shift also keeps when it happened, its size and what moved (each source's node and its rect before and after,
+# x, y, width, height), and the page its first contentful paint: the dry run's shift came in two sizes, about 92 or
+# 145 thousandths (2026-12-01), and the report said nothing of why (SHIFT_DETAIL_JS, check_redesign's details).
 LAYOUT_SHIFT_INIT = """window.__sweepShift = 0;
+window.__sweepShifts = [];
+window.__sweepFirstPaint = null;
 try {
+    const rect = (r) => [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)];
+    const named = (node) => {
+        if (!node) return null;
+        const el = node.nodeType === 1 ? node : node.parentElement;
+        if (!el) return '#text';
+        let name = el.tagName.toLowerCase();
+        if (el.id) name += '#' + el.id;
+        else if (el.classList.length) name += '.' + [...el.classList].slice(0, 3).join('.');
+        return node.nodeType === 1 ? name : '#text en ' + name;
+    };
     new PerformanceObserver((list) => {
         for (const entry of list.getEntries()) {
-            if (!entry.hadRecentInput) window.__sweepShift += entry.value;
+            if (!entry.hadRecentInput) {
+                window.__sweepShift += entry.value;
+                window.__sweepShifts.push({milli: Math.round(entry.value * 1000), at: Math.round(entry.startTime),
+                    sources: (entry.sources || []).map((s) => ({node: named(s.node), from: rect(s.previousRect),
+                                                               to: rect(s.currentRect)}))});
+            }
         }
     }).observe({type: 'layout-shift', buffered: true});
+    new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) {
+            if (entry.name === 'first-contentful-paint') window.__sweepFirstPaint = Math.round(entry.startTime);
+        }
+    }).observe({type: 'paint', buffered: true});
 } catch (e) {}"""
+# What a page's report keeps of its shifts (LAYOUT_SHIFT_INIT): the first paint and every shift, in milliseconds
+# since the navigation started.
+SHIFT_DETAIL_JS = "({first_paint: window.__sweepFirstPaint, entries: window.__sweepShifts || []})"
+
+# No refresh while measuring (the owner, 2026-12-02): every poll of the panel (an `hx-trigger` of `every <n>s`: the
+# bar's jobs, a pack's banner, a job's row, card and summary, an import) is cancelled before its request in the
+# redesign's contexts, from the first document; what loads with the page (`load`, `intersect once`) still loads.
+# htmx documents `htmx:beforeRequest` as cancellable: no request, no swap, no console error. The polls held on a page
+# are in its report. The sweep's own checks (shoot) keep their polls: they wait for a banner to leave.
+POLL_TRIGGER = r"(^|,)\s*every\s"
+HOLD_POLLS_INIT = """window.__sweepPollsHeld = 0;
+document.addEventListener('htmx:beforeRequest', (event) => {
+    const elt = event.detail && event.detail.elt ? event.detail.elt : event.target;
+    const trigger = elt && elt.getAttribute ? (elt.getAttribute('hx-trigger') || '') : '';
+    if (new RegExp(%s).test(trigger)) {
+        event.preventDefault();
+        window.__sweepPollsHeld += 1;
+    }
+});""" % json.dumps(POLL_TRIGGER)
+POLLS_HELD_JS = "window.__sweepPollsHeld || 0"
 
 
 def walk_focus(page: Any, steps: int = 40) -> list[str]:
@@ -1527,11 +1583,13 @@ REDESIGN_CONTEXTS: list[tuple[str, str, int, dict[str, Any]]] = [
 ]
 
 
-def check_redesign(browser: Any, base: str, out: Path, ids: dict[str, str],
-                   cookies: dict[str, str]) -> dict[str, dict[str, Any]]:
+def check_redesign(browser: Any, base: str, out: Path, ids: dict[str, str], cookies: dict[str, str],
+                   frozen_at: datetime) -> dict[str, dict[str, Any]]:
     """The redesign round's measures (F0), as the operator, on every page of `pages(ids)`, in every context of
     REDESIGN_CONTEXTS. Each page: MEASURE_JS, the layout shift, a capture with the context's name, then the Tab
-    walk."""
+    walk. On fixed data (measure_fixed: the app's worker off) and without refresh: every poll is held
+    (HOLD_POLLS_INIT) and the browser's clock is `frozen_at`, the seed's time, so a relative date reads the same in
+    every context and run (Playwright's `clock.set_fixed_time`: `Date` is fixed, the timers keep running)."""
     primary = primary_class()
     report: dict[str, dict[str, Any]] = {}
     for context, scheme, width, options in REDESIGN_CONTEXTS:
@@ -1541,7 +1599,9 @@ def check_redesign(browser: Any, base: str, out: Path, ids: dict[str, str],
         if "-green-" in context:
             ctx.add_cookies([{"name": "accent", "value": "green", "url": base}])
         ctx.route("https://cdn.modrinth.com/**", lambda route: route.fulfill(status=200, content_type="image/png", body=PNG))
+        ctx.clock.set_fixed_time(frozen_at)
         ctx.add_init_script(CSP_LISTENER)
+        ctx.add_init_script(HOLD_POLLS_INIT)
         if context == TEXT_ZOOM:
             ctx.add_init_script(TEXT_ZOOM_INIT)
         ctx.add_init_script(LAYOUT_SHIFT_INIT)
@@ -1554,6 +1614,7 @@ def check_redesign(browser: Any, base: str, out: Path, ids: dict[str, str],
                 page.wait_for_load_state("networkidle")
                 page.wait_for_timeout(300)
                 shift = layout_shift(page)
+                shifts = page.evaluate(SHIFT_DETAIL_JS)
                 found = page.evaluate(MEASURE_JS, {"min": TARGET_MIN[width], "primary": primary})
                 overflow = _overflow(page)
                 key = f"redesign-{context}-{name}"
@@ -1575,7 +1636,12 @@ def check_redesign(browser: Any, base: str, out: Path, ids: dict[str, str],
                                     "low_contrast": found["low_contrast"][:DETAIL_LIMIT],
                                     "focus": focus[:DETAIL_LIMIT],
                                     "truncated": found["truncated"][:DETAIL_LIMIT],
-                                    "wrapped_labels": found["wrapped_labels"][:DETAIL_LIMIT]}
+                                    "wrapped_labels": found["wrapped_labels"][:DETAIL_LIMIT],
+                                    "layout_shift": {"first_paint": shifts["first_paint"],
+                                                     "entries": shifts["entries"][:DETAIL_LIMIT]},
+                                    # Read after the Tab walk: every poll the page would have sent while it was
+                                    # measured.
+                                    "polls_held": page.evaluate(POLLS_HELD_JS)}
                 if context == TEXT_ZOOM:
                     entry["note"] = TEXT_ZOOM_NOTE
                 report[key] = entry
@@ -1660,11 +1726,65 @@ def shoot(base: str, out: Path, ids: dict[str, str], cookies: dict[str, str]) ->
                                 report.update(check_problem_actions(page, base, out, ids, f"{who}-{scheme}-{width}", errors))
                                 report.update(check_row_selects(page, base, out, ids, f"{who}-{scheme}-{width}", errors))
                         ctx.close()
-            report.update(check_redesign(browser, base, out, ids, cookies))
             report.update(check_jobs_in_place(browser, base, out, ids, cookies))
         finally:
             browser.close()
     return report
+
+
+def warm_up(browser: Any, base: str, ids: dict[str, str], cookies: dict[str, str]) -> None:
+    """Visit every page of `pages(ids)` once, measuring nothing: what a page queues when it loads (a pack's catalog
+    job, O9 D2) is queued before the first measure, and with the worker off it stays queued. Every context then
+    measures the same data, the first one too. As the editor: the jobs it queues are theirs, so the operator's bar
+    shows no «en curso» of its own (the editor's already shows the seeded scans)."""
+    ctx = browser.new_context(viewport={"width": 1280, "height": 900})
+    ctx.add_cookies([{"name": "session", "value": cookies["editor"], "url": base}])
+    ctx.route("https://cdn.modrinth.com/**", lambda route: route.fulfill(status=200, content_type="image/png", body=PNG))
+    page = ctx.new_page()
+    try:
+        for path in pages(ids).values():
+            page.goto(base + path)
+            page.wait_for_load_state("networkidle")
+    finally:
+        ctx.close()
+
+
+def measure_fixed(base: str, out: Path, ids: dict[str, str], cookies: dict[str, str],
+                  frozen_at: datetime) -> dict[str, dict[str, Any]]:
+    """The redesign's measures on fixed data (the owner, 2026-12-02, «Datos fijos y sin refresco»): `base` is an app
+    with its worker off, on the seeded data alone, before any of the sweep's checks starts a job. A warm-up first,
+    then check_redesign."""
+    # Imported here: playwright lives only in the `visual` hatch env, not in the gate's.
+    from playwright.sync_api import sync_playwright
+
+    chromium = os.environ.get("PLAYWRIGHT_CHROMIUM") or None
+    with sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=chromium)
+        try:
+            warm_up(browser, base, ids, cookies)
+            return check_redesign(browser, base, out, ids, cookies, frozen_at)
+        finally:
+            browser.close()
+
+
+@contextmanager
+def serving(mongo_uri: str, modrinth_url: str, log: Any, worker: bool) -> Iterator[str]:
+    """The app on a free port, with the fake configuration (`app_env`) and its worker on or off; its base URL while
+    it runs, stopped on the way out."""
+    port = free_port()
+    base = f"http://127.0.0.1:{port}"
+    app = subprocess.Popen([sys.executable, "-m", "uvicorn", "main:app", "--host", "127.0.0.1", "--port", str(port),
+                            "--no-access-log"], env=app_env(mongo_uri, modrinth_url, worker=worker), stdout=log,
+                           stderr=subprocess.STDOUT)
+    try:
+        wait_ready(base, app)
+        yield base
+    finally:
+        app.terminate()
+        try:
+            app.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            app.kill()
 
 
 def check_jobs_in_place(browser: Any, base: str, out: Path, ids: dict[str, str],
@@ -2377,7 +2497,7 @@ def demo(mongo_uri: str, port: int) -> int:
     window closes or on Ctrl+C."""
     from playwright.sync_api import sync_playwright
 
-    ids = asyncio.run(seed(mongo_uri))
+    ids = asyncio.run(seed(mongo_uri, datetime.now(timezone.utc)))
     base = f"http://127.0.0.1:{port}"
     stub = ModrinthStub()
     stub.start()
@@ -2423,26 +2543,23 @@ def main() -> int:
     mongo_uri, out_arg = sys.argv[1], sys.argv[2]
     out = Path(out_arg)
     out.mkdir(parents=True, exist_ok=True)
-    ids = asyncio.run(seed(mongo_uri))
+    # One clock for the data and the measures: the seed writes every time from it, and the browser reads it.
+    seeded_at = datetime.now(timezone.utc)
+    ids = asyncio.run(seed(mongo_uri, seeded_at))
     cookies = {"operator": session_cookie(session_for(OPERATOR), secret=SECRET),
                "editor": session_cookie(session_for(EDITOR), secret=SECRET)}
-    port = free_port()
-    base = f"http://127.0.0.1:{port}"
     log = open(out / "app.log", "wb")
     stub = ModrinthStub()
     stub.start()
-    app = subprocess.Popen([sys.executable, "-m", "uvicorn", "main:app", "--host", "127.0.0.1", "--port", str(port),
-                            "--no-access-log"], env=app_env(mongo_uri, stub.url), stdout=log, stderr=subprocess.STDOUT)
     try:
-        wait_ready(base, app)
-        report = shoot(base, out, ids, cookies)
+        # The measures first, on the seeded data, with the worker off: no job runs or changes state while they read
+        # the pages. Then the sweep's own checks, which need it (builds, imports and the catalog are jobs).
+        with serving(mongo_uri, stub.url, log, worker=False) as base:
+            report = measure_fixed(base, out, ids, cookies, seeded_at)
+        with serving(mongo_uri, stub.url, log, worker=True) as base:
+            report.update(shoot(base, out, ids, cookies))
     finally:
         stub.stop()
-        app.terminate()
-        try:
-            app.wait(timeout=10)
-        except subprocess.TimeoutExpired:
-            app.kill()
         log.close()
     (out / "report.json").write_text(json.dumps(report, indent=1))
     bad = {k: v for k, v in report.items()

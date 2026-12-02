@@ -2,8 +2,14 @@
 database: the sweep itself runs by hand (scripts/visual-sweep.sh). The token migration
 (d-7985ee-cc655d) asked it to also show «Cómo funciona», an open «?», a card's pin origins and a full
 scan's reason; this keeps those in the sweep, with data that makes each of them appear."""
+import json
 import re
-from typing import Any
+import sys
+import types
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Iterator
 
 import scripts.visual_sweep as sweep
 from src.library.pins import pin_view
@@ -45,7 +51,8 @@ def test_the_sweep_visits_the_knowledge_base() -> None:
 
 def test_the_sweep_measures_the_redesign_rules() -> None:
     """F0 of the redesign round: what only a browser can measure (targets, neighbours, primaries, the contrast of
-    the computed colours, the focus walk and the layout shift) runs on every page, after the sweep's own contexts."""
+    the computed colours, the focus walk and the layout shift) runs on every page, before the sweep's own contexts:
+    on the seeded data alone, with the worker off (the owner, 2026-12-02: «Datos fijos y sin refresco»)."""
     import inspect
     for measure in ("small_targets", "crowded", "primaries", "low_contrast"):
         assert measure in sweep.MEASURE_JS
@@ -53,9 +60,10 @@ def test_the_sweep_measures_the_redesign_rules() -> None:
     redesign = inspect.getsource(sweep.check_redesign)
     for step in ("MEASURE_JS", "walk_focus(", "layout_shift(", "pages(ids)"):
         assert step in redesign
+    assert "check_redesign(" in inspect.getsource(sweep.measure_fixed)
     shoot = inspect.getsource(sweep.shoot)
-    assert "check_redesign(" in shoot
-    assert shoot.index("check_redesign(") < shoot.index("check_jobs_in_place(")  # jobs change what it would see
+    assert "check_redesign(" not in shoot  # the jobs the shoot's checks start would change what it measures
+    assert "check_jobs_in_place(" in shoot
 
 
 def test_sweep_known_keys_are_context_page_measure() -> None:
@@ -428,3 +436,260 @@ def test_labels_may_wrap_with_text_at_200_percent() -> None:
     import inspect
     source = inspect.getsource(sweep.check_redesign)
     assert '"wrapped_labels": 0 if context == TEXT_ZOOM else len(found["wrapped_labels"])' in source
+
+
+# Fixed data and no refresh (the owner, 2026-12-02, «Datos fijos y sin refresco»): the redesign's measures moved with
+# the jobs that ran during the sweep (the jobs page's targets by 1–2) and with the polls that redrew rows while a page
+# was measured. They now run first, on the seeded data, with the app's worker off, every poll held and the browser's
+# clock at the seed's time; the sweep's own checks, which need the worker, run after, on an app with it on.
+
+FROZEN = datetime(2026, 12, 2, 12, 0, tzinfo=timezone.utc)
+SHIFTS = [{"milli": 92, "at": 340, "sources": [{"node": "details", "from": [0, 380, 1180, 20], "to": [0, 1490, 1180, 20]}]}]
+TEMPLATES = Path(sweep.__file__).resolve().parent.parent / "src" / "web" / "templates"
+
+
+class FakeClock:
+    def __init__(self, log: list[str]) -> None:
+        self.log = log
+
+    def set_fixed_time(self, time: datetime) -> None:
+        self.log.append(f"clock:{time.isoformat()}")
+
+
+class FakeResponse:
+    status = 200
+
+
+class FakeKeyboard:
+    def press(self, key: str) -> None:
+        pass
+
+
+class FakePage:
+    """Enough of a Playwright page for the warm-up and check_redesign: what it visited and waited for."""
+
+    def __init__(self, log: list[str]) -> None:
+        self.log = log
+        self.keyboard = FakeKeyboard()
+
+    def on(self, event: str, handler: Any) -> None:
+        pass
+
+    def goto(self, url: str) -> FakeResponse:
+        self.log.append(f"goto:{url}")
+        return FakeResponse()
+
+    def wait_for_load_state(self, state: str = "load") -> None:
+        self.log.append(f"load:{state}")
+
+    def wait_for_timeout(self, ms: float) -> None:
+        pass
+
+    def screenshot(self, **options: Any) -> None:
+        pass
+
+    def evaluate(self, script: str, arg: Any = None) -> Any:
+        if script == sweep.MEASURE_JS:
+            return {"small_targets": [], "crowded": [], "primaries": 1, "low_contrast": [], "truncated": [],
+                    "wrapped_labels": []}
+        if script == sweep.FOCUS_WALK_JS:
+            return []
+        if script == sweep.SHIFT_DETAIL_JS:
+            return {"first_paint": 120, "entries": SHIFTS}
+        if script == sweep.POLLS_HELD_JS:
+            return 3
+        if "__sweepShift" in script:
+            return 0.092
+        return 0
+
+
+class FakeContext:
+    def __init__(self, options: dict[str, Any], shared: list[str]) -> None:
+        self.options = options
+        self.log: list[str] = []
+        self.shared = shared
+        self.scripts: list[str] = []
+        self.clock = FakeClock(self.log)
+
+    def add_cookies(self, cookies: list[dict[str, str]]) -> None:
+        self.log.extend(f"cookie:{c['name']}={c['value']}" for c in cookies)
+
+    def route(self, url: str, handler: Any) -> None:
+        pass
+
+    def add_init_script(self, script: str) -> None:
+        self.scripts.append(script)
+
+    def new_page(self) -> FakePage:
+        self.log.append("page")
+        return FakePage(self.log)
+
+    def close(self) -> None:
+        self.shared.append("context closed")
+
+
+class FakeBrowser:
+    def __init__(self) -> None:
+        self.contexts: list[FakeContext] = []
+        self.shared: list[str] = []
+
+    def new_context(self, **options: Any) -> FakeContext:
+        context = FakeContext(options, self.shared)
+        self.contexts.append(context)
+        return context
+
+    def close(self) -> None:
+        self.shared.append("browser closed")
+
+
+def test_the_worker_is_a_switch_of_the_app_s_configuration() -> None:
+    assert sweep.app_env("mongodb://x", "http://stub/")["JOBS_WORKER"] == "on"
+    assert sweep.app_env("mongodb://x", "http://stub/", worker=False)["JOBS_WORKER"] == "off"
+
+
+def test_the_redesign_is_measured_with_the_worker_off_before_the_checks_that_start_jobs(monkeypatch: Any,
+                                                                                         tmp_path: Path) -> None:
+    """One app with the worker off serves the measures, on the seeded data; then one with it on serves the sweep's
+    checks (builds, imports and the catalog are jobs). The browser's clock is the seed's time."""
+    calls: list[tuple[Any, ...]] = []
+
+    async def seed(mongo_uri: str, now: datetime) -> dict[str, str]:
+        calls.append(("seed", now))
+        return dict(IDS)
+
+    class Stub:
+        url = "http://stub/"
+
+        def start(self) -> None:
+            calls.append(("stub",))
+
+        def stop(self) -> None:
+            calls.append(("stub stopped",))
+
+    @contextmanager
+    def serving(mongo_uri: str, modrinth_url: str, log: Any, worker: bool) -> Iterator[str]:
+        calls.append(("app", worker))
+        yield f"http://app-{'on' if worker else 'off'}"
+        calls.append(("app stopped", worker))
+
+    def measure_fixed(base: str, out: Path, ids: dict[str, str], cookies: dict[str, str],
+                      frozen_at: datetime) -> dict[str, Any]:
+        calls.append(("measure", base, frozen_at))
+        return {}
+
+    def shoot(base: str, out: Path, ids: dict[str, str], cookies: dict[str, str]) -> dict[str, Any]:
+        calls.append(("shoot", base))
+        return {}
+
+    for name, fake in (("seed", seed), ("ModrinthStub", Stub), ("serving", serving), ("measure_fixed", measure_fixed),
+                       ("shoot", shoot)):
+        monkeypatch.setattr(sweep, name, fake)
+    (tmp_path / "work").mkdir()
+    monkeypatch.chdir(tmp_path / "work")
+    monkeypatch.setattr(sys, "argv", ["visual_sweep.py", "mongodb://x", str(tmp_path / "out")])
+    assert sweep.main() == 0
+    assert [c[0] for c in calls] == ["seed", "stub", "app", "measure", "app stopped", "app", "shoot", "app stopped",
+                                     "stub stopped"]
+    assert calls[2] == ("app", False) and calls[5] == ("app", True)
+    assert calls[3][1] == "http://app-off" and calls[6][1] == "http://app-on"
+    assert calls[3][2] == calls[0][1]  # the clock the pages read is the one the seed wrote with
+    assert json.loads((tmp_path / "out" / "report.json").read_text()) == {}
+
+
+def test_the_measures_start_after_a_warm_up_of_every_page(monkeypatch: Any) -> None:
+    """A pack's page queues its catalog job when it loads: with the worker off it stays queued. Every page is visited
+    once before anything is measured, so every context measures the same data, the first one too. As the editor, so
+    the queued jobs do not put an «en curso» in the operator's bar."""
+    browser = FakeBrowser()
+
+    @contextmanager
+    def sync_playwright() -> Iterator[Any]:
+        yield types.SimpleNamespace(chromium=types.SimpleNamespace(launch=lambda executable_path=None: browser))
+
+    module = types.ModuleType("playwright.sync_api")
+    module.sync_playwright = sync_playwright  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "playwright", types.ModuleType("playwright"))
+    monkeypatch.setitem(sys.modules, "playwright.sync_api", module)
+
+    def check_redesign(given: Any, base: str, out: Path, ids: dict[str, str], cookies: dict[str, str],
+                       frozen_at: datetime) -> dict[str, Any]:
+        assert given is browser and frozen_at == FROZEN
+        browser.shared.append("measured")
+        return {"redesign-x": {}}
+
+    monkeypatch.setattr(sweep, "check_redesign", check_redesign)
+    report = sweep.measure_fixed("http://app", Path("."), IDS, {"operator": "op", "editor": "ed"}, FROZEN)
+    assert report == {"redesign-x": {}}
+    assert browser.shared == ["context closed", "measured", "browser closed"]
+    [warm] = browser.contexts
+    assert warm.log[0] == "cookie:session=ed"
+    visits = [entry.removeprefix("goto:http://app") for entry in warm.log if entry.startswith("goto:")]
+    assert visits == list(sweep.pages(IDS).values())
+    for path in sweep.pages(IDS).values():
+        after = warm.log[warm.log.index(f"goto:http://app{path}"):]
+        assert after[1] == "load:networkidle", path
+    assert sweep.HOLD_POLLS_INIT not in warm.scripts  # nothing is measured there
+
+
+def test_every_redesign_context_holds_the_polls_and_fixes_the_clock(monkeypatch: Any, tmp_path: Path) -> None:
+    """In every context: the polls are held from the first document (an init script), the clock is fixed at the
+    seed's time before the first page, and each page's report carries what moved and how many polls were held."""
+    monkeypatch.setattr(sweep, "pages", lambda ids: {"home": "/", "dryrun": "/jobs/x"})
+    browser = FakeBrowser()
+    report = sweep.check_redesign(browser, "http://app", tmp_path, IDS, {"operator": "op", "editor": "ed"}, FROZEN)
+    assert len(browser.contexts) == len(sweep.REDESIGN_CONTEXTS)
+    for context in browser.contexts:
+        assert sweep.HOLD_POLLS_INIT in context.scripts and sweep.LAYOUT_SHIFT_INIT in context.scripts
+        clock = f"clock:{FROZEN.isoformat()}"
+        assert clock in context.log and context.log.index(clock) < context.log.index("page")
+    entry = report["redesign-light-desktop-1280-dryrun"]
+    assert entry["measures"]["layout_shift_milli"] == 92
+    assert entry["details"]["layout_shift"] == {"first_paint": 120, "entries": SHIFTS}
+    assert entry["details"]["polls_held"] == 3
+
+
+def test_the_sweep_s_own_checks_keep_their_polls_and_clock() -> None:
+    """The checks after the measures wait for a pack's banner to leave (`_pack_quiet`) and for a job's row to end:
+    they need the polls and the real clock."""
+    import inspect
+    for check in (sweep.shoot, sweep.check_jobs_in_place):
+        source = inspect.getsource(check)
+        assert "HOLD_POLLS_INIT" not in source and "set_fixed_time" not in source
+
+
+def test_the_held_polls_are_every_poll_of_the_panel_and_nothing_else() -> None:
+    """A poll is an `hx-trigger` of `every <n>s` (the bar's list, a pack's banner, a job's row, card and summary, an
+    import): each one in the templates matches POLL_TRIGGER, and nothing else does (a `load`, `intersect once`, an
+    event): what loads with the page still loads. The init script cancels a matching request in
+    `htmx:beforeRequest`, which htmx documents as cancellable: no request, no swap, no console error."""
+    found = [(path.name, value) for path in TEMPLATES.rglob("*.html")
+             for value in re.findall(r'hx-trigger(?:"\s*:\s*|=)"([^"]*)"', path.read_text())]
+    polls = [(name, value) for name, value in found if re.search(r"\bevery\b", value)]
+    assert len(polls) >= 5, polls
+    assert len(found) > len(polls)
+    for name, value in found:
+        assert bool(re.search(sweep.POLL_TRIGGER, value)) == ((name, value) in polls), (name, value)
+    held = sweep.HOLD_POLLS_INIT
+    assert json.dumps(sweep.POLL_TRIGGER) in held
+    assert "'htmx:beforeRequest'" in held and "event.preventDefault()" in held and "__sweepPollsHeld" in held
+
+
+def test_the_layout_shift_keeps_what_moved_and_when() -> None:
+    """The dry run's shift came in two sizes (about 92 or 145 thousandths) with nothing to tell why: each shift now
+    keeps its time, its size and what moved (each source's rect before and after), and the page its first paint, so
+    a run says which node moved and whether it was before the first paint."""
+    init = sweep.LAYOUT_SHIFT_INIT
+    assert "window.__sweepShift = 0;" in init and "if (!entry.hadRecentInput)" in init
+    for part in ("__sweepShifts", "entry.sources", "previousRect", "currentRect", "entry.startTime",
+                 "'first-contentful-paint'", "__sweepFirstPaint"):
+        assert part in init, part
+    assert "__sweepShifts" in sweep.SHIFT_DETAIL_JS and "__sweepFirstPaint" in sweep.SHIFT_DETAIL_JS
+
+
+def test_the_seed_s_times_come_from_one_clock() -> None:
+    """Every time the seed writes is `now`, the one the browser's clock is fixed at: the relative dates read the
+    same in every context and every run."""
+    import inspect
+    assert "now" in inspect.signature(sweep.seed).parameters
+    for function in (sweep.seed, sweep.seed_builds, sweep.seed_knowledge):
+        assert "datetime.now(" not in inspect.getsource(function), function.__name__

@@ -4,6 +4,9 @@
 # Compila el CSS, levanta un MongoDB descartable, siembra datos de demo, corre la app con
 # configuración falsa DESDE UN DIRECTORIO FUERA DEL REPOSITORIO (así `.env.yaml` nunca se carga),
 # captura las páginas y apaga todo al salir. Sale distinto de 0 si alguna página falla.
+# La app corre dos veces (scripts/visual_sweep.py, `main`): primero sin el worker de trabajos, para las
+# medidas del rediseño sobre los datos sembrados, sin refresco y con el reloj del navegador fijo; después
+# con el worker, para las verificaciones que crean trabajos (dueño, 2026-12-02: «Datos fijos y sin refresco»).
 # Primera vez: `hatch run visual:playwright install chromium` (o PLAYWRIGHT_CHROMIUM=<ruta>).
 set -euo pipefail
 cd "$(dirname "$0")/.."
