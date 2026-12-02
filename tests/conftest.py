@@ -21,6 +21,23 @@ FAKE_ENV = {
 for key, value in FAKE_ENV.items():
     os.environ[key] = value
 
+# main.py loads `.env.yaml` from the working directory when it is imported. The sandbox hides the
+# owner's file, but `scripts/test-mongo.sh` runs outside it, and there every key he set that is not
+# above leaked into the tests (`SESSION_HTTPS_ONLY: "false"` took Secure off the settings cookies).
+# The run's configuration is this file's: main's call loads nothing; load_env's own tests pass a path.
+from src.library import utils as _utils  # noqa: E402
+
+_load_env = _utils.load_env
+
+
+def _load_env_but_not_the_owners(path: str = ".env", verbose: bool = False) -> None:
+    if os.path.normpath(path) == ".env.yaml":
+        return
+    _load_env(path, verbose)
+
+
+_utils.load_env = _load_env_but_not_the_owners
+
 
 import asyncio
 import socket
