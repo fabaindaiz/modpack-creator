@@ -1528,7 +1528,10 @@ Fricción vista al menos dos veces, con su costo.
   que por la regla del dueño ese rechazo se le vuelve a poner delante. Recomendado: el hook.
   **Siguió (cierre del 2026-12-01, `bundle.py count "heredoc"`: 7 entradas antes de esta):** en F2, tres delegados
   con la regla en el prompt (un `python3 -` sin entrada, un heredoc para agregar un test, dos heredocs, uno de ellos
-  rechazado); ninguno colgó. El hook sigue esperando la decisión del dueño.
+  rechazado); ninguno colgó. El hook ya está instalado (d-7985ee-cd52fa, `scripts/hooks/no_stdin.py`).
+- **`shell-check --hook` (bundle 0.0.37), pendiente de un segundo incidente:** hubo un solo incidente de partición
+  de palabras de zsh (arriba, «La shell es fish», 2026-10-21). Se suma al hook de d-7985ee-cd52fa cuando haya un
+  segundo.
 - **Procesos que se quedan:** se encontraron procesos y contenedores sobrantes de subagentes dos
   veces. Cuesta puertos ocupados y resultados que mienten. Ya es regla en `AGENTS.md`.
 - **El gate rojo toda la sesión** (ya es i-7985ee-a900ec): el deny sobre `.env.default` dejó `audit`
@@ -1610,8 +1613,8 @@ aplica sin su respuesta.
 4. Una revisión cruzada a mitad de plan después de las tareas que comparten una máquina de
    estados (rollback, lectura de configuración): +0,5 h por plan.
 5. Un hook `PreToolUse` (o el sandbox) que rechace comandos de shell con `.env.yaml` o
-   `.env.default`; `carrier.toml` rechazó los hooks, así que es decisión suya (d-7985ee-794d11,
-   d-7985ee-57db37).
+   `.env.default`; `carrier.toml` ya no rechaza hooks (hay uno, d-7985ee-cd52fa), pero este es decisión
+   suya (d-7985ee-794d11, d-7985ee-57db37).
 6. Aprobar en el próximo release las 7 propuestas de la cosecha.
 7. La cosecha del 2026-10-21 (bundle 0.0.32) dejó 12 propuestas más en `.agents/proposals/`, elegidas
    por el dueño una por una; esperan el próximo release del home.

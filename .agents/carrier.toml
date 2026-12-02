@@ -13,6 +13,7 @@ adapted = [
   "secrets are kept off the agent by the project's permission denies and by a Bash sandbox with a deny-read list in .claude/settings.json (tested with a canary), not by a hook; docker, podman and the two scripts that use its socket run outside the sandbox",
   "the session log's entry keeps its Spanish fields; the method's Cards relied on, Review and Learned slots are its Tarjetas y chequeos, Revisión and Aprendido fields, defined in the log's format section",
   "one hook in .claude/settings.json, PreToolUse on Bash: scripts/hooks/no_stdin.py refuses a heredoc or `python -`, the rule broken in eight sessions; the script lives in scripts/hooks/ because the sandbox keeps .claude/hooks/ read-only, and the owner installs the settings entry (d-7985ee-cd52fa)",
+  "bundle.py lookup is used with the request written in English, because the router finds nothing in Spanish, and the full knowledge index stays as the fallback; the topic documents (method/topics/) are named from AGENTS.md and from the verify skill, not from the frontmatter of a bundle skill, each with a reason written for a stranger",
   "no [red_check] table: bundle.py red-check reads unittest test methods (Class.method), and this repository's tests are pytest functions, so it would judge nothing; the rule that a test is seen failing first is kept by the session, as AGENTS.md says (2026-12-02)",
 ]
 declined = [

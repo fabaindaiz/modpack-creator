@@ -144,6 +144,8 @@ la revisión visual (anchos de 360, 768 y 1280 px, claro y oscuro) es manual:
 fuera del sandbox como el barrido (`excludedCommands`), con argumentos validados contra listas fijas. La imagen Docker no la cubre `check.sh` sino el job `image` de CI (construye, importa `main`,
 revisa los assets y el compose); el despliegue real sigue sin verificarse. Skill `verify`.
 
+Un cambio de comportamiento lee `.agents/method/topics/implementation.md` mientras se escribe.
+
 ## Commits
 
 El usuario es el único autor: sin `Co-Authored-By` ni otra línea de atribución. Conventional
@@ -161,8 +163,9 @@ qué no se pudo verificar.
 
 ## Método y conocimiento (`.agents/`)
 
-- **Un cambio que toque estado, contratos, datos, seguridad o verificación** consulta
-  `.agents/knowledge/INDEX.md` antes de decidir y abre solo las tarjetas que enlaza; decide con su
+- **Un cambio que toque estado, contratos, datos, seguridad o verificación** corre
+  `bundle.py lookup "<qué vas a hacer, en inglés>"` antes de decidir (el router no encuentra en castellano); si no
+  encuentra, lee `.agents/knowledge/INDEX.md` entero. Abre solo las tarjetas que enlaza; decide con su
   *Applies if* y *Not when*, corre su chequeo antes de dar algo por hecho. Si una invariante de
   aquí contradice una nota, gana la de aquí y se dice. Una revisión en contexto limpio, solo si se
   pide, va al subagente `knowledge-reviewer`; si un cambio borra o reescribe datos guardados o toca
@@ -185,7 +188,8 @@ qué no se pudo verificar.
 - **Un rechazo de `declined` se reconsidera** cuando una release nueva trae otra vez la misma
   propuesta, o un motivo que ya no se sostiene (dueño, 2026-10-12): se vuelve a poner frente al dueño,
   no se descarta en silencio.
-- **Las skills del bundle** (en `.claude/skills/`, instaladas con `bundle.py install-skills`):
+- **Las skills del bundle** (en `.claude/skills/`, instaladas con `bundle.py install-skills`). Se invocan por su nombre: solas casi no se disparan
+  (eval de 0.0.40):
   - `plan` para un plan de más de una sesión, con su precio;
   - `lanes` para repartirlo entre agentes en paralelo, hasta tres a la vez (`[delegates]` de `carrier.toml`);
   - `brief` para pasar el trabajo a otro agente o máquina;

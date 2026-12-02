@@ -5,6 +5,9 @@ la última columna se puede romper sin que nada avise, y por eso se ve. La prosa
 viven en el documento dueño; esta tabla es lo que las encuentra. Los ids se acuñan una vez con
 `python .agents/tools/bundle.py id d "<la decisión>"` y nunca se recalculan.
 
+Una decisión que el agente tomó solo, por ser reversible, termina su *Por qué* con
+`reverse: <qué cuesta deshacerla>`.
+
 Una decisión se toma **una vez**: si se reabre sin un hecho nuevo, la respuesta es esta tabla.
 
 ## Entorno y gate
