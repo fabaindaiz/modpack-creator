@@ -15,6 +15,7 @@ adapted = [
   "one hook in .claude/settings.json, PreToolUse on Bash: scripts/hooks/no_stdin.py refuses a heredoc or `python -`, the rule broken in eight sessions; the script lives in scripts/hooks/ because the sandbox keeps .claude/hooks/ read-only, and the owner installs the settings entry (d-7985ee-cd52fa)",
   "bundle.py lookup is used with the request written in English, because the router finds nothing in Spanish, and the full knowledge index stays as the fallback; the topic documents (method/topics/) are named from AGENTS.md and from the verify skill, not from the frontmatter of a bundle skill, each with a reason written for a stranger",
   "no [red_check] table: bundle.py red-check reads unittest test methods (Class.method), and this repository's tests are pytest functions, so it would judge nothing; the rule that a test is seen failing first is kept by the session, as AGENTS.md says (2026-12-02)",
+  "a spec in the optional format (method/templates/spec.md; the panel redesign spec, converted 2026-12-02) keeps the template's section headings and the words bundle.py spec reads (shall, Decided in:, Scenario:, WHEN, THEN) in English, because the checker matches them literally, while the body stays in Spanish, the owner's language; each requirement says 'El panel shall cumplir Pn: ...' so the owner's wording of the principle stays whole",
 ]
 declined = [
   "nested area instruction files: the source is about twelve thousand lines, but the area rules still fit in the root file's invariants; revisit when one area grows rules no other needs",
