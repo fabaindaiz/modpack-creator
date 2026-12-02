@@ -36,12 +36,26 @@
       "docker *",
       "podman *",
       "./scripts/test-mongo.sh",
-      "./scripts/visual-sweep.sh"
+      "./scripts/visual-sweep.sh",
+      "./scripts/visual-probe.sh *"
     ]
   },
   "attribution": {
     "commit": "",
     "pr": "",
     "sessionUrl": false
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"$CLAUDE_PROJECT_DIR/scripts/hooks/no_stdin.py\""
+          }
+        ]
+      }
+    ]
   }
 }
