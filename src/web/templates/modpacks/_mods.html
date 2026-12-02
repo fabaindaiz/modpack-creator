@@ -31,7 +31,8 @@
 <div id="mods" class="space-y-4"{% if mods_oob is defined and mods_oob %} hx-swap-oob="true"{% endif %}>
   {% include "modpacks/_resolution.html" %}
 
-  <nav aria-label="Vistas de los mods" class="flex flex-wrap items-center gap-x-1 border-b border-line">
+  {# 8 px between the tabs, across and down when they wrap at 360 px (F2 sweep, `crowded`). #}
+  <nav aria-label="Vistas de los mods" class="flex flex-wrap items-center gap-x-2 gap-y-2 border-b border-line">
     {% for name, label, count, highlight in TABS %}
     {% call ui.mods_view_link(bundle_id, name, "-mb-px inline-flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm font-medium " ~ ("border-accent text-accent-ink" if vista == name else "border-transparent text-muted hover:border-control hover:text-ink"), current=vista == name, attrs={"data-tab": name}) -%}
       {{ label }}

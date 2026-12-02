@@ -1141,6 +1141,30 @@ def test_real_run_form_appears_only_in_a_finished_dry_run_for_an_operator() -> N
     assert 'name="confirm"' not in editor_html and "requiere operador" in editor_html and "hx-post" not in editor_html
 
 
+def test_a_dry_run_reserves_a_screen_for_what_it_changes() -> None:
+    """F2 sweep (layout shift, about 91-145 thousandths): what the plan changes loads after the page
+    (/jobs/{id}/preview, it may wait for Modrinth) and pushed the folded lists, «Ejecutar de verdad…» and the
+    footer down. Its place holds at least the tallest viewport, so nothing under it is on screen when it lands."""
+    html = row(finished_dry_run(3), server_name="Survival")
+    holder = re.search(r'<div id="preview-[^"]*" class="([^"]*)"[^>]*hx-get="/jobs/[^"]*/preview"', html)
+    assert holder and "min-h-lvh" in holder.group(1).split(), holder
+
+
+def test_an_import_candidate_keeps_8px_between_its_link_its_ver_mas_and_its_button() -> None:
+    """F2 sweep (`crowded`, `small_targets`): a candidate's «Ver más» sat 6 px from «Elegir este» and from the
+    mod's link, and the link, alone now that the slug is under «Ver más», is a target of its own: no sentence
+    around it exempts it, so it takes the touch size."""
+    client, fakes = setup(OPERATOR)
+    fakes.ptero.pending = fakes.ptero.import_result
+    text = client.get(f"/servers/{SERVER_ID}").text
+    form = text[text.index(f'hx-post="/servers/{SERVER_ID}/import/confirm"'):]
+    form = form[:form.index("</form>")]
+    classes = re.search(r'class="([^"]*)"', form)
+    assert classes and "gap-2" in classes.group(1).split() and "gap-1.5" not in classes.group(1).split(), classes
+    link = re.search(r'<a href="/mods/C1"[^>]*class="([^"]*)"', form)
+    assert link and {"touch-target", "inline-flex"} <= set(link.group(1).split()), link
+
+
 def test_an_editor_is_refused_before_anything_is_compared() -> None:
     client, fakes = setup(EDITOR)
     response = client.post(f"/servers/{SERVER_ID}/update", headers=HTMX, data={**LINKED, "confirm": EXACT_NAME, "build": "2"})

@@ -10,13 +10,16 @@
 @custom-variant tech-on (&:where([data-tech="on"] *));
 
 /* Inter, served by the panel (OFL; its license at /static/fonts/LICENSE-Inter.txt). `?v=` is the
-   first 12 hex of the font's sha256, so a new font is a new URL (tests/test_web_style.py checks it). */
+   first 12 hex of the font's sha256, so a new font is a new URL (tests/test_web_style.py checks it).
+   base.html preloads this URL; `optional` keeps the font of the first paint: with the preload Inter is
+   there in time, and a page where it is late stays in the fallback instead of swapping later and
+   moving its text (F2 sweep, layout shift: `swap` widened the header's links 3 px at ~50 ms). */
 @font-face {
   font-family: "Inter";
   src: url("/static/fonts/InterVariable.woff2?v=693b77d4f32e") format("woff2");
   font-weight: 100 900;
   font-style: normal;
-  font-display: swap;
+  font-display: optional;
 }
 
 /* The owner's palette (d-7985ee-8763b7), written from scratch: the `zinc` and `emerald` scales the

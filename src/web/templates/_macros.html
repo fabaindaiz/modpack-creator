@@ -95,10 +95,11 @@
   class="touch-target inline-flex items-center justify-center gap-1.5 rounded-lg font-medium shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 {{ 'px-2 py-1 text-xs' if small else 'px-3 py-1.5 text-sm' }} {{ BUTTON_KINDS[kind] }}">{{ label }}</a>
 {% endmacro %}
 
-{# The prominent next action after a result: a primary link with an arrow. #}
-{% macro next_step(label, href) %}
+{# The prominent next action after a result: a primary link with an arrow. `kind` "secondary" for the
+   alternatives of one next step (one primary among them: F2 sweep, `primaries_over`). #}
+{% macro next_step(label, href, kind="primary") %}
 <a href="{{ href }}"
-  class="touch-target inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 {{ BUTTON_KINDS['primary'] }}">{{ label }} <span aria-hidden="true">→</span></a>
+  class="touch-target inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 {{ BUTTON_KINDS[kind] }}">{{ label }} <span aria-hidden="true">→</span></a>
 {% endmacro %}
 
 {# A Lucide icon from the panel's sprite (d-7985ee-01ad81): decorative, so hidden from readers; the
@@ -110,9 +111,13 @@
 {# The check of a state that reads «ok» (P2, owner 2026-12-01, d-7985ee-21c25a): with the green accent
    the panel's marks and «ok» share a hue, so every success state shows it; hidden in indigo, where the
    colour alone already tells them apart. The badge and the success notice carry it; a hand-written
-   success element puts it inside, or just before it (tests/test_redesign_visual.py). #}
-{% macro ok_check(classes="size-4") -%}
-{{ icon("circle-check", classes ~ " hidden accent-green:inline") }}
+   success element puts it inside, or just before it (tests/test_redesign_visual.py). It is always sized:
+   `size-4` unless `classes` names a `size-*` (an SVG without a size draws 300 × 150; F2 sweep, a row's
+   check pushed its select 135 px out of a phone's page). #}
+{% macro ok_check(classes="") -%}
+{%- set ns = namespace(sized=false) -%}
+{%- for name in classes.split() if name.startswith("size-") %}{% set ns.sized = true %}{% endfor -%}
+{{ icon("circle-check", ((classes if ns.sized else "size-4 " ~ classes) | trim) ~ " hidden accent-green:inline") }}
 {%- endmacro %}
 
 {# A small label: a role, a status, a state. #}
@@ -232,13 +237,13 @@
   the panel pass `desde` (the id of the card shown) so the next card offers "← volver". Inside a
   pack's pages pass `pack` (its bundle id): the card marks the pack's Minecraft version and loader.
   An id that is not a Modrinth id has no card: only the name; a `desde` or `pack` that is not valid
-  is dropped.
+  is dropped. `classes` are added to the link's (a link alone in a row of controls takes the touch size).
 #}
-{% macro mod_link(project_id, title, desde=None, pack=None) -%}
+{% macro mod_link(project_id, title, desde=None, pack=None, classes="") -%}
 {% if project_id is modrinth_ref -%}
 {% set from_pack = 'pack=' ~ pack if pack is bundle_ref else '' -%}
 {% set panel_query = ['desde=' ~ desde if desde is modrinth_ref else '', from_pack] | select | join('&') -%}
-<a href="/mods/{{ project_id }}{{ '?' ~ from_pack if from_pack else '' }}" hx-get="/mods/{{ project_id }}/panel{{ '?' ~ panel_query if panel_query else '' }}" hx-target="#mod-drawer-body" hx-swap="innerHTML" data-mod-link class="font-medium underline-offset-2 hover:underline">{{ title }}</a>
+<a href="/mods/{{ project_id }}{{ '?' ~ from_pack if from_pack else '' }}" hx-get="/mods/{{ project_id }}/panel{{ '?' ~ panel_query if panel_query else '' }}" hx-target="#mod-drawer-body" hx-swap="innerHTML" data-mod-link class="font-medium underline-offset-2 hover:underline{{ " " ~ classes if classes else "" }}">{{ title }}</a>
 {%- else -%}
 {{ title }}
 {%- endif %}

@@ -19,6 +19,10 @@
   <meta name="color-scheme" content="light dark">
   <meta name="htmx-config" content='{"allowEval":false,"selfRequestsOnly":true,"includeIndicatorStyles":false,"attributesToSettle":["class","width","height"]}'>
   <title>{% block title %}Panel{% endblock %} · Modpack Creator</title>
+  {# The stylesheet's font, asked for with it: found only once the CSS is parsed, it came after the first paint
+     and the header's links widened (F2 sweep, layout shift). The very URL app.css names; a font is fetched in
+     CORS mode, so `crossorigin`. #}
+  <link rel="preload" href="{{ static_url('fonts/InterVariable.woff2') }}" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{{ asset_url('app.css') }}">
   <script src="{{ asset_url('htmx.min.js') }}" defer></script>
   <script src="{{ static_url('app.js') }}" defer></script>
@@ -38,8 +42,8 @@
         Modpack Creator
       </a>
       <nav aria-label="Secciones" class="order-last -mx-1 w-full overflow-x-auto max-sm:hidden 2xl:order-none 2xl:mx-0 2xl:w-auto 2xl:flex-1">
-        <ul class="flex gap-1 text-sm whitespace-nowrap">
-          {# Below 1536 px this is a row of its own, as on a phone: beside the name it did not fit at 768 px (owner, 2026-10-22), nor at 1280 px with «Conocimiento» (owner, 2026-10-30). #}
+        <ul class="flex gap-2 text-sm whitespace-nowrap">
+          {# Below 1536 px this is a row of its own, as on a phone: beside the name it did not fit at 768 px (owner, 2026-10-22), nor at 1280 px with «Conocimiento» (owner, 2026-10-30). 8 px between its links (F2 sweep, `crowded`). #}
           {% for key, href, label, icon in NAV %}
           <li>
             <a href="{{ href }}"

@@ -195,6 +195,7 @@ async def _mods_context(modpackService: ModpackService, updateCheckService: Upda
     loader = str(bundle.loader.value)
     # Batch C: each bridge of the pack's loader by key, for the rows' labels.
     bridge_labels = {b.key: (b.label, b.guest.capitalize()) for b in BRIDGES if b.host == loader}
+    pack_jobs = await modpackService.active_jobs(bundle_id)
     return {"filters": filters, "bridge_labels": bridge_labels,
             "bridges_on": bool(bundle.secondary_loaders) or any(r.via for r in mods.rows), "shown": filter_rows(mods.rows, filters, exceptions),
             "filter_counts": filter_counts(mods.rows, filters, exceptions),
@@ -203,8 +204,9 @@ async def _mods_context(modpackService: ModpackService, updateCheckService: Upda
             "cards": {r.project_id: r for r in mods.rows} | mods.problem_cards,
             "origins": {p.project_id: p.origin.value for p in bundle.projects},
             "humanize": humanize, "environment_label": environment_label,
-            # A queued or running job of the pack: its buttons say "En curso…" (E8).
-            "busy": bool(await modpackService.active_jobs(bundle_id)),
+            # A queued or running job of the pack: its buttons say "En curso…" (E8), and the pack's page draws
+            # its banner with the page (F2 sweep: loaded after it, it pushed the page down).
+            "busy": bool(pack_jobs), "pack_jobs": pack_jobs,
             # What the knowledge base confirmed in the pack (O8 tanda 3), on each mod's card.
             "known": await modpackService.pack_warnings(bundle)}
 

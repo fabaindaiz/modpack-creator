@@ -5,6 +5,7 @@
    which fold, starred first. #}
 {% import "_macros.html" as ui %}
 {% set ready = ready is defined and ready %}
+{% set fresh_build = next_servers is defined and next_servers %}
 {% macro build_row(build) %}
   <tr data-build="{{ build.number }}">
     <td data-label="Build" class="align-top">
@@ -35,7 +36,8 @@
       </details>
     </td>
     <td data-label="" class="align-top text-right">
-      <div class="flex flex-wrap justify-end gap-1">
+      {# 8 px apart: at 360 px they wrap (F2 sweep, `crowded`). #}
+      <div class="flex flex-wrap justify-end gap-2">
         {% if build.test %}
         {# A test is approved, never recommended as it is (O8 B1, H2). #}
         {{ ui.button("Aprobar", kind="ghost", small=True, attrs={
@@ -72,7 +74,9 @@
     <p class="text-sm text-muted">Crear build vuelve a resolver y guarda la lista de archivos; no cambia después.</p>
     {% endif %}
     <div class="flex flex-wrap gap-2">
-      {{ ui.button("Decidir y crear build…" if pending else "Crear build", icon_name="hammer", attrs={"id": "build-create",
+      {# A build made a moment ago: the next step is simulating it, so «Crear build» steps back (one primary;
+         F2 sweep, `primaries_over`). #}
+      {{ ui.button("Decidir y crear build…" if pending else "Crear build", kind="secondary" if fresh_build else "primary", icon_name="hammer", attrs={"id": "build-create",
         "hx-post": "/modpacks/" ~ bundle_id ~ "/builds", "hx-target": "#builds", "hx-swap": "outerHTML"}) }}
       {# A test build (O8 B1): never the latest nor the recommended until approved. #}
       {{ ui.button("Crear build sin aprobar", kind="secondary", attrs={
@@ -81,7 +85,7 @@
   </div>
   {% if next_servers is defined and next_servers %}
   <div class="flex flex-wrap gap-2">
-    {% for server in next_servers %}{{ ui.next_step("Simular instalación del build " ~ builds[0].number ~ " en " ~ server.name, "/servers/" ~ server.id ~ "?build=" ~ builds[0].number ~ "#instalar") }}{% endfor %}
+    {% for server in next_servers %}{{ ui.next_step("Simular instalación del build " ~ builds[0].number ~ " en " ~ server.name, "/servers/" ~ server.id ~ "?build=" ~ builds[0].number ~ "#instalar", kind="primary" if loop.first else "secondary") }}{% endfor %}
   </div>
   {% endif %}
   {# «Recomendar el último estable» when the recommended one is not stable (T4): asks first, and says when

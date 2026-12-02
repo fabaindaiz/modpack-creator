@@ -279,3 +279,52 @@ def test_a_build_row_s_date_keeps_8px_from_the_controls_above_and_below() -> Non
     builds = (TEMPLATES / "modpacks/_builds.html").read_text()
     line = re.search(r'<p class="([^"]*)">\{\{ ui\.when\(build\.created_at', builds)
     assert line and "my-2" in line.group(1).split(), line
+
+
+def test_every_page_preloads_the_font_its_stylesheet_uses() -> None:
+    """F2 sweep (layout shift): Inter arrived about 50 ms after the first paint and widened the header's links
+    3 px. The page asks for it with the stylesheet, at the very URL the stylesheet names (a preload of another URL
+    is a second download), CORS-mode as a font fetch is; `font-display: optional` keeps the first paint's font
+    rather than swapping it in later. The CSP's `default-src 'self'` covers the font (no `font-src` narrows it)."""
+    from src.library.web_security import CSP
+
+    text = client(EDITOR).get("/").text
+    url = web.static_url("fonts/InterVariable.woff2")
+    assert f'url("{url}")' in css()
+    head = text[:text.index("</head>")]
+    preload = re.search(r'<link rel="preload"[^>]*>', head)
+    assert preload, "no preload"
+    tag = preload.group()
+    assert f'href="{url}"' in tag and 'as="font"' in tag and 'type="font/woff2"' in tag and " crossorigin" in tag
+    assert head.index(tag) < head.index('rel="stylesheet"')
+    face = css()[css().index("@font-face"):]
+    assert "font-display: optional;" in face[:face.index("}")]
+    assert "default-src 'self'" in CSP and "font-src" not in CSP
+
+
+@pytest.mark.parametrize("classes", ["mt-0.5", "text-success", "-mr-2 mt-px size-3.5 text-success", None])
+def test_the_ok_check_always_has_a_size(classes: str | None) -> None:
+    """F2 sweep (`overflow_px`, dark-green-touch-360): `ok_check("text-success")` beside a row's «En el servidor»
+    replaced the default `size-4`, and an SVG without a size draws 300 × 150: a giant check that pushed the row's
+    select 135 px out of the page. Every check gets a size; a caller's own size wins."""
+    from src.web import templates
+
+    macros = templates.env.get_template("_macros.html").module
+    drawn = str(macros.ok_check() if classes is None else macros.ok_check(classes))  # type: ignore[attr-defined]
+    svg_classes = re.search(r'<svg class="([^"]*)"', drawn)
+    assert svg_classes, drawn
+    sizes = [c for c in svg_classes.group(1).split() if c.startswith("size-")]
+    assert len(sizes) == 1, svg_classes.group(1)
+    if classes and "size-3.5" in classes:
+        assert sizes == ["size-3.5"]
+
+
+def test_the_section_bar_and_the_help_index_keep_8px_between_links() -> None:
+    """F2 sweep (`crowded`, 8 px): the header's section links stood 4 px apart on every page at 1280, and the help
+    page's index («Una sesión típica» … «Deshacer una instalación») wrapped its rows 7 px apart."""
+    text = client(EDITOR).get("/como-funciona").text
+    bar = re.search(r'<nav aria-label="Secciones"[^>]*>\s*<ul class="([^"]*)"', text)
+    assert bar and "gap-2" in bar.group(1).split() and "gap-1" not in bar.group(1).split(), bar
+    index = re.search(r'<nav aria-label="En esta página"[^>]*>\s*<ul class="([^"]*)"', text)
+    assert index, "no index"
+    assert "gap-y-2" in index.group(1).split() and "gap-y-1" not in index.group(1).split(), index.group(1)

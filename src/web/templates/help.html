@@ -12,7 +12,8 @@
 {% call ui.page_header("Cómo funciona", "Qué es cada cosa del panel y en qué orden se usan.") %}{% endcall %}
 <div class="max-w-prose space-y-8">
   <nav aria-label="En esta página" class="text-sm">
-    <ul class="flex flex-wrap gap-x-3 gap-y-1">
+    {# 8 px between rows when it wraps (F2 sweep, `crowded`). #}
+    <ul class="flex flex-wrap gap-x-3 gap-y-2">
       {% for anchor, label in [("sesion", "Una sesión típica"), ("modpack", "Modpack"), ("resolver", "Resolver"),
                                ("fijar", "Fijar"), ("origenes", "Orígenes"), ("build", "Build"), ("conocimiento", "Conocimiento"), ("puente", "Puente"),
                                ("vincular", "Vincular"), ("escanear", "Escanear"), ("instalar", "Instalar"),

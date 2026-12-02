@@ -1347,6 +1347,87 @@ def test_a_new_build_offers_simulating_on_linked_servers() -> None:
     assert "Simular instalación del build 2 en Survival" not in client.get(f"/modpacks/{BUNDLE_ID}").text
 
 
+PRIMARY = "bg-primary"
+
+
+def primaries(text: str) -> list[str]:
+    """The opening tags of the links and buttons dressed as the primary button."""
+    tags = re.findall(r"<(?:a|button)\b[^>]*>", text)
+    return [tag for tag in tags if PRIMARY in " ".join(re.findall(r'class="([^"]*)"', tag)).split()]
+
+
+def test_a_new_build_leaves_one_primary_the_first_simulation() -> None:
+    """F2 sweep (`primaries_over`, at most two): a build made a moment ago with two linked servers showed three
+    primaries, «Crear build» and one «Simular instalación…» per server. What comes next is simulating it on the
+    first server: that one stays primary, the other servers' and «Crear build» go secondary."""
+    client, modpack, _, _, ptero = setup_all(OPERATOR)
+    ptero.servers = [PterodactylServer.model_construct(id=f"srv{i}", name=name, bundle_id=str(BUNDLE_ID),
+                                                       is_suspended=False, status=None)
+                     for i, name in enumerate(["Survival", "Creativo", "Pruebas"])]
+    modpack.builds[0].created_at = datetime.now(timezone.utc) - timedelta(seconds=20)
+
+    def builds_alone() -> str:
+        text = builds_part(client.get(f"/modpacks/{BUNDLE_ID}").text)
+        return text[:text.index('id="mods"')]
+
+    builds = builds_alone()
+    shown = primaries(builds)
+    assert len(shown) == 1 and 'href="/servers/srv0?build=2#instalar"' in shown[0], shown
+    for name in ("Survival", "Creativo", "Pruebas"):
+        assert f"Simular instalación del build 2 en {name}" in builds
+    # Without a new build «Crear build» is the primary again.
+    modpack.builds[0].created_at = datetime.now(timezone.utc) - timedelta(minutes=10)
+    shown = primaries(builds_alone())
+    assert len(shown) == 1 and 'id="build-create"' in shown[0], shown
+
+
+def test_a_build_row_s_actions_keep_8px_apart() -> None:
+    """F2 sweep (`crowded`, 8 px): at 360 px «Recomendar», «Marcar estable» and «Descargar .mrpack» wrap and sat
+    4 px apart."""
+    client, _, _ = setup()
+    text = builds_part(client.get(f"/modpacks/{BUNDLE_ID}").text)
+    row = text[text.index("<tr data-build="):]
+    actions = re.search(r'<td data-label="" class="[^"]*">\s*<div class="([^"]*)"', row)
+    assert actions and "gap-2" in actions.group(1).split() and "gap-1" not in actions.group(1).split(), actions
+
+
+def test_the_mods_tabs_keep_8px_apart_when_they_wrap() -> None:
+    """F2 sweep (`crowded`, 8 px): at 360 px the views' tabs wrap to two rows, 0-5 px apart across and down."""
+    client, _, _ = setup()
+    text = client.get(f"/modpacks/{BUNDLE_ID}").text
+    tabs = re.search(r'<nav aria-label="Vistas de los mods" class="([^"]*)"', text)
+    assert tabs, "no tabs"
+    classes = tabs.group(1).split()
+    assert {"gap-x-2", "gap-y-2"} <= set(classes) and "gap-x-1" not in classes, classes
+
+
+def test_a_replacement_s_ver_mas_keeps_8px_from_the_mod_above() -> None:
+    """F2 sweep (`crowded`, 8 px): a rule's «Ver más» sat 2 px under the mod's link."""
+    client, _, _ = setup()
+    text = client.get("/replacements").text
+    row = text[text.index('data-rule="OLDMOD"'):]
+    row = row[:row.index("</tr>")]
+    holders = re.findall(r'<div class="([^"]*)"><details id="regla-', row)
+    assert len(holders) == 2 and all("mt-2" in h.split() for h in holders), holders
+
+
+def test_the_pack_page_draws_its_running_jobs_with_the_page() -> None:
+    """F2 sweep (layout shift): the banner of the pack's jobs came after the page (`hx-trigger="load"`) and pushed
+    everything under it down 130 px. It is drawn with the page; htmx asks again only when a job starts."""
+    from tests.test_web_jobs import job
+
+    client, modpack, _ = setup()
+    modpack.jobs = [job(status="queued")]
+    text = client.get(f"/modpacks/{BUNDLE_ID}").text
+    tag = re.search(r'<div id="job-banner"[^>]*>', text)
+    assert tag and 'hx-trigger="job-started from:body"' in tag.group(), tag
+    banner = text[tag.end():text.index('id="build-dialog"')]
+    assert f'hx-get="/modpacks/{BUNDLE_ID}/trabajo?activo=1"' in banner and "data-job=" in banner
+    modpack.jobs = []
+    idle = client.get(f"/modpacks/{BUNDLE_ID}").text
+    assert "data-job=" not in idle[idle.index('id="job-banner"'):idle.index('id="build-dialog"')]
+
+
 def test_the_pack_page_reads_its_servers_simulations_together_and_its_pack_once() -> None:
     """Review of batch B, minor 5: one read of the simulations for every linked server, and the mod
     list takes the pack the page already read."""

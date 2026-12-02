@@ -335,14 +335,17 @@ def test_the_redesign_contexts_are_a_module_constant() -> None:
 
 def test_sweep_known_covers_every_context_and_page() -> None:
     """A context or a page with no SWEEP_KNOWN key would have every count at 0 known: its first run would fail on
-    everything, or a new page would slip in unmeasured. Every context and page appears in at least one key."""
+    everything, or a new page would slip in unmeasured. Every context and page appears in at least one key, or is
+    named in SWEEP_CLEAN: measured at 0 on everything in every context (F2 sweep fixes, 2026-12-02: «Ajustes»)."""
     keys = [key.split(":") for key in sweep.SWEEP_KNOWN]
     contexts = {context for context, _, _ in keys}
     pages = {page for _, page, _ in keys}
     for name, _, _, _ in sweep.REDESIGN_CONTEXTS:
         assert name in contexts, name
     for page in sweep.pages(IDS):
-        assert page in pages, page
+        assert page in pages or page in sweep.SWEEP_CLEAN, page
+    # A clean page has no key left: one with a key is not clean.
+    assert not pages & sweep.SWEEP_CLEAN and sweep.SWEEP_CLEAN <= set(sweep.pages(IDS))
 
 
 def _segment(start: str, end: str) -> str:
