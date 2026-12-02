@@ -26,6 +26,9 @@
     "filesystem": {
       "denyRead": [
         "./.env.yaml"
+      ],
+      "allowWrite": [
+        "~/Library/Application Support/agent-guides/r-7985ee"
       ]
     },
     "network": {
