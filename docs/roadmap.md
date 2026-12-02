@@ -10,11 +10,16 @@ y tokens, con en qué se apoya (bundle 0.0.30); `close` la compara después con 
 
 ## Dónde estamos
 
+**Bundle de agentes (2026-12-02):** 0.0.40 adoptado por completo. La cosecha va hasta el 2026-12-02
+(`harvested_through`), el hook contra stdin está instalado (d-7985ee-cd52fa) y los datos de uso funcionan
+(d-7985ee-38376a). La spec del rediseño está en el formato del bundle (d-7985ee-4ccdff, d-7985ee-661782).
+
 **2026-11-30, ronda de rediseño del panel (i-7985ee-722527), decidida en la rama `design/ronda-rediseno`.** El
 dueño la pidió con los estándares y la guía de textos de su otro proyecto y las HIG de Apple
 (`docs/research/2026-11-30-apple-hig-panel.md`). El inventario del panel está en
 `docs/research/2026-11-30-inventario-rediseno-panel.md`. La spec, `docs/superpowers/specs/2026-11-30-rediseno-panel-design.md`,
-tiene 18 principios, cinco fases y sus validaciones:
+tiene 18 principios, cinco fases y sus validaciones (convertida al formato de spec del bundle el 2026-12-02;
+sus respuestas, d-7985ee-4ccdff y d-7985ee-661782):
 - F0: validaciones primero, con listas de excepciones que se vacían;
 - F1: fundamentos visuales;
 - F2: lenguaje;
@@ -1576,8 +1581,11 @@ Fricción vista al menos dos veces, con su costo.
 - **La shell es fish:** una sustitución `$(…)` no se parte en palabras, y un `cherry-pick` recibió toda la
   lista como un argumento (2026-10-21). Primera vez; pasar los argumentos escritos.
 - **El barrido visual en paralelo con la suite da timeouts** (2026-10-14): se corre solo.
-- **Los datos de uso no se guardan:** `bundle.py usage` escribe en una carpeta que el sandbox niega
-  (3 cierres, el último el 2026-10-22); propuesto al bundle en la cosecha del 2026-10-21.
+- ~~**Los datos de uso no se guardan:**~~ **resuelto (2026-12-02, d-7985ee-38376a):** `bundle.py usage` escribía
+  en una carpeta que el sandbox negaba (4 cierres, el último el 2026-10-22). El dueño dejó escribir solo la
+  carpeta de uso de este portador (`.claude/settings.json`, commit 6334fd6); probado el mismo día: la escritura pasó,
+  una carpeta hermana siguió negada y no hizo falta reiniciar. Propuesto al bundle como regla estándar
+  (p-6dcb654509); investigación en `docs/research/2026-12-02-datos-de-uso-y-sandbox.md`.
 
 ### La plantilla de configuración no lista las variables opcionales — Hecha (2026-12-01) · i-7985ee-200672 (rescatado el 2026-11-30 de la rama local `chore/harvest-2026-10-05`; sin revisar si sigue vigente)
 - **Qué pasó:** al reordenar `.env.default` el 2026-10-04, cruzada con todo `getenv` del código,
@@ -1592,7 +1600,10 @@ Fricción vista al menos dos veces, con su costo.
   poco, pero confunde al leer `git branch -a`. Borrarla es decisión del dueño (no se borra una rama
   sin que lo pida).
 
-### Conteo por plan de tareas, rondas de corrección y hallazgos de la revisión final — Planeada · i-7985ee-b87c1d (rescatado el 2026-11-30 de la rama local `chore/harvest-2026-10-05`; sin revisar si sigue vigente)
+### Conteo por plan de tareas, rondas de corrección y hallazgos de la revisión final — A medias · i-7985ee-b87c1d (rescatado el 2026-11-30 de la rama local `chore/harvest-2026-10-05`; sin revisar si sigue vigente)
+- **Respondida el 2026-12-02 por d-7985ee-9409ac:** desde el plan de F3, un plan de más de una sesión usa la
+  plantilla de plan del bundle (estimado y real por tarea, `plan calibrate`, `plan page`). Queda abierto hasta
+  que F3 lo use y el primer plan mida su razón real/estimado.
 - El registro del controlador (`.superpowers/sdd/`) se borra al terminar cada plan, y con él las
   cifras: cuántas tareas tuvieron rondas de corrección y cuántos hallazgos por severidad encontró la
   revisión final. Pasó en los cuatro planes del panel. Sin eso no se puede medir lo que cuesta el

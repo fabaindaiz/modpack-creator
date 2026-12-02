@@ -161,6 +161,9 @@ Cada sesión que cambia algo deja una entrada en `.claude/logs/agent-changelog.m
 id de `bundle.py id s "<título>"`: qué, por qué, qué salió mal en el camino, qué quedó sin hacer y
 qué no se pudo verificar.
 
+Una cifra de uso (tokens, minutos) entra a un registro solo por `bundle.py usage measure`, nunca
+escrita a mano ni de memoria (d-7985ee-38376a).
+
 ## Método y conocimiento (`.agents/`)
 
 - **Un cambio que toque estado, contratos, datos, seguridad o verificación** corre
@@ -188,6 +191,10 @@ qué no se pudo verificar.
 - **Un rechazo de `declined` se reconsidera** cuando una release nueva trae otra vez la misma
   propuesta, o un motivo que ya no se sostiene (dueño, 2026-10-12): se vuelve a poner frente al dueño,
   no se descarta en silencio.
+- **Un plan de más de una sesión usa la plantilla de plan del bundle** (`.agents/method/templates/plan.md`),
+  desde el plan de F3: estimado y real por tarea, los gates declarados antes de empezar, y `bundle.py plan
+  calibrate` y `plan page`. Los títulos de sección quedan en inglés, porque `plan page` los lee; el cuerpo va en
+  español (dueño, 2026-12-02; d-7985ee-9409ac).
 - **Las skills del bundle** (en `.claude/skills/`, instaladas con `bundle.py install-skills`). Se invocan por su nombre: solas casi no se disparan
   (eval de 0.0.40):
   - `plan` para un plan de más de una sesión, con su precio;

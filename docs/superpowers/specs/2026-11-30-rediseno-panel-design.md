@@ -386,7 +386,7 @@ Las ayudas comunes están en `tests/web_rules.py`. Cada regla que se cuenta tien
 achica; cada regla de sí o no que hoy falla está marcada `xfail(strict=True)` con la fase que la cumple. Fuera de F0:
 - «sin "0" crudo» va con el helper de plurales de F2;
 - P18 va con el mecanismo de deshacer de F3;
-- `SWEEP_KNOWN` espera la primera corrida con MongoDB.
+- `SWEEP_KNOWN` ya está llena: se bajó con dos corridas idénticas, y el barrido es determinista desde 6793e03 y 0a17c24.
 
 ## Quality attributes
 
@@ -464,7 +464,7 @@ en contexto limpio (ver «Fases»).
 
 **Solo en el barrido**, porque necesitan una página renderizada con datos: «como mucho dos botones principales por
 página», el contraste del texto de los avisos y los placeholders tal como se pintan, y los objetivos medidos. Mientras
-`SWEEP_KNOWN` esté vacía, el barrido los informa sin fallar.
+`SWEEP_KNOWN` está llena (se baja con dos corridas idénticas; el barrido es determinista desde 6793e03 y 0a17c24), el barrido los compara con ella y falla si empeoran.
 
 **Estáticas, sin navegador** (pytest, en el gate):
 - la matriz de contraste completa desde los tokens, con transparencia compuesta y hover (REQ-3);
