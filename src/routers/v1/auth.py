@@ -4,6 +4,7 @@ from dependency_injector.wiring import Provide, inject
 from src.dependences import *
 from src.exceptions import *
 from src.library.auth.redirect import LOCAL_PATH
+from src.library.utils import as_utc
 
 router = APIRouter(
     tags=["auth"],
@@ -36,7 +37,12 @@ async def login_callback(
         raise HTTP_401_UNAUTHORIZED("The identity provider returned no ID token claims")
     database_user = await users.login(claims)
     request.session['user'] = database_user.model_dump_json()
-    request.session['groups'] = [str(g) for g in claims.get('groups') or [] if isinstance(g, str)]
+    # This login's groups, read once here: the role comes from the session's copy on every
+    # request, never from the stored user (d-7985ee-edef1e).
+    request.session['groups'] = list(database_user.groups)
+    # When this login happened, for the actions that need a recent one (d-7985ee-33ba13).
+    if database_user.last_login_at is not None:
+        request.session['login_at'] = as_utc(database_user.last_login_at).isoformat()
     return RedirectResponse(url=redirect)
 
 @router.get('/logout')
@@ -46,4 +52,5 @@ async def logout(
         ):
     request.session.pop('user', None)
     request.session.pop('groups', None)
+    request.session.pop('login_at', None)
     return RedirectResponse(url=redirect)

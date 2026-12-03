@@ -67,6 +67,22 @@ def test_empty_issuer_or_subject_is_401(field: str) -> None:
         actor_from_session(session_with(**{field: ""}), OPERATOR_GROUPS)
 
 
+@pytest.mark.parametrize(("actor", "stored_groups"), [
+    (EDITOR, ["modpack-admins", "modpack-operators"]),
+    (OPERATOR, []),
+])
+def test_the_session_role_comes_from_the_session_groups_not_the_stored_ones(actor, stored_groups) -> None:
+    """d-7985ee-edef1e stays intact for the session: the groups stored on the user are for the
+    API keys (d-7985ee-84f6d6), and the session never reads them."""
+    session = session_for(actor)
+    user = json.loads(str(session["user"]))
+    user["groups"] = stored_groups
+    user["last_login_at"] = "2026-12-01T10:00:00Z"
+    session["user"] = json.dumps(user)
+    assert actor_from_session(session, OPERATOR_GROUPS).is_operator == actor.is_operator
+    assert actor_from_session(session, OPERATOR_GROUPS).groups == actor.groups
+
+
 RAN: list[int] = []
 
 
