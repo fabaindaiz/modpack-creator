@@ -260,12 +260,15 @@ def count_motion(text: str) -> int:
 
 
 def dialog_spans(text: str) -> list[tuple[int, int]]:
-    """The spans of each `<dialog>` element and each `{% call ui.confirm_dialog %}` block."""
+    """The spans of each `<dialog>` element and each `{% call ui.confirm_dialog %}` or `{% call ui.dialog_frame %}`
+    block, but the jobs dropdown's (`kind="popover"`, a <div>, not a dialog)."""
     spans = [(m.start(), m.end()) for m in re.finditer(r"<dialog\b.*?</dialog\s*>", text, re.S)]
     stack: list[tuple[int, bool]] = []
     for tag in re.finditer(r"\{%-?\s*(call\b[^%]*|endcall)\s*-?%\}", text):
         if tag.group(1).startswith("call"):
-            stack.append((tag.start(), "confirm_dialog" in tag.group(1)))
+            opened = tag.group(1)
+            stack.append((tag.start(), "confirm_dialog" in opened
+                          or ("dialog_frame(" in opened and "popover" not in opened)))
         elif stack:
             start, is_dialog = stack.pop()
             if is_dialog:
@@ -1149,6 +1152,10 @@ LIGHT = tokens(dark=False)
     ("danger relleno, dentro de un diálogo no cuenta", lambda: 1 + count_danger_fill(
         '{% call ui.confirm_dialog("d", "T") %}{{ ui.button("X", kind="danger") }}{% endcall %}'
         '<dialog>{{ ui.button("Y", kind="danger") }}</dialog>')),
+    ("danger relleno, en ui.dialog_frame no cuenta y en el desplegable sí", lambda: count_danger_fill(
+        '{% call ui.dialog_frame(None, attrs={"data-autoopen": ""}) %}{{ ui.button("X", kind="danger") }}{% endcall %}'
+        '{% call ui.dialog_frame("m", width="menu", kind="popover") %}{{ ui.button("Y", kind="danger") }}'
+        '{% endcall %}')),
     ("aria-label sin el texto visible", lambda: count_aria_problems('<button aria-label="Cerrar aviso">Quitar</button>')),
     ("aria-label en un ui.button", lambda: count_aria_problems(
         '{{ ui.button("Es este", attrs={"aria-label": "Es " ~ title}) }}')),

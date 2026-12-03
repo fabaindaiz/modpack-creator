@@ -24,7 +24,6 @@ CLASS_ATTRIBUTE = re.compile(r'(?<![\w:-])class="([^"]*)"')
 # four; 34 after task 8, batch A, took its eight). Each batch (tasks 8 to 11) moves its files' boxes to
 # `ui.panel` or `ui.dialog_frame` and takes their keys out; none grows.
 HAND_CARD_BASELINE: dict[str, int] = {
-    "knowledge/_mark_dialog.html": 1,
     "modpacks/_bridge_dialog.html": 1,
     "modpacks/_bridges.html": 1,
     "modpacks/_changes.html": 1,
@@ -46,9 +45,6 @@ HAND_CARD_BASELINE: dict[str, int] = {
     "modpacks/updates.html": 3,
     "mods/_card.html": 2,
     "mods/_suggestion.html": 1,
-    "servers/_link_confirm.html": 1,
-    "servers/_update.html": 1,
-    "servers/detail.html": 4,
 }
 # The macros that draw a frame and the dicts their classes may come from. `chip` and `empty` (tasks 6 and 7b)
 # fall under the same rule once they exist.

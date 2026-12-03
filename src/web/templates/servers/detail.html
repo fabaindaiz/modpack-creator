@@ -32,7 +32,11 @@
 <div id="server-main" class="space-y-6" hx-get="/servers/{{ server_id }}" hx-select="#server-main" hx-trigger="job-finished from:body" hx-swap="outerHTML" hx-disinherit="*">
   {% with steps=onboarding %}{% include "_onboarding.html" %}{% endwith %}
   {% set differences = (comparison.different_version | length) + (comparison.missing | length) + (comparison.extra | length) + (comparison.unknown | length) if comparison else 0 %}
-  <div id="server-summary" class="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-line bg-raised px-4 py-3 text-sm">
+  {# Each box is a panel (d-7985ee-00aefe), only its frame: F4 redesigns this page, so the titles stay the
+     sections' and the order, the content and the ids stay («Con F4», plan 2026-12-02-ronda-visual). The
+     summary keeps its line's own padding and its state badge at the line's end, with no state edge. #}
+  {% call(part) ui.panel(tag="div", id="server-summary", flush=True) %}{% if part == "body" %}
+  <div class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-sm">
     {% if bundle %}
     <span>Modpack: <a href="/modpacks/{{ bundle.id }}" class="font-medium hover:underline">{{ bundle.name }}</a></span>
     <span>Instalado: {% if installed_build is not none %}<span class="tabular-nums">build {{ installed_build }}</span>{% else %}<span class="text-muted">sin instalación terminada desde el panel</span>{% endif %}</span>
@@ -47,27 +51,33 @@
     {% if comparison.in_sync %}{{ ui.badge("Coincide", "success") }}{% else %}{{ ui.badge(plural(differences, "diferencia", "diferencias", "Sin diferencias"), "warning") }}{% endif %}
     {% endif %}
   </div>
+  {% endif %}{% endcall %}
 
   {# The order of the process (O9 D7): the pack, its scan, how it compares, installing, and
      bringing the server's mods. #}
   <div class="min-w-0 space-y-6">
       {% call ui.section("Modpack", id="modpack", help="servidor-modpack") %}
-      <div class="space-y-3 rounded-xl border border-line bg-raised p-4 text-sm">
+      {% call(part) ui.panel(tag="div") %}{% if part == "body" %}
+      <div class="space-y-3 text-sm">
         {% with linked=bundle, linked_id=server.bundle_id, oob=False %}{% include "servers/_link_bundle.html" %}{% endwith %}
         {% if not server.bundle_id %}{% include "servers/_new_modpack.html" %}{% endif %}
       </div>
+      {% endif %}{% endcall %}
       {% endcall %}
 
       {% call ui.section("Último escaneo", id="escaneo", help="ultimo-escaneo") %}
-      <div class="space-y-3 rounded-xl border border-line bg-raised p-4 text-sm">
-        {% if scan %}
+      {% set scan_button = ui.button("Escanear ahora", kind="secondary", attrs={"hx-post": "/servers/" ~ server_id ~ "/scan", "hx-target": "#scan-job", "hx-swap": "innerHTML"}) %}
+      {% if scan %}
+      {% call(part) ui.panel(tag="div") %}{% if part == "body" %}
+      <div class="space-y-3 text-sm">
         <p>{{ ui.when(scan.scanned_at, article=False) }} · {{ plural(scan.files | length, "archivo", "archivos", "sin archivos") }}{% if scan.full %} · completo{% endif %}</p>
         {% if scan.full and scan_reason %}<p class="text-muted">{{ scan_reason }}</p>{% endif %}
-        {% else %}
-        <p class="text-muted">Sin escaneo: usa «Escanear ahora».</p>
-        {% endif %}
-        {{ ui.button("Escanear ahora", kind="secondary", attrs={"hx-post": "/servers/" ~ server_id ~ "/scan", "hx-target": "#scan-job", "hx-swap": "innerHTML"}) }}
+        {{ scan_button }}
       </div>
+      {% endif %}{% endcall %}
+      {% else %}
+      {{ ui.empty("search", "Sin escaneo: usa «Escanear ahora».", action=scan_button) }}
+      {% endif %}
       <div id="scan-job" class="space-y-2" aria-live="polite" data-reveal hx-preserve>
         {% if active_slot == "scan-job" %}{% set job = active_job %}{% set server_name = server.name %}{% include "activity/_job_row.html" %}{% endif %}
       </div>
@@ -98,15 +108,19 @@
         large to read count as unexplained, but importing only lists them.
       #}
       {% call ui.section("Importar los mods del servidor", id="importar", help="importar-servidor") %}
-      <div class="space-y-3 rounded-xl border border-line bg-raised p-4 text-sm">
+      {% call(part) ui.panel(tag="div") %}{% if part == "body" %}
+      <div class="space-y-3 text-sm">
         {% set importable = (to_import.foreign | reject("in", to_import.too_large) | list) if to_import else [] %}
+        {% set nothing_to_import = server.bundle_id and to_import is not none and not to_import.foreign %}
         {% if not server.bundle_id %}
         {% set import_reason = "el servidor está sin modpack" %}
         <p class="text-muted">Vincula el servidor a un modpack, o crea uno, para importar sus archivos.</p>
-        {% elif to_import is not none and not to_import.foreign %}
+        {% elif nothing_to_import %}
+        {# The empty state inside the panel that frames it, as a table's (`empty_body`): its step is the import,
+           disabled with its reason, in the place it always has. #}
         {% set import_reason = "no hay nada que importar" %}
-        <p class="text-muted">No hay nada que importar: el modpack ya explica todos los archivos del último escaneo.
-          {%- if to_import.in_pack %} El build no incluye {{ to_import.in_pack | length }} de ellos: crea un build nuevo.{% endif %}</p>
+        {{ ui.empty_body("package", "No hay nada que importar: el modpack ya explica todos los archivos del último escaneo." ~ (" El build no incluye " ~ (to_import.in_pack | length) ~ " de ellos: crea un build nuevo." if to_import.in_pack else ""),
+                         action=ui.button("Importar los mods", disabled_reason=import_reason)) }}
         {% elif to_import is not none and not importable %}
         {% set import_reason = "demasiado grandes para importar" %}
         <p class="text-muted">{{ plural(to_import.too_large | length, "archivo del último escaneo es demasiado grande para leerlo: no se puede importar al modpack.", "archivos del último escaneo son demasiado grandes para leerlos: no se pueden importar al modpack.", "Sin archivos") }}</p>
@@ -117,7 +131,8 @@
           {%- if not scan %}Importarlos escanea el servidor primero. {% endif -%}
           Se importan al modpack: los que Modrinth reconoce se agregan; los demás esperan tu decisión. Solo lee el servidor.</p>
         {% endif %}
-        {% if import_reason %}
+        {% if nothing_to_import %}{# its button is the empty state's step, above #}
+        {% elif import_reason %}
         {{ ui.button("Importar los mods", disabled_reason=import_reason) }}
         {% else %}
         {{ ui.button("Importar los mods", attrs={"hx-post": "/servers/" ~ server_id ~ "/import", "hx-target": "#import-job", "hx-swap": "innerHTML"}) }}
@@ -128,6 +143,7 @@
         <div id="import-result"></div>
         {% endif %}
       </div>
+      {% endif %}{% endcall %}
       <div id="import-job" class="space-y-2" aria-live="polite" data-reveal hx-preserve>
         {% if active_slot == "import-job" %}{% set job = active_job %}{% set server_name = server.name %}{% include "activity/_job_row.html" %}{% endif %}
       </div>

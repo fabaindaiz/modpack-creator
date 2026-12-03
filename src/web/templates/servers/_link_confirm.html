@@ -2,8 +2,7 @@
    says what the server's old pack loses and sends the same change again, confirmed. Needs
    `server_id`, `bundle_id` (empty: unlinking) and `change` (LinkChange). #}
 {% import "_macros.html" as ui %}
-<dialog data-autoopen aria-labelledby="link-confirm-title"
-  class="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-xl border border-line bg-raised p-0 text-ink shadow-xl backdrop:bg-scrim/50">
+{% call ui.dialog_frame(None, attrs={"data-autoopen": "", "aria-labelledby": "link-confirm-title"}) %}
   <form class="space-y-4 p-5" hx-put="/servers/{{ server_id }}/bundle">
     <h2 id="link-confirm-title" class="text-lg font-semibold" autofocus tabindex="-1">{{ change.server }} deja {{ change.pack or "su modpack" }}</h2>
     <div class="space-y-2 text-sm text-ink-soft">
@@ -18,4 +17,4 @@
       {{ ui.button("Desvincular" if not bundle_id else "Cambiar de modpack", kind="danger", type="submit") }}
     </div>
   </form>
-</dialog>
+{% endcall %}
