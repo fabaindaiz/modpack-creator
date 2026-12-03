@@ -202,6 +202,26 @@
       }
       return;
     }
+    // «Copiar» (a new API key, /ajustes/claves): copy the field named by data-copy. Without the
+    // clipboard (an insecure context, a refusal) the text is selected for the person to copy.
+    var copy = element.closest('[data-copy]');
+    if (copy) {
+      var field = document.getElementById(copy.getAttribute('data-copy'));
+      if (field) {
+        var selectIt = function () { field.focus(); field.select(); };
+        var copied = function () {
+          if (copy.hasAttribute('data-copied')) {
+            copy.textContent = copy.getAttribute('data-copied');
+          }
+        };
+        if (navigator.clipboard && window.isSecureContext) {
+          navigator.clipboard.writeText(field.value).then(copied, selectIt);
+        } else {
+          selectIt();
+        }
+      }
+      return;
+    }
     var opener = element.closest('[data-dialog-open]');
     if (opener) {
       var dialog = document.getElementById(opener.getAttribute('data-dialog-open'));

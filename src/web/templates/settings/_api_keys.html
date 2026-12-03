@@ -1,0 +1,131 @@
+{# The keys of /ajustes/claves, the fragment every write swaps (#api-keys; src/routers/web/api_keys.py).
+   - `new_key`: the key just created, with its secret, shown here once and never again (the answer is no-store).
+   - The form needs API_KEYS on (`enabled`), room under the cap (`at_cap`) and a login the IdP confirmed in the
+     last 10 minutes (`recent`); without it, the login that brings the person back (`relogin_url`), and
+     `relogin_failed` when they came back and the IdP still did not confirm one (no loop).
+   - `rows`: the person's keys, or everyone's for an operator (with `owner`). Revoking is for an active key,
+     deleting for a spent one (d-7985ee-170188); each asks first, and the service checks whose key it is. #}
+{% import "_macros.html" as ui %}
+{% set FIELD = "mt-1 block w-full rounded-md border-0 bg-raised px-2.5 py-1.5 text-sm ring-1 ring-inset ring-control focus-visible:outline-2 focus-visible:outline-focus" %}
+<section id="api-keys" class="space-y-4" aria-label="Claves de API">
+  {% if notice %}{{ ui.success(notice) }}{% endif %}
+
+  {% if new_key %}
+  {% call(part) ui.panel("Tu clave nueva", icon="shield", tone="success", tone_label="Creada") %}{% if part == "body" %}
+  <div class="space-y-2">
+    <p class="text-sm font-medium">Cópiala ahora: no se vuelve a mostrar.</p>
+    <label for="new-key-secret" class="block text-xs font-medium text-muted">Clave «{{ new_key.key.name }}»</label>
+    <div class="flex flex-wrap items-center gap-2">
+      <input id="new-key-secret" type="text" readonly value="{{ new_key.secret }}" autocomplete="off" spellcheck="false"
+        class="min-w-0 flex-1 rounded-md border-0 bg-subtle px-2.5 py-1.5 font-mono text-sm ring-1 ring-inset ring-control focus-visible:outline-2 focus-visible:outline-focus">
+      {{ ui.button("Copiar", kind="secondary", attrs={"data-copy": "new-key-secret", "data-copied": "Copiada"}) }}
+    </div>
+    <p class="text-xs text-muted">Va en la cabecera <span class="font-mono">Authorization: Bearer</span> de cada petición a la API.</p>
+  </div>
+  {% endif %}{% endcall %}
+  {% endif %}
+
+  {% call(part) ui.panel("Crear una clave", icon="plus", id="api-key-new") %}{% if part == "body" %}
+  {% if not enabled %}
+  {{ ui.notice("Las claves de API están apagadas en este servidor: quien lo administra las enciende con API_KEYS.", "info") }}
+  {% elif at_cap %}
+  {{ ui.notice("Tienes " ~ cap ~ " claves, contando las revocadas y las caducadas: borra una revocada o caducada para crear otra.", "warning") }}
+  {% elif not recent %}
+  <div class="space-y-3 text-sm">
+    {% if relogin_failed %}
+    {{ ui.notice("El proveedor de identidad no confirmó un inicio de sesión reciente. Cierra la sesión allí y vuelve a entrar.", "warning") }}
+    {% endif %}
+    <p>Para crear una clave hay que haber escrito tu contraseña hace menos de 10 minutos.</p>
+    {{ ui.link_button("Iniciar sesión de nuevo", relogin_url, kind="primary") }}
+  </div>
+  {% else %}
+  <form method="post" action="/ajustes/claves" hx-post="/ajustes/claves" hx-target="#api-keys" hx-swap="outerHTML" class="space-y-4">
+    <div>
+      <label for="api-key-name" class="block text-xs font-medium text-muted">Nombre</label>
+      <input id="api-key-name" name="name" type="text" required maxlength="100" autocomplete="off" class="{{ FIELD }}">
+    </div>
+    <fieldset class="space-y-2">
+      <legend class="text-sm font-semibold">Permisos</legend>
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {% for field, attribute, label, hint in areas %}
+        <div>
+          <label for="api-key-{{ field }}" class="block text-xs font-medium text-muted">{{ label }}</label>
+          <select id="api-key-{{ field }}" name="{{ field }}" class="{{ FIELD }}"{% if hint %} aria-describedby="api-key-{{ field }}-hint"{% endif %}>
+            {% for value, level in levels.items() %}
+            {% if not (attribute == "servers" and value == "edit") %}<option value="{{ value }}">{{ level }}</option>{% endif %}
+            {% endfor %}
+          </select>
+          {% if hint %}<p id="api-key-{{ field }}-hint" class="mt-1 text-xs text-muted">{{ hint }}</p>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </fieldset>
+    <fieldset class="space-y-1">
+      <legend class="text-sm font-semibold">Modpacks</legend>
+      <label class="touch-target flex w-fit cursor-pointer items-center gap-2 text-sm"><input type="radio" name="scope" value="all" checked> Todos los modpacks</label>
+      <label class="touch-target flex w-fit cursor-pointer items-center gap-2 text-sm"><input type="radio" name="scope" value="some"> Solo los que marques</label>
+      {% if bundles %}
+      <ul class="ml-6 space-y-1">
+        {% for id, name in bundles.items() %}
+        <li><label class="touch-target flex w-fit cursor-pointer items-center gap-2 text-sm"><input type="checkbox" name="bundle_ids" value="{{ id }}"> {{ name }}</label></li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </fieldset>
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div>
+        <label for="api-key-expires" class="block text-xs font-medium text-muted">Caduca en</label>
+        <select id="api-key-expires" name="expires" class="{{ FIELD }}">
+          {% for value, label in expiries %}<option value="{{ value }}">{{ label }}{% if loop.first %} (recomendado){% endif %}</option>{% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="api-key-expires-on" class="block text-xs font-medium text-muted">Fecha, si eliges «Una fecha»</label>
+        <input id="api-key-expires-on" name="expires_on" type="date" min="{{ today }}" class="{{ FIELD }}">
+      </div>
+    </div>
+    <p class="text-xs text-muted">Una clave nunca es de operador ni escribe en un servidor. Puedes tener hasta {{ cap }}, contando las revocadas y las caducadas.</p>
+    {{ ui.button("Crear la clave", type="submit") }}
+  </form>
+  {% endif %}
+  {% endif %}{% endcall %}
+
+  {% set headers = (["Dueño"] if actor.is_operator else []) + ["Nombre", "Comienza con", "Permisos", "Modpacks", "Creada", "Último uso", "Caduca", "Estado", ""] %}
+  {% call ui.table(headers, empty="Todavía no hay claves de API.", caption="Claves de API", empty_icon="shield") %}
+  {% for row in rows %}
+  {% set key = row.key %}
+  {% set state_label, state_tone = states[row.state] %}
+  <tr>
+    {% if actor.is_operator %}<td data-label="Dueño">{{ row.owner }}{% if row.mine %} <span class="text-xs text-muted">(tú)</span>{% endif %}</td>{% endif %}
+    <td data-label="Nombre" class="font-medium">{{ key.name }}</td>
+    <td data-label="Comienza con" class="font-mono text-xs">{{ key.prefix }}…</td>
+    <td data-label="Permisos">
+      {% if row.permissions %}
+      <ul class="space-y-0.5 text-xs">{% for label, level in row.permissions %}<li>{{ label }}: {{ level }}</li>{% endfor %}</ul>
+      {% else %}<span class="text-xs text-muted">Ninguno</span>{% endif %}
+    </td>
+    <td data-label="Modpacks" class="text-xs">{% if row.packs is none %}Todos{% elif row.packs %}{{ row.packs | join(", ") }}{% else %}<span class="text-muted">Ninguno</span>{% endif %}</td>
+    <td data-label="Creada">{{ ui.when(key.created_at, article=False) }}</td>
+    <td data-label="Último uso">{% if key.last_used_at %}{{ ui.when(key.last_used_at, article=False) }}{% else %}<span class="text-muted">Nunca</span>{% endif %}</td>
+    <td data-label="Caduca">{{ ui.when(key.expires_at, article=False) }}</td>
+    <td data-label="Estado">{{ ui.badge(state_label, state_tone) }}</td>
+    <td data-label="">
+      {% if row.state == "active" %}
+      {{ ui.button("Revocar", kind="secondary", small=True, attrs={"data-dialog-open": "revoke-" ~ key.id}) }}
+      {% call ui.confirm_dialog("revoke-" ~ key.id, "Revocar la clave «" ~ key.name ~ "»", confirm_label="Revocar", kind="danger",
+          form_attrs={"method": "post", "action": "/ajustes/claves/" ~ key.id ~ "/revocar", "hx-post": "/ajustes/claves/" ~ key.id ~ "/revocar", "hx-target": "#api-keys", "hx-swap": "outerHTML"}) %}
+      <p>Deja de funcionar al instante: lo que la use recibe un error. No se puede deshacer.</p>
+      {% if not row.mine %}<p>Es de {{ row.owner }}.</p>{% endif %}
+      {% endcall %}
+      {% else %}
+      {{ ui.button("Borrar", kind="secondary", small=True, attrs={"data-dialog-open": "delete-" ~ key.id}) }}
+      {% call ui.confirm_dialog("delete-" ~ key.id, "Borrar la clave «" ~ key.name ~ "»", confirm_label="Borrar", kind="danger",
+          form_attrs={"method": "post", "action": "/ajustes/claves/" ~ key.id ~ "/borrar", "hx-post": "/ajustes/claves/" ~ key.id ~ "/borrar", "hx-target": "#api-keys", "hx-swap": "outerHTML"}) %}
+      <p>Sale de la lista y deja lugar para otra clave. La actividad conserva su nombre.</p>
+      {% endcall %}
+      {% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+  {% endcall %}
+</section>

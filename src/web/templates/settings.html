@@ -39,5 +39,12 @@
   </form>
   {# D5: the result next to what changed, not in the stack at the top right. #}
   {% if saved %}{{ ui.success("Ajustes guardados.") }}{% endif %}
+  {# The API keys live on their own page (d-7985ee-309db6). #}
+  {% call(part) ui.panel("Claves de API", icon="shield") %}{% if part == "body" %}
+  <div class="space-y-2">
+    <p class="text-sm text-muted">Para que un script o una herramienta de IA use la API del panel en tu nombre.</p>
+    {{ ui.link_button("Ver las claves de API", "/ajustes/claves") }}
+  </div>
+  {% endif %}{% endcall %}
 </section>
 {% endblock %}

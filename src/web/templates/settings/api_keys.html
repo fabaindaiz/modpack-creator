@@ -1,0 +1,9 @@
+{# «Claves de API» (d-7985ee-309db6): the page around #api-keys, which every write swaps
+   (src/routers/web/api_keys.py). #}
+{% extends "base.html" %}
+{% block title %}Claves de API{% endblock %}
+
+{% block content %}
+{{ ui.page_header("Claves de API", "Para que un script o una herramienta de IA use la API del panel en tu nombre.") }}
+{% include "settings/_api_keys.html" %}
+{% endblock %}
