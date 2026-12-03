@@ -183,3 +183,14 @@ def test_a_short_mod_name_never_wraps() -> None:
     assert "whitespace-nowrap" in _classes(_render('{{ ui.mod_link("gone-mod", "gone-mod") }}'), "gone-mod")
     long = _render('{{ ui.mod_link("x", "A mod with a name much longer than a label") }}')
     assert "whitespace-nowrap" not in long
+
+
+def test_a_tiles_label_moves_whole_under_its_number_and_never_splits() -> None:
+    """At 360 px a tile is about 160 px: the icon, the number and «servidores al día» do not fit on one line (sweep of
+    2026-12-03). The label goes whole to the next line inside its tile; it never splits."""
+    from pathlib import Path
+    home = (Path(__file__).resolve().parent.parent / "src/web/templates/home.html").read_text()
+    tile = home[home.index('aria-label="Resumen"'):]
+    tile = tile[:tile.index("</ul>")]
+    assert "flex flex-wrap items-center gap-x-2" in tile
+    assert '<span class="text-sm whitespace-nowrap">{{ one if n == 1 else many }}</span>' in tile
