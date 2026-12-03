@@ -3,8 +3,7 @@
    or none (a version broken alone, K-Q4). Minecraft and loader are offered unticked. The notes of both builds back
    it. A draft stays in this browser (`data-draft`); `key` makes it one entry if sent twice. #}
 {% import "_macros.html" as ui %}
-<dialog data-autoopen aria-labelledby="mark-dialog-title"
-  class="m-auto max-h-[calc(100dvh-2rem)] w-[min(36rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-line bg-raised p-0 text-ink shadow-xl backdrop:bg-scrim/50">
+{% call ui.dialog_frame(None, width="medium", scroll=True, attrs={"data-autoopen": "", "aria-labelledby": "mark-dialog-title"}) %}
   <form class="space-y-4 p-5" data-draft="{{ draft }}" hx-post="/modpacks/{{ bundle_id }}/conocimiento"
     hx-target="#note-dialog" hx-swap="innerHTML">
     <h2 id="mark-dialog-title" class="text-lg font-semibold" autofocus tabindex="-1">Marcar como sospechoso: {{ title }}</h2>
@@ -53,4 +52,4 @@
       {{ ui.button("Marcar", type="submit") }}
     </div>
   </form>
-</dialog>
+{% endcall %}

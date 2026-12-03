@@ -21,7 +21,9 @@ ICONS = set((ROOT / "src/web/assets/icons.txt").read_text().split())
 EMPTY_STARTS = ("No hay", "Sin ", "Todavía no")
 HAND_EMPTY = re.compile(r"""<(p|li|td|div)\b[^>]*\bclass="[^"]*(?<![\w:-])text-muted(?![\w-])[^"]*"[^>]*>\s*(?:"""
                         + "|".join(re.escape(start) for start in EMPTY_STARTS) + ")")
-EMPTY_CALL = re.compile(r"(?<![\w.])ui\.(table|card_list|empty)\(")
+# `ui.empty_body` is the empty state inside a panel that already frames it, as a table's (task 11: the server's
+# «No hay nada que importar», beside the import's place); it takes the same arguments as `ui.empty`.
+EMPTY_CALL = re.compile(r"(?<![\w.])ui\.(table|card_list|empty_body|empty)\(")
 
 # The empty states with no next step, by template and a piece of their sentence, each with its reason.
 EMPTY_WITHOUT_ACTION: dict[tuple[str, str], str] = {
@@ -49,7 +51,6 @@ EMPTY_WITHOUT_ACTION: dict[tuple[str, str], str] = {
 EMPTY_BASELINE: dict[str, int] = {
     "servers/_link_bundle.html": 1,
     "servers/_new_modpack.html": 1,
-    "servers/detail.html": 2,
 }
 # The six files no batch owns (task 7b): they stay at 0.
 OWNED_BY_7B = ("servers/list.html", "knowledge/list.html", "servers/_compare.html", "mods/_versions.html",
@@ -76,7 +77,7 @@ def sentence_and_action(macro: str, arguments: list[str]) -> tuple[str | None, s
     """The empty sentence a call gives (None: the macro's default, never shown by these calls) and its
     action (None: none)."""
     positional = [a for a in arguments if not re.match(r"\w+\s*=(?!=)", a)]
-    if macro == "empty":
+    if macro in ("empty", "empty_body"):
         text = positional[1] if len(positional) > 1 else keyword(arguments, "text")
         action = positional[2] if len(positional) > 2 else keyword(arguments, "action")
     elif macro == "card_list":
@@ -132,6 +133,7 @@ def test_the_six_files_of_task_7b_have_no_empty_state_left() -> None:
     '{% call ui.card_list("Sin tarjetas.", "Cosas") %}{% endcall %}',
     '{{ ui.empty("inbox", "Sin cosas.") }}',
     '{{ ui.empty("inbox", "Sin cosas.", action=None) }}',
+    '{{ ui.empty_body("inbox", "Sin cosas.") }}',  # inside a panel that frames it (task 11)
 ])
 def test_the_ratchet_sees_a_planted_empty_state(planted: str) -> None:
     assert empty_states("settings.html", planted) == 1
@@ -149,6 +151,7 @@ def test_the_ratchet_sees_a_planted_empty_state(planted: str) -> None:
     '{% endcall %}',
     '{{ ui.empty("inbox", "Sin cosas.", ui.next_step("Crear una", "/a")) }}',
     '{{ ui.empty("inbox", "Sin cosas.", action=ui.link_button("Ver todas", "/a")) }}',
+    '{{ ui.empty_body("inbox", "Sin cosas.", action=ui.button("Buscar", attrs={"hx-get": "/b"})) }}',
 ])
 def test_the_ratchet_spares_an_empty_state_with_its_step(spared: str) -> None:
     assert empty_states("settings.html", spared) == 0
@@ -227,7 +230,7 @@ def test_a_table_without_a_step_still_draws_its_icon() -> None:
 def empty_icons(text: str) -> set[str]:
     found = set()
     for _, macro, arguments in empty_calls(without_comments(text)):
-        if macro == "empty" and arguments:
+        if macro in ("empty", "empty_body") and arguments:
             found.add(arguments[0])
         if (icon := keyword(arguments, "empty_icon")) is not None:
             found.add(icon)
