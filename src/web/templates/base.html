@@ -11,8 +11,9 @@
 ] %}
 <!doctype html>
 {# The accent and the technical details this browser chose in «Ajustes» (the `accent` and `tech` cookies,
-   src/web `request_context`); indigo and details off have no attribute. #}
-<html lang="es" class="h-full"{% if (accent | default("indigo")) == "green" %} data-accent="green"{% endif %}{% if (tech | default("off")) == "on" %} data-tech="on"{% endif %}>
+   src/web `request_context`); indigo and details off have no attribute. `accent` is always one of ACCENTS
+   (`accent_of` drops any other cookie value), each with its block in app.css. #}
+<html lang="es" class="h-full"{% if (accent | default("indigo")) != "indigo" %} data-accent="{{ accent }}"{% endif %}{% if (tech | default("off")) == "on" %} data-tech="on"{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">

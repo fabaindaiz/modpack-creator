@@ -8,7 +8,8 @@
 
 {# Each setting: its field, its legend, its options (value, label, swatch) and what its hint says. #}
 {% set SETTINGS = [
-  ("accent", "Color de acento", [("indigo", "Índigo", "bg-swatch-indigo"), ("green", "Verde", "bg-swatch-green")], None),
+  ("accent", "Color de acento", [("indigo", "Índigo", "bg-swatch-indigo"), ("green", "Verde", "bg-swatch-green"),
+                                 ("violet", "Violeta", "bg-swatch-violet"), ("fuchsia", "Fucsia", "bg-swatch-fuchsia")], None),
   ("dates", "Fechas", [("relative", "Relativas", None), ("absolute", "Fecha y hora", None)],
    "Relativas dice «hace 2 h» y la fecha exacta se abre al pulsarla. Fecha y hora dice «1 dic 2026, 14:42»."),
   ("tech", "Detalles técnicos", [("off", "Ocultos", None), ("on", "Visibles", None)],

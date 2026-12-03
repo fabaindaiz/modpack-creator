@@ -281,7 +281,23 @@ def test_the_sweep_shoots_ajustes_and_the_green_accent() -> None:
     names = [name for name, _, _, _ in sweep.REDESIGN_CONTEXTS]
     for context in ("light-green-desktop-1280", "dark-green-touch-360"):
         assert context in names, context
-    assert '"name": "accent", "value": "green"' in source
+    assert '"name": "accent", "value": accent' in source and "context_accent(context)" in source
+
+
+def test_every_accent_theme_has_a_context_and_its_cookie() -> None:
+    """d-7985ee-2e2be0 (the visual round, task 12): violet and fuchsia each in dark at 1280, where the translucent
+    accent-soft is composited over the page. A context's accent is the one its name carries, and only one of ACCENTS."""
+    from src.web import ACCENTS, DEFAULT_ACCENT
+    names = [name for name, _, _, _ in sweep.REDESIGN_CONTEXTS]
+    for context in ("dark-violet-desktop-1280", "dark-fuchsia-desktop-1280"):
+        assert context in names, context
+    for accent in ACCENTS:
+        if accent != DEFAULT_ACCENT:
+            assert any(sweep.context_accent(name) == accent for name in names), accent
+    assert sweep.context_accent("dark-violet-desktop-1280") == "violet"
+    assert sweep.context_accent("light-green-desktop-1280") == "green"
+    assert sweep.context_accent("dark-desktop-1280") is None
+    assert sweep.context_accent("light-editor-touch-360") is None
 
 
 def test_a_target_s_own_overflow_clips_its_after() -> None:
@@ -326,7 +342,8 @@ def test_the_redesign_contexts_are_a_module_constant() -> None:
     names = [name for name, _, _, _ in sweep.REDESIGN_CONTEXTS]
     assert names == ["light-touch-360", "light-desktop-1024", "light-desktop-1280", "dark-touch-360", "dark-desktop-1280",
                      "light-reduced-motion-1280", "light-forced-colors-1280", sweep.TEXT_ZOOM,
-                     "light-green-desktop-1280", "dark-green-touch-360", "light-editor-touch-360"]
+                     "light-green-desktop-1280", "dark-green-touch-360", "dark-violet-desktop-1280",
+                     "dark-fuchsia-desktop-1280", "light-editor-touch-360"]
     assert "in REDESIGN_CONTEXTS:" in inspect.getsource(sweep.check_redesign)
     # The editor's bar differs from the operator's (its role, the jobs it starts): measured at 360 on touch, as the
     # F1 review found it could wrap there.

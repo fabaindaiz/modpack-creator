@@ -44,24 +44,52 @@ def test_the_settings_page_offers_the_accent_to_every_role(actor: object) -> Non
     assert " checked" in indigo.group() and " checked" not in green.group(), "sin cookie, el índigo está elegido"
 
 
-def test_each_option_has_a_swatch_of_its_colour() -> None:
-    text = client(EDITOR).get("/ajustes").text
-    assert re.search(r'class="[^"]*\bbg-swatch-indigo\b', text)
-    assert re.search(r'class="[^"]*\bbg-swatch-green\b', text)
+# Every accent «Ajustes» offers, in its order, with its visible name (owner, 2026-12-01: indigo and green;
+# d-7985ee-2e2be0: violet and fuchsia).
+ACCENT_NAMES = {"indigo": "Índigo", "green": "Verde", "violet": "Violeta", "fuchsia": "Fucsia"}
 
 
-def test_the_green_option_is_chosen_when_the_cookie_says_green() -> None:
-    text = with_accent(client(EDITOR), "green").get("/ajustes").text
-    green = re.search(r'<input\b[^>]*value="green"[^>]*>', text)
-    assert green and " checked" in green.group()
+def test_the_accent_offers_the_owner_s_themes_in_order() -> None:
+    labels = re.findall(r"<label\b[^>]*>(.*?)</label>", fieldset_of(client(EDITOR).get("/ajustes").text, "accent"),
+                        re.S)
+    values = [re.search(r'value="([^"]+)"', label).group(1) for label in labels]  # type: ignore[union-attr]
+    assert values == list(ACCENT_NAMES)
 
 
+@pytest.mark.parametrize("accent", list(ACCENT_NAMES))
+def test_each_option_has_a_swatch_of_its_colour_and_its_name(accent: str) -> None:
+    """Each option shows its colour's swatch beside its name, in the same label as its radio."""
+    labels = re.findall(r"<label\b[^>]*>(.*?)</label>", fieldset_of(client(EDITOR).get("/ajustes").text, "accent"),
+                        re.S)
+    label = next((label for label in labels if f'value="{accent}"' in label), None)
+    assert label, accent
+    assert re.search(rf'<span\b[^>]*class="[^"]*\bbg-swatch-{accent}\b[^"]*"[^>]*aria-hidden="true"', label)
+    assert ACCENT_NAMES[accent] in re.sub(r"<[^>]+>", " ", label)
+
+
+@pytest.mark.parametrize("accent", ["green", "violet", "fuchsia"])
+def test_an_accent_is_chosen_when_the_cookie_says_it(accent: str) -> None:
+    text = with_accent(client(EDITOR), accent).get("/ajustes").text
+    chosen = re.search(rf'<input\b[^>]*value="{accent}"[^>]*>', text)
+    assert chosen and " checked" in chosen.group()
+    assert text.count(" checked") == 3, "un solo acento elegido, más fechas y detalles"
+
+
+@pytest.mark.parametrize("accent", ["green", "violet", "fuchsia"])
 @pytest.mark.parametrize("path", ["/", "/ajustes"])
-def test_the_green_cookie_marks_the_html_element(path: str) -> None:
-    assert 'data-accent="green"' in html_tag(with_accent(client(EDITOR), "green").get(path).text)
+def test_the_accent_cookie_marks_the_html_element(path: str, accent: str) -> None:
+    assert f'data-accent="{accent}"' in html_tag(with_accent(client(EDITOR), accent).get(path).text)
 
 
-@pytest.mark.parametrize("value", [None, "indigo", "red", "Green", "verde", ""])
+@pytest.mark.parametrize("accent", ["violet", "fuchsia"])
+def test_saving_a_new_accent_sets_its_cookie(accent: str) -> None:
+    response = client(EDITOR).post("/ajustes", data={"accent": accent}, headers=SAME_ORIGIN)
+    assert response.status_code == 303 and response.headers["location"] == "/ajustes?guardado=1"
+    assert set_cookies(response)["accent"].startswith(f"accent={accent};")
+
+
+@pytest.mark.parametrize("value", [None, "indigo", "red", "Green", "verde", "", "Violet", "violeta", "fucsia",
+                                   "purple", 'violet" onload="x'])
 def test_any_other_cookie_value_is_indigo(value: str | None) -> None:
     test_client = client(EDITOR)
     if value is not None:
@@ -124,12 +152,12 @@ def test_an_unknown_accent_is_refused_by_its_field() -> None:
     assert response.status_code == 422
     assert "set-cookie" not in response.headers
     fieldset = re.search(r"<fieldset\b.*?</fieldset>", response.text, re.S)
-    assert fieldset and "Elige Índigo o Verde." in fieldset.group()
+    assert fieldset and "Elige Índigo, Verde, Violeta o Fucsia." in fieldset.group()
     radios = re.findall(r'<input\b[^>]*type="radio"[^>]*>', fieldset.group())
-    assert len(radios) == 2 and all('aria-invalid="true"' in radio for radio in radios)
+    assert len(radios) == 4 and all('aria-invalid="true"' in radio for radio in radios)
     described = re.search(r'<fieldset\b[^>]*aria-describedby="([^"]*)"', fieldset.group())
     assert described and "accent-error" in described.group(1).split()
-    assert re.search(r'<p\b[^>]*id="accent-error"[^>]*>\s*Elige Índigo o Verde\.', fieldset.group())
+    assert re.search(r'<p\b[^>]*id="accent-error"[^>]*>\s*Elige Índigo, Verde, Violeta o Fucsia\.', fieldset.group())
 
 
 def test_a_save_from_another_site_is_refused() -> None:

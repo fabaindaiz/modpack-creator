@@ -43,6 +43,7 @@ from src.model.modrinth import ModrinthProject, ModrinthVersion
 from src.model.pterodactyl import PterodactylServer, ServerScan
 from src.model.users.actor import ActorRef
 from src.model.utils import MinecraftLoaders
+from src.web import ACCENTS, DEFAULT_ACCENT
 from tests._actors import EDITOR, OPERATOR, session_for
 from tests._session import session_cookie
 
@@ -526,6 +527,9 @@ PRIMARY_MAX = 2  # at most two prominent buttons (primary or tinted) visible on 
 # 2026-12-02, after the F2 sweep fixes (two runs, every count the same, no layout shift above 0): lowered only.
 # A page measured at 0 on everything in every context has no key left: it is named in SWEEP_CLEAN instead, so a new
 # page still cannot slip in unmeasured (tests/test_visual_sweep.py).
+# 2026-12-03, the violet and fuchsia contexts (the visual round, task 12): seeded with dark-desktop-1280's keys, not
+# measured. The accent changes no count (the green contexts' keys equal their indigo twins', one by one); the
+# round's closing sweep (task 14) measures them and only lowers.
 SWEEP_CLEAN: set[str] = {"settings"}
 SWEEP_KNOWN: dict[str, int] = {
     'dark-desktop-1280:audit:crowded': 49,
@@ -568,6 +572,46 @@ SWEEP_KNOWN: dict[str, int] = {
     'dark-desktop-1280:server:small_targets': 9,
     'dark-desktop-1280:servers:small_targets': 6,
     'dark-desktop-1280:updates:small_targets': 8,
+    'dark-fuchsia-desktop-1280:audit:crowded': 49,
+    'dark-fuchsia-desktop-1280:audit:small_targets': 1,
+    'dark-fuchsia-desktop-1280:build:small_targets': 6,
+    'dark-fuchsia-desktop-1280:compare:crowded': 2,
+    'dark-fuchsia-desktop-1280:compare:small_targets': 10,
+    'dark-fuchsia-desktop-1280:dryrun:small_targets': 14,
+    'dark-fuchsia-desktop-1280:help:small_targets': 12,
+    'dark-fuchsia-desktop-1280:home:crowded': 18,
+    'dark-fuchsia-desktop-1280:home:primaries_over': 1,
+    'dark-fuchsia-desktop-1280:home:small_targets': 20,
+    'dark-fuchsia-desktop-1280:import-job:small_targets': 1,
+    'dark-fuchsia-desktop-1280:import:small_targets': 2,
+    'dark-fuchsia-desktop-1280:job:small_targets': 1,
+    'dark-fuchsia-desktop-1280:jobs:crowded': 8,
+    'dark-fuchsia-desktop-1280:jobs:small_targets': 8,
+    'dark-fuchsia-desktop-1280:knowledge-entry:crowded': 1,
+    'dark-fuchsia-desktop-1280:knowledge-entry:small_targets': 1,
+    'dark-fuchsia-desktop-1280:knowledge-suspicion:small_targets': 2,
+    'dark-fuchsia-desktop-1280:knowledge:small_targets': 5,
+    'dark-fuchsia-desktop-1280:modpack-bridge-tab:small_targets': 6,
+    'dark-fuchsia-desktop-1280:modpack-bridged:crowded': 6,
+    'dark-fuchsia-desktop-1280:modpack-bridged:small_targets': 7,
+    'dark-fuchsia-desktop-1280:modpack-downgrade:crowded': 3,
+    'dark-fuchsia-desktop-1280:modpack-downgrade:small_targets': 9,
+    'dark-fuchsia-desktop-1280:modpack-filtered:crowded': 3,
+    'dark-fuchsia-desktop-1280:modpack-filtered:small_targets': 9,
+    'dark-fuchsia-desktop-1280:modpack-pending:crowded': 2,
+    'dark-fuchsia-desktop-1280:modpack-pending:small_targets': 5,
+    'dark-fuchsia-desktop-1280:modpack-suggestions:crowded': 3,
+    'dark-fuchsia-desktop-1280:modpack-suggestions:small_targets': 9,
+    'dark-fuchsia-desktop-1280:modpack:crowded': 603,
+    'dark-fuchsia-desktop-1280:modpack:small_targets': 309,
+    'dark-fuchsia-desktop-1280:modpacks:small_targets': 7,
+    'dark-fuchsia-desktop-1280:replacements:small_targets': 2,
+    'dark-fuchsia-desktop-1280:server-new:primaries_over': 1,
+    'dark-fuchsia-desktop-1280:server-new:small_targets': 1,
+    'dark-fuchsia-desktop-1280:server:primaries_over': 1,
+    'dark-fuchsia-desktop-1280:server:small_targets': 9,
+    'dark-fuchsia-desktop-1280:servers:small_targets': 6,
+    'dark-fuchsia-desktop-1280:updates:small_targets': 8,
     'dark-green-touch-360:audit:crowded': 49,
     'dark-green-touch-360:audit:small_targets': 7,
     'dark-green-touch-360:build:small_targets': 6,
@@ -650,6 +694,46 @@ SWEEP_KNOWN: dict[str, int] = {
     'dark-touch-360:server:small_targets': 11,
     'dark-touch-360:servers:small_targets': 4,
     'dark-touch-360:updates:small_targets': 8,
+    'dark-violet-desktop-1280:audit:crowded': 49,
+    'dark-violet-desktop-1280:audit:small_targets': 1,
+    'dark-violet-desktop-1280:build:small_targets': 6,
+    'dark-violet-desktop-1280:compare:crowded': 2,
+    'dark-violet-desktop-1280:compare:small_targets': 10,
+    'dark-violet-desktop-1280:dryrun:small_targets': 14,
+    'dark-violet-desktop-1280:help:small_targets': 12,
+    'dark-violet-desktop-1280:home:crowded': 18,
+    'dark-violet-desktop-1280:home:primaries_over': 1,
+    'dark-violet-desktop-1280:home:small_targets': 20,
+    'dark-violet-desktop-1280:import-job:small_targets': 1,
+    'dark-violet-desktop-1280:import:small_targets': 2,
+    'dark-violet-desktop-1280:job:small_targets': 1,
+    'dark-violet-desktop-1280:jobs:crowded': 8,
+    'dark-violet-desktop-1280:jobs:small_targets': 8,
+    'dark-violet-desktop-1280:knowledge-entry:crowded': 1,
+    'dark-violet-desktop-1280:knowledge-entry:small_targets': 1,
+    'dark-violet-desktop-1280:knowledge-suspicion:small_targets': 2,
+    'dark-violet-desktop-1280:knowledge:small_targets': 5,
+    'dark-violet-desktop-1280:modpack-bridge-tab:small_targets': 6,
+    'dark-violet-desktop-1280:modpack-bridged:crowded': 6,
+    'dark-violet-desktop-1280:modpack-bridged:small_targets': 7,
+    'dark-violet-desktop-1280:modpack-downgrade:crowded': 3,
+    'dark-violet-desktop-1280:modpack-downgrade:small_targets': 9,
+    'dark-violet-desktop-1280:modpack-filtered:crowded': 3,
+    'dark-violet-desktop-1280:modpack-filtered:small_targets': 9,
+    'dark-violet-desktop-1280:modpack-pending:crowded': 2,
+    'dark-violet-desktop-1280:modpack-pending:small_targets': 5,
+    'dark-violet-desktop-1280:modpack-suggestions:crowded': 3,
+    'dark-violet-desktop-1280:modpack-suggestions:small_targets': 9,
+    'dark-violet-desktop-1280:modpack:crowded': 603,
+    'dark-violet-desktop-1280:modpack:small_targets': 309,
+    'dark-violet-desktop-1280:modpacks:small_targets': 7,
+    'dark-violet-desktop-1280:replacements:small_targets': 2,
+    'dark-violet-desktop-1280:server-new:primaries_over': 1,
+    'dark-violet-desktop-1280:server-new:small_targets': 1,
+    'dark-violet-desktop-1280:server:primaries_over': 1,
+    'dark-violet-desktop-1280:server:small_targets': 9,
+    'dark-violet-desktop-1280:servers:small_targets': 6,
+    'dark-violet-desktop-1280:updates:small_targets': 8,
     'light-desktop-1024:audit:crowded': 49,
     'light-desktop-1024:audit:small_targets': 1,
     'light-desktop-1024:build:small_targets': 6,
@@ -1429,7 +1513,8 @@ def _lower_counts(where: str, counts: dict[str, int]) -> list[str]:
 
 # The redesign round's contexts (F0): name, colour scheme, width and the browser context's options. Always at 360 on
 # touch and at 1280, light and dark; once, in light at 1280, with reduced motion, with forced colours and with text
-# at 200 %; the green accent; and light at 1024 (d-7985ee-9fb1d0). Every name has keys in SWEEP_KNOWN (tests/test_visual_sweep.py).
+# at 200 %; the green accent; violet and fuchsia in dark at 1280 (d-7985ee-2e2be0); and light at 1024
+# (d-7985ee-9fb1d0). Every name has keys in SWEEP_KNOWN (tests/test_visual_sweep.py).
 REDESIGN_CONTEXTS: list[tuple[str, str, int, dict[str, Any]]] = [
     ("light-touch-360", "light", 360, dict(has_touch=True, is_mobile=True)),
     # Between the tablet and the desktop (d-7985ee-9fb1d0): where the sections row drops its icons.
@@ -1445,9 +1530,19 @@ REDESIGN_CONTEXTS: list[tuple[str, str, int, dict[str, Any]]] = [
     # The green accent (d-7985ee-21c25a), through its cookie: light at 1280, dark at 360 on touch.
     ("light-green-desktop-1280", "light", 1280, {}),
     ("dark-green-touch-360", "dark", 360, dict(has_touch=True, is_mobile=True)),
+    # Violet and fuchsia (d-7985ee-2e2be0), in dark at 1280: there the translucent accent-soft is composited over
+    # the page.
+    ("dark-violet-desktop-1280", "dark", 1280, {}),
+    ("dark-fuchsia-desktop-1280", "dark", 1280, {}),
     # The editor's top bar (its role badge, the jobs it starts), at 360 on touch: the F1 review found it could wrap.
     ("light-editor-touch-360", "light", 360, dict(has_touch=True, is_mobile=True)),
 ]
+
+
+def context_accent(context: str) -> Optional[str]:
+    """The accent theme a context's name carries («dark-violet-desktop-1280»: violet), set through its cookie; None
+    for the default accent, which needs no cookie."""
+    return next((accent for accent in ACCENTS if accent != DEFAULT_ACCENT and f"-{accent}-" in context), None)
 
 
 def check_redesign(browser: Any, base: str, out: Path, ids: dict[str, str], cookies: dict[str, str],
@@ -1466,8 +1561,8 @@ def check_redesign(browser: Any, base: str, out: Path, ids: dict[str, str], cook
         ctx = browser.new_context(viewport={"width": width, "height": 900}, color_scheme=scheme, **options)
         ctx.add_cookies([{"name": "session", "value": cookies["editor" if "-editor-" in context else "operator"],
                           "url": base}])
-        if "-green-" in context:
-            ctx.add_cookies([{"name": "accent", "value": "green", "url": base}])
+        if accent := context_accent(context):
+            ctx.add_cookies([{"name": "accent", "value": accent, "url": base}])
         ctx.route("https://cdn.modrinth.com/**", lambda route: route.fulfill(status=200, content_type="image/png", body=PNG))
         ctx.clock.set_fixed_time(frozen_at)
         ctx.add_init_script(CSP_LISTENER)

@@ -1,5 +1,5 @@
 """«Ajustes» (owner, 2026-12-01): what a person sets for their own browser. Three settings, each in
-its own cookie: the accent colour, indigo (the default) or green; «Fechas» (D17), relative (the
+its own cookie: the accent colour, indigo (the default), green, violet or fuchsia; «Fechas» (D17), relative (the
 default) or absolute; and «Detalles técnicos» (D16), off (the default) or on.
 
 The choice is a cookie, not a service write: it changes nothing stored, so any signed-in role may
@@ -20,7 +20,7 @@ router = APIRouter(route_class=WebRoute, default_response_class=HTMLResponse)
 
 # A year: the choice outlives the session (hours), as a browser setting should.
 SETTING_MAX_AGE = 365 * 24 * 60 * 60
-INVALID_ACCENT = "Elige Índigo o Verde."
+INVALID_ACCENT = "Elige Índigo, Verde, Violeta o Fucsia."
 INVALID_DATES = "Elige Relativas o Fecha y hora."
 INVALID_TECH = "Elige Ocultos o Visibles."
 

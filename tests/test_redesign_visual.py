@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from src.web import ACCENTS, DEFAULT_ACCENT
 from tests.web_rules import (APP_CSS, JINJA_COMMENT, ROOT, STRING_LITERAL, TEMPLATES, accent_block, accent_tokens,
                              contrast, parse_colour, ratchet, tokens, web_sources)
 
@@ -221,7 +222,7 @@ def contrast_pairs(focus: set[str] | frozenset[str] = frozenset()) -> list[tuple
     # The stripe of a wide list's every other row (d-7985ee-3032c1): its text, and a failed job's error.
     pairs += [(t, "stripe", 4.5) for t in ("ink", "ink-soft", "muted", "link", "danger")]
     # The swatches of «Ajustes» (owner, 2026-12-01) are marks too: each accent's colour beside its name.
-    pairs += [(mark, b, 3.0) for mark in sorted({"accent", "swatch-indigo", "swatch-green", *focus})
+    pairs += [(mark, b, 3.0) for mark in sorted({"accent", *(f"swatch-{name}" for name in ACCENTS), *focus})
               for b in ("surface", "raised")]
     return pairs
 
@@ -662,25 +663,62 @@ def test_the_contrast_matrix() -> None:
     assert not problems, "\n".join(problems)
 
 
-# What the green accent theme (owner, 2026-12-01, «Ajustes») redefines: every mark of the accent, so
-# nothing indigo is left beside the green ones.
-GREEN_ACCENT_TOKENS = ("accent", "primary", "primary-hover", "primary-active", "on-primary", "link", "focus",
-                       "accent-soft", "accent-soft-hover", "accent-soft-active", "accent-ink")
+# What every accent theme of «Ajustes» redefines (owner, 2026-12-01: green; d-7985ee-2e2be0: violet and
+# fuchsia): every mark of the accent, so nothing indigo is left beside its own. Without the pressed primary
+# and the tinted button's hover and press, those would still show indigo (the visual round, task 4).
+ACCENT_TOKENS = ("accent", "primary", "primary-hover", "primary-active", "on-primary", "link", "focus",
+                 "accent-soft", "accent-soft-hover", "accent-soft-active", "accent-ink")
+# The themes other than the default, each measured on its own.
+ACCENT_THEMES = [name for name in ACCENTS if name != DEFAULT_ACCENT]
+# The four schemes an accent is seen in: light and dark, each with and without `prefers-contrast: more`.
+SCHEMES = [pytest.param(False, False, id="claro"), pytest.param(True, False, id="oscuro"),
+           pytest.param(False, True, id="claro-mas-contraste"), pytest.param(True, True, id="oscuro-mas-contraste")]
 
 
-@pytest.mark.parametrize("dark", [
-    pytest.param(False, id="claro"),
-    pytest.param(True, id="oscuro"),
-])
-def test_the_green_accent_meets_the_contrast_matrix(dark: bool) -> None:
-    """P3 for the green accent theme too, in each scheme, with no exceptions: it starts clean."""
-    palette = accent_tokens(dark, "green")
-    missing = [name for name in GREEN_ACCENT_TOKENS if name not in accent_block(dark, "green")]
-    assert not missing, f"el acento verde no redefine: {missing}"
-    indigo = [name for name in GREEN_ACCENT_TOKENS if name != "on-primary" and palette[name] == tokens(dark)[name]]
-    assert not indigo, f"el acento verde deja en índigo: {indigo}"
-    found = failing_pairs(palette, "oscuro" if dark else "claro", control_focus_colours())
-    assert not found, f"el acento verde no llega al contraste: {sorted(found)}"
+def accent_palette(accent: str, dark: bool, more: bool) -> dict[str, str]:
+    """The palette a person sees with `accent` chosen: the scheme's tokens (under `prefers-contrast: more`
+    when `more`), with the accent's block on top. `:root[data-accent]` weighs more than the more-contrast
+    `:root`, so the accent's tokens win there too."""
+    return {**(more_contrast_tokens(dark) if more else tokens(dark)), **accent_block(dark, accent)}
+
+
+@pytest.mark.parametrize("accent", ACCENT_THEMES)
+@pytest.mark.parametrize(("dark", "more"), SCHEMES)
+def test_each_accent_theme_meets_the_contrast_matrix(accent: str, dark: bool, more: bool) -> None:
+    """P3 for every accent theme, in each scheme and with more contrast, with no exceptions: each starts clean
+    (d-7985ee-2e2be0: 4.5:1 for text in light, dark and more contrast). Its block redefines every mark of the
+    accent and leaves none indigo (on-primary may stay white or near-black)."""
+    palette = accent_palette(accent, dark, more)
+    missing = [name for name in ACCENT_TOKENS if name not in accent_block(dark, accent)]
+    assert not missing, f"el acento {accent} no redefine: {missing}"
+    indigo = [name for name in ACCENT_TOKENS if name != "on-primary" and palette[name] == tokens(dark)[name]]
+    assert not indigo, f"el acento {accent} deja en índigo: {indigo}"
+    found = failing_pairs(palette, ("oscuro" if dark else "claro") + ("+más" if more else ""), control_focus_colours())
+    assert not found, f"el acento {accent} no llega al contraste: {sorted(found)}"
+
+
+# Green is the accent and «ok» at once (owner, 2026-12-01): every «ok» carries its check instead. Every other
+# accent keeps 30° from every state (d-7985ee-2e2be0, which turned teal down for being 35° from two).
+ACCENT_CLASH_EXCEPTIONS = {"green"}
+
+
+@pytest.mark.parametrize("accent", [name for name in ACCENT_THEMES if name not in ACCENT_CLASH_EXCEPTIONS])
+@pytest.mark.parametrize("dark", [pytest.param(False, id="claro"), pytest.param(True, id="oscuro")])
+def test_each_new_accent_is_far_from_every_state(accent: str, dark: bool) -> None:
+    clashes = count_accent_clashes(accent_palette(accent, dark, more=False))
+    assert not clashes, f"el acento {accent} queda a menos de 30° de {clashes} colores de estado"
+
+
+def test_the_accent_themes_are_the_owner_s() -> None:
+    """d-7985ee-2e2be0: violet at 305° and fuchsia at 330°, in both schemes, every mark of the accent at its
+    hue (the OKLCH hue as written: a value moves only its lightness and chroma)."""
+    assert ACCENTS == ("indigo", "green", "violet", "fuchsia")
+    for accent, hue in (("violet", 305), ("fuchsia", 330)):
+        for dark in (False, True):
+            block = accent_block(dark, accent)
+            off = {name: value for name, value in block.items()
+                   if name != "on-primary" and abs(oklch_hue(value) - hue) > 0.5}
+            assert not off, f"el acento {accent} se sale de {hue}° en {'oscuro' if dark else 'claro'}: {off}"
 
 
 @pytest.mark.parametrize("dark", [
@@ -1160,6 +1198,8 @@ LIGHT = tokens(dark=False)
     ("aria-label en un span", lambda: count_aria_problems('<span aria-label="Destacado">★</span>')),
     ("contraste del acento verde", lambda: int("light:link/surface" in failing_pairs(
         accent_tokens(False, "green", css=':root[data-accent="green"] { --link: #f6f7f8; }'), "light"))),
+    ("contraste de un acento sobre la franja", lambda: int("light:link/stripe" in failing_pairs(
+        accent_tokens(False, "violet", css=':root[data-accent="violet"] { --link: #c49bf3; }'), "light"))),
     ("contraste", lambda: int("light:on-danger/danger-solid" in failing_pairs(
         {**LIGHT, "on-danger": LIGHT["danger-solid"]}, "light"))),
     ("foco", lambda: len(without_focus({"button": '<button class="focus-visible:outline-2">', "otro": "<a>"}))),
