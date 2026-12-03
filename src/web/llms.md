@@ -13,7 +13,7 @@ A key can do only what its owner gave it, area by area (none, read, or read and 
 modpacks: a modpack outside its reach answers 404 and does not appear in lists. A key is never an operator, and it
 never does anything dangerous: confirming a downgrade (`confirm_downgrade`), changing a mod's route between native
 and bridged (`confirm_via`), changing a modpack's loader or Minecraft version, adding or removing a bridge
-(`secondary_loaders`), or moving the recommended build back. Those answer 403 `insufficient_scope` and change
+(`secondary_loaders`), or moving the recommended build back. Those answer 403 `dangerous_action` and change
 nothing; a person does them in the panel.
 
 Long work runs as a job: the request answers 202 with the job, and you poll the job until its `status` is final.

@@ -13,6 +13,7 @@ here; a success schema; each error it documents with the `{detail, code}` body (
 JSON body, which the route itself accepts; and every tag described. A `response_model` filters what it does not
 declare, so one route per area is sent through a double and must answer exactly what it answered without one."""
 import re
+from pathlib import Path
 from collections.abc import Iterator
 from datetime import datetime, timezone
 from typing import Any
@@ -502,3 +503,10 @@ def test_a_response_model_leaves_the_body_unchanged(area: str, provider: str, me
         getattr(main.container, provider).reset_override()
     assert answer.status_code < 300, answer.text
     assert answer.json() == jsonable_encoder(value)
+
+
+def test_llms_txt_names_the_dangerous_actions_code() -> None:
+    """A dangerous action with a key answers 403 `dangerous_action` (d-7985ee-f37029), and `/llms.txt` says so: it
+    said `insufficient_scope`, and a client branching on it would have asked for a wider key that does not help."""
+    text = (Path(__file__).resolve().parent.parent / "src" / "web" / "llms.md").read_text()
+    assert "Those answer 403 `dangerous_action`" in text
