@@ -174,7 +174,9 @@
 #}
 {% macro table(headers, empty="Nada que mostrar.", caption=None) %}
 {% set rows = caller() %}
-<div class="overflow-x-auto rounded-xl border border-line bg-raised">
+{# A flush panel; the scroller inside takes the frame's corners, so the header's tint stays inside them. #}
+{% call(part) panel(tag="div", flush=True) %}{% if part == "body" %}
+<div class="overflow-x-auto rounded-[inherit]">
   <table class="min-w-full divide-y divide-line text-sm max-sm:block">
     {% if caption %}<caption class="sr-only">{{ caption }}</caption>{% endif %}
     <thead class="bg-tint max-sm:sr-only">
@@ -193,6 +195,7 @@
     </tbody>
   </table>
 </div>
+{% endif %}{% endcall %}
 {% endmacro %}
 
 {# A message for the person: an error, a warning, a success. The close button is handled by app.js;
@@ -241,17 +244,17 @@
   dialog closes when the form's htmx request is answered. The server repeats every check.
 #}
 {% macro confirm_dialog(id, title, confirm_label="Confirmar", kind="danger", form_attrs={}) %}
-<dialog id="{{ id }}" aria-labelledby="{{ id }}-title"
-  class="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-xl border border-line bg-raised p-0 text-ink shadow-xl backdrop:bg-scrim/50">
+{% set fields = caller() %}
+{% call dialog_frame(id, attrs={"aria-labelledby": id ~ "-title"}) %}
   <form class="space-y-4 p-5" {{- form_attrs | xmlattr }}>
     <h2 id="{{ id }}-title" class="text-lg font-semibold">{{ title }}</h2>
-    <div class="space-y-3 text-sm text-ink-soft">{{ caller() }}</div>
+    <div class="space-y-3 text-sm text-ink-soft">{{ fields }}</div>
     <div class="flex justify-end gap-2">
       {{ button("Cancelar", kind="secondary", attrs={"data-dialog-close": ""}) }}
       {{ button(confirm_label, kind=kind, type="submit") }}
     </div>
   </form>
-</dialog>
+{% endcall %}
 {% endmacro %}
 
 {#
@@ -402,8 +405,7 @@
 #}
 {% macro card_list(empty="Nada que mostrar.", caption=None, headers=None, cols="") %}
 {% set items = caller() %}
-<ul class="divide-y divide-line-soft rounded-xl border border-line bg-raised"
-  {%- if caption %} aria-label="{{ caption }}"{% endif %}>
+{% call(part) panel(tag="ul", flush=True, attrs={"aria-label": caption} if caption else {}) %}{% if part == "body" %}
   {% if items | trim %}
   {% if headers %}
   <li aria-hidden="true" class="hidden gap-2 bg-tint px-3 py-2 sm:flex">
@@ -419,7 +421,7 @@
   {% else %}
   <li class="px-3 py-2 text-center text-sm text-muted">{{ empty }}</li>
   {% endif %}
-</ul>
+{% endif %}{% endcall %}
 {% endmacro %}
 
 {#
@@ -451,4 +453,79 @@
     <div class="min-w-0 space-y-2 border-t border-line-soft py-2 pr-3 pl-8 text-sm break-words">{{ part_of("body") }}</div>
   </details>
 </li>
+{% endmacro %}
+
+{# The frames of the panel (d-7985ee-00aefe, d-7985ee-00fa04): a card is `panel`, a dialog or the jobs
+   dropdown is `dialog_frame`; no template writes `rounded-xl border border-line bg-raised` by hand
+   (HAND_CARD_BASELINE, tests/test_visual_round_cards.py). Every variant is a whole class from a dict,
+   so Tailwind sees it (`@source "../templates"`); a value outside its dict fails at render.
+   A state's left edge, 3 px in the state's colour, never alone: the panel writes the badge too (P2). #}
+{% set PANEL_TONES = {
+  "success": "border-l-[3px] border-l-success",
+  "warning": "border-l-[3px] border-l-warning",
+  "danger": "border-l-[3px] border-l-danger",
+  "info": "border-l-[3px] border-l-info",
+} %}
+{# A dialog's width; `menu` is the dropdown's, and only the dropdown's. #}
+{% set DIALOG_WIDTHS = {
+  "narrow": "w-[min(32rem,calc(100vw-2rem))]",
+  "medium": "w-[min(36rem,calc(100vw-2rem))]",
+  "wide": "w-[min(40rem,calc(100vw-2rem))]",
+  "menu": "max-sm:inset-x-4 sm:w-80 sm:max-w-[calc(100vw-2rem)]",
+} %}
+{% set DIALOG_KINDS = {
+  "dialog": "m-auto p-0 text-ink shadow-xl backdrop:bg-scrim/50",
+  "popover": "absolute z-20 mt-2 max-sm:top-full sm:right-0 p-3 text-sm shadow-lg",
+} %}
+{# `panel`'s `icon` argument hides the `icon` macro inside it. #}
+{% set draw_icon = icon %}
+
+{#
+  A card: `{% call(part) ui.panel(title, icon, count) %}` renders the header's actions when
+  `part == "actions"`, the body when `part == "body"` and the footer when `part == "footer"`, as
+  `ui.card`. With `title`, a header: the icon in its chip, the title, the count and the actions on the
+  right. `tone` (a key of PANEL_TONES) draws the state's left edge and needs `tone_label`, the state in
+  words, which the header shows as its badge. `flush` puts the body straight in the frame, without
+  padding, for a list (`tag="ul"` and `<li>` rows): the frame's soft lines part the rows. `tag` is the
+  element (`section`, `form`, `fieldset`, `article`, `li`, `div`, `ul`), `id` and `attrs` go on it.
+#}
+{% macro panel(title=None, icon=None, count=None, tone=None, tone_label=None, tag="section", id=None, attrs={}, flush=False) %}
+{%- set part_of = caller -%}
+{%- if tone and not tone_label %}{{ panel_tone_needs_its_tone_label }}{% endif -%}
+{%- set actions = part_of("actions") -%}
+{%- set footer = part_of("footer") -%}
+<{{ tag }}{% if id %} id="{{ id }}"{% endif %}{{ attrs | xmlattr }} class="divide-y divide-line-soft rounded-xl border border-line bg-raised{% if tone %} {{ PANEL_TONES[tone] }}{% endif %}">
+  {%- if title or tone or actions | trim %}
+  <div class="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+    {%- if icon %}<span class="inline-flex size-7 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent-ink">{{ draw_icon(icon) }}</span>{% endif %}
+    {%- if title %}<h2 class="min-w-0 text-lg font-semibold">{{ title }}</h2>{% endif %}
+    {%- if count is not none %}<span class="text-sm text-muted tabular-nums">{{ count }}</span>{% endif %}
+    {%- if tone %}{{ badge(tone_label, tone) }}{% endif %}
+    {%- if actions | trim %}<div class="ml-auto flex flex-wrap items-center gap-2">{{ actions }}</div>{% endif %}
+  </div>
+  {%- endif %}
+  {%- if flush %}
+  {{ part_of("body") }}
+  {%- else %}
+  <div class="p-4">{{ part_of("body") }}</div>
+  {%- endif %}
+  {%- if footer | trim %}
+  <div class="px-4 py-3 text-sm">{{ footer }}</div>
+  {%- endif %}
+</{{ tag }}>
+{% endmacro %}
+
+{#
+  The frame of a dialog (`kind="dialog"`, a <dialog>) or of the jobs dropdown (`kind="popover"`, a
+  <div>, with `width="menu"`): `{% call ui.dialog_frame(id, width, scroll) %}<form>…</form>{% endcall %}`.
+  `width` is a key of DIALOG_WIDTHS; `scroll` caps the height at the viewport's and scrolls inside, for a
+  long form. `id` may be None (a dialog that opens itself, `data-autoopen`); `attrs` go on the element
+  (aria-labelledby, data-autoopen, hx-…). No header nor footer: a dialog's title is its form's.
+#}
+{% macro dialog_frame(id, width="narrow", scroll=False, kind="dialog", attrs={}) %}
+{%- set content = caller() -%}
+{%- if (kind == "popover") != (width == "menu") %}{{ dialog_frame_width_does_not_fit_its_kind }}{% endif -%}
+{%- set element = "div" if kind == "popover" else "dialog" -%}
+<{{ element }}{% if id %} id="{{ id }}"{% endif %}{{ attrs | xmlattr }}
+  class="rounded-xl border border-line bg-raised {{ DIALOG_KINDS[kind] }} {{ DIALOG_WIDTHS[width] }}{% if scroll %} max-h-[calc(100dvh-2rem)] overflow-y-auto{% endif %}">{{ content }}</{{ element }}>
 {% endmacro %}
