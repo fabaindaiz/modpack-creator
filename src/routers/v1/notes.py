@@ -2,7 +2,7 @@ from typing import Optional
 
 from dependency_injector.wiring import Provide, inject
 from fastapi import APIRouter, Body, Depends, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from src.dependences import Dependences, NoteService, get_current_actor
 from src.model.modpack.note import NoteTarget, Verdict, VersionNote
@@ -14,10 +14,17 @@ router = APIRouter(
 )
 
 
+class NoteTargetInput(NoteTarget):
+    """`NoteTarget` as a body takes it: a field it does not know is a 422 (T5 of d-7985ee-f3ccd6). `NoteTarget` itself
+    keeps ignoring one, because a stored note may carry a field an older version wrote."""
+    model_config = ConfigDict(extra="forbid")
+
+
 class NoteCreate(BaseModel):
     """A note on a build (`build_number`) or a mod's version (`project_id` and `version_id`) of the pack
     (O8 tanda 2, D13). `key` makes a request sent twice one note."""
-    target: NoteTarget
+    model_config = ConfigDict(extra="forbid")
+    target: NoteTargetInput
     verdict: Verdict
     text: str = ""
     error: Optional[str] = None
@@ -26,6 +33,7 @@ class NoteCreate(BaseModel):
 
 
 class NoteEdit(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     verdict: Verdict
     text: str = ""
     error: Optional[str] = None
@@ -62,7 +70,9 @@ async def note_create(
     """Write a note on a build or on a mod's version of the modpack: its verdict, a comment and an error pasted,
     which is masked and cut as in the panel. Needs a session, or an API key with edit in Notes that reaches this
     modpack. The same `key` sent twice is one note, and a note changes nothing in the modpack or its builds."""
-    return await notes.create(id, note.target, note.verdict, note.text, note.error, note.server_id, note.key, actor)
+    # Stored as the plain `NoteTarget`, not the body's subclass.
+    target = NoteTarget.model_validate(note.target.model_dump())
+    return await notes.create(id, target, note.verdict, note.text, note.error, note.server_id, note.key, actor)
 
 
 @router.get("/modpack/{id}/notes", response_model=list[VersionNote], response_model_exclude={"__all__": {"error"}},

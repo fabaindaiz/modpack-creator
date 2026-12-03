@@ -4,7 +4,7 @@ import asyncio
 from datetime import datetime, timezone
 from typing import Any, Callable, Literal, Mapping, Optional, Sequence
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from src.database.knowledge import KnowledgeDatabase, PairTaken
 from src.database.modpack import ModpackDatabase
@@ -129,7 +129,9 @@ class WidenHint(BaseModel):
 
 
 class SideInput(BaseModel):
-    """A side as it is asked for: the mod and the version ids of its range, if any."""
+    """A side as it is asked for: the mod and the version ids of its range, if any. Never stored (`IssueSide` is):
+    inside a `/v1` body, a field it does not know is a 422 (T5 of d-7985ee-f3ccd6)."""
+    model_config = ConfigDict(extra="forbid")
     project_id: str
     broken_from: Optional[str] = None
     fixed_in: Optional[str] = None

@@ -1,5 +1,7 @@
-"""The knowledge base by /v1 (O8 tanda 3, D13 of d-7985ee-a99db7): the service's methods, with its roles. A status
-sent when marking is ignored: a mark is always a suspicion (user-walk K22)."""
+"""The knowledge base by /v1 (O8 tanda 3, D13 of d-7985ee-a99db7): the service's methods, with its roles. A mark is
+always a suspicion (user-walk K22): a status sent when marking is a 422 that names it, as any unknown field (T5 of
+d-7985ee-f3ccd6); it was ignored before."""
+import asyncio
 from typing import Any
 
 import pytest
@@ -42,12 +44,14 @@ def test_v1_marks_and_reads_back(mongo: MongoRunner) -> None:
     assert status == 201 and listed == 1 and summary == "pantalla negra" and seen == ["b1", "b2"]
 
 
-@pytest.mark.network
-def test_v1_status_in_the_body_is_ignored_on_create(mongo: MongoRunner) -> None:
-    async def scenario() -> str:
-        return str((await client(EDITOR).post("/v1/knowledge", json={**MARK, "status": "confirmed"})).json()["status"])
+def test_v1_status_in_the_body_is_refused_on_create() -> None:
+    """Refused before the service: no base is needed to see it."""
+    async def scenario() -> Any:
+        return await client(EDITOR).post("/v1/knowledge", json={**MARK, "status": "confirmed"})
 
-    assert mongo(scenario) == "suspected"
+    answer = asyncio.run(scenario())
+    assert answer.status_code == 422
+    assert [(e["type"], e["loc"]) for e in answer.json()["detail"]] == [("extra_forbidden", ["body", "status"])]
 
 
 @pytest.mark.network
