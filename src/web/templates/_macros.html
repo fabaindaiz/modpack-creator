@@ -405,19 +405,35 @@
 <p>Marcados «En el servidor»: {{ on_server }} · Aceptan beta: {{ exceptions | length - alphas }}{% if alphas %} · Aceptan alpha: {{ alphas }}{% endif %}</p>
 {%- endmacro %}
 
+{# Where a card list's line turns into its columns (whole classes, so the build sees them):
+   - `sm`, the default: at the viewport's `sm:`; under it the line's parts wrap in two or so lines.
+   - `container`: at the list's own width, Tailwind's `@2xl` container size (42 rem), wherever the
+     list sits; under it the line is two lines of its own (the jobs, owner 2026-12-03: in a list about
+     700 px wide six columns split «Olga Operator» and cut «Operato/r»). Its `cols` carry the `@2xl:` prefix.
+     The line breaks no word: a part that can outgrow it says so itself (`wrap-break-word`). #}
+{% set CARD_LAYOUTS = {
+  "sm": {"frame": "", "head": "hidden sm:flex",
+         "line": "flex-wrap items-center gap-x-3 gap-y-1 break-words sm:grid sm:items-start"},
+  "container": {"frame": "@container", "head": "hidden @2xl:flex",
+                "line": "flex-col gap-1 @2xl:grid @2xl:items-start @2xl:gap-x-3"},
+} %}
+
 {#
   A list of expandable cards (A8): what the audit log and the jobs show instead of a table.
     {% call ui.card_list("Nada.", "Trabajos", headers=[...], cols="sm:grid-cols-[...]") %}...{% endcall %}
   The cards come from the call block; `empty` is shown when it renders none, as `table`'s, with
   `empty_icon` and `action`. `headers` and `cols` (the same class the cards get) add a heading line
-  that aligns with the columns from `sm:` on.
+  that aligns with the columns from `sm:` on, or from the list's own `@2xl` with `layout="container"`
+  (CARD_LAYOUTS; its cards take the same `layout`).
 #}
-{% macro card_list(empty="Nada que mostrar.", caption=None, headers=None, cols="", action=None, empty_icon="inbox") %}
+{% macro card_list(empty="Nada que mostrar.", caption=None, headers=None, cols="", action=None, empty_icon="inbox", layout="sm") %}
 {% set items = caller() %}
+{% set shape = CARD_LAYOUTS[layout] %}
+{% if shape.frame %}<div class="{{ shape.frame }}">{% endif %}
 {% call(part) panel(tag="ul", flush=True, attrs={"aria-label": caption} if caption else {}) %}{% if part == "body" %}
   {% if items | trim %}
   {% if headers %}
-  <li aria-hidden="true" class="hidden gap-2 bg-tint px-3 py-2 sm:flex">
+  <li aria-hidden="true" class="{{ shape.head }} gap-2 bg-tint px-3 py-2">
     <span class="invisible text-xs">▸</span>
     {# A heading takes the lines it needs, never an ellipsis (HIG typography; owner, 2026-12-01), and
        breaks a word only where Spanish hyphenates it (`<html lang="es">`), not anywhere («PEDI/DO»). #}
@@ -431,6 +447,7 @@
   <li class="px-3 py-2">{{ empty_body(empty_icon, empty, action) }}</li>
   {% endif %}
 {% endif %}{% endcall %}
+{% if shape.frame %}</div>{% endif %}
 {% endmacro %}
 
 {#
@@ -439,12 +456,13 @@
   "sm:grid-cols-[8rem_10rem_1fr]") from `sm:` on. `attrs` go on the <summary> (a poll). A route can
   answer it alone, to replace the line of an open card without closing it. Its links would sit under a
   `touch-target`'s `::after`, so the line takes its 28 px and 44 px (D6) as heights of its own.
+  `layout` is its list's (CARD_LAYOUTS).
 #}
-{% macro card_summary(cols="", attrs={}) %}
+{% macro card_summary(cols="", attrs={}, layout="sm") %}
 <summary class="flex min-h-7 pointer-coarse:min-h-11 cursor-pointer list-none items-start gap-2 px-3 py-2 text-sm hover:bg-tint [&::-webkit-details-marker]:hidden"
   {{- attrs | xmlattr }}>
   <span aria-hidden="true" class="mt-0.5 text-xs text-muted motion-safe:transition-transform group-open:rotate-90">▸</span>
-  <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 break-words sm:grid sm:items-start {{ cols }}">{{ caller() }}</div>
+  <div class="flex min-w-0 flex-1 {{ CARD_LAYOUTS[layout].line }} {{ cols }}">{{ caller() }}</div>
 </summary>
 {% endmacro %}
 
@@ -452,13 +470,13 @@
   One expandable card (<li><details>): `{% call(part) ui.card(id, cols) %}` renders the line when
   `part == "summary"` and the body when `part == "body"`. `attrs` go on the <details> (an htmx
   load on opening), `summary_attrs` on the <summary>. The body is indented under the line and
-  breaks long words: nothing in it widens the page.
+  breaks long words: nothing in it widens the page. `layout` is its list's (CARD_LAYOUTS).
 #}
-{% macro card(id, cols="", attrs={}, summary_attrs={}) %}
+{% macro card(id, cols="", attrs={}, summary_attrs={}, layout="sm") %}
 {% set part_of = caller %}
 <li>
   <details{{ attrs | xmlattr }} id="{{ id }}" class="group">
-    {% call card_summary(cols, summary_attrs) %}{{ part_of("summary") }}{% endcall %}
+    {% call card_summary(cols, summary_attrs, layout) %}{{ part_of("summary") }}{% endcall %}
     <div class="min-w-0 space-y-2 border-t border-line-soft py-2 pr-3 pl-8 text-sm break-words">{{ part_of("body") }}</div>
   </details>
 </li>

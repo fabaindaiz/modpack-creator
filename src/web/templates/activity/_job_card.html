@@ -10,7 +10,7 @@
 {% set server_id = server_of(job) | trim %}
 {% set poll = {"hx-get": "/jobs/" ~ job.id ~ "/summary", "hx-trigger": "every 2s", "hx-target": "this", "hx-swap": "outerHTML"} if job.active else {} %}
 {% set load = {"data-job": job.id | string, "data-job-detail": "/jobs/" ~ job.id ~ "/row"} %}
-{% call(part) ui.card("job-card-" ~ job.id, COLS, attrs=load, summary_attrs=poll) %}
+{% call(part) ui.card("job-card-" ~ job.id, COLS, attrs=load, summary_attrs=poll, layout="container") %}
 {% if part == "summary" %}
 {{ summary_parts(job, server_names) }}
 {% else %}

@@ -1,10 +1,10 @@
 {#
-  The jobs as a list of expandable cards, one `_job_card.html` per job, aligned in columns from
-  `sm:` on. Needs `jobs` and `server_names` (server id to name).
+  The jobs as a list of expandable cards, one `_job_card.html` per job, aligned in four columns
+  from the list's own `@2xl` width on, two lines each under it (`_job_parts.html`). Needs `jobs` and `server_names` (server id to name).
 #}
 {% import "_macros.html" as ui %}
 {% from "activity/_job_parts.html" import COLS, HEADERS %}
-{% call ui.card_list("Todavía no hay trabajos.", "Trabajos", headers=HEADERS, cols=COLS) %}
+{% call ui.card_list("Todavía no hay trabajos.", "Trabajos", headers=HEADERS, cols=COLS, layout="container") %}
 {% for job in jobs %}
 {% include "activity/_job_card.html" %}
 {% endfor %}

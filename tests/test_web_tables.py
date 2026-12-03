@@ -6,6 +6,7 @@ sus propios tests con `tests/_tables.py`."""
 import ast
 import re
 from pathlib import Path
+from typing import Any
 
 from src.web import templates
 from tests._tables import STACKS, assert_cells_labelled
@@ -115,7 +116,7 @@ def summary_children(html: str) -> list[tuple[str, str]]:
     """The top-level elements of a card's line (inside its grid): their class and their text."""
     from html.parser import HTMLParser
 
-    grid = re.search(r'<summary\b.*?<div class="[^"]*sm:grid[^"]*">(.*)</div>\s*</summary>', html, re.S)
+    grid = re.search(r'<summary\b.*?<div class="[^"]*(?:sm|@2xl):grid[^"]*">(.*)</div>\s*</summary>', html, re.S)
     assert grid, "no card line"
     found: list[tuple[str, str]] = []
 
@@ -167,7 +168,10 @@ def test_a_failed_jobs_error_goes_under_its_row_across_every_column() -> None:
     classes, text = children[-1]
     assert said in text and "UpstreamError" not in text and "Service Unavailable" not in text
     assert status[0] < len(children) - 1
-    for needed in ("sm:col-span-full", "basis-full", "text-xs", "text-danger", "break-words"):
+    # Its own line under the two lines of the stacked job, across the four columns where they show; an
+    # error can hold an id or a URL, so a word longer than the line breaks (`wrap-break-word`), never a
+    # short one (the line is the whole card wide).
+    for needed in ("@2xl:col-span-full", "text-xs", "text-danger", "wrap-break-word"):
         assert needed in classes.split(), f"the error line lacks {needed}"
 
 
@@ -190,8 +194,9 @@ def heading_rem(heading: str) -> float:
 
 
 def column_minimums(cols: str) -> list[float]:
-    """The minimum width, in rem, of each column of a `sm:grid-cols-[…]` class (0 when it has none)."""
-    found = re.search(r"sm:grid-cols-\[([^\]]+)\]", cols)
+    """The minimum width, in rem, of each column of a `sm:grid-cols-[…]` class, or of the jobs'
+    `@2xl:` one (0 when it has none)."""
+    found = re.search(r"(?:sm|@2xl):grid-cols-\[([^\]]+)\]", cols)
     assert found
     minimums = []
     for column in found.group(1).split("_"):
@@ -261,7 +266,7 @@ def test_the_job_kind_column_fits_its_longest_word() -> None:
     """«Importación» broke mid-word in a 0-minimum «Tipo» column (F1 sweep of text space, 2026-12-01): about
     11 characters at 15 px need 6.5 rem."""
     parts = Path("src/web/templates/activity/_job_parts.html").read_text()
-    cols = re.search(r"sm:grid-cols-\[([^\]]+)\]", parts)
+    cols = re.search(r"@2xl:grid-cols-\[([^\]]+)\]", parts)
     assert cols is not None
     first = cols.group(1).split("_")[0]
     minimum = re.match(r"minmax\(([0-9.]+)rem,", first)
@@ -270,16 +275,196 @@ def test_the_job_kind_column_fits_its_longest_word() -> None:
 
 def test_the_job_step_column_holds_its_longest_word_and_never_breaks_inside_one() -> None:
     """«Resolviendo» broke as «Resolviend / o» in «Paso» at 1280 px (dashboard, owner, 2026-12-01): the
-    column had a 0 minimum under `break-words`. It holds the longest word of the steps, and its cell
-    breaks only between words (`wrap-normal`)."""
+    column had a 0 minimum under `break-words`. The step now sits under the badge, in «Estado» (owner,
+    2026-12-03): that column holds the longest word of the steps, and the step breaks only between
+    words (`wrap-normal`)."""
     macros = templates.env.get_template("_macros.html").module
     longest = max(len(word) for step in getattr(macros, "JOB_STEP").values() for word in step.split())
     need = longest * 0.6 * SMALL_PX / 16
-    paso = column_minimums(jinja_set("activity/_job_parts.html", "COLS"))[3]
-    assert paso >= need, f"«Paso» {paso} rem < {need:.2f} rem for a word of {longest} characters"
+    estado = column_minimums(jinja_set("activity/_job_parts.html", "COLS"))[2]
+    assert estado >= need, f"«Estado» {estado} rem < {need:.2f} rem for a word of {longest} characters"
     parts = (TEMPLATES / "activity" / "_job_parts.html").read_text()
     step = re.search(r'<span class="([^"]*)">\{\{ ui\.JOB_STEP', parts)
     assert step and "wrap-normal" in step.group(1).split(), "the step cell may break inside a word"
+
+
+# --- The jobs' list in four columns, or in two lines where four do not fit (owner, 2026-12-03: «hay un
+# fallo claro de columnas con mal ancho»; «un texto no debería nunca partirse en muchas líneas, sobre
+# todo si es corto»). Six columns in a list about 700 px wide split «Olga Operator», «Catálogo de
+# Modrinth», «PEDIDO POR» over two lines and cut «Operato/r» at 768 px.
+
+# What the short texts of a job's line measure, in rem: Inter's advance widths read from the panel's
+# own InterVariable.woff2 (default instance, regular weight, no kerning; a scratch script over its
+# `cmap` and `hmtx`, 2026-12-03). The kind is `font-medium` at 15 px: +3% for the weight. Every
+# kind and step of up to 24 characters must be here: a new one is measured before it ships.
+KIND_REM = {
+    "Escaneo": 3.78, "Importación del servidor": 10.79, "Instalación": 4.77, "Instalación (simulación)": 10.44,
+    "Deshacer una instalación": 11.14, "Catálogo de Modrinth": 9.60, "Build": 2.20, "Build sin aprobar": 7.47,
+    "Importación de modpack": 11.03, "Aviso": 2.46,
+}
+STEP_REM = {
+    "Revisando": 4.00, "Resolviendo": 4.70, "Congelando el build": 7.65, "Importando": 4.41,
+    "Preparando archivos": 7.98, "Guardando el mundo": 8.05, "Apagando": 3.93, "Respaldando": 4.99,
+    "Cambiando mods": 6.73, "Encendiendo": 5.02, "Verificando": 4.42, "Terminando": 4.61, "Registrando": 4.61,
+    "Restaurando archivos": 8.36, "Restaurando respaldo": 8.43, "Escaneando": 4.71, "Comparando": 4.97,
+    "Buscando actualizaciones": 10.01, "Enviando": 3.54,
+}
+# The date without JavaScript, «2026-11-30 17:42 UTC», 8.65 rem in proportional figures; `tabular-nums`
+# widens its four «1» to a «0»: about 9.25 rem. The heading «QUIÉN Y CUÁNDO», 7.13 rem in regular
+# capitals, about 7.7 rem semibold with `tracking-wide`.
+DATE_REM, WHO_HEADING_REM = 9.25, 7.7
+SHORT = 24  # characters: a text up to this long never wraps
+# Where the four columns show: Tailwind's `@2xl` container size, 42 rem (`--container-2xl`). The
+# dashboard's list is about 700 px (43.75 rem) wide at 768 and 1280 px (owner's probe, 2026-12-03).
+FOUR_COLUMNS_REM, DASHBOARD_LIST_REM = 42.0, 43.75
+# A card's line around its columns: `px-3` on each side (1.5 rem), the «▸» (about 0.5 rem) and its
+# `gap-2` (0.5 rem); `gap-x-3` (0.75 rem) between columns.
+LINE_CHROME_REM, COLUMN_GAP_REM = 2.5, 0.75
+
+
+def job_parts() -> object:
+    return templates.env.get_template("activity/_job_parts.html").module
+
+
+def job_tracks() -> list[str]:
+    found = re.search(r"@2xl:grid-cols-\[([^\]]+)\]", getattr(job_parts(), "COLS"))
+    assert found, "the jobs' columns are not set on their list's width (`@2xl:`)"
+    return found.group(1).split("_")
+
+
+def test_the_job_list_has_four_columns_and_no_short_one_shrinks_to_nothing() -> None:
+    """Tipo, Sobre, Estado (the step under the badge) and «Quién y cuándo» (the date under who asked).
+    A short column with a 0 minimum is what cut «Operato/r»: only «Sobre», free text, may have one."""
+    assert getattr(job_parts(), "HEADERS") == ["Tipo", "Sobre", "Estado", "Quién y cuándo"]
+    tracks = job_tracks()
+    assert len(tracks) == 4, tracks
+    for index in (0, 2, 3):
+        assert not tracks[index].startswith("minmax(0,"), f"short column {index} may shrink to 0: {tracks[index]}"
+
+
+def test_every_short_text_of_a_job_fits_its_column_on_one_line() -> None:
+    macros = templates.env.get_template("_macros.html").module
+    tipo, _, estado, who = column_minimums(getattr(job_parts(), "COLS"))
+    kinds = list(getattr(macros, "JOB_KIND").values()) + ["Build sin aprobar", "Instalación (simulación)"]
+    for kind in (k for k in kinds if len(k) <= SHORT):
+        assert kind in KIND_REM, f"measure «{kind}» (KIND_REM)"
+        assert KIND_REM[kind] * 1.03 <= tipo, f"«Tipo» {tipo} rem splits «{kind}» ({KIND_REM[kind] * 1.03:.2f} rem)"
+    for step in (s for s in getattr(macros, "JOB_STEP").values() if len(s) <= SHORT):
+        assert step in STEP_REM, f"measure «{step}» (STEP_REM)"
+        assert STEP_REM[step] <= estado, f"«Estado» {estado} rem splits the step «{step}» ({STEP_REM[step]} rem)"
+    assert DATE_REM <= who and WHO_HEADING_REM <= who, f"«Quién y cuándo» {who} rem splits its date or heading"
+
+
+def test_the_four_columns_show_only_where_they_fit_and_the_dashboard_has_room_for_them() -> None:
+    minimums = column_minimums(getattr(job_parts(), "COLS"))
+    need = sum(minimums) + 3 * COLUMN_GAP_REM + LINE_CHROME_REM
+    assert need <= FOUR_COLUMNS_REM, f"the four columns need {need:.2f} rem, shown from {FOUR_COLUMNS_REM}"
+    assert FOUR_COLUMNS_REM <= DASHBOARD_LIST_REM, "the dashboard's list would stack its jobs"
+
+
+def render_jobs(job: object) -> str:
+    from tests.test_web_base import FakeJobs, client, default_fakes
+    from tests._actors import OPERATOR
+
+    pterodactyl, modpack, _ = default_fakes()
+    return client(OPERATOR, (pterodactyl, modpack, FakeJobs([job]))).get("/").text  # type: ignore[list-item]
+
+
+def a_job(**fields: Any) -> object:
+    from datetime import datetime, timezone
+
+    from beanie import PydanticObjectId
+
+    from src.model.jobs import Job
+    from src.model.users.actor import ActorRef
+
+    values: dict[str, Any] = dict(
+        id=PydanticObjectId(), kind="catalog_refresh", key=None, payload={}, status="running", error=None,
+        step="check", created_at=datetime(2026, 12, 3, 10, 22, tzinfo=timezone.utc), attempts=1, max_attempts=3,
+        requested_by=ActorRef(iss="i", sub="s", name="Olga Operator"), active=True)
+    values.update(fields)
+    return Job.model_construct(**values)
+
+
+def job_line(page: str, job: object) -> str:
+    card = re.search(r'<details[^>]*id="job-card-' + str(getattr(job, "id")) + r'".*?</summary>', page, re.S)
+    assert card
+    return card.group(0)
+
+
+def test_a_job_line_never_cuts_a_word() -> None:
+    """`break-words` on the line, with a column narrower than a word, cut «Operato/r» and «program/ado».
+    Only text that can outgrow the line breaks a long word: the server or pack (`wrap-break-word`)."""
+    job = a_job(kind="server_scan", payload={"server_id": "abc"})
+    line = job_line(render_jobs(job), job)
+    classes = [c.split() for c in re.findall(r'class="([^"]*)"', line)]
+    assert not [c for c in classes if "break-words" in c or "break-all" in c or "wrap-anywhere" in c], classes
+    breaking = [c for c in classes if "wrap-break-word" in c]
+    assert len(breaking) == 1, breaking
+    sobre = line[line.index(" ".join(breaking[0])):]
+    assert sobre.index("/servers/") < sobre.index("</span>"), "only «Sobre» may break a long word"
+
+
+def test_a_jobs_short_cells_never_wrap() -> None:
+    """The badge and the date hold on one line whatever their column; the rest have a column as wide as
+    them (test_every_short_text_of_a_job_fits_its_column_on_one_line)."""
+    job = a_job()
+    line = job_line(render_jobs(job), job)
+    badge = re.search(r'<span class="(inline-flex [^"]*)"[^>]*>(?:(?!<span\b).)*?En curso</span>', line, re.S)
+    assert badge and "whitespace-nowrap" in badge.group(1).split()
+    time = re.search(r'<time [^>]*class="([^"]*)"', line)
+    assert time and "whitespace-nowrap" in time.group(1).split()
+
+
+def test_the_job_list_stacks_on_its_own_width_in_two_lines() -> None:
+    """Below its `@2xl` width (a container query: the list's width, not the viewport's) a job is two
+    lines: the kind and what it is about; then the badge, the step, who and when, in line. The heading
+    row shows only with the columns."""
+    job = a_job()
+    page = render_jobs(job)
+    jobs_list = page[page.index('aria-label="Trabajos"') - 400:page.index('aria-label="Trabajos"')]
+    assert re.search(r'<div class="@container">\s*<ul\b[^>]*$', jobs_list), "the list is not a container"
+    heading = re.search(r'<li aria-hidden="true" class="([^"]*)"', page[page.index('aria-label="Trabajos"'):])
+    assert heading and {"hidden", "@2xl:flex"} <= set(heading.group(1).split()), heading
+    line = job_line(page, job)
+    grid = re.search(r'<summary\b.*?<div class="([^"]*)"', line, re.S)
+    assert grid and {"flex", "flex-col", "@2xl:grid"} <= set(grid.group(1).split()), grid
+    assert "sm:grid" not in grid.group(1)
+    rows = re.findall(r'<span class="([^"]*@2xl:contents[^"]*)">', line)
+    assert len(rows) == 2 and all({"flex", "flex-wrap"} <= set(r.split()) for r in rows), rows
+    first, second = line.split(rows[1], 1)
+    assert "Catálogo de Modrinth" in first[first.index(rows[0]):] and "Ninguno" in first[first.index(rows[0]):]
+    for part in ("En curso", "Buscando actualizaciones", "Olga Operator", "<time"):
+        assert part in second, part
+
+
+def cell_with(line: str, text: str) -> tuple[str, str]:
+    """The cell (a `@2xl:flex-col` span) holding `text`: its class and its markup up to the next cell."""
+    cells = list(re.finditer(r'<span class="([^"]*@2xl:flex-col[^"]*)">', line))
+    for here, after in zip(cells, cells[1:] + [None]):
+        body = line[here.end():after.start() if after else len(line)]
+        if text in body:
+            return here.group(1), body
+    raise AssertionError(f"no column cell holds {text}")
+
+
+def test_the_step_goes_under_the_badge() -> None:
+    job = a_job()
+    classes, body = cell_with(job_line(render_jobs(job), job), "En curso")
+    assert {"contents", "@2xl:flex"} <= set(classes.split()), classes
+    assert body.index("En curso") < body.index("Buscando actualizaciones")
+    step = re.search(r'<span class="([^"]*)">Buscando actualizaciones</span>', body)
+    assert step and {"text-xs", "text-muted"} <= set(step.group(1).split())
+
+
+def test_the_date_goes_under_who_asked() -> None:
+    job = a_job()
+    classes, body = cell_with(job_line(render_jobs(job), job), "Olga Operator")
+    assert {"contents", "@2xl:flex"} <= set(classes.split()), classes
+    assert body.index("Olga Operator") < body.index("<time")
+    scheduled = a_job(requested_by=None)
+    _, body = cell_with(job_line(render_jobs(scheduled), scheduled), "programado")
+    assert body.index("programado") < body.index("<time")
 
 
 def test_a_tab_count_has_room_for_its_text() -> None:
