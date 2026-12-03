@@ -1568,6 +1568,12 @@ Fricción vista al menos dos veces, con su costo.
   que `conftest` reemplace `load_env` y el test lo compruebe), y revisar los otros comandos de `excludedCommands`
   (`visual-sweep.sh`, `visual-probe.sh`) por el mismo camino. Costo: unos 30 min.
 
+### Desarrollo más autónomo: cada verificación en su herramienta — Investigada (2026-12-03), por decidir · i-7985ee-6ecbad
+El dueño pidió que los agentes avancen más solos y que cada regla la haga cumplir una herramienta, no su atención. La
+investigación (`docs/research/2026-12-03-autonomia-y-verificaciones.md`) numera 78 reglas (46 solo escritas) y propone
+E1 a E13, con costo. Pendiente: revisarla con el dueño tema por tema. Primero el push automático (E1, E2, E4) y lo que
+siguen siendo sus decisiones.
+
 ### Más delegados a la vez que el tope de `carrier.toml` — Abierta (2026-12-03) · i-7985ee-d1ffe0
 - **Dos incidentes** (contados con `bundle.py count` en el registro): la sesión del 2026-12-02 (4 a la vez, 83
   lanzados) y la del 2026-12-03 (4 a la vez, 116 lanzados), cada uno visto solo por `bundle.py close`, nunca al lanzar.
