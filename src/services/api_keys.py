@@ -33,6 +33,9 @@ from src.library.auth.api_key import api_keys_enabled, generate_key, key_hash, v
 # How old the login may be to create a key (d-7985ee-42a7b3): one value for the service and the IdP's max_age.
 from src.library.auth.rate import KeyRate
 from src.library.auth.recent import RECENT_LOGIN
+
+# How far ahead of this clock a login moment may be and still count, for an IdP whose clock runs a little fast.
+LOGIN_CLOCK_SKEW = timedelta(minutes=1)
 from src.library.utils import as_utc, utcnow
 from src.model.audit import AuditTarget
 from src.model.users import ApiKey, ApiKeyPermissions
@@ -113,7 +116,12 @@ class ApiKeyService:
     def login_is_recent(self, login_at: Optional[datetime]) -> bool:
         """Whether a login at `login_at` still lets its session create a key: none is an old one
         (d-7985ee-33ba13). `key_create` asks this, and the panel asks it to offer the form or the login."""
-        return login_at is not None and self.clock() - as_utc(login_at) <= RECENT_LOGIN
+        if login_at is None:
+            return False
+        # A moment ahead of the clock counts only within LOGIN_CLOCK_SKEW: an IdP clock running fast would otherwise keep
+        # a login «recent» for as long as it runs ahead, not 10 minutes (clean review, 2026-12-03).
+        age = self.clock() - as_utc(login_at)
+        return -LOGIN_CLOCK_SKEW <= age <= RECENT_LOGIN
 
     async def key_create(self, actor: Actor, *, name: str, permissions: ApiKeyPermissions,
                          login_at: Optional[datetime], all_packs: bool = False, bundle_ids: Sequence[str] = (),

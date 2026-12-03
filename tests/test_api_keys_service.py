@@ -451,3 +451,14 @@ def test_every_key_is_listed_for_an_operator_and_a_user_is_found_by_identity(mon
     assert found is not None and found.provider.sub == EDITOR.sub and found.groups == ["modpack-admins"]
     assert missing is None
 
+
+
+def test_a_login_from_the_future_is_not_recent() -> None:
+    """An `auth_time` ahead of the clock (an IdP clock running fast) counted as recent until that much time had passed,
+    not 10 minutes (clean review, 2026-12-03). A minute of skew is allowed; an hour ahead is refused."""
+    service, _keys, _audit, clock = make()
+    now = clock()
+    assert service.login_is_recent(now - timedelta(minutes=9))
+    assert service.login_is_recent(now + timedelta(seconds=30))
+    assert not service.login_is_recent(now + timedelta(hours=1))
+    assert not service.login_is_recent(now - timedelta(minutes=11))
