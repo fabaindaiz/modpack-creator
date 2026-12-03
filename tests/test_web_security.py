@@ -60,6 +60,23 @@ def test_no_headers_passes():
     assert _client().post("/x").status_code == 200
 
 
+KEY_HEADER = {"Authorization": "Bearer mpc_" + "A" * 43}
+
+
+@pytest.mark.parametrize("browser", [{"Sec-Fetch-Site": "cross-site"}, {"Sec-Fetch-Site": "same-site"},
+                                     {"Origin": "https://evil.example"}])
+def test_a_key_does_not_exempt_a_cross_site_write(browser: dict[str, str]) -> None:
+    """API keys, task 4 (d-7985ee-491c83 unchanged): a browser's cross-site write carrying a key is still 403. A key
+    in the header is not what a forged form sends, but exempting it would make the check depend on the auth."""
+    r = _client().post("/x", headers={**KEY_HEADER, **browser})
+    assert (r.status_code, r.json()["code"]) == (403, "cross_origin")
+
+
+def test_a_key_without_browser_headers_passes() -> None:
+    # A script or a tool with a key: no Sec-Fetch-Site and no Origin, so not a browser.
+    assert _client().post("/x", headers=KEY_HEADER).status_code == 200
+
+
 def test_get_is_never_checked():
     assert _client().get("/x", headers={"Sec-Fetch-Site": "cross-site"}).status_code == 200
 
