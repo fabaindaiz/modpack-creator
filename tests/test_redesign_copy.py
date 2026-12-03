@@ -91,10 +91,9 @@ RAW_COUNT_BASELINE: dict[str, int] = {
 # On 2026-11-30: 18 in 14 files. F2 empties it.
 RAW_ENUM_BASELINE: dict[str, int] = {
 }
-# On 2026-11-30: 28 in 16 files. F2 empties it.
-CASE_BASELINE: dict[str, int] = {
-    "src/web/templates/_macros.html": 2,
-}
+# On 2026-11-30: 28 in 16 files. F2 emptied it but for the two headings in `uppercase`; the visual round's
+# task 7 (D12) emptied those.
+CASE_BASELINE: dict[str, int] = {}
 # On 2026-11-30: 12 in 10 files. F2 empties it.
 VERB_BASELINE: dict[str, int] = {}
 

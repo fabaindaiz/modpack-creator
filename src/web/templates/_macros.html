@@ -190,7 +190,7 @@
     <thead class="bg-tint max-sm:sr-only">
       <tr>
         {% for header in headers %}
-        <th scope="col" class="px-3 py-2 text-left text-xs font-semibold tracking-wide whitespace-nowrap text-muted uppercase">{{ header }}</th>
+        <th scope="col" class="px-3 py-2 text-left text-xs font-semibold whitespace-nowrap text-ink-soft">{{ header }}</th>
         {% endfor %}
       </tr>
     </thead>
@@ -431,12 +431,15 @@
   The cards come from the call block; `empty` is shown when it renders none, as `table`'s, with
   `empty_icon` and `action`. `headers` and `cols` (the same class the cards get) add a heading line
   that aligns with the columns from the list's own width on: `@2xl` by default, or the size its
-  `layout` names (CARD_LAYOUTS; its cards take the same `layout`).
+  `layout` names (CARD_LAYOUTS; its cards take the same `layout`). The headings read in sentence case
+  (D12), never `uppercase`. `striped` shades every other card in `stripe` (d-7985ee-3032c1), only in the
+  wide lists of many columns (the audit, the jobs' page); the rest keep the frame's separators. The
+  stripes count the cards only, past the heading line, and the last card keeps the frame's corners.
 #}
-{% macro card_list(empty="Nada que mostrar.", caption=None, headers=None, cols="", action=None, empty_icon="inbox", layout="container") %}
+{% macro card_list(empty="Nada que mostrar.", caption=None, headers=None, cols="", action=None, empty_icon="inbox", layout="container", striped=False) %}
 {% set items = caller() %}
 {% set shape = CARD_LAYOUTS[layout] %}
-{% if shape.frame %}<div class="{{ shape.frame }}">{% endif %}
+{% if shape.frame %}<div class="{{ shape.frame }}{% if striped %} [&>ul>li:nth-child(even_of_:not([aria-hidden]))]:bg-stripe [&>ul>li:last-child]:rounded-b-[inherit]{% endif %}">{% endif %}
 {% call(part) panel(tag="ul", flush=True, attrs={"aria-label": caption} if caption else {}) %}{% if part == "body" %}
   {% if items | trim %}
   {% if headers %}
@@ -444,7 +447,7 @@
     <span class="invisible text-xs">▸</span>
     {# A heading takes the lines it needs, never an ellipsis (HIG typography; owner, 2026-12-01), and
        breaks a word only where Spanish hyphenates it (`<html lang="es">`), not anywhere («PEDI/DO»). #}
-    <div class="grid min-w-0 flex-1 items-start gap-x-3 text-xs font-semibold tracking-wide text-muted uppercase {{ cols }}">
+    <div class="grid min-w-0 flex-1 items-start gap-x-3 text-xs font-semibold text-ink-soft {{ cols }}">
       {% for header in headers %}<span class="min-w-0 hyphens-auto wrap-normal">{{ header }}</span>{% endfor %}
     </div>
   </li>

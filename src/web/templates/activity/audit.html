@@ -87,7 +87,7 @@
    widest text of up to 24 characters, «Confirmó una importación», 11.52 rem. With their gaps and the line's ▸
    they need 45.5 rem: they show from `@3xl` (48 rem); under it, two lines: when and who; then what and on what. #}
 {% set AUDIT_COLS = "@3xl:grid-cols-[9.25rem_minmax(10rem,1fr)_minmax(11.75rem,1.2fr)_minmax(10rem,1.2fr)]" %}
-{% call ui.card_list("No hay eventos con ese filtro.", "Eventos de auditoría", headers=["Cuándo", "Quién", "Acción", "Objetivo"], cols=AUDIT_COLS, layout="container-3xl") %}
+{% call ui.card_list("No hay eventos con ese filtro.", "Eventos de auditoría", headers=["Cuándo", "Quién", "Acción", "Objetivo"], cols=AUDIT_COLS, layout="container-3xl", striped=True) %}
 {% for event in events %}
 {% call(part) ui.card("event-" ~ event.id, AUDIT_COLS, attrs={"data-audit": event.id | string}, layout="container-3xl") %}
 {% if part == "summary" %}
