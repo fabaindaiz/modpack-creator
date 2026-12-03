@@ -184,13 +184,13 @@ async def _mods_context(modpackService: ModpackService, updateCheckService: Upda
     and every problem's mod; `origins` is the pack's project ids → origin. `shown` are the rows the
     filters keep, and `filter_counts` what each filter option would show (A6, A12)."""
     bundle = await modpackService.bundle_get(bundle_id, actor=actor)
-    check = await updateCheckService.latest(bundle_id)
-    mods = await modpackService.mod_list(bundle_id, check, bundle=bundle)
+    check = await updateCheckService.latest(bundle_id, actor=actor)
+    mods = await modpackService.mod_list(bundle_id, check, bundle=bundle, actor=actor)
     if mods.resolution is None or mods.stale:
         # The pack resolves by itself, from the catalog (O9 D2): every action and every visit show
         # it current. Lacking something, its catalog job is queued and the list stays as it was.
         if await modpackService.resolve_current(bundle_id, actor) is not None:
-            mods = await modpackService.mod_list(bundle_id, check, bundle=bundle)
+            mods = await modpackService.mod_list(bundle_id, check, bundle=bundle, actor=actor)
     exceptions = bundle.channel_exceptions
     loader = str(bundle.loader.value)
     # Batch C: each bridge of the pack's loader by key, for the rows' labels.
@@ -346,7 +346,7 @@ async def _builds(request: Request, actor: Actor, modpackService: ModpackService
                   starred_only: bool = False) -> Response:
     bundle = await modpackService.bundle_get(bundle_id, actor=actor)
     builds = await modpackService.build_find(bundle_id, actor=actor)
-    pending = _has_pending(await modpackService.resolution(bundle_id))
+    pending = _has_pending(await modpackService.resolution(bundle_id, actor=actor))
     return render(request, "modpacks/_builds.html", actor, bundle_id=bundle_id, bundle=bundle, builds=builds,
                   pending=pending, success=success, next_servers=next_servers,
                   view=await _builds_view(modpackService, bundle, builds, starred_only), starred_only=starred_only)
@@ -745,7 +745,7 @@ async def project_versions(
     failed = False
     pinned = (await modpackService.bundle_get(bundle_id, actor=actor)).pins.get(project_id)
     try:
-        versions = await modpackService.project_versions(bundle_id, project_id)
+        versions = await modpackService.project_versions(bundle_id, project_id, actor=actor)
     except (UpstreamError, TimeoutError):
         # Only Modrinth failing or not answering is "Modrinth no respondió"; anything else is ours.
         logger.warning("Modrinth versions failed for %s in bundle %s", project_id, bundle_id, exc_info=True)
@@ -1163,7 +1163,7 @@ async def update_page(
     mod it lists has its card: the catalog is filled once for all of them (the titles are the
     check's)."""
     bundle = await modpackService.bundle_get(bundle_id, actor=actor)
-    check = await updateCheckService.latest(bundle_id)
+    check = await updateCheckService.latest(bundle_id, actor=actor)
     counted = [u for u in check.updates if not u.pinned] if check else []
     pinned = [u for u in check.updates if u.pinned] if check else []
     # The check's build, so the preview warns of what the base confirmed with the updates in (O8 tanda 3).

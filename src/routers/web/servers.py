@@ -183,7 +183,7 @@ async def server_detail(
     build_number = (bundle.recommended_build or bundle.latest_build) if bundle else None
     deduction = await pterodactylService.deduction(server_id) if server.bundle_id is None else None
     link_notice = next((text for flag, text in LINK_NOTICES.items() if request.query_params.get(flag) == "1"), None)
-    saved = await fact(modpackService.resolution(str(bundle.id), bundle=bundle), None) if bundle is not None else None
+    saved = await fact(modpackService.resolution(str(bundle.id), bundle=bundle, actor=actor), None) if bundle is not None else None
     onboarding = server_steps(server_id, ServerFacts(
         scanned=scan is not None, identified=sum(1 for f in scan.files if f.status == "identified") if scan else 0,
         bundle_id=str(bundle.id) if bundle is not None else None, bundle_name=bundle.name if bundle is not None else None,

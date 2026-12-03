@@ -6,6 +6,7 @@ from src.database.audit import AuditDatabase
 from src.database.modpack import ModpackDatabase
 from src.database.modrinth import ModrinthDatabase
 from src.database.pterodactyl import PterodactylDatabase
+from src.library.auth.scopes import Area, key_area
 from src.library.logging import request_id
 from src.model.audit import AuditEvent, AuditPage, AuditTarget
 from src.model.users import Actor
@@ -147,3 +148,12 @@ class AuditService():
             actor_sub=actor_sub, action=action, target=target, target_name=target_name, target_kind=target_kind,
             before_id=before_id,
             limit=max(1, min(limit, MAX_LIMIT)), since=since, until=until)
+
+    @key_area(Area.MODPACKS, "read", pack="bundle_id")
+    async def bundle_page(self, bundle_id: str, *, actor: Optional[Actor], before_id: Optional[str] = None,
+                          limit: int = 50) -> AuditPage:
+        """A page of one pack's events, newest first (N5 of the API keys inventory): the panel's page with the target
+        fixed to the pack. Its people and actions are counted within the pack; the targets' options are left out, since
+        the panel counts them over every target and they would name other packs (d-7985ee-167102)."""
+        page = await self.page(target=("bundle", bundle_id), before_id=before_id, limit=limit)
+        return page.model_copy(update={"targets": []})

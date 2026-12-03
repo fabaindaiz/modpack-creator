@@ -32,6 +32,7 @@ from src.model.audit import AuditTarget
 from src.model.jobs import Job
 from src.model.modpack import AvailableUpdate, UpdateCheck
 from src.model.users import Actor
+from src.library.auth.scopes import Area, key_area
 from src.services.audit import AuditSink
 from src.services.jobs import Handler, JobContext, JobFailed, NotificationSink
 
@@ -264,7 +265,10 @@ class UpdateCheckService():
             except asyncio.TimeoutError:
                 pass
 
-    async def latest(self, bundle_id: str) -> Optional[UpdateCheck]:
+    @key_area(Area.MODPACKS, "read", pack="bundle_id")
+    async def latest(self, bundle_id: str, *, actor: Optional[Actor] = None) -> Optional[UpdateCheck]:
+        """The pack's latest check, or None if it was never checked. `actor`: the panel's session or `/v1`'s caller
+        (N4 of the API keys inventory); None for an internal call."""
         if not PydanticObjectId.is_valid(bundle_id):
             raise HTTP_404_NOT_FOUND(f"Bundle '{bundle_id}' not found")
         return await self.checkDB.latest(PydanticObjectId(bundle_id))

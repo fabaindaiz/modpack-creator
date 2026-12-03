@@ -14,9 +14,10 @@ from src.web import BUNDLE_REF
 from src.model.jobs import Job
 from src.model.users import Actor
 from src.library.resolution import Lock
-from src.model.modpack import ModpackBuild, ModpackBundle, ModpackBundleCreate, ModpackBundlePatch, ModpackReplacement, PackProject, ProjectOrigin
+from src.model.audit import AuditPage
+from src.model.modpack import ModpackBuild, ModpackBundle, ModpackBundleCreate, ModpackBundlePatch, ModpackReplacement, ModpackResolution, PackProject, ProjectOrigin, UpdateCheck
 from src.dependences import *
-from src.services.modpack import ApproveResult
+from src.services.modpack import ApproveResult, ModList, VersionOption
 
 router = APIRouter(
     tags=["modpack"],
@@ -47,6 +48,9 @@ REFS_EXAMPLES: Examples = {
 VIA_EXAMPLES: Examples = {
     "to_native": {"summary": "Move a bridged mod to its native versions",
                   "value": {"project_id": "AANobbMI", "native": True}},
+}
+PIN_EXAMPLES: Examples = {
+    "version": {"summary": "Pin Sodium to one of its versions", "value": {"version_id": "Yp8wLY1P"}},
 }
 BUILD_PATCH_EXAMPLES: Examples = {
     "name_and_star": {"summary": "Name a build and star it", "value": {"name": "Before the 1.21 update", "starred": True}},
@@ -206,6 +210,139 @@ async def project_remove(
     Modpacks that reaches this modpack. No API key removes a mod the build in force or a linked server runs, or one of
     an active bridge (403 `dangerous_action`); a mod never built is open to a key."""
     return (await modpack.project_remove(bundle_id=id, project_id=project_id, actor=actor)).projects
+
+# The reads and the pins the panel had and /v1 lacked (d-7985ee-8a1be1; N1 to N8 of the API keys inventory §9): each
+# calls the panel's own service method, so both answer the same.
+
+class SavedResolution(BaseModel):
+    """The modpack's last saved resolution and whether the modpack changed since (`stale`)."""
+    resolution: ModpackResolution
+    stale: bool
+
+class PinChoice(BaseModel):
+    """The version a mod is pinned to: a Modrinth version id of that mod."""
+    version_id: str
+
+@router.get("/modpack/{id}/mods", response_model=ModList, responses=errors(403, 404, 422))
+@inject
+async def mod_list(
+        id: str,
+        modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
+        checks: UpdateCheckService = Depends(Provide[Dependences.updateCheckService]),
+        actor: Actor = Depends(get_current_actor)
+        ):
+    """The modpack's mods as the panel lists them: its projects, then the dependencies of its last saved resolution,
+    each with its version in the latest build, the newer one the last update check found, its pin and pin options, its
+    way (native or through a bridge) and the resolution's problems and suggestions. Needs a session, or an API key with
+    read in Modpacks that reaches this modpack. It does not resolve: `stale` says the modpack changed since the saved
+    resolution, and `modpack_resolve` resolves again. Missing icons are asked of Modrinth once, best effort, and kept in
+    the catalog; nothing of the modpack is written."""
+    check = await checks.latest(id, actor=actor)
+    return await modpack.mod_list(id, check, actor=actor)
+
+@router.get("/modpack/{id}/mods/{project_id}/versions", response_model=list[VersionOption],
+            responses=errors(403, 404, 422, 429, 502))
+@inject
+async def project_versions(
+        id: str,
+        project_id: str,
+        modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
+        actor: Actor = Depends(get_current_actor)
+        ):
+    """The versions one mod can be pinned to: those for the modpack's Minecraft version and loaders, in its channels
+    (and the mod's channel exception), newest first. Needs a session, or an API key with read in Modpacks that reaches
+    this modpack. From the catalog when it has the mod's list; otherwise Modrinth is asked once and the list is kept.
+    Pin one with `pin_set`."""
+    return await modpack.project_versions(id, project_id, actor=actor)
+
+@router.get("/modpack/{id}/resolution", response_model=Optional[SavedResolution], responses=errors(403, 404, 422))
+@inject
+async def resolution_get(
+        id: str,
+        modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
+        actor: Actor = Depends(get_current_actor)
+        ):
+    """The modpack's last saved resolution, without resolving again: every mod with its dependencies and versions,
+    the problems and the mods still undecided, and `stale` when the modpack changed since. Needs a session, or an API
+    key with read in Modpacks that reaches this modpack. A modpack never resolved answers null; `modpack_resolve`
+    resolves and saves a new one."""
+    found = await modpack.resolution(id, actor=actor)
+    return SavedResolution(resolution=found[0], stale=found[1]) if found is not None else None
+
+@router.get("/modpack/{id}/updates", response_model=Optional[UpdateCheck], responses=errors(403, 404, 422))
+@inject
+async def update_check_latest(
+        id: str,
+        modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
+        checks: UpdateCheckService = Depends(Provide[Dependences.updateCheckService]),
+        actor: Actor = Depends(get_current_actor)
+        ):
+    """The latest update check of the modpack (the panel's «Buscar actualizaciones» and the daily check): the build it
+    checked and each newer version Modrinth has for its mods, a pinned mod marked `pinned`. Needs a session, or an API
+    key with read in Modpacks that reaches this modpack. A modpack never checked answers null. It asks Modrinth nothing:
+    a check runs in the panel or on its schedule, and nothing older than the build's version is ever listed."""
+    await modpack.bundle_get(id, actor=actor)
+    return await checks.latest(id, actor=actor)
+
+@router.get("/modpack/{id}/audit", response_model=AuditPage, responses=errors(403, 404, 422))
+@inject
+async def bundle_audit(
+        id: str,
+        before: Optional[str] = Query(None, description="the id of the last event of the previous page"),
+        limit: int = Query(50, ge=1, le=200, description="how many events, 1 to 200"),
+        modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
+        audit: AuditService = Depends(Provide[Dependences.auditService]),
+        actor: Actor = Depends(get_current_actor)
+        ):
+    """Who did what to the modpack, newest first: its events of the panel's audit log, with the people and actions
+    among them counted. Needs a session, or an API key with read in Modpacks that reaches this modpack. Only this
+    modpack's events: `targets` is always empty, and the next page starts `before` the last event's id."""
+    await modpack.bundle_get(id, actor=actor)
+    return await audit.bundle_page(id, actor=actor, before_id=before, limit=limit)
+
+@router.put("/modpack/{id}/pins/{project_id}", response_model=ModpackBundle,
+            responses=errors(403, 404, 409, 422, 429, 502, described={
+                403: DANGEROUS_403,
+                409: "A version older than the mod's floor (the build in force, a linked server) sent without "
+                     "`confirm_downgrade=true` (`downgrade_refused`): the detail names the step back and its risk, and "
+                     "nothing is written; or the pin changed meanwhile (`conflict`): try again.",
+                422: "Not a Modrinth id, a mod neither in the modpack nor named by its resolution, a version of another "
+                     "mod, or one that changes the mod's way (native or through a bridge) (`unprocessable`); nothing "
+                     "is written.",
+            }))
+@inject
+async def pin_set(
+        id: str,
+        project_id: str,
+        pin: PinChoice = Body(openapi_examples=PIN_EXAMPLES),
+        confirm_downgrade: bool = Query(False, description="pin a version before the mod's floor (the build in force, "
+                                                           "a linked server): without it, such a pin is a 409"),
+        modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
+        actor: Actor = Depends(get_current_actor)
+        ):
+    """Pin one mod of the modpack, or a dependency its resolution names, to a version of that mod, as the panel's
+    «fijar» does: only that pin changes. Needs a session, or an API key with edit in Modpacks that reaches this
+    modpack. A version older than the mod's floor is a 409 `downgrade_refused` unless `confirm_downgrade=true`, and no
+    API key confirms it (403 `dangerous_action`): going back may break worlds and configs. A version of the other way
+    is a 422: `bundle_via` moves a mod's way."""
+    return await modpack.pin_set(id, project_id, pin.version_id, actor, confirm_downgrade=confirm_downgrade)
+
+@router.delete("/modpack/{id}/pins/{project_id}", response_model=ModpackBundle,
+               responses=errors(403, 404, 409, 422, described={
+                   409: "The pin changed meanwhile (`conflict`): try again.",
+               }))
+@inject
+async def pin_unset(
+        id: str,
+        project_id: str,
+        modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
+        actor: Actor = Depends(get_current_actor)
+        ):
+    """Unpin one mod, as the panel's «desfijar» does: the resolver chooses its version again, and never one older than
+    its floor. Needs a session, or an API key with edit in Modpacks that reaches this modpack. A pin with origins (an
+    imported modpack's version, a server's) keeps them on offer in the panel, with «resolución» in use; a mod with no
+    pin is left as it is."""
+    return await modpack.pin_unset(id, project_id, actor)
 
 @router.post("/modpack/{id}/build", response_model=Job, status_code=202, responses=errors(403, 404, 409, 422, described={
     409: "The modpack, resolved from the catalog, has problems or undecided mods (`build_blocked`), or a build of the "

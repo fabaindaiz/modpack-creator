@@ -308,7 +308,7 @@ class FakeModpack:
     async def bundle_find(self, *, actor: Any = None) -> list[ModpackBundle]:
         return [bundle(self.latest, self.recommended) if self.builds else bundle(None, None)]
 
-    async def resolution(self, bundle_id: str, bundle: Optional[ModpackBundle] = None) -> Optional[tuple[Any, bool]]:
+    async def resolution(self, bundle_id: str, bundle: Optional[ModpackBundle] = None, *, actor: Any = None) -> Optional[tuple[Any, bool]]:
         self.resolution_given.append(bundle)
         if self.resolution_error is not None:
             raise self.resolution_error
