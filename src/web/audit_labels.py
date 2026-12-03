@@ -4,7 +4,7 @@ never breaks the page (tests/test_audit_labels.py asks a text for every action t
 from typing import Any, Mapping
 
 # The areas the actions are grouped in (the filter's <optgroup>), in this order.
-AREAS = ("Modpacks", "Builds", "Servidores", "Reemplazos")
+AREAS = ("Modpacks", "Builds", "Servidores", "Reemplazos", "Claves de API")
 
 ACTIONS: dict[str, tuple[str, str]] = {
     "bundle.create": ("Creó un modpack", "Modpacks"),
@@ -54,6 +54,10 @@ ACTIONS: dict[str, tuple[str, str]] = {
     "server.update": ("Instaló un build en un servidor", "Servidores"),
     "server.rollback": ("Deshizo una instalación", "Servidores"),
     "diagnostics.download": ("Descargó el diagnóstico", "Servidores"),
+    # API keys (d-7985ee-170188): the event names the key by its id and name, never its secret.
+    "api_key.create": ("Creó una clave de API", "Claves de API"),
+    "api_key.revoke": ("Revocó una clave de API", "Claves de API"),
+    "api_key.delete": ("Borró una clave de API", "Claves de API"),
 }
 
 # The detail keys: the spec's, and the rest of what each `audit.record` writes.
@@ -87,11 +91,16 @@ DETAILS: dict[str, str] = {
     "candidates": "Por confirmar",
     "on_server": "En el servidor",
     "channel_exceptions": "Excepciones de canal",
+    "prefix": "Prefijo",
+    "expires_at": "Caduca",
+    "permissions": "Permisos",
+    "all_packs": "Todos los modpacks",
+    "bundle_ids": "Modpacks",
 }
 
 # A target's kind, as the closed card names it.
 KINDS = {"bundle": "Modpack", "server": "Servidor", "replacement": "Reemplazo", "knowledge": "Conocimiento",
-         "diagnostics": "Diagnóstico"}
+         "diagnostics": "Diagnóstico", "api_key": "Clave de API"}
 
 # The keys whose value is one id the catalog may name ("Título (id)").
 _NAMED_IDS = frozenset({"project_id", "version_id", "replacement"})

@@ -131,8 +131,8 @@ def test_new_session_still_reads_as_user(mongo) -> None:
     from src.dependences import get_current_user
 
     async def scenario() -> None:
-        request = SimpleNamespace(session=session_for(OPERATOR))
-        user = await get_current_user(request=request, users=None)  # type: ignore[arg-type]
+        request = SimpleNamespace(session=session_for(OPERATOR), headers={})
+        user = await get_current_user(request=request, credentials=None, users=None, keys=None)  # type: ignore[arg-type]
         assert user.provider.sub == OPERATOR.sub
 
     mongo(scenario)

@@ -1,7 +1,9 @@
 from authlib.integrations.starlette_client import OAuth, OAuthError
 from dependency_injector import containers, providers
 from dependency_injector.wiring import Provide, inject
+from typing import Optional
 from fastapi import HTTPException, Request, Depends
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from src.library.api.client import (
     Downloader,
     LoaderMetaAPI,
@@ -9,6 +11,7 @@ from src.library.api.client import (
     PterodactylAPI,
 )
 from src.database import (
+    ApiKeyDatabase,
     AuditDatabase,
     DiagnosticsDatabase,
     HealthDatabase,
@@ -30,6 +33,7 @@ from src.services.modpack_import import ModpackImportService
 from src.library.api.client.curseforge import CurseForgeAPI
 from src.library.api.limiter import CURRENT_USER, RateLimiter
 from src.services import (
+    ApiKeyService,
     AuditService,
     DiagnosticsService,
     HealthService,
@@ -74,6 +78,7 @@ class Dependences(containers.DeclarativeContainer):
     updateCheckDatabase = providers.Singleton(UpdateCheckDatabase)
     noteDatabase = providers.Singleton(NoteDatabase)
     knowledgeDatabase = providers.Singleton(KnowledgeDatabase)
+    apiKeyDatabase = providers.Singleton(ApiKeyDatabase)
 
     workerBeat = providers.Singleton(WorkerBeat)
     healthService = providers.Singleton(HealthService, healthDatabase, workerBeat)
@@ -92,6 +97,8 @@ class Dependences(containers.DeclarativeContainer):
     # O8 tanda 2: notes on builds and mods' versions.
     noteService = providers.Singleton(NoteService, noteDatabase, auditService, pterodactylDatabase, modpackDatabase)
     # O8 tanda 3: the knowledge base.
+    # API keys (d-7985ee-36a9c9): created, listed, revoked and resolved; the switch is API_KEYS.
+    apiKeyService = providers.Singleton(ApiKeyService, apiKeyDatabase, usersService, auditService)
     knowledgeService = providers.Singleton(KnowledgeService, knowledgeDatabase, modrinthDatabase, modrinthAPI, auditService, modpackDatabase, noteDatabase)
 
 async def close_clients(container: Dependences) -> None:
@@ -112,14 +119,53 @@ def configure_oauth2(
         client_kwargs={'scope': 'openid email profile'},
     ) # type: ignore
 
+# API keys travel only in `Authorization: Bearer` (API keys plan, task 4): never a cookie or the query, which end up
+# in logs and in a browser's hands. auto_error=False: no header falls through to the session, and the 401s are ours.
+bearer_scheme = HTTPBearer(auto_error=False)
+
+# RFC 6750 §3: a 401 without credentials names the scheme, with no error code.
+BEARER_CHALLENGE = {"WWW-Authenticate": "Bearer"}
+
+
+async def _key_actor(request: Request, credentials: Optional[HTTPAuthorizationCredentials],
+                     keys: ApiKeyService) -> Optional[Actor]:
+    """The Actor of a request's API key, or None when it brings no `Authorization` header. The header decides over
+    the session cookie (d-7985ee-9118ec): one that is not a usable `Bearer` is the same 401 as a bad key."""
+    if request.headers.get("authorization") is None:
+        return None
+    if credentials is None:
+        raise InvalidToken()
+    actor = await keys.key_resolve(credentials.credentials)
+    CURRENT_USER.set(f"{actor.iss}|{actor.sub}")
+    return actor
+
+
+def _session_actor(request: Request) -> Actor:
+    try:
+        return actor_from_session(request.session, OIDC_OPERATOR_GROUPS)
+    except HTTPException as error:
+        if error.status_code == 401:
+            raise HTTP_401_UNAUTHORIZED("Not authenticated", headers=BEARER_CHALLENGE) from error
+        raise
+
+
 @inject
 async def get_current_user(
         request: Request,
-        users: UsersService = Depends(Provide[Dependences.usersService])
+        credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
+        users: UsersService = Depends(Provide[Dependences.usersService]),
+        keys: ApiKeyService = Depends(Provide[Dependences.apiKeyService]),
         ) -> UsersInternal:
+    keyed = await _key_actor(request, credentials, keys)
+    if keyed is not None:
+        # The key's owner, as stored; `key_resolve` has just found them, so a miss is a race with a deletion.
+        owner = await users.user_find(keyed.iss, keyed.sub)
+        if owner is None:
+            raise InvalidToken()
+        return owner
     user = request.session.get('user')
     if not user:
-        raise HTTP_401_UNAUTHORIZED("Not authenticated")
+        raise HTTP_401_UNAUTHORIZED("Not authenticated", headers=BEARER_CHALLENGE)
     # The requests to Modrinth this request makes count against this user's quota (E4); a session
     # without an identity (legacy) is left unnamed, as before.
     try:
@@ -129,8 +175,18 @@ async def get_current_user(
         pass
     return UsersInternal.model_validate_json(user)
 
-async def get_current_actor(request: Request) -> Actor:
-    actor = actor_from_session(request.session, OIDC_OPERATOR_GROUPS)
+@inject
+async def get_current_actor(
+        request: Request,
+        credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
+        keys: ApiKeyService = Depends(Provide[Dependences.apiKeyService]),
+        ) -> Actor:
+    """The caller of a /v1 request: its API key when it brings `Authorization`, otherwise its session. The panel uses
+    `get_web_actor`, which reads only the session."""
+    keyed = await _key_actor(request, credentials, keys)
+    if keyed is not None:
+        return keyed
+    actor = _session_actor(request)
     # The requests to Modrinth this request makes count against this user's quota (E4).
     CURRENT_USER.set(f"{actor.iss}|{actor.sub}")
     return actor

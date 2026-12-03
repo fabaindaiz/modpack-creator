@@ -1,3 +1,4 @@
+from src.services.api_keys import ApiKeyService
 from src.services.audit import AuditService
 from src.services.diagnostics import DiagnosticsService
 from src.services.health import HealthService
@@ -12,6 +13,7 @@ from src.services.update_check import UpdateCheckService
 from src.services.users import UsersService
 
 __all__ = [
+    "ApiKeyService",
     "AuditService",
     "DiagnosticsService",
     "HealthService",

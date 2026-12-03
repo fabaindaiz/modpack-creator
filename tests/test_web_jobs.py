@@ -229,11 +229,12 @@ def test_a_v1_route_of_a_user_counts_against_their_modrinth_quota() -> None:
 
     class Request:
         session = session_for(EDITOR)
+        headers: dict[str, str] = {}
 
     async def scenario() -> Optional[str]:
         CURRENT_USER.set(None)
         try:
-            await get_current_user(Request(), users=None)  # type: ignore[arg-type]
+            await get_current_user(Request(), credentials=None, users=None, keys=None)  # type: ignore[arg-type]
         except Exception:
             pass
         return CURRENT_USER.get()

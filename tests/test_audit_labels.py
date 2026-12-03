@@ -27,6 +27,13 @@ def test_each_action_belongs_to_an_area() -> None:
     assert not any("prueba" in text for text, _ in ACTIONS.values())
 
 
+def test_the_api_key_actions_have_their_texts() -> None:
+    """API keys task 3 (d-7985ee-170188): creating, revoking and deleting a key are audited, by its id and name."""
+    for action in ("api_key.create", "api_key.revoke", "api_key.delete"):
+        assert action in ACTIONS
+    assert target_label("api_key", "k1", "ci") == "Clave de API «ci»"
+
+
 def test_the_spec_s_detail_keys_have_their_labels() -> None:
     for key, label in {"project_id": "Mod", "version_id": "Versión", "server": "En el servidor",
                        "decisions": "Decisiones", "channel": "Canal", "downgrade": "Baja",

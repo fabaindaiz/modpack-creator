@@ -24,6 +24,16 @@ class UsersDatabase():
             raise ValueError(f"User with id '{user_id}' not found.")
         return document
 
+    async def user_find(self, iss: str, sub: str) -> Optional[UsersInternal]:
+        """
+        The user with this identity (issuer and subject), or None: what an API key's owner is looked up by.
+
+        :param iss: The issuer.
+        :param sub: The subject.
+        :return: The UsersInternal object, or None.
+        """
+        return await UsersInternal.find_one({"provider.iss": iss, "provider.sub": sub})
+
     async def user_insert(self, user: UsersInternal) -> UsersInternal:
         """
         Create a new user in the database.

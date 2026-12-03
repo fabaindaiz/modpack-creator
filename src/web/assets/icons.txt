@@ -22,3 +22,7 @@ menu
 circle-user
 circle-x
 circle-dot
+inbox
+book-open
+git-compare
+history

@@ -35,7 +35,8 @@ def _client() -> TestClient:
 def test_cross_site_post_is_refused():
     r = _client().post("/x", headers={"Sec-Fetch-Site": "cross-site"})
     assert r.status_code == 403
-    assert r.json() == {"detail": "Cross-origin request refused"}
+    # The API's error shape (d-7985ee-ca8f3c): the detail as before, and a code.
+    assert r.json() == {"detail": "Cross-origin request refused", "code": "cross_origin"}
 
 
 def test_same_site_post_is_refused():
@@ -57,6 +58,23 @@ def test_matching_origin_without_fetch_metadata_passes():
 def test_no_headers_passes():
     # A client that is not a browser.
     assert _client().post("/x").status_code == 200
+
+
+KEY_HEADER = {"Authorization": "Bearer mpc_" + "A" * 43}
+
+
+@pytest.mark.parametrize("browser", [{"Sec-Fetch-Site": "cross-site"}, {"Sec-Fetch-Site": "same-site"},
+                                     {"Origin": "https://evil.example"}])
+def test_a_key_does_not_exempt_a_cross_site_write(browser: dict[str, str]) -> None:
+    """API keys, task 4 (d-7985ee-491c83 unchanged): a browser's cross-site write carrying a key is still 403. A key
+    in the header is not what a forged form sends, but exempting it would make the check depend on the auth."""
+    r = _client().post("/x", headers={**KEY_HEADER, **browser})
+    assert (r.status_code, r.json()["code"]) == (403, "cross_origin")
+
+
+def test_a_key_without_browser_headers_passes() -> None:
+    # A script or a tool with a key: no Sec-Fetch-Site and no Origin, so not a browser.
+    assert _client().post("/x", headers=KEY_HEADER).status_code == 200
 
 
 def test_get_is_never_checked():
@@ -126,7 +144,8 @@ def test_main_app_refuses_a_cross_site_write_to_v1() -> None:
 
     client = TestClient(main.app)
     refused = client.post("/v1/modpack", headers={"Sec-Fetch-Site": "cross-site"}, json={})
-    assert (refused.status_code, refused.json()) == (403, {"detail": "Cross-origin request refused"})
+    assert (refused.status_code, refused.json()) == (
+        403, {"detail": "Cross-origin request refused", "code": "cross_origin"})
     assert client.post("/v1/modpack", json={}).status_code != 403
 
 

@@ -83,7 +83,7 @@ def is_class_list(literal: str) -> bool:
 
 # The macro arguments a person reads, by position and by keyword (src/web/templates/_macros.html).
 # Any other call (`.get("key")`, `selectattr("done")`, `ui.icon("trash")`) takes names, not text.
-VISIBLE_ARGUMENTS = {"badge": {0}, "table": {0}, "button": {0}, "link_button": {0}, "next_step": {0},
+VISIBLE_ARGUMENTS = {"badge": {0}, "table": {0}, "button": {0}, "link_button": {0}, "next_step": {0}, "empty": {1},
                      "notice": {0}, "success": {0}, "confirm_dialog": {1}, "page_header": {0, 1}, "section": {0}}
 VISIBLE_KEYWORDS = {"text", "label", "title", "subtitle", "message", "empty", "caption", "headers",
                     "confirm_label", "detail", "disabled_reason", "loading"}

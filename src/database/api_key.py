@@ -38,6 +38,10 @@ class ApiKeyDatabase():
         """An owner's keys, revoked and expired ones included, oldest first."""
         return await ApiKey.find(ApiKey.iss == iss, ApiKey.sub == sub).sort("+created_at").to_list()
 
+    async def key_list_every(self) -> list[ApiKey]:
+        """Every key of every owner, oldest first: what an operator sees (d-7985ee-195bf5)."""
+        return await ApiKey.find_all().sort("+created_at").to_list()
+
     async def key_count(self, iss: str, sub: str) -> int:
         """How many keys an owner has: every one, revoked and expired too (d-7985ee-170188)."""
         return await ApiKey.find(ApiKey.iss == iss, ApiKey.sub == sub).count()

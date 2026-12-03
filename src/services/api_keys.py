@@ -1,0 +1,187 @@
+"""Per-user API keys (d-7985ee-36a9c9; the plan docs/superpowers/plans/2026-12-02-api-keys.md, task 3).
+
+A key is created after a recent login (d-7985ee-42a7b3, d-7985ee-33ba13), always expires within a year
+(d-7985ee-4f1e3f), and each user holds at most 10, revoked and expired ones included (d-7985ee-170188). Its owner
+revokes it, or an operator does (d-7985ee-195bf5); a spent key can then be deleted to make room. A key never manages
+keys, and a request with a key is never an operator (d-7985ee-4c05dc).
+
+`key_resolve` turns a key into the `Actor` of a request, checking on every use that the owner would still be let in
+(d-7985ee-84f6d6). Every refusal is the same generic 401, so nobody learns whether a key exists.
+
+`API_KEYS` (d-7985ee-016ae3) is asked first, through `api_keys_enabled()`, by creating and by resolving: off, no key
+authenticates and none is created. Listing, revoking and deleting still work: cleaning up is not a use of a key, and
+an off switch must not keep a leaked key from being revoked.
+
+Permissions are checked here, never in a route (d-7985ee-edef1e): the same rules hold for /v1 and for the panel.
+"""
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from datetime import date, datetime, time, timedelta, timezone
+from typing import Optional
+
+from src.database.api_key import ApiKeyDatabase
+from src.exceptions import (
+    HTTP_403_FORBIDDEN,
+    HTTP_404_NOT_FOUND,
+    HTTP_409_CONFLICT,
+    HTTP_422_UNPROCESSABLE_ENTITY,
+    InsufficientScope,
+    InvalidToken,
+)
+from src.library.auth.api_key import api_keys_enabled, generate_key, key_hash, visible_prefix
+from src.library.utils import as_utc, utcnow
+from src.model.audit import AuditTarget
+from src.model.users import ApiKey, ApiKeyPermissions
+from src.model.users.actor import Actor, ActorKey
+from src.services.audit import AuditSink
+from src.services.users import UsersService
+
+# Every key a user holds counts, revoked and expired too (d-7985ee-170188).
+KEY_CAP = 10
+# The spans offered, in days; 30 when none is chosen (d-7985ee-4f1e3f).
+EXPIRY_DAYS = (7, 30, 90, 365)
+DEFAULT_EXPIRY_DAYS = 30
+MAX_EXPIRY = timedelta(days=365)
+# How old the login may be to create a key (d-7985ee-42a7b3).
+RECENT_LOGIN = timedelta(minutes=10)
+NAME_MAX = 100
+
+
+
+@dataclass(frozen=True)
+class NewApiKey:
+    """A key just created and its secret: the only time the secret exists outside the caller's hands."""
+    key: ApiKey
+    secret: str
+
+
+def _target(key: ApiKey) -> AuditTarget:
+    # By id and name, never the secret (d-7985ee-170188): the events outlive a deleted key.
+    return AuditTarget(kind="api_key", id=str(key.id), name=key.name)
+
+
+def _refuse_a_key(actor: Actor) -> None:
+    if actor.key is not None:
+        raise InsufficientScope("An API key cannot create, revoke or delete API keys: use the panel")
+
+
+def _owns(actor: Actor, key: ApiKey) -> bool:
+    return (key.iss, key.sub) == (actor.iss, actor.sub)
+
+
+class ApiKeyService:
+    def __init__(self, keyDB: ApiKeyDatabase, users: UsersService, audit: AuditSink,
+                 clock: Callable[[], datetime] = utcnow) -> None:
+        self.keyDB = keyDB
+        self.users = users
+        self.audit = audit
+        self.clock = clock
+
+    def _expiry(self, now: datetime, expires_in_days: Optional[int], expires_on: Optional[date]) -> datetime:
+        """When a new key expires: one of the offered spans, or a date (it works through that day, UTC) or a moment;
+        never none, never in the past, never more than a year away."""
+        if expires_in_days is not None and expires_on is not None:
+            raise HTTP_422_UNPROCESSABLE_ENTITY("Choose either a number of days or a date for the key to expire")
+        if expires_on is None:
+            days = DEFAULT_EXPIRY_DAYS if expires_in_days is None else expires_in_days
+            if days not in EXPIRY_DAYS:
+                raise HTTP_422_UNPROCESSABLE_ENTITY("An API key expires in 7, 30, 90 or 365 days")
+            return now + timedelta(days=days)
+        if isinstance(expires_on, datetime):  # a moment (a datetime is also a date)
+            expires_at = as_utc(expires_on)
+            if not now < expires_at <= now + MAX_EXPIRY:
+                raise HTTP_422_UNPROCESSABLE_ENTITY("An API key expires after today and within a year")
+            return expires_at
+        if not now.date() < expires_on <= (now + MAX_EXPIRY).date():
+            raise HTTP_422_UNPROCESSABLE_ENTITY("An API key expires after today and within a year")
+        return datetime.combine(expires_on + timedelta(days=1), time(), tzinfo=timezone.utc)
+
+    async def key_create(self, actor: Actor, *, name: str, permissions: ApiKeyPermissions,
+                         login_at: Optional[datetime], all_packs: bool = False, bundle_ids: Sequence[str] = (),
+                         expires_in_days: Optional[int] = None, expires_on: Optional[date] = None) -> NewApiKey:
+        """Create a key for the actor and give its secret back, once; only its hash is stored. `login_at` is when the
+        actor's session logged in: none, or older than 10 minutes, is refused (d-7985ee-33ba13)."""
+        if not api_keys_enabled():
+            raise HTTP_403_FORBIDDEN("API keys are turned off here: set API_KEYS to enabled to use them",
+                                     code="api_keys_disabled")
+        _refuse_a_key(actor)
+        now = self.clock()
+        if login_at is None or now - as_utc(login_at) > RECENT_LOGIN:
+            raise HTTP_403_FORBIDDEN("Creating an API key needs a login from the last 10 minutes: log in again",
+                                     code="recent_login_required")
+        name = name.strip()
+        if not name or len(name) > NAME_MAX:
+            raise HTTP_422_UNPROCESSABLE_ENTITY(f"An API key needs a name of 1 to {NAME_MAX} characters")
+        expires_at = self._expiry(now, expires_in_days, expires_on)
+        if await self.keyDB.key_count(actor.iss, actor.sub) >= KEY_CAP:
+            raise HTTP_409_CONFLICT(
+                "You have 10 API keys, revoked and expired ones included: delete one to create another",
+                code="key_limit_reached")
+        secret = generate_key()
+        key = await self.keyDB.key_insert(ApiKey(
+            iss=actor.iss, sub=actor.sub, name=name, hash=key_hash(secret), prefix=visible_prefix(secret),
+            permissions=permissions, all_packs=all_packs,
+            bundle_ids=[] if all_packs else list(dict.fromkeys(bundle_ids)),
+            created_at=now, expires_at=expires_at))
+        await self.audit.record(actor, "api_key.create", _target(key), {
+            "prefix": key.prefix, "expires_at": expires_at.isoformat(),
+            "permissions": key.permissions.model_dump(), "all_packs": key.all_packs, "bundle_ids": key.bundle_ids})
+        return NewApiKey(key=key, secret=secret)
+
+    async def key_list(self, actor: Actor) -> list[ApiKey]:
+        """The actor's own keys, revoked and expired ones included (a read)."""
+        return await self.keyDB.key_list(actor.iss, actor.sub)
+
+    async def key_list_all(self, actor: Actor) -> list[ApiKey]:
+        """Every key, for an operator (d-7985ee-195bf5; a read). Not `operator_only`: it writes nothing, and the
+        role table lists writes."""
+        if not actor.is_operator:
+            raise HTTP_403_FORBIDDEN("Only an operator sees every API key")
+        return await self.keyDB.key_list_every()
+
+    async def _managed(self, actor: Actor, key_id: str) -> ApiKey:
+        """The key the actor may revoke or delete: theirs, or anyone's for an operator (like `NoteService.archive`).
+        Never by a key."""
+        _refuse_a_key(actor)
+        key = await self.keyDB.key_get(key_id)
+        if key is None:
+            raise HTTP_404_NOT_FOUND(f"API key {key_id} not found")
+        if not _owns(actor, key) and not actor.is_operator:
+            raise HTTP_403_FORBIDDEN("Only an operator manages the API key of another person")
+        return key
+
+    async def key_revoke(self, actor: Actor, key_id: str) -> ApiKey:
+        """Revoke a key, at once: the next request with it is a 401. Revoking again keeps the first time."""
+        await self._managed(actor, key_id)
+        revoked = await self.keyDB.key_revoke(key_id, self.clock())
+        if revoked is None:
+            raise HTTP_404_NOT_FOUND(f"API key {key_id} not found")
+        await self.audit.record(actor, "api_key.revoke", _target(revoked), {"prefix": revoked.prefix})
+        return revoked
+
+    async def key_delete(self, actor: Actor, key_id: str) -> None:
+        """Delete a revoked or expired key, to make room under the cap (d-7985ee-170188); an active one is a 409. The
+        audit keeps its id and name."""
+        key = await self._managed(actor, key_id)
+        if not await self.keyDB.key_delete_spent(key_id, self.clock()):
+            if await self.keyDB.key_get(key_id) is None:
+                raise HTTP_404_NOT_FOUND(f"API key {key_id} not found")
+            raise HTTP_409_CONFLICT("Only a revoked or expired API key can be deleted: revoke it first", code="key_active")
+        await self.audit.record(actor, "api_key.delete", _target(key), {"prefix": key.prefix})
+
+    async def key_resolve(self, secret: str) -> Actor:
+        """The Actor of a request that came with `secret`: its owner, with the key's permissions and packs, never an
+        operator. A malformed, unknown, revoked or expired key, an owner gone or no longer authorized, and any key
+        while API_KEYS is off are the same `InvalidToken`."""
+        if not api_keys_enabled():
+            raise InvalidToken()
+        key = await self.keyDB.key_find(secret)
+        if key is None or key.revoked_at is not None or as_utc(key.expires_at) <= self.clock():
+            raise InvalidToken()
+        owner = await self.users.user_find(key.iss, key.sub)
+        if owner is None or not self.users.authorized_now(owner):
+            raise InvalidToken()
+        name = next((v for v in (owner.name, owner.email) if v), key.sub)
+        return Actor(iss=key.iss, sub=key.sub, name=name, groups=frozenset(owner.groups), is_operator=False,
+                     key=ActorKey(id=str(key.id), name=key.name, permissions=key.permissions,
+                                  all_packs=key.all_packs, bundle_ids=frozenset(key.bundle_ids)))

@@ -1,6 +1,6 @@
 from collections.abc import Mapping
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Optional
 from src.database.users import UsersDatabase
 from src.library.auth import authorize, parse_allowlist
 from src.library.utils import getenv, getenv_opt
@@ -20,6 +20,10 @@ class UsersService():
 
     async def user_get(self, user_id: str) -> UsersInternal:
         return await self.usersDB.user_get(user_id)
+
+    async def user_find(self, iss: str, sub: str) -> Optional[UsersInternal]:
+        """The user with this identity, or None."""
+        return await self.usersDB.user_find(iss, sub)
 
     async def login(self, claims: Mapping[str, Any]) -> UsersInternal:
         """

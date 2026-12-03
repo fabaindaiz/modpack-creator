@@ -1,4 +1,5 @@
 from fastapi import FastAPI
+from src.exceptions import add_error_handlers
 import src.routers.v1.auth as auth
 import src.routers.v1.jobs as jobs
 import src.routers.v1.knowledge as knowledge
@@ -21,6 +22,8 @@ MODULES_V1 = [
 
 ROUTE_PREFIX = "/v1"
 def include_routers_v1(app: FastAPI) -> None:
+    # Every /v1 error answers {detail, code} (d-7985ee-ca8f3c), also on an app a test builds.
+    add_error_handlers(app)
     app.include_router(auth.router, prefix=ROUTE_PREFIX, include_in_schema=False)
     app.include_router(jobs.router, prefix=ROUTE_PREFIX)
     app.include_router(knowledge.router, prefix=ROUTE_PREFIX)

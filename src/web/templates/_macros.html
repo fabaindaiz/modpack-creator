@@ -5,12 +5,18 @@
   `attrs` are extra attributes (hx-post, name, value...), rendered escaped with xmlattr.
 #}
 
+{# Each button style, whole classes only (Tailwind sees nothing concatenated). Every style has a pressed
+   state, the step past its hover, and a press that shrinks only where motion is allowed. `tinted`
+   (d-7985ee-17848a) is a frequent action that is not the main one; it counts as prominent in REQ-14
+   like `primary`, so both write `data-prominent`, what the sweep counts (d-7985ee-f52fe3). #}
 {% set BUTTON_KINDS = {
-  "primary": "bg-primary text-on-primary hover:bg-primary-hover focus-visible:outline-focus",
-  "secondary": "bg-raised text-ink ring-1 ring-inset ring-control hover:bg-tint focus-visible:outline-focus",
-  "danger": "bg-danger-solid text-on-danger hover:bg-danger-solid-hover focus-visible:outline-focus",
-  "ghost": "text-ink-soft hover:bg-subtle focus-visible:outline-focus",
+  "primary": "bg-primary text-on-primary hover:bg-primary-hover active:bg-primary-active motion-safe:active:scale-[.98] focus-visible:outline-focus",
+  "tinted": "bg-accent-soft text-accent-ink hover:bg-accent-soft-hover active:bg-accent-soft-active motion-safe:active:scale-[.98] focus-visible:outline-focus",
+  "secondary": "bg-raised text-ink ring-1 ring-inset ring-control hover:bg-tint active:bg-subtle motion-safe:active:scale-[.98] focus-visible:outline-focus",
+  "danger": "bg-danger-solid text-on-danger hover:bg-danger-solid-hover active:bg-danger-solid-active motion-safe:active:scale-[.98] focus-visible:outline-focus",
+  "ghost": "text-ink-soft hover:bg-subtle active:bg-subtle-active motion-safe:active:scale-[.98] focus-visible:outline-focus",
 } %}
+{% set PROMINENT_KINDS = ("primary", "tinted") %}
 
 {# A badge's shape says its category (d-7985ee-d57c08): a **state** is a pill with its own icon (✓ ok,
    ⚠ warning, ✕ failure, ● in progress, ○ inactive, d-7985ee-377535), in every theme; a **datum**
@@ -103,6 +109,7 @@
 {% macro button(label, kind="primary", type="button", attrs={}, disabled_reason=None, small=False, icon_name=None) %}
 <button type="{{ type }}"
   class="touch-target inline-flex items-center justify-center gap-1.5 rounded-lg font-medium shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50 {{ 'px-2 py-1 text-xs' if small else 'px-3 py-1.5 text-sm' }} {{ BUTTON_KINDS[kind] }}"
+  {%- if kind in PROMINENT_KINDS %} data-prominent{% endif %}
   {%- if disabled_reason %} disabled title="{{ disabled_reason }}" aria-disabled="true"{% endif %}
   {{- attrs | xmlattr }}
   {%- if "hx-post" in attrs or "hx-put" in attrs or "hx-delete" in attrs %} hx-disabled-elt="this"{% endif %}>{% if icon_name %}{{ icon(icon_name) }}{% endif %}{{ label }}</button>
@@ -112,14 +119,14 @@
 {# A link styled as a button. #}
 {# `loading`: what the link says once clicked, for a page that waits for Modrinth (O6; app.js). #}
 {% macro link_button(label, href, kind="secondary", small=False, loading=None) %}
-<a href="{{ href }}"{% if loading %} data-loading="{{ loading }}"{% endif %}
+<a href="{{ href }}"{% if loading %} data-loading="{{ loading }}"{% endif %}{% if kind in PROMINENT_KINDS %} data-prominent{% endif %}
   class="touch-target inline-flex items-center justify-center gap-1.5 rounded-lg font-medium shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 {{ 'px-2 py-1 text-xs' if small else 'px-3 py-1.5 text-sm' }} {{ BUTTON_KINDS[kind] }}">{{ label }}</a>
 {% endmacro %}
 
 {# The prominent next action after a result: a primary link with an arrow. `kind` "secondary" for the
    alternatives of one next step (one primary among them: F2 sweep, `primaries_over`). #}
 {% macro next_step(label, href, kind="primary") %}
-<a href="{{ href }}"
+<a href="{{ href }}"{% if kind in PROMINENT_KINDS %} data-prominent{% endif %}
   class="touch-target inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 {{ BUTTON_KINDS[kind] }}">{{ label }} <span aria-hidden="true">→</span></a>
 {% endmacro %}
 
@@ -168,13 +175,16 @@
 {#
   A table. The rows come from the call block:
     {% call table(["Nombre", "Estado"]) %}<tr><td data-label="Nombre">...</td>...</tr>{% endcall %}
-  `empty` is shown when the block renders no row. Every cell carries `data-label`, its column's
+  `empty` is shown when the block renders no row, as an empty state (`empty_body`): `empty_icon` in its
+  chip, the sentence and `action`, its next step. Every cell carries `data-label`, its column's
   header (tests/test_web_tables.py): below `sm:` each row stacks as a card and the label goes
   before the value (d-7985ee-937ca8); from `sm:` on, a plain table.
 #}
-{% macro table(headers, empty="Nada que mostrar.", caption=None) %}
+{% macro table(headers, empty="Nada que mostrar.", caption=None, action=None, empty_icon="inbox") %}
 {% set rows = caller() %}
-<div class="overflow-x-auto rounded-xl border border-line bg-raised">
+{# A flush panel; the scroller inside takes the frame's corners, so the header's tint stays inside them. #}
+{% call(part) panel(tag="div", flush=True) %}{% if part == "body" %}
+<div class="overflow-x-auto rounded-[inherit]">
   <table class="min-w-full divide-y divide-line text-sm max-sm:block">
     {% if caption %}<caption class="sr-only">{{ caption }}</caption>{% endif %}
     <thead class="bg-tint max-sm:sr-only">
@@ -188,11 +198,12 @@
       {% if rows | trim %}
       {{ rows }}
       {% else %}
-      <tr><td colspan="{{ headers | length }}" class="text-center text-muted">{{ empty }}</td></tr>
+      <tr><td colspan="{{ headers | length }}">{{ empty_body(empty_icon, empty, action) }}</td></tr>
       {% endif %}
     </tbody>
   </table>
 </div>
+{% endif %}{% endcall %}
 {% endmacro %}
 
 {# A message for the person: an error, a warning, a success. The close button is handled by app.js;
@@ -241,17 +252,17 @@
   dialog closes when the form's htmx request is answered. The server repeats every check.
 #}
 {% macro confirm_dialog(id, title, confirm_label="Confirmar", kind="danger", form_attrs={}) %}
-<dialog id="{{ id }}" aria-labelledby="{{ id }}-title"
-  class="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-xl border border-line bg-raised p-0 text-ink shadow-xl backdrop:bg-scrim/50">
+{% set fields = caller() %}
+{% call dialog_frame(id, attrs={"aria-labelledby": id ~ "-title"}) %}
   <form class="space-y-4 p-5" {{- form_attrs | xmlattr }}>
     <h2 id="{{ id }}-title" class="text-lg font-semibold">{{ title }}</h2>
-    <div class="space-y-3 text-sm text-ink-soft">{{ caller() }}</div>
+    <div class="space-y-3 text-sm text-ink-soft">{{ fields }}</div>
     <div class="flex justify-end gap-2">
       {{ button("Cancelar", kind="secondary", attrs={"data-dialog-close": ""}) }}
       {{ button(confirm_label, kind=kind, type="submit") }}
     </div>
   </form>
-</dialog>
+{% endcall %}
 {% endmacro %}
 
 {#
@@ -397,13 +408,13 @@
 {#
   A list of expandable cards (A8): what the audit log and the jobs show instead of a table.
     {% call ui.card_list("Nada.", "Trabajos", headers=[...], cols="sm:grid-cols-[...]") %}...{% endcall %}
-  The cards come from the call block; `empty` is shown when it renders none. `headers` and `cols`
-  (the same class the cards get) add a heading line that aligns with the columns from `sm:` on.
+  The cards come from the call block; `empty` is shown when it renders none, as `table`'s, with
+  `empty_icon` and `action`. `headers` and `cols` (the same class the cards get) add a heading line
+  that aligns with the columns from `sm:` on.
 #}
-{% macro card_list(empty="Nada que mostrar.", caption=None, headers=None, cols="") %}
+{% macro card_list(empty="Nada que mostrar.", caption=None, headers=None, cols="", action=None, empty_icon="inbox") %}
 {% set items = caller() %}
-<ul class="divide-y divide-line-soft rounded-xl border border-line bg-raised"
-  {%- if caption %} aria-label="{{ caption }}"{% endif %}>
+{% call(part) panel(tag="ul", flush=True, attrs={"aria-label": caption} if caption else {}) %}{% if part == "body" %}
   {% if items | trim %}
   {% if headers %}
   <li aria-hidden="true" class="hidden gap-2 bg-tint px-3 py-2 sm:flex">
@@ -417,9 +428,9 @@
   {% endif %}
   {{ items }}
   {% else %}
-  <li class="px-3 py-2 text-center text-sm text-muted">{{ empty }}</li>
+  <li class="px-3 py-2">{{ empty_body(empty_icon, empty, action) }}</li>
   {% endif %}
-</ul>
+{% endif %}{% endcall %}
 {% endmacro %}
 
 {#
@@ -451,4 +462,101 @@
     <div class="min-w-0 space-y-2 border-t border-line-soft py-2 pr-3 pl-8 text-sm break-words">{{ part_of("body") }}</div>
   </details>
 </li>
+{% endmacro %}
+
+{# The frames of the panel (d-7985ee-00aefe, d-7985ee-00fa04): a card is `panel`, a dialog or the jobs
+   dropdown is `dialog_frame`; no template writes `rounded-xl border border-line bg-raised` by hand
+   (HAND_CARD_BASELINE, tests/test_visual_round_cards.py). Every variant is a whole class from a dict,
+   so Tailwind sees it (`@source "../templates"`); a value outside its dict fails at render.
+   A state's left edge, 3 px in the state's colour, never alone: the panel writes the badge too (P2). #}
+{% set PANEL_TONES = {
+  "success": "border-l-[3px] border-l-success",
+  "warning": "border-l-[3px] border-l-warning",
+  "danger": "border-l-[3px] border-l-danger",
+  "info": "border-l-[3px] border-l-info",
+} %}
+{# A dialog's width; `menu` is the dropdown's, and only the dropdown's. #}
+{% set DIALOG_WIDTHS = {
+  "narrow": "w-[min(32rem,calc(100vw-2rem))]",
+  "medium": "w-[min(36rem,calc(100vw-2rem))]",
+  "wide": "w-[min(40rem,calc(100vw-2rem))]",
+  "menu": "max-sm:inset-x-4 sm:w-80 sm:max-w-[calc(100vw-2rem)]",
+} %}
+{% set DIALOG_KINDS = {
+  "dialog": "m-auto p-0 text-ink shadow-xl backdrop:bg-scrim/50",
+  "popover": "absolute z-20 mt-2 max-sm:top-full sm:right-0 p-3 text-sm shadow-lg",
+} %}
+{# `panel`'s `icon` argument hides the `icon` macro inside it. #}
+{% set draw_icon = icon %}
+
+{#
+  A card: `{% call(part) ui.panel(title, icon, count) %}` renders the header's actions when
+  `part == "actions"`, the body when `part == "body"` and the footer when `part == "footer"`, as
+  `ui.card`. With `title`, a header: the icon in its chip, the title, the count and the actions on the
+  right. `tone` (a key of PANEL_TONES) draws the state's left edge and needs `tone_label`, the state in
+  words, which the header shows as its badge. `flush` puts the body straight in the frame, without
+  padding, for a list (`tag="ul"` and `<li>` rows): the frame's soft lines part the rows. `tag` is the
+  element (`section`, `form`, `fieldset`, `article`, `li`, `div`, `ul`), `id` and `attrs` go on it.
+#}
+{% macro panel(title=None, icon=None, count=None, tone=None, tone_label=None, tag="section", id=None, attrs={}, flush=False) %}
+{%- set part_of = caller -%}
+{%- if tone and not tone_label %}{{ panel_tone_needs_its_tone_label }}{% endif -%}
+{%- set actions = part_of("actions") -%}
+{%- set footer = part_of("footer") -%}
+<{{ tag }}{% if id %} id="{{ id }}"{% endif %}{{ attrs | xmlattr }} class="divide-y divide-line-soft rounded-xl border border-line bg-raised{% if tone %} {{ PANEL_TONES[tone] }}{% endif %}">
+  {%- if title or tone or actions | trim %}
+  <div class="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+    {%- if icon %}<span class="inline-flex size-7 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent-ink">{{ draw_icon(icon) }}</span>{% endif %}
+    {%- if title %}<h2 class="min-w-0 text-lg font-semibold">{{ title }}</h2>{% endif %}
+    {%- if count is not none %}<span class="text-sm text-muted tabular-nums">{{ count }}</span>{% endif %}
+    {%- if tone %}{{ badge(tone_label, tone) }}{% endif %}
+    {%- if actions | trim %}<div class="ml-auto flex flex-wrap items-center gap-2">{{ actions }}</div>{% endif %}
+  </div>
+  {%- endif %}
+  {%- if flush %}
+  {{ part_of("body") }}
+  {%- else %}
+  <div class="p-4">{{ part_of("body") }}</div>
+  {%- endif %}
+  {%- if footer | trim %}
+  <div class="px-4 py-3 text-sm">{{ footer }}</div>
+  {%- endif %}
+</{{ tag }}>
+{% endmacro %}
+
+{# What an empty state says (d-7985ee-4a33c9, REQ-10): the icon in its chip, as `panel`'s header draws it, one
+   sentence and the next step (`action`, a `ui.next_step`, `ui.link_button` or `ui.button` already rendered).
+   `empty` puts it on a panel; `table` and `card_list` put it in their empty row. #}
+{% macro empty_body(icon, text, action=None) %}
+<div class="flex flex-col items-center gap-2 py-3 text-center text-sm">
+  <span class="inline-flex size-7 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent-ink">{{ draw_icon(icon) }}</span>
+  <p class="text-muted">{{ text }}</p>
+  {%- if action %}
+  <div class="flex flex-wrap justify-center gap-2">{{ action }}</div>
+  {%- endif %}
+</div>
+{% endmacro %}
+
+{#
+  An empty state: `{{ ui.empty("server", "Todavía no hay servidores.", action=ui.next_step(…)) }}`. Every
+  empty state has its next step, but the few of EMPTY_WITHOUT_ACTION, each with its reason
+  (tests/test_visual_round_empty.py). `id` and `attrs` go on the panel.
+#}
+{% macro empty(icon, text, action=None, id=None, attrs={}) %}
+{%- call(part) panel(tag="div", id=id, attrs=attrs) %}{% if part == "body" %}{{ empty_body(icon, text, action) }}{% endif %}{% endcall -%}
+{% endmacro %}
+
+{#
+  The frame of a dialog (`kind="dialog"`, a <dialog>) or of the jobs dropdown (`kind="popover"`, a
+  <div>, with `width="menu"`): `{% call ui.dialog_frame(id, width, scroll) %}<form>…</form>{% endcall %}`.
+  `width` is a key of DIALOG_WIDTHS; `scroll` caps the height at the viewport's and scrolls inside, for a
+  long form. `id` may be None (a dialog that opens itself, `data-autoopen`); `attrs` go on the element
+  (aria-labelledby, data-autoopen, hx-…). No header nor footer: a dialog's title is its form's.
+#}
+{% macro dialog_frame(id, width="narrow", scroll=False, kind="dialog", attrs={}) %}
+{%- set content = caller() -%}
+{%- if (kind == "popover") != (width == "menu") %}{{ dialog_frame_width_does_not_fit_its_kind }}{% endif -%}
+{%- set element = "div" if kind == "popover" else "dialog" -%}
+<{{ element }}{% if id %} id="{{ id }}"{% endif %}{{ attrs | xmlattr }}
+  class="rounded-xl border border-line bg-raised {{ DIALOG_KINDS[kind] }} {{ DIALOG_WIDTHS[width] }}{% if scroll %} max-h-[calc(100dvh-2rem)] overflow-y-auto{% endif %}">{{ content }}</{{ element }}>
 {% endmacro %}

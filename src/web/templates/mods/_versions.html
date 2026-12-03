@@ -20,7 +20,7 @@
   </div>
   {% call ui.table(["Versión", "Canal", "Publicada", "Minecraft", "Loaders"],
                    empty="El catálogo no tiene versiones de este mod." if partial else "Modrinth no tiene versiones de este mod.",
-                   caption="Versiones del mod") %}
+                   caption="Versiones del mod", empty_icon="history") %}
   {% for version in versions %}
   <tr>
     <td data-label="Versión" class="font-mono text-xs break-all">{{ version.version_number }}</td>
