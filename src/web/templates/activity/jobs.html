@@ -49,6 +49,8 @@
   </div>
 </form>
 
+{# The full list, of many columns: every other row striped (d-7985ee-3032c1); the dashboard's, not. #}
+{% set striped_jobs = true %}
 {% include "activity/_jobs_table.html" %}
 
 {% if older %}

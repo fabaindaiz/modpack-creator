@@ -177,8 +177,20 @@ def test_a_failed_jobs_error_goes_under_its_row_across_every_column() -> None:
 
 # How wide a short text is, in rem, at the panel's small size (13 px, D7) in Inter: 0.6 em a
 # character for mixed case (Inter's lowercase runs near 0.55 em; ASSUMPTION, no font tool in the
-# gate), 0.75 em for an uppercase heading with `tracking-wide`.
+# gate). A column heading is measured: HEADING_REM.
 SMALL_PX = 13
+
+# What each heading of a card list measures, in rem, at 13 px in Inter's semibold, in sentence case (D12: no
+# `uppercase`, no `tracking-wide` since the visual round's task 7): the regular advance widths of the panel's
+# own InterVariable.woff2 (measure.mjs, 2026-12-03) plus 5% for the weight (ASSUMPTION: the script reads only
+# the regular instance; medium is taken as +3% above). A list's new heading is measured
+# before it ships (test_every_card_list_heading_fits_its_column_on_one_line).
+HEADING_REM = {
+    "Tipo": 1.80, "Sobre": 2.40, "Estado": 2.75, "Quién y cuándo": 6.33,
+    "Servidor": 3.40, "Modpack": 3.76, "Último escaneo": 6.26,
+    "Último": 2.58, "Recomendado": 5.83,
+    "Cuándo": 3.14, "Quién": 2.36, "Acción": 2.78, "Objetivo": 3.36,
+}
 
 
 def badge_rem(text: str, tone: str) -> float:
@@ -189,8 +201,9 @@ def badge_rem(text: str, tone: str) -> float:
 
 
 def heading_rem(heading: str) -> float:
-    """A heading wraps between words, never inside one: its longest word."""
-    return max(len(word) for word in heading.split()) * 0.75 * SMALL_PX / 16
+    """A heading on one line: a short text never splits (owner, 2026-12-03)."""
+    assert heading in HEADING_REM, f"measure the heading «{heading}» (HEADING_REM)"
+    return HEADING_REM[heading]
 
 
 def column_minimums(cols: str) -> list[float]:
@@ -310,9 +323,8 @@ STEP_REM = {
     "Buscando actualizaciones": 10.01, "Enviando": 3.54,
 }
 # The date without JavaScript, «2026-11-30 17:42 UTC», 8.65 rem in proportional figures; `tabular-nums`
-# widens its four «1» to a «0»: about 9.25 rem. The heading «QUIÉN Y CUÁNDO», 7.13 rem in regular
-# capitals, about 7.7 rem semibold with `tracking-wide`.
-DATE_REM, WHO_HEADING_REM = 9.25, 7.7
+# widens its four «1» to a «0»: about 9.25 rem. The heading «Quién y cuándo», HEADING_REM.
+DATE_REM, WHO_HEADING_REM = 9.25, HEADING_REM["Quién y cuándo"]
 SHORT = 24  # characters: a text up to this long never wraps
 # Where the four columns show: Tailwind's `@2xl` container size, 42 rem (`--container-2xl`). The
 # dashboard's list is about 700 px (43.75 rem) wide at 768 and 1280 px (owner's probe, 2026-12-03).
@@ -566,3 +578,104 @@ def test_the_dashboards_lines_stack_in_two_and_break_no_short_word() -> None:
     # The server's node, a short token («node-1»), never breaks at its hyphen.
     node = re.search(r'<span class="([^"]*)">n1</span>', page)
     assert node and "whitespace-nowrap" in node.group(1).split(), node
+
+
+# --- Headings in sentence case and stripes only in the wide lists (the visual round's task 7: D12,
+# d-7985ee-3032c1).
+
+def heading_classes(html: str) -> list[set[str]]:
+    """The classes of a list's heading line and of a table's <th>."""
+    found = [set(c.split()) for c in re.findall(r'<li aria-hidden="true"[^>]*>.*?<div class="([^"]*)"', html, re.S)]
+    return found + [set(c.split()) for c in re.findall(r'<th\b[^>]*class="([^"]*)"', html)]
+
+
+def test_a_heading_reads_in_sentence_case_in_ink_soft() -> None:
+    """D12: a heading keeps its initial capital, never `uppercase`, and with it goes the tracking that only
+    capitals want; `ink-soft` semibold, as the research's 4A."""
+    html = templates.env.from_string(
+        '{% import "_macros.html" as ui %}'
+        '{% call ui.card_list("Nada.", headers=["Último escaneo", "Estado"], cols="@2xl:grid-cols-[1fr_1fr]") %}'
+        '<li>x</li>{% endcall %}'
+        '{% call ui.table(["Servidor", "Nodo"]) %}<tr><td data-label="Servidor">a</td><td data-label="Nodo">b</td></tr>'
+        '{% endcall %}').render()
+    found = heading_classes(html)
+    assert len(found) == 3, found
+    for classes in found:
+        assert not {"uppercase", "tracking-wide", "tracking-wider", "tracking-widest"} & classes, classes
+        assert {"text-xs", "font-semibold", "text-ink-soft"} <= classes, classes
+        assert "text-muted" not in classes, classes
+
+
+def card_list_headings() -> list[tuple[str, str, list[str]]]:
+    """(file, columns, headings) of every card list that draws a heading line."""
+    found = [("activity/_job_parts.html", "COLS", list(getattr(job_parts(), "HEADERS")))]
+    for path in ("home.html", "activity/audit.html"):
+        text = (TEMPLATES / path).read_text()
+        for headers, name in re.findall(r"ui\.card_list\([^%]*?headers=(\[[^\]]*\])[^%]*?cols=(\w+)", text):
+            found.append((path, name, ast.literal_eval(headers)))
+    return found
+
+
+def test_every_card_list_heading_fits_its_column_on_one_line() -> None:
+    """A heading is a short text: it never splits (owner, 2026-12-03). Measured in sentence case (HEADING_REM)."""
+    lists = card_list_headings()
+    assert {(path, name) for path, name, _ in lists} == {
+        ("activity/_job_parts.html", "COLS"), ("home.html", "SERVER_COLS"), ("home.html", "BUILD_COLS"),
+        ("activity/audit.html", "AUDIT_COLS")}, lists
+    for path, name, headings in lists:
+        minimums = column_minimums(jinja_set(path, name))
+        assert len(minimums) == len(headings), f"{path} {name}: {headings}"
+        for heading, minimum in zip(headings, minimums):
+            assert heading_rem(heading) <= minimum, f"{path} {name}: «{heading}» {heading_rem(heading)} rem > {minimum} rem"
+
+
+def stripe_tokens(classes: str) -> list[str]:
+    return [c for c in classes.split() if c.endswith(":bg-stripe")]
+
+
+def list_frame(page: str, caption: str) -> str:
+    """The classes of the frame around the card list named `caption`."""
+    frame = re.search(r'<div class="([^"]*)">\s*<ul aria-label="' + caption + '"', page)
+    assert frame, f"no card list «{caption}»"
+    return frame.group(1)
+
+
+def test_a_striped_card_list_shades_every_other_row_but_its_heading() -> None:
+    """d-7985ee-3032c1: `striped` shades the second row, the fourth…, with one literal class, counted among the
+    rows only (`of :not([aria-hidden])`), so the heading line does not shift the stripes; the last row keeps the
+    frame's rounded corners. Without `striped`, no stripe."""
+    source = ('{% import "_macros.html" as ui %}{% call ui.card_list("Nada.", "Lista", headers=["Estado"], '
+              'cols="@2xl:grid-cols-[8rem]"STRIPED) %}<li>a</li><li>b</li>{% endcall %}')
+    striped = list_frame(templates.env.from_string(source.replace("STRIPED", ", striped=True")).render(), "Lista")
+    plain = list_frame(templates.env.from_string(source.replace("STRIPED", "")).render(), "Lista")
+    assert stripe_tokens(striped) == ["[&>ul>li:nth-child(even_of_:not([aria-hidden]))]:bg-stripe"], striped
+    assert "[&>ul>li:last-child]:rounded-b-[inherit]" in striped.split(), striped
+    assert not stripe_tokens(plain) and "rounded-b-[inherit]" not in plain, plain
+
+
+def test_the_jobs_page_stripes_its_list() -> None:
+    from tests.test_web_activity import setup
+    from tests.test_web_servers import job as make_job
+
+    client, jobs, *_ = setup()
+    jobs.jobs = [make_job(), make_job()]
+    assert stripe_tokens(list_frame(client.get("/jobs").text, "Trabajos"))
+
+
+def test_the_audit_page_stripes_its_list() -> None:
+    from tests.test_web_activity import event, setup
+
+    client, _, audit, _ = setup()
+    audit.events = [event(), event()]
+    assert stripe_tokens(list_frame(client.get("/audit").text, "Eventos de auditoría"))
+
+
+def test_the_dashboard_stripes_none_of_its_lists() -> None:
+    """The dashboard's lists are short and narrow: a separator, no stripe, its jobs' list included."""
+    from tests._actors import OPERATOR
+    from tests.test_web_base import FakeJobs, client, default_fakes
+
+    pterodactyl, modpack, _ = default_fakes()
+    page = client(OPERATOR, (pterodactyl, modpack, FakeJobs([a_job(), a_job()]))).get("/").text  # type: ignore[list-item]
+    assert 'aria-label="Trabajos"' in page
+    assert ":bg-stripe" not in page

@@ -1,10 +1,11 @@
 {#
   The jobs as a list of expandable cards, one `_job_card.html` per job, aligned in four columns
   from the list's own `@2xl` width on, two lines each under it (`_job_parts.html`). Needs `jobs` and `server_names` (server id to name).
+  Striped (d-7985ee-3032c1) where the including page sets `striped_jobs` (the jobs' page), never on the dashboard.
 #}
 {% import "_macros.html" as ui %}
 {% from "activity/_job_parts.html" import COLS, HEADERS %}
-{% call ui.card_list("Todavía no hay trabajos.", "Trabajos", headers=HEADERS, cols=COLS, layout="container") %}
+{% call ui.card_list("Todavía no hay trabajos.", "Trabajos", headers=HEADERS, cols=COLS, layout="container", striped=striped_jobs | default(false)) %}
 {% for job in jobs %}
 {% include "activity/_job_card.html" %}
 {% endfor %}

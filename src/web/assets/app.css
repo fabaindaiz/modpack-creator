@@ -66,7 +66,8 @@
    written out (`/NN` after a step is its alpha, as the templates had it).
    Text: ink (body, the palette's), ink-soft (section titles, dialog text), muted (secondary),
    faint (dashes, arrows), placeholder. Surfaces: surface (page), raised (card, field), subtle
-   (chips, wells, a hovered control), tint (table heads, a hovered row, the «?» text), scrim
+   (chips, wells, a hovered control), tint (table heads, a hovered row, the «?» text), stripe
+   (every other row of a wide list, d-7985ee-3032c1: between raised and a hovered row), scrim
    (behind a dialog). Lines: line (a card's edge), line-soft (inside a card), control (a field's or
    a secondary button's ring). Indigo (D1, d-7985ee-2b9e31): accent (marks), accent-soft and -ink
    (the accent badge), focus (the one focus ring), link, primary (+ hover, on-primary); green
@@ -97,6 +98,7 @@
   --subtle: #eceef0;
   --subtle-active: #e3e6ea; /* a ghost button pressed: ink-soft 8.48 */
   --tint: #f6f7f8;
+  --stripe: #fafbfb; /* 1.04 from raised and from tint: ink 17.14, ink-soft 10.25, muted 5.89, link 7.72, danger 6.19 on it */
   --scrim: #111316;
   --line-soft: #eceef0;
   --control: #898e93; /* oklch(64.5% 0.009 247.9), from 83.4%: 3.08 on surface, 3.30 on raised */
@@ -156,6 +158,7 @@
     --subtle: #32363b; /* oklch(33% 0.011 253.5), from 29.9%: a step above line */
     --subtle-active: #3d4248; /* a ghost button pressed, a step above subtle: ink-soft 6.08 */
     --tint: #2a2e3366;
+    --stripe: #1d2024; /* 1.03 from raised, 1.05 from tint over raised: ink 13.32, ink-soft 9.81, muted 6.26, link 7.42, danger 8.52 on it */
     --scrim: #111316;
     --line-soft: #22252a; /* oklch(26.4% 0.01 254), from 29.9%: between raised and line */
     --control: #666b71; /* oklch(52.5% 0.012 253), from 36.5%: 3.46 on surface, 3.15 on raised */
@@ -283,6 +286,7 @@
   --color-subtle: var(--subtle);
   --color-subtle-active: var(--subtle-active);
   --color-tint: var(--tint);
+  --color-stripe: var(--stripe);
   --color-scrim: var(--scrim);
   --color-line-soft: var(--line-soft);
   --color-control: var(--control);

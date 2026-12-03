@@ -218,6 +218,8 @@ def contrast_pairs(focus: set[str] | frozenset[str] = frozenset()) -> list[tuple
               for b in ("surface", "raised")]
     # A count tile at zero and the neutral datum badge: ink-soft on subtle.
     pairs += [("ink-soft", "subtle", 4.5)]
+    # The stripe of a wide list's every other row (d-7985ee-3032c1): its text, and a failed job's error.
+    pairs += [(t, "stripe", 4.5) for t in ("ink", "ink-soft", "muted", "link", "danger")]
     # The swatches of «Ajustes» (owner, 2026-12-01) are marks too: each accent's colour beside its name.
     pairs += [(mark, b, 3.0) for mark in sorted({"accent", "swatch-indigo", "swatch-green", *focus})
               for b in ("surface", "raised")]
@@ -687,6 +689,27 @@ def test_borders_have_two_weights(dark: bool) -> None:
     """P4, in each theme: line ≠ line-soft, and subtle ≠ line."""
     problems = border_weight_problems(tokens(dark=dark))
     assert not problems, f"en {'oscuro' if dark else 'claro'}: " + "; ".join(problems)
+
+
+@pytest.mark.parametrize("dark", [
+    pytest.param(False, id="claro"),
+    pytest.param(True, id="oscuro"),
+])
+def test_the_stripe_shows_on_the_card_and_differs_from_a_hovered_row(dark: bool) -> None:
+    """d-7985ee-3032c1: a wide list's every other row takes `stripe`, between the card (`raised`) and a
+    hovered row (`tint` over it), so the stripe shows and the pointer's row still stands out on it. Each
+    step at least 1.02:1, near the smallest a person tells apart on a large area."""
+    palette = tokens(dark=dark)
+    raised = parse_colour(palette["raised"])
+    stripe = parse_colour(palette["stripe"], under=raised)
+    hovered = parse_colour(palette["tint"], under=raised)
+    on_stripe = parse_colour(palette["tint"], under=stripe)
+    assert contrast(stripe, raised) >= 1.02, f"la franja no se ve sobre la tarjeta: {stripe} / {raised}"
+    assert contrast(stripe, hovered) >= 1.02, f"la franja se confunde con la fila bajo el puntero: {stripe} / {hovered}"
+    assert contrast(on_stripe, stripe) >= 1.02, f"una fila con franja no cambia bajo el puntero: {on_stripe} / {stripe}"
+    black = "#000000"
+    light = [contrast(parse_colour(c), black) for c in (raised, stripe, hovered)]
+    assert light == sorted(light, reverse=not dark), f"la franja no queda entre la tarjeta y la fila bajo el puntero: {light}"
 
 
 def test_a_raised_surface_is_lighter_in_dark() -> None:
