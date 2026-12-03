@@ -229,7 +229,7 @@ docker ps --format '{{.Names}} {{.Status}}'   # modpack-api y modpack-mongodb en
 `build.sh` etiqueta la imagen dos veces: `modpack-creator-api:latest`, la que levanta el compose, y
 `modpack-creator-api:<commit>`. **Anotar el commit que corría antes de desplegar**
 (`docker images modpack-creator-api`): es el de "Volver atrás". La versión que corre se ve en
-`/docs` (por ejemplo `0.1.0+57ed2e0`).
+`/docs` con la sesión iniciada (por ejemplo `0.1.0+57ed2e0`; pide sesión desde d-7985ee-747e35).
 
 mongo-express ya no arranca con `run.sh`: se levanta solo a pedido, con
 `docker compose -f docker/docker-compose.yaml up -d mongoweb`, y `./scripts/stop.sh` lo apaga.

@@ -238,7 +238,8 @@ en dar 200.
    curl -s -o /dev/null -w '%{http_code}\n' https://panel.example/health/ready     # 200
    ```
 
-2. La versión que corre aparece en `https://panel.example/docs` (`0.3.2+<commit>`).
+2. La versión que corre aparece en `https://panel.example/docs` (`0.3.2+<commit>`), con la sesión iniciada: desde el
+   2026-12-02, `/docs`, `/openapi.json` y `/llms.txt` piden una sesión o una clave de API (d-7985ee-747e35).
 3. **Un login con una cuenta fuera de los grupos** termina en un 403 ("is not allowed to use this
    API"), y no queda sesión.
 4. **Un login de editor** ve deshabilitados los botones de operador.

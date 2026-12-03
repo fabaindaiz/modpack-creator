@@ -5,6 +5,121 @@ introducción. Los commits de este repositorio fueron `wip` sin cuerpo: el *por 
 no quedaba en ninguna parte, y una sesión no ve lo que otra aprendió. La referencia del formato
 está al final del archivo, para que nada entre este párrafo y la primera entrada capture texto.
 
+## 2026-12-03 · s-7985ee-2c38ba — F3 visual round closed, owner decisions walked, texts approved, API made ready for AI (priority 1)
+
+**Qué.**
+- **La ronda visual, terminada y mezclada en `main`:**
+  - las tandas B, C1 y C2 de marcos comunes (`HAND_CARD_BASELINE` vacía);
+  - violeta y fucsia en Ajustes (tarea 12), con once tokens medidos por tema;
+  - las insignias de dato neutras (d-7985ee-f07e3e);
+  - el arreglo del barrido, que no arrancaba sin la configuración de la app (`src/library/accents.py`);
+  - `SWEEP_KNOWN` bajada en 36 medidas;
+  - el cierre (tarea 14): un barrido de cierre de 745 capturas sin problemas (el segundo se cortó por disco lleno), la spec con sus validaciones nuevas y las doce
+    filas de la ronda apuntando a sus tests.
+- **API keys, tareas 7 y 11:**
+  - el login reciente real con `max_age` (`src/routers/v1/auth.py`, aplicado por el agente con el permiso aprobado por
+    el dueño, d-7985ee-d47427);
+  - las lecturas y los pins de `/v1` que tenía el panel.
+- **La revisión de decisiones:** las 11 del dueño, una por turno, cada una registrada al llegar.
+- **Los textos:** 202 aprobados sin cambios, en una página con base de datos, y una guía de textos
+  (`docs/guia-de-textos.md`, d-7985ee-70ee61) enlazada desde AGENTS.md.
+- **Sin MCP:** el dueño cambió el plan y lo reemplazó por «lista para IA» (d-7985ee-2730aa).
+  - Investigación en `docs/research/2026-12-03-api-lista-para-ia.md`.
+  - Hecha la prioridad 1: `/llms.txt` completo; 429 con `Retry-After` en toda operación y en todo 429 real; 202 con
+    `Location`; `Job.status` como enum; campos desconocidos con 422; el 409 a una clave la manda al panel.
+- **Arreglos:** `/llms.txt` decía `insufficient_scope` para una acción peligrosa; un `auth_time` futuro contaba como
+  reciente (hallazgo de la revisión).
+
+**Áreas.**
+- `src/web/templates/`, `src/web/assets/app.css`
+- `src/library/accents.py`
+- `src/routers/v1/`, `src/services/{modpack,api_keys,audit,update_check}.py`
+- `src/model/{jobs,modpack/project}.py`, `src/exceptions.py`, `src/web/llms.md`
+- `scripts/visual_sweep.py`
+- `docs/`, `AGENTS.md`, `tests/`
+
+**Por qué.** El pedido de la sesión anterior: verificar los planes e implementar con hasta 3 agentes. Durante la sesión
+el dueño pidió además:
+- arreglar las columnas con mal ancho y que un texto corto nunca se parta;
+- revisar las decisiones pendientes (`/decision-review`);
+- un merge a main en paralelo;
+- cambiar el MCP por una API lista para IA;
+- un marco de referencia para los textos;
+- implementar la tarea 14 y cerrar.
+
+**Arquitectura.** ✅ Cumple.
+- Los routers solo inyectan servicios.
+- Los permisos de clave viven en los servicios (`key_area`).
+- Ningún documento guardado cambió de forma: `extra="forbid"` se aplica solo a los cuerpos, y `NoteTargetInput`
+  separa el cuerpo del `NoteTarget` guardado.
+
+**Qué salió mal en el camino.**
+- **El barrido no arrancó una vez:** la tarea 12 importó `src.web` desde el barrido, y eso carga los servicios con la
+  configuración obligatoria. Arreglado con su test (`test_the_sweep_imports_without_the_apps_configuration`).
+- **Firmas nuevas rompieron dobles de test tres veces:**
+  - `bundle_find(actor=)`;
+  - `compare(actor=)`;
+  - el doble `racing` de `_pin_checked`, que solo se vio con MongoDB.
+
+  Un argumento nuevo de un servicio se busca también en los dobles de `tests/`, no solo en los llamadores.
+- **El agente de la tarea 7 tenía denegado editar `auth.py`.** No se esquivó: fue la decisión 1 del dueño.
+- **Más delegados a la vez que el tope:** `bundle.py close` contó 4 a la vez sobre 3, y 116 lanzados. Es el segundo
+  incidente; está en el roadmap (i-7985ee-d1ffe0). Se contaron los que escriben y no los de lectura.
+- **Ctrl+clic del panel del mod falló una vez** a 360 px. El barrido siguiente pasó. Es el tercer incidente
+  (i-7985ee-466380).
+- **Un id de decisión inventado en el borrador de la guía** (`04fd3b`, `6c8a9e`), reemplazado antes del commit por los
+  reales.
+
+**Qué quedó sin hacer.**
+- API keys, tarea 13 (documentación) y tarea 14 (revisión de seguridad completa).
+- «Lista para IA», prioridades 2 y 3, con sus opciones ya elegidas (i-7985ee-43473e).
+- Los dos estados vacíos de servidores (F4).
+- Los hallazgos 2 y 3 de la revisión: el 2 en «Decisiones pendientes del dueño» (9); el 3 es i-7985ee-04d72d.
+
+**Desvío del plan.**
+- La tarea 12 de API keys pasó de MCP a «lista para IA», por decisión del dueño.
+- T5 cambia K22: un `status` al marcar se ignoraba y ahora da 422.
+- La tarea 13 visual (capturas) se hizo como dos publicaciones de la página de capturas, no una por hito.
+
+**No verificado.**
+- El login OIDC real con `max_age` contra authentik.
+- Una clave contra el servidor real.
+- Ninguna IA real usó la API.
+- Firefox, Safari, un lector de pantalla real, un teléfono real y la letra grande del navegador del dueño.
+
+**Medido.**
+- Gate: 2685 tests.
+- test-mongo: 3257 verdes en el último corrido.
+- Barrido: 745 capturas sin problemas en el primer barrido de cierre. El segundo se cortó por disco lleno (`No space
+  left on device`): quedan unos 1,6 GB de capturas de barridos anteriores en la carpeta temporal del sistema, que el
+  sandbox no deja borrar.
+- El estimado contra lo real por tarea no se midió en esta sesión: queda sin calibrar.
+
+**Tarjetas y chequeos.** La revisión aplicó `INDEX.md` entero:
+- kill-switch-reaches-every-path;
+- secrets-survive-rotation;
+- fail-closed-defaults;
+- abuser-controlled-exemption;
+- in-process-guarantees;
+- no-simultaneous-deploy (`Job.status` cubre lo que se escribe; los cuerpos con `forbid` no se guardan).
+
+**Revisión.** `knowledge-reviewer`, en contexto limpio, sobre el diff de API y auth. Sin hallazgos altos ni medios.
+Tres bajos:
+1. `auth_time` futuro: arreglado con test (b6ea229).
+2. El panel ignora la cabecera `Authorization`: decisión del dueño, en el roadmap.
+3. Las lecturas de servidores por clave llegan a Pterodactyl en vivo: i-7985ee-04d72d.
+
+La parte visual la revisó el dueño en capturas.
+
+**Aprendido.**
+- General: un argumento nuevo en una firma de servicio rompe los dobles de test que la reemplazan, y los tests de base
+  los ven tarde. Hay que buscar también `async def <nombre>(` en `tests/`.
+- General: un tope de agentes en paralelo cuenta también los de solo lectura.
+- Local: la guía de textos (`docs/guia-de-textos.md`) es la referencia de todo texto nuevo; quedó en AGENTS.md.
+
+Captured: la guía de textos en AGENTS.md; las fricciones en el roadmap; las dos memorias locales
+(decisiones con todas las opciones; documentación primaria antes de cambiar) ya estaban en AGENTS.md.
+
 ## 2026-12-02 · s-7985ee-2aaa89 — F2 closed and merged, bundle 0.0.40 adopted, API keys and visual round designed and planned
 
 **Qué.**

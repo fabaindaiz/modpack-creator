@@ -127,8 +127,9 @@ hecho por vistazo y divulgación progresiva, sin quitar funciones (P17).
 ### REQ-1 · P1 Un color por significado
 
 El panel shall cumplir P1: un color por significado (ok, aviso, falla, información, inactivo), siempre el mismo; el
-acento no comparte color con ningún estado. Excepción del dueño (d-7985ee-21c25a): el tema verde opcional de Ajustes
-comparte el tono de «ok», y por eso en él cada estado «ok» lleva además un ✓ (P2).
+acento no comparte color con ningún estado. El tema verde opcional de Ajustes (d-7985ee-21c25a) comparte el tono de
+«ok»: ya no es una excepción, porque desde la ronda visual todo estado lleva su ícono en todos los temas (REQ-2). Los
+temas violeta y fucsia quedan a 30° o más de todo estado (d-7985ee-2e2be0).
 
 Decided in: d-7985ee-4ccdff, d-7985ee-2b9e31 (D1), d-7985ee-21c25a
 
@@ -490,6 +491,14 @@ página», el contraste del texto de los avisos y los placeholders tal como se p
 - las etiquetas desde un diccionario, nunca un enum crudo (REQ-9);
 - fechas, duraciones y conteos por un solo filtro y un solo helper de plurales, sin «0» crudo (REQ-12);
 - todo `disabled` con su motivo visible (REQ-15).
+- el trinquete de cajas: ninguna caja escrita a mano fuera de `ui.panel` y `ui.dialog_frame`
+  (`HAND_CARD_BASELINE` vacía) (d-7985ee-00aefe, d-7985ee-00fa04);
+- cada tarjeta con borde de estado lleva la insignia de ese estado (d-7985ee-a2b193);
+- el tope de dos destacados por página cuenta también el botón tintado (d-7985ee-f52fe3, d-7985ee-17848a);
+- todo estado vacío por `ui.empty`, con su paso siguiente (`EMPTY_BASELINE` solo baja) (d-7985ee-4a33c9);
+- ninguna clase de Tailwind armada por concatenación: cada clase literal en la plantilla;
+- las insignias de estado con ícono y las de dato en rectángulo neutro, cada uso clasificado (d-7985ee-d57c08);
+- un texto corto no se parte en líneas (REQ-23 aparte, con texto al 200 %).
 
 **En el barrido** (Playwright, `./scripts/visual-sweep.sh`, fuera del gate):
 - cada control interactivo medido a 360 px contra 44 × 44, y la separación entre vecinos (REQ-7);
@@ -500,6 +509,9 @@ página», el contraste del texto de los avisos y los placeholders tal como se p
 - texto al 200 %, sin desborde ni recortes (REQ-23);
 - el menú a 360 y 768 (REQ-22);
 - contraste de los colores computados (REQ-3).
+- la fila de secciones del menú no se desplaza (`section_scroll`), a 1024 px también (d-7985ee-9fb1d0);
+- ningún texto corto partido ni palabra cortada (`wrapped_short`, `split_words`);
+- un contexto por tema de acento.
 
 **Revisión humana, por fase:**
 - el dueño mira las capturas de cada fase y aprueba los textos;

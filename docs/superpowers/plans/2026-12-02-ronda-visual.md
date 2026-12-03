@@ -282,8 +282,8 @@ no reescribe marcos. Van al final de M4 para que F4 vea el macro ya probado en l
 
 | # | Task | State | Milestone | Est. (min) | Actual (min) | Est. (ktok) | Actual (ktok) | Rounds |
 |---|---|---|---|---|---|---|---|---|
-| 1 | El barrido a 1024 px y la medida de la fila de secciones | waiting | M1 | 90 | | 120 | | |
-| 2 | La barra en dos filas, compactada por tramos | waiting | M1 | 45 | | 70 | | |
+| 1 | El barrido a 1024 px y la medida de la fila de secciones | done | M1 | 90 | | 120 | | |
+| 2 | La barra en dos filas, compactada por tramos | done | M1 | 45 | | 70 | | |
 
 **Tarea 1, el barrido** (d-7985ee-9fb1d0). Archivos: `scripts/visual_sweep.py`, `tests/test_visual_sweep.py`.
 - Tests primero, en `tests/test_visual_sweep.py`: `light-desktop-1024` está en `REDESIGN_CONTEXTS`;
@@ -314,12 +314,12 @@ enlaces cambia de selector.
 
 | # | Task | State | Milestone | Est. (min) | Actual (min) | Est. (ktok) | Actual (ktok) | Rounds |
 |---|---|---|---|---|---|---|---|---|
-| 3 | Insignias con forma por categoría e ícono por estado | waiting | M2 | 75 | | 120 | | |
-| 4 | El botón tintado, el estado presionado y la marca de destacado | waiting | M2 | 60 | | 90 | | |
-| 5 | El macro de tarjeta, el marco de diálogo y el trinquete | waiting | M3 | 90 | | 130 | | |
-| 6 | Bordes de estado, chips, mosaicos e íconos propios en el tablero | waiting | M3 | 90 | | 140 | | |
-| 7 | Filas alternadas en las tablas anchas y encabezados sin `uppercase` | waiting | M3 | 30 | | 50 | | |
-| 7b | Los estados vacíos: `ui.empty` y su paso siguiente | waiting | M3 | 60 | | 90 | | |
+| 3 | Insignias con forma por categoría e ícono por estado | done | M2 | 75 | | 120 | | |
+| 4 | El botón tintado, el estado presionado y la marca de destacado | done | M2 | 60 | | 90 | | |
+| 5 | El macro de tarjeta, el marco de diálogo y el trinquete | done | M3 | 90 | | 130 | | |
+| 6 | Bordes de estado, chips, mosaicos e íconos propios en el tablero | done | M3 | 90 | | 140 | | |
+| 7 | Filas alternadas en las tablas anchas y encabezados sin `uppercase` | done | M3 | 30 | | 50 | | |
+| 7b | Los estados vacíos: `ui.empty` y su paso siguiente | done | M3 | 60 | | 90 | | |
 
 **Tarea 3, las insignias** (d-7985ee-d57c08). Archivos: en `_macros.html` solo `BADGE_TONES`, `badge`, `verdict` y
 `ok_check`; `src/web/assets/icons.txt`; `tests/test_redesign_visual.py` (la regla del ✓ verde); un test nuevo
@@ -417,10 +417,10 @@ tandas. Archivos: en `_macros.html` un macro nuevo `empty` y el texto vacío de 
 
 | # | Task | State | Milestone | Est. (min) | Actual (min) | Est. (ktok) | Actual (ktok) | Rounds |
 |---|---|---|---|---|---|---|---|---|
-| 8 | Tanda A: Ajustes, raíz, actividad, notas y conocimiento (8 cajas) | waiting | M4 | 70 | | 100 | | |
-| 9 | Tanda B: modpacks fuera de F4 y mods (17 cajas) | waiting | M4 | 120 | | 180 | | |
-| 10 | Tanda C1: la página del modpack y decidir un build (10 cajas, solo el marco) | waiting | M4 | 100 | | 160 | | |
-| 11 | Tanda C2: el servidor y «Marcar como sospechoso» (7 cajas, solo el marco) | waiting | M4 | 75 | | 120 | | |
+| 8 | Tanda A: Ajustes, raíz, actividad, notas y conocimiento (8 cajas) | done | M4 | 70 | | 100 | | |
+| 9 | Tanda B: modpacks fuera de F4 y mods (17 cajas) | done | M4 | 120 | | 180 | | |
+| 10 | Tanda C1: la página del modpack y decidir un build (10 cajas, solo el marco) | done | M4 | 100 | | 160 | | |
+| 11 | Tanda C2: el servidor y «Marcar como sospechoso» (7 cajas, solo el marco) | done | M4 | 75 | | 120 | | |
 
 **Las cuatro siguen el mismo procedimiento**, cada una en sus archivos (la tabla de las 49, arriba) y en sus claves de
 `HAND_CARD_BASELINE`:
@@ -442,9 +442,9 @@ tandas. Archivos: en `_macros.html` un macro nuevo `empty` y el texto vacío de 
 
 | # | Task | State | Milestone | Est. (min) | Actual (min) | Est. (ktok) | Actual (ktok) | Rounds |
 |---|---|---|---|---|---|---|---|---|
-| 12 | Violeta y fucsia en Ajustes | waiting | M5 | 65 | | 100 | | |
-| 13 | Corridas de capturas en cada gate (cuatro) | waiting | M1 | 100 | | 40 | | |
-| 14 | Documentos, dos corridas iguales, `SWEEP_KNOWN` y revisión | waiting | M6 | 150 | | 200 | | |
+| 12 | Violeta y fucsia en Ajustes | done | M5 | 65 | | 100 | | |
+| 13 | Corridas de capturas en cada gate (cuatro) | done | M1 | 100 | | 40 | | |
+| 14 | Documentos, dos corridas iguales, `SWEEP_KNOWN` y revisión | done | M6 | 150 | | 200 | | |
 
 **Tarea 12, los temas** (d-7985ee-a2b193, 2D; d-7985ee-2e2be0: violeta a 305° y fucsia a 330°, sin verde azulado).
 Corre después de las tareas 2 y 8. Archivos: `src/web/assets/app.css` (un bloque por tema, en claro y oscuro, como el

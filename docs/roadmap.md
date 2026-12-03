@@ -27,7 +27,12 @@ sus respuestas, d-7985ee-4ccdff y d-7985ee-661782):
 - F4: densidad de las cinco pantallas más cargadas;
 - F5: navegación angosta.
 
-**Ronda visual (i-7985ee-0402c1), decidida el 2026-12-02 y sin código.** Va antes de F4 y en paralelo con las API
+**Ronda visual (i-7985ee-0402c1): hecha el 2026-12-03** en la rama `design/f3-visual-y-api`, mezclada en `main`. El
+dueño aprobó las capturas y los 202 textos; el primer barrido de cierre pasó sin problemas (745 capturas, sin cambios de cifras); el segundo se cortó por
+disco lleno en la máquina del dueño y queda por correr. Queda para F4: los dos
+estados vacíos de servidores (`servers/_link_bundle.html`, `servers/_new_modpack.html`) y el `primaries_over` de
+`server` y `server-new`. Lo que ningún test cubre: Firefox y Safari, un lector de pantalla real, un teléfono real y la
+letra grande del navegador del dueño. Decidida el 2026-12-02; iba antes de F4 y en paralelo con las API
 keys. La pidió el dueño: más color, tarjetas, listas y elementos, según sus principios de timemanager y la HIG. La
 investigación está en `docs/research/2026-12-02-ronda-visual.md` y los bocetos en un artifact del dueño.
 - **La barra** en dos filas, con las secciones compactadas por tramos y partidas como red (d-7985ee-dcc0da). El barrido
@@ -724,7 +729,7 @@ viejo con el `id` de un objeto recién parseado (`None`), así que el dato nuevo
 - **Qué decidir primero:** ¿se acepta `mongomock-motor`, o un MongoDB en CI (servicio de GitHub
   Actions)?
 
-### API keys por usuario y una API documentada para código y herramientas de IA — Diseñada y planeada (2026-12-02), sin código · i-7985ee-426068
+### API keys por usuario y una API documentada para código y herramientas de IA — A medias (2026-12-03): tareas 1 a 12 hechas, faltan la 13 (documentación) y la 14 (revisión) · i-7985ee-426068
 Pedido del dueño (2026-12-02): cada usuario genera API keys para usar la API por código, por ejemplo con Claude para
 consultar y modificar modpacks, con la API documentada para eso. Investigación:
 `docs/research/2026-12-02-api-keys.md`. Plan: `docs/superpowers/plans/2026-12-02-api-keys.md`. Lo que el plan sumó:
@@ -748,6 +753,12 @@ Decidido en la revisión del 2026-12-02:
   (d-7985ee-eab7de).
 
 Sigue el plan con la plantilla (d-7985ee-9409ac). Corre en paralelo con la ronda visual.
+
+### Las lecturas de servidores con una clave, desde la caché del panel — Planeada · i-7985ee-04d72d
+Revisión en contexto limpio del 2026-12-03, hallazgo 3: una clave con Servidores · leer puede hacer hasta 120
+`GET /v1/server/external` por minuto, y cada una llega al Pterodactyl del dueño (`src/services/pterodactyl.py`). Es una
+lectura permitida (d-7985ee-8b8143), pero carga el panel de juego. Servirla desde `panel_servers`, que ya guarda la
+lista. Unos 45 min con su test.
 
 ### La API lista para IA, prioridades 2 y 3 — Planeada, con opciones elegidas · i-7985ee-43473e
 De `docs/research/2026-12-03-api-lista-para-ia.md` §3. La prioridad 1 entra con la tarea 12 del plan de API keys
@@ -1540,6 +1551,23 @@ Fricción vista al menos dos veces, con su costo.
   que `conftest` reemplace `load_env` y el test lo compruebe), y revisar los otros comandos de `excludedCommands`
   (`visual-sweep.sh`, `visual-probe.sh`) por el mismo camino. Costo: unos 30 min.
 
+### Más delegados a la vez que el tope de `carrier.toml` — Abierta (2026-12-03) · i-7985ee-d1ffe0
+- **Dos incidentes** (contados con `bundle.py count` en el registro): la sesión del 2026-12-02 (4 a la vez, 83
+  lanzados) y la del 2026-12-03 (4 a la vez, 116 lanzados), cada uno visto solo por `bundle.py close`, nunca al lanzar.
+  La causa en los dos: se cuentan los agentes que escriben y no los de lectura (un extractor, un revisor) que corren
+  al mismo tiempo.
+- **Lo que falta:** que el aviso llegue al lanzar, no al cerrar: un hook `PreToolUse` sobre el lanzamiento de un
+  agente que cuente los vivos contra `[delegates]` y avise, o una línea en AGENTS.md que diga que el tope cuenta
+  también los de lectura. Costo: unos 10 min la línea, unos 45 min el hook con su test.
+
+### El chequeo de Ctrl+clic del panel del mod falla a veces en el barrido — Abierta (2026-12-03) · i-7985ee-466380
+- **Tres incidentes** (contados en el registro): 2 de 4 barridos el 2026-10-30, y 1 de 4 el 2026-12-03 (a 360 px,
+  `operator-light-360-mod-drawer`), sin cambios en ese panel; el barrido siguiente pasó. Un barrido rojo por esto
+  cuesta una corrida de 10 a 15 min y obliga a descartarlo a mano.
+- **Lo que falta:** reproducirlo con `./scripts/visual-probe.sh` en bucle sobre ese contexto y ver si el clic llega
+  antes de que el panel enlace su manejador; arreglarlo en el chequeo (esperar al manejador) o en `app.js`. Costo:
+  unos 60 min.
+
 ### Un deny global sobre la plantilla de configuración deja el gate en rojo — Hecha (2026-10-12) · i-7985ee-a900ec
 - **En qué quedó (d-7985ee-9b97fa):** el dueño angostó su deny de usuario a los archivos con secretos;
   `.env.default` vuelve a leerse. Para que `.env.yaml` no se filtre por un `grep -r`, el repo activa el
@@ -1705,6 +1733,11 @@ aplica sin su respuesta.
      código, y una puerta así puede llegar a producción por error.
    - (d) Nada: se queda como está.
    En ningún caso un agente lee `.env.yaml` (d-7985ee-57db37).
+9. **La cabecera de una clave en el panel** (revisión en contexto limpio del 2026-12-03, hallazgo 2): d-7985ee-9118ec dice
+   que si una petición trae `Authorization` y la cookie, decide la cabecera; en el panel, `get_web_actor` lee solo la
+   sesión, así que una clave inválida con una cookie válida pasa. No es una vía de entrada (la sesión ya vale). Opciones:
+   (a) acotar la fila a `/v1`, 5 min, recomendada: el panel nunca recibe claves de un script; (b) rechazar también en el
+   panel una cabecera `Authorization` inválida, unos 30 min con su test.
 
 ## Cerradas por medición
 
