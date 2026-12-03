@@ -53,7 +53,8 @@
     {% if not current %}
     <p class="text-sm text-muted">Lo pendiente se ve al consultar Modrinth: {{ "todavía no se resolvió." if saved is none else "el modpack cambió desde la última resolución." }}</p>
     {% elif not saved.problems %}
-    <p class="text-sm text-muted">No hay problemas en la resolución vigente.</p>
+    {{ ui.empty("list-checks", "No hay problemas en la resolución vigente.",
+                action=ui.link_button("Ver todos los mods", "/modpacks/" ~ bundle_id ~ "?vista=todos", small=True)) }}
     {% else %}
     <ul class="space-y-3">
       {% for problem in saved.problems %}
@@ -65,7 +66,9 @@
   {% else %}
   <div data-vista="todos" class="space-y-2">
     {% if not mods.rows %}
-    <p class="text-sm text-muted">Sin mods. Búscalos arriba o agrégalos por nombre corto.</p>
+    {# The search is right above, in the same section: the step takes the focus there. #}
+    {{ ui.empty("package", "Sin mods. Búscalos arriba o agrégalos por nombre corto.",
+                action=ui.link_button("Buscar en Modrinth", "#search-q", small=True)) }}
     {% else %}
     {% include "modpacks/_mod_filters.html" %}
     {# What a filter swaps (with the four selects, out of band): never the name being typed. #}
@@ -73,7 +76,7 @@
     {% if not shown %}
     <p class="text-sm text-muted">Ningún mod coincide con los filtros. Pulsa «Limpiar» para verlos todos.</p>
     {% else %}
-    <ul class="divide-y divide-line-soft rounded-xl border border-line bg-raised">
+    {% call(part) ui.panel(tag="ul", flush=True) %}{% if part == "body" %}
       {% for row in shown %}
       {% set image = icon(row.icon_url) %}
       {% set side = SIDE.get(row.side) %}
@@ -228,7 +231,7 @@
         {% include "modpacks/_row_selects.html" %}
       </li>
       {% endfor %}
-    </ul>
+    {% endif %}{% endcall %}
     {% endif %}
     </div>
     {% endif %}

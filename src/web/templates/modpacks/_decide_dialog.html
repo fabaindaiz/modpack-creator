@@ -15,8 +15,9 @@
 {# A test build's dialog (O8 B1): every request from inside carries `prueba`, so building from it, after
    an action too, still builds a test (user-walk W7). #}
 {% set test = test is defined and test %}
-<dialog id="decide-dialog" aria-labelledby="decide-dialog-title" data-autoopen data-return-focus="build-create"{% if test %} hx-vals='{"prueba": "1"}'{% endif %}
-  class="m-auto max-h-[calc(100dvh-2rem)] w-[min(40rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-line bg-raised p-0 text-ink shadow-xl backdrop:bg-scrim/50">
+{% set opens = {"aria-labelledby": "decide-dialog-title", "data-autoopen": "", "data-return-focus": "build-create"} %}
+{% call ui.dialog_frame("decide-dialog", width="wide", scroll=True,
+                        attrs=dict(opens, **{"hx-vals": '{"prueba": "1"}'}) if test else opens) %}
   <div class="space-y-4 p-5">
     <h2 id="decide-dialog-title" tabindex="-1" autofocus class="text-lg font-semibold focus:outline-none">{{ "Todo resuelto" if ready else "Antes de crear el build" }}</h2>
     {% if done %}{{ ui.success(done) }}{% endif %}
@@ -73,7 +74,7 @@
     </div>
     {% endif %}
   </div>
-</dialog>
+{% endcall %}
 {% if mods_oob is defined and mods_oob %}
 {% with success=None, info=None, hit=None %}{% include "modpacks/_mods.html" %}{% endwith %}
 {% endif %}

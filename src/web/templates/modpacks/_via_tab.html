@@ -12,9 +12,9 @@
 {% if not bridged_rows and not bundle.native_only %}
 <p class="text-sm text-muted">Ningún mod va por un puente.</p>
 {% else %}
-<ul class="divide-y divide-line-soft rounded-xl border border-line bg-raised text-sm">
+{% call(part) ui.panel(tag="ul", flush=True) %}{% if part == "body" %}
   {% for row in bridged_rows %}
-  <li data-project="{{ row.project_id }}" class="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
+  <li data-project="{{ row.project_id }}" class="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
     <div class="min-w-0 flex-1">
       <span class="font-medium break-words">{{ ui.mod_link(row.project_id, row.title, pack=bundle_id) }}</span>
       {% set label = bridge_labels.get(row.via) %}
@@ -31,7 +31,7 @@
   </li>
   {% endfor %}
   {% for project_id in bundle.native_only %}
-  <li data-project="{{ project_id }}" class="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
+  <li data-project="{{ project_id }}" class="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
     <div class="min-w-0 flex-1">
       <span class="font-medium break-words">{{ ui.mod_link(project_id, mods.titles.get(project_id, project_id), pack=bundle_id) }}</span>
       {# Back to the bridge only while what is installed still runs through it (review of batch C). #}
@@ -46,5 +46,5 @@
     {% endif %}
   </li>
   {% endfor %}
-</ul>
+{% endif %}{% endcall %}
 {% endif %}

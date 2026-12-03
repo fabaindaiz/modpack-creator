@@ -14,7 +14,7 @@
 
 {% macro change_item(change, show_changelog) %}
 {% set version = change.to_version %}
-<li data-change="{{ change.project_id }}" class="space-y-2 px-3 py-2">
+<li data-change="{{ change.project_id }}" class="space-y-2 px-3 py-2 text-sm">
   <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
     <span class="min-w-0 font-medium break-words">{{ ui.mod_link(change.project_id, titles.get(change.project_id, change.project_id), pack=pack) }}
       {%- if kinds is defined and change.project_id in kinds %} {{ ui.badge(UPDATE_KIND.get(kinds[change.project_id], kinds[change.project_id]), "warning") }}{% endif %}
@@ -66,7 +66,7 @@
 
 … recortado{% endif %}</pre>
   {% else %}
-  <p class="text-xs text-muted">Sin notas de la versión</p>
+  <span class="block text-xs text-muted">Sin notas de la versión</span>
   {% endif %}
   <a href="https://modrinth.com/project/{{ change.project_id | urlencode }}/changelog" rel="noopener noreferrer" target="_blank"
     class="text-xs text-link underline">Ver las notas en Modrinth</a>
@@ -78,9 +78,9 @@
 <section class="space-y-1" aria-label="{{ title }}">
   <h3 class="text-sm font-semibold text-ink-soft">{{ title }} ({{ items | length }})</h3>
   {% if items %}
-  <ul class="divide-y divide-line-soft rounded-xl border border-line bg-raised text-sm">
+  {% call(part) ui.panel(tag="ul", flush=True) %}{% if part == "body" %}
     {% for change in items %}{{ change_item(change, show_changelog) }}{% endfor %}
-  </ul>
+  {% endif %}{% endcall %}
   {% else %}
   <p class="text-sm text-muted">Ninguno.</p>
   {% endif %}
