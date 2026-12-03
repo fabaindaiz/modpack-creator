@@ -145,6 +145,8 @@ fuera del sandbox como el barrido (`excludedCommands`), con argumentos validados
 revisa los assets y el compose); el despliegue real sigue sin verificarse. Skill `verify`.
 
 Un cambio de comportamiento lee `.agents/method/topics/implementation.md` mientras se escribe.
+Un texto nuevo o cambiado, del panel o de `/v1`, sigue `docs/guia-de-textos.md` y entra como «sin ver» hasta que el
+dueño lo aprueba (d-7985ee-70ee61).
 
 ## Commits
 
@@ -219,6 +221,7 @@ escrita a mano ni de memoria (d-7985ee-38376a).
 | `docs/research/` | las investigaciones completas, fechadas: de plataformas y arquitectura a importar modpacks, CurseForge/Prism, requests, construcción de modpacks y jugadores |
 | `docs/superpowers/` | las specs de diseño y los planes de cada lote |
 | `docs/references.md` | qué dicen las especificaciones externas, y qué cambió aquí por eso |
+| `docs/guia-de-textos.md` | cómo se escribe un texto del panel y de `/v1`, y cómo entra uno nuevo |
 | `docs/requirements.md` | requisitos funcionales |
 | `scripts/audit.py` | las reglas estructurales, ejecutables |
 | `.claude/logs/agent-changelog.md` | qué cambió cada sesión, y por qué |
