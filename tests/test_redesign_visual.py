@@ -207,9 +207,17 @@ def contrast_pairs(focus: set[str] | frozenset[str] = frozenset()) -> list[tuple
     pairs += [(t, f"{tone}-soft", 4.5) for tone in ("success", "warning", "danger", "info")
               for t in (tone, f"{tone}-ink")]
     pairs += [("accent-ink", "accent-soft", 4.5)]  # the accent badge (F1, D1); the chip of the visual round
+    # The tinted button hovered and pressed, and the pressed solid buttons (the visual round, d-7985ee-17848a).
+    pairs += [("accent-ink", b, 4.5) for b in ("accent-soft-hover", "accent-soft-active")]
+    pairs += [("on-primary", "primary-active", 4.5), ("on-danger", "danger-solid-active", 4.5)]
     # The accent mark is an outline with no fill since d-7985ee-d57c08: its text sits on the page.
     pairs += [("accent-ink", b, 4.5) for b in ("surface", "raised")]
     pairs += [("control", b, 3.0) for b in ("raised", "surface")]
+    # A card's state edge (the visual round, d-7985ee-a2b193): not text, so 3:1 on what the card sits on and is.
+    pairs += [(f"{tone}-edge", b, 3.0) for tone in ("success", "warning", "danger", "info")
+              for b in ("surface", "raised")]
+    # A count tile at zero and the neutral datum badge: ink-soft on subtle.
+    pairs += [("ink-soft", "subtle", 4.5)]
     # The swatches of «Ajustes» (owner, 2026-12-01) are marks too: each accent's colour beside its name.
     pairs += [(mark, b, 3.0) for mark in sorted({"accent", "swatch-indigo", "swatch-green", *focus})
               for b in ("surface", "raised")]
@@ -223,7 +231,7 @@ def failing_pairs(palette: Mapping[str, str], theme: str,
     background."""
     failing = set()
     for text, background, threshold in contrast_pairs(focus):
-        bases = ("surface", "raised") if background.endswith("-soft") else (None,)
+        bases = ("surface", "raised") if re.search(r"-soft(?:-|$)", background) else (None,)
         for base in bases:
             under = parse_colour(palette[base or "raised"])
             behind = parse_colour(palette[background], under=under)
@@ -652,8 +660,8 @@ def test_the_contrast_matrix() -> None:
 
 # What the green accent theme (owner, 2026-12-01, «Ajustes») redefines: every mark of the accent, so
 # nothing indigo is left beside the green ones.
-GREEN_ACCENT_TOKENS = ("accent", "primary", "primary-hover", "on-primary", "link", "focus", "accent-soft",
-                       "accent-ink")
+GREEN_ACCENT_TOKENS = ("accent", "primary", "primary-hover", "primary-active", "on-primary", "link", "focus",
+                       "accent-soft", "accent-soft-hover", "accent-soft-active", "accent-ink")
 
 
 @pytest.mark.parametrize("dark", [
@@ -1145,6 +1153,11 @@ LIGHT = tokens(dark=False)
     ("contraste de un -soft compuesto sobre surface", lambda: sum(key in failing_pairs(
         {**LIGHT, "surface": "#000000", "info-soft": "#ffffff00", "info": "#595959"}, "light")
         for key in ("light:info/info-soft@surface", "light:info/info-soft@raised"))),
+    ("contraste del tintado presionado, compuesto", lambda: sum(key in failing_pairs(
+        {**LIGHT, "surface": "#3729af", "accent-soft-active": "#ffffff00"}, "light")
+        for key in ("light:accent-ink/accent-soft-active@surface", "light:accent-ink/accent-soft-active@raised"))),
+    ("contraste del primario presionado", lambda: int("light:on-primary/primary-active" in failing_pairs(
+        {**LIGHT, "primary-active": LIGHT["on-primary"]}, "light"))),
     ("área de toque, × suelto", lambda: count_without_touch_target(
         '<button type="button" aria-label="Cerrar aviso">&times;</button>')),
     ("área de toque, con la clase o con texto no cuenta", lambda: 1 + count_without_touch_target(

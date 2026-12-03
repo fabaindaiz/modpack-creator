@@ -2,7 +2,7 @@
    technical detail: under «Ver más», or in line with «Detalles técnicos» on (D16, P19). #}
 {% import "_macros.html" as ui %}
 <div id="local-files">
-  {% call ui.table(["Archivo", "Tamaño"], empty="Sin archivos locales.", caption="Archivos locales") %}
+  {% call ui.table(["Archivo", "Tamaño"], empty="Sin archivos locales.", caption="Archivos locales", empty_icon="package") %}
   {% for file in bundle.local_files %}
   <tr>
     <td data-label="Archivo" class="max-w-[20rem] font-medium break-words">{{ file.filename }}

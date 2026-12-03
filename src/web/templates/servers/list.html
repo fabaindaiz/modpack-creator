@@ -6,7 +6,8 @@
 {{ ui.page_header("Servidores", "Los servidores de juego que administra el panel, y los que Pterodactyl tiene y aquí faltan.") }}
 
 {% call ui.section("Servidores", id="servidores", help="servidores") %}
-{% call ui.table(["Servidor", "Nodo", "Modpack"], empty="Todavía no hay servidores: agrega uno del panel de Pterodactyl.", caption="Servidores") %}
+{% call ui.table(["Servidor", "Nodo", "Modpack"], empty="Todavía no hay servidores: agrega uno del panel de Pterodactyl.", caption="Servidores",
+                 empty_icon="server", action=ui.next_step("Ver los servidores del panel", "#altas", kind="secondary")) %}
 {% for server in servers %}
 <tr>
   <td data-label="Servidor" class="max-w-[18rem] break-words"><a href="/servers/{{ server.id }}" class="font-medium hover:text-link hover:underline">{{ server.name }}</a></td>
@@ -40,7 +41,7 @@
 {{ ui.button("Recargar lista", kind="secondary", small=True, attrs={"hx-post": "/servers/lista", "hx-swap": "none"}) }}
 </div>
 {% else %}
-{% call ui.table(["Servidor", "Nodo", ""], empty="Todos los servidores del panel ya están aquí.", caption="Servidores del panel que faltan") %}
+{% call ui.table(["Servidor", "Nodo", ""], empty="Todos los servidores del panel ya están aquí.", caption="Servidores del panel que faltan", empty_icon="circle-check") %}
 {% for server in additions %}
 <tr>
   <td data-label="Servidor" class="max-w-[18rem] break-words font-medium">{{ server.name }}</td>

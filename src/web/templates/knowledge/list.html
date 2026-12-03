@@ -53,6 +53,8 @@
   class="text-sm font-medium text-link hover:underline">Ver anteriores</a></p>
 {% endif %}
 {% else %}
-<p class="text-sm text-muted">No hay entradas{% if filters.mod or filters.estado or filters.mc %} con ese filtro{% endif %}. Se marcan al comparar dos builds: «Marcar como sospechoso».</p>
+{% set filtered = filters.mod or filters.estado or filters.mc %}
+{{ ui.empty("book-open", "No hay entradas" ~ (" con ese filtro" if filtered else "") ~ ". Se marcan al comparar dos builds: «Marcar como sospechoso».",
+            action=ui.next_step("Ver todas las entradas", "/conocimiento", kind="secondary") if filtered else ui.next_step("Ir a los modpacks", "/modpacks", kind="secondary")) }}
 {% endif %}
 {% endblock %}
