@@ -329,6 +329,12 @@ Cada punto con sus opciones, la recomendada primero.
   `tests/test_api_key_dangerous.py` y `tests/test_routes_key_scopes.py::test_no_key_does_a_dangerous_action_by_any_route_or_field`.
   `PATCH pins` pasa por `_pin_checked` para todos (punto 2). Importar sobre un pack existente (punto 5) espera la
   tarea 8, que lleva la clave al trabajo.
+- **N1 a N8 (tarea 11, 2026-12-03)** quedaron en los caminos de §9, con tres diferencias: N7 confirma con
+  `confirm_downgrade=true`, como `PATCH` (#12), no con `confirm=true`; N6 manda la versión en el cuerpo
+  (`{"version_id": …}`); y N5 es `AuditService.bundle_page`, un método nuevo que fija el objetivo al pack y deja vacías
+  las opciones de objetivos (la página del panel las cuenta sobre todos los objetivos y nombrarían packs ajenos). N4 y
+  N5 leen antes el pack (`bundle_get`), para que un pack que no existe sea 404 y no una respuesta vacía. Lo fijan
+  `tests/test_v1_reads.py` y `tests/test_v1_pins.py`.
 
 ## Cuentas
 

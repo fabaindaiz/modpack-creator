@@ -703,6 +703,7 @@ class ModpackService():
         await self.audit.record(actor, "bundle.decision", _bundle(bundle_id), {"decisions": decisions})
         return updated
 
+    @key_area(Area.MODPACKS, "edit", pack="bundle_id")
     async def pin_set(self, bundle_id: str, project_id: str, version_id: str, actor: Actor,
                       confirm_downgrade: bool = False) -> ModpackBundle:
         """Pin one mod of the bundle to a version, atomically; only that pin changes.
@@ -967,6 +968,7 @@ class ModpackService():
         return any(e.project_id == project_id for e in saved.lock.entries) \
             or any(p.project_id == project_id for p in saved.lock.problems)
 
+    @key_area(Area.MODPACKS, "edit", pack="bundle_id")
     async def pin_unset(self, bundle_id: str, project_id: str, actor: Actor) -> ModpackBundle:
         """Remove the pin of one mod; only that pin changes. 422 for an id that is not a Modrinth id."""
         if not MODRINTH_ID.fullmatch(project_id):
@@ -1220,8 +1222,9 @@ class ModpackService():
             raise HTTP_404_NOT_FOUND(f"Modrinth has no project {', '.join(missing)}")
         return await self.modrinthDB.project_upsert_many(found)
 
+    @key_area(Area.MODPACKS, "read", pack="bundle_id")
     async def mod_list(self, bundle_id: str, check: Optional[UpdateCheck],
-                       bundle: Optional[ModpackBundle] = None) -> ModList:
+                       bundle: Optional[ModpackBundle] = None, *, actor: Optional[Actor] = None) -> ModList:
         """
         The pack's mods as one list: its projects in order, then the dependencies of the latest
         saved resolution (its entries without an origin) by title, each with its card data. Without a
@@ -1234,6 +1237,8 @@ class ModpackService():
 
         :param check: The latest update check, for the newer versions; None shows none.
         :param bundle: The bundle, when the page already read it.
+        :param actor: Who asks: the panel's session or `/v1`'s caller (N1 of the API keys inventory); None for an
+            internal call. A key needs Modpacks · read and this pack.
 
         The bundle, its latest build and the floors' sources (the build in force, the linked servers'
         scans) are read once, for the resolution's staleness and the pins (review of batch B, minor 5).
@@ -1398,7 +1403,9 @@ class ModpackService():
                        problem_cards=problem_cards,
                        via_back=set(bundle.native_only) - await self._installed_native(bundle, bundle.native_only, sources))
 
-    async def project_versions(self, bundle_id: str, project_id: str) -> list[VersionOption]:
+    @key_area(Area.MODPACKS, "read", pack="bundle_id")
+    async def project_versions(self, bundle_id: str, project_id: str, *,
+                               actor: Optional[Actor] = None) -> list[VersionOption]:
         """
         The versions of one project the admin can pin it to: those for the pack's Minecraft version
         and the loaders its resolution accepts for the project's type, in the channels the pack (and its
@@ -1767,8 +1774,10 @@ class ModpackService():
             await self.modpackDB.bundle_checked_at_set(str(bundle.id), self.clock())
         return lock
 
+    @key_area(Area.MODPACKS, "read", pack="bundle_id")
     async def resolution(self, bundle_id: str, bundle: Optional[ModpackBundle] = None,
-                         sources: Optional[dict[str, dict[str, list[str]]]] = None,
+                         sources: Optional[dict[str, dict[str, list[str]]]] = None, *,
+                         actor: Optional[Actor] = None,
                          ) -> Optional[tuple[ModpackResolution, bool]]:
         """
         The bundle's latest saved resolution and whether it is stale, or None if there is none.

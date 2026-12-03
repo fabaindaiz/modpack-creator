@@ -312,7 +312,7 @@ class FakeModpack:
         return self.lock
 
     async def mod_list(self, bundle_id: str, check: Optional[UpdateCheck],
-                       bundle: Optional[ModpackBundle] = None) -> ModList:
+                       bundle: Optional[ModpackBundle] = None, *, actor: Any = None) -> ModList:
         self.checks_seen.append(check)
         self.bundles_given.append(bundle)
         rows = self.rows
@@ -340,7 +340,7 @@ class FakeModpack:
                        orphan_pins=orphan_pins, problem_cards=problem_cards,
                        via_back=set(self.bundle.native_only) if self.via_back is None else self.via_back)
 
-    async def project_versions(self, bundle_id: str, project_id: str) -> list[VersionOption]:
+    async def project_versions(self, bundle_id: str, project_id: str, *, actor: Any = None) -> list[VersionOption]:
         self.calls.append(("project_versions", bundle_id, project_id))
         if self.versions_error is not None:
             raise self.versions_error
@@ -368,7 +368,7 @@ class FakeModpack:
     async def last_failed_job(self, bundle_id: str) -> Any:
         return self.failed_job
 
-    async def resolution(self, bundle_id: str) -> Optional[tuple[ModpackResolution, bool]]:
+    async def resolution(self, bundle_id: str, *, actor: Any = None) -> Optional[tuple[ModpackResolution, bool]]:
         return (self.saved, self.stale) if self.saved else None
 
     async def build_find(self, bundle_id: str, *, actor: Any = None) -> list[ModpackBuild]:
@@ -474,7 +474,7 @@ class FakeChecks:
     def __init__(self) -> None:
         self.check: Optional[UpdateCheck] = None
 
-    async def latest(self, bundle_id: str) -> Optional[UpdateCheck]:
+    async def latest(self, bundle_id: str, *, actor: Any = None) -> Optional[UpdateCheck]:
         return self.check
 
 

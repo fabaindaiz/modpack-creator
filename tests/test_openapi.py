@@ -235,6 +235,14 @@ def test_llms_txt_names_the_workflow_and_the_seven_areas() -> None:
     assert "Authorization: Bearer" in text and '"code"' in text
 
 
+def test_llms_txt_names_the_reads_and_pins_of_task_11_under_modpacks() -> None:
+    """N1 to N8 of the inventory: a tool learns of them from `/llms.txt`, in the area they need."""
+    modpacks = llms_text().split("### Modpacks", 1)[1].split("\n### ", 1)[0]
+    for op in ("mod_list", "project_versions", "resolution_get", "update_check_latest", "bundle_audit", "pin_set",
+               "pin_unset"):
+        assert f"[{op}](/docs#/modpack/{op})" in modpacks, op
+
+
 def test_every_operation_llms_txt_names_exists_with_its_tag() -> None:
     by_id = {op["operationId"]: op["tags"][0] for _, _, op in operations(schema())}
     links = OPERATION_LINK.findall(llms_text())

@@ -222,7 +222,7 @@ def test_every_route_reaches_only_marked_methods_or_is_listed() -> None:
 def test_a_key_without_permissions_gets_403_on_every_route_before_the_base() -> None:
     chosen = swept(app())
     result = answers(key_actor(NOTHING), chosen)
-    assert len(result) == len(chosen) == 58
+    assert len(result) == len(chosen) == 65
     wrong = {k: v for k, v in result.items() if v != (403, "insufficient_scope") and v[0] != 403}
     assert wrong == {}
     # A key's 403 says why; an operator's method says the role.
@@ -232,7 +232,7 @@ def test_a_key_without_permissions_gets_403_on_every_route_before_the_base() -> 
 def test_a_read_only_key_gets_403_on_every_write() -> None:
     chosen = [r for r in swept(app()) if r.method in UNSAFE]
     result = answers(key_actor(READ_ALL), chosen)
-    assert len(result) == len(chosen) == 38
+    assert len(result) == len(chosen) == 40
     assert {k: v for k, v in result.items() if v[0] != 403} == {}
 
 
@@ -251,9 +251,9 @@ def test_a_key_limited_to_pack_a_gets_404_on_every_route_of_pack_b() -> None:
     chosen = [r for r in every if r.names_pack and not r.calls <= OPERATOR_METHODS]
     actor = key_actor(EDIT_ALL, all_packs=False, bundle_ids=frozenset({PACK_A}))
     result = answers(actor, chosen)
-    # The 19 routes under /v1/modpack/{id}, the three imports into a pack, the two of knowledge with a `bundle_id`
+    # The 26 routes under /v1/modpack/{id}, the three imports into a pack, the two of knowledge with a `bundle_id`
     # and compare with one.
-    assert len(result) == 25
+    assert len(result) == 32
     assert {k: v for k, v in result.items() if v[0] != 404} == {}
     # What creates a pack or reaches every pack is a 403 for a limited key (A6), also an import without `into`.
     creating = [r for r in every if (r.method, r.path) in GLOBAL_WRITES or
@@ -313,6 +313,7 @@ DANGEROUS_REQUESTS: list[tuple[str, str, dict[str, str], Any, str]] = [
     ("DELETE", "/project/u58R1TMW", {}, None, "#23 removing an active bridge"),
     ("POST", "/build/11/approve", {"recommend": "true"}, None, "#32 approving and recommending an older test"),
     ("PUT", "/recommended/10", {}, None, "#37 recommending an older build"),
+    ("PUT", "/pins/JJJJJJJJ", {"confirm_downgrade": "true"}, {"version_id": "jei-old0"}, "N7 a confirmed downgrade"),
 ]
 
 

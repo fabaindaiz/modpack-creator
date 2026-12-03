@@ -50,6 +50,13 @@ Modpacks, their projects and the Modrinth catalog. Creating a modpack needs a ke
 - [pack_replace](/docs#/modpack/pack_replace): replace what the modpack brings.
 - [project_remove](/docs#/modpack/project_remove): remove a project.
 - [modpack_resolve](/docs#/modpack/modpack_resolve): resolve the modpack.
+- [resolution_get](/docs#/modpack/resolution_get): the last saved resolution, without resolving again; `stale` says the modpack changed since.
+- [mod_list](/docs#/modpack/mod_list): the mods as the panel lists them, with their versions, pins, problems and newer versions.
+- [project_versions](/docs#/modpack/project_versions): the versions a mod can be pinned to.
+- [pin_set](/docs#/modpack/pin_set): pin a mod to a version; one older than the version in use answers 409, and confirming it answers 403.
+- [pin_unset](/docs#/modpack/pin_unset): unpin a mod; the resolver never takes it back below the version in use.
+- [update_check_latest](/docs#/modpack/update_check_latest): the latest check for newer versions.
+- [bundle_audit](/docs#/modpack/bundle_audit): who did what to the modpack.
 - [modpack_catalog](/docs#/modpack/modpack_catalog): refresh the modpack's catalog from Modrinth (a job).
 - [build_find](/docs#/modpack/build_find): list builds.
 - [build_get](/docs#/modpack/build_get): read a build.

@@ -218,6 +218,13 @@ INVENTORY: dict[str, tuple[tuple[Area, ...], Optional[str], Optional[str], bool]
     "PterodactylService.server_create": ((), None, None, False),  # 75: 403 (8b8143)
     "PterodactylService.server_update": ((), None, None, False),  # 76
     "JobService.enqueue_scan": ((), None, None, False),  # 77, 78
+    "ModpackService.mod_list": ((M,), "read", "bundle_id", False),  # N1 (task 11)
+    "UpdateCheckService.latest": ((M,), "read", "bundle_id", False),  # N1, N4
+    "ModpackService.project_versions": ((M,), "read", "bundle_id", False),  # N2
+    "ModpackService.resolution": ((M,), "read", "bundle_id", False),  # N3
+    "AuditService.bundle_page": ((M,), "read", "bundle_id", False),  # N5
+    "ModpackService.pin_set": ((M,), "edit", "bundle_id", False),  # N6, N7 (the downgrade: key_dangerous)
+    "ModpackService.pin_unset": ((M,), "edit", "bundle_id", False),  # N8
 }
 
 

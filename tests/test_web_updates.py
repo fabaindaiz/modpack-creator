@@ -90,7 +90,7 @@ class FakeModpack:
     async def latest_builds(self) -> list[tuple[ModpackBundle, Optional[ModpackBuild]]]:
         return [(self.bundle, None)]
 
-    async def mod_list(self, bundle_id: str, check: Optional[UpdateCheck], bundle: Any = None) -> ModList:
+    async def mod_list(self, bundle_id: str, check: Optional[UpdateCheck], bundle: Any = None, *, actor: Any = None) -> ModList:
         return ModList(rows=[], resolution=None, stale=False, icons_missing=0)
 
 
@@ -101,7 +101,7 @@ class FakeChecks:
         self.many_calls: list[list[str]] = []
         self.busy = False
 
-    async def latest(self, bundle_id: str) -> Optional[UpdateCheck]:
+    async def latest(self, bundle_id: str, *, actor: Any = None) -> Optional[UpdateCheck]:
         return self.latest_check
 
     async def latest_many(self, bundle_ids: list[str]) -> dict[PydanticObjectId, UpdateCheck]:
