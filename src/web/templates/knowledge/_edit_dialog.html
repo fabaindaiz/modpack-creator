@@ -2,8 +2,7 @@
    «Arreglado en», chosen among the catalog's versions after its start, on its branch (`choices`). The mods and
    «Rota desde» stay. `rev` is the revision read: a change in between is a 409. #}
 {% import "_macros.html" as ui %}
-<dialog data-autoopen aria-labelledby="edit-issue-title"
-  class="m-auto max-h-[calc(100dvh-2rem)] w-[min(36rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-line bg-raised p-0 text-ink shadow-xl backdrop:bg-scrim/50">
+{% call ui.dialog_frame(None, width="medium", scroll=True, attrs={"data-autoopen": "", "aria-labelledby": "edit-issue-title"}) %}
   <form class="space-y-4 p-5" hx-post="/conocimiento/{{ issue.id }}/editar">
     <h2 id="edit-issue-title" class="text-lg font-semibold" autofocus tabindex="-1">Editar la entrada</h2>
     <input type="hidden" name="rev" value="{{ issue.rev }}">
@@ -46,4 +45,4 @@
       {{ ui.button("Guardar", type="submit") }}
     </div>
   </form>
-</dialog>
+{% endcall %}

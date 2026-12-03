@@ -37,15 +37,15 @@ EMPTY_WITHOUT_ACTION: dict[tuple[str, str], str] = {
         "«Crear una clave», el paso siguiente, está justo encima en el mismo fragmento; sin login reciente, o apagadas, ese panel dice por qué no.",
     ("servers/list.html", "Todos los servidores del panel ya están aquí."):
         "Es el estado bueno: no falta ningún servidor por agregar.",
+    ("activity/audit.html", "No hay eventos con ese filtro."):
+        "Los filtros, justo encima, dicen qué cambiar: cada opción con su cuenta, y «Limpiar» junto a «Filtrar».",
 }
 
 # Empty states without their macro or without their next step, per template outside `_macros.html`
-# (2026-12-03: 22 in 15 files; 17 in 14 after task 6 took home.html's five). Task 6 and the batches 8 to 11
-# move their files' to `ui.empty` and take their keys out; none grows.
+# (2026-12-03: 22 in 15 files; 17 in 14 after task 6 took home.html's five; 13 in 11 after task 8, batch A,
+# took activity's and knowledge's four). Task 6 and the batches 8 to 11 move their files' to `ui.empty` and
+# take their keys out; none grows.
 EMPTY_BASELINE: dict[str, int] = {
-    "activity/_jobs_table.html": 1,
-    "activity/audit.html": 2,
-    "knowledge/entry.html": 1,
     "modpacks/_changes.html": 1,
     "modpacks/_mods.html": 2,
     "modpacks/_replacements.html": 1,
@@ -163,7 +163,8 @@ def test_the_ratchet_spares_an_empty_state_with_its_step(spared: str) -> None:
 
 def test_every_excused_empty_state_has_its_reason_and_exists() -> None:
     """The short list stays short and true: each entry names a call with no action that still exists."""
-    assert len(EMPTY_WITHOUT_ACTION) <= 6
+    # Seven since task 8 let the audit's filter in (the plan's own example); the list stays short.
+    assert len(EMPTY_WITHOUT_ACTION) <= 7
     for (key, piece), reason in EMPTY_WITHOUT_ACTION.items():
         assert len(reason.split()) >= 5, (key, piece)
         text = without_comments((TEMPLATES / key).read_text())

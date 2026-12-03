@@ -1,50 +1,51 @@
 {# The guided set-up (B1, d-7985ee-20935c): `steps` (src/library/onboarding.py), on a server's page
    and a pack's. Each step is done, offers its action, or says what it waits for, with one line on
-   why it matters. With every step done, one folded line. #}
+   why it matters. With every step done, one folded line. A panel (d-7985ee-00aefe): «Para terminar el
+   alta» is its header's title; the folded line has none. #}
 {% import "_macros.html" as ui %}
 {% set done = steps | selectattr("done") | list | length %}
-<section data-onboarding class="rounded-xl border border-line bg-raised text-sm">
-  {% if done == steps | length %}
-  <details class="group">
-    <summary class="touch-target flex cursor-pointer list-none items-center gap-2 px-4 py-2 text-muted [&::-webkit-details-marker]:hidden">
-      {{ ui.icon("circle-check", "size-4 text-success") }}<span>Alta completa</span>
-    </summary>
-  {% else %}
-  <div>
-    <h2 class="px-4 pt-3 text-lg font-semibold">Para terminar el alta ({{ done }} de {{ steps | length }})</h2>
-  {% endif %}
-    <ol class="space-y-2 px-4 py-3">
-      {% for step in steps %}
-      {# The step's text starts from 12 rem, wider than any short label («Modpack vinculado», about 9 rem): what
-         follows it (its action, its note) goes under it, aligned with the text, before the label wraps (at 360 px
-         «después de «Servidor vinculado»» left «Build creado» almost no room, owner 2026-12-03). #}
-      <li class="flex flex-wrap items-start gap-x-3 gap-y-1">
-        {% if step.done %}{{ ui.icon("circle-check", "mt-0.5 size-4 text-success") }}
-        {% else %}{{ ui.icon("circle", "mt-0.5 size-4 text-muted") }}{% endif %}
-        <div class="min-w-0 flex-1 basis-48">
-          <p class="flex flex-wrap items-baseline gap-x-2">
-            <span class="font-medium{% if step.done %} text-muted{% endif %}">{{ step.label }}</span>
-            {% if step.detail %}<span class="text-xs text-muted break-words">{{ step.detail }}</span>{% endif %}
-          </p>
-          {% if not step.done %}<p class="text-xs text-muted">{{ step.why }}</p>{% endif %}
-        </div>
-        {% if step.action or step.note or step.waits_for %}
-        <div class="ml-7 min-w-0">
-          {% if step.action %}
-          {{ ui.link_button(step.action[0], step.action[1], small=True) }}
-          {% elif step.note %}
-          <span class="text-xs text-muted">{{ step.note }}</span>
-          {% else %}
-          <span class="text-xs text-muted">después de «{{ step.waits_for }}»</span>
-          {% endif %}
-        </div>
-        {% endif %}
-      </li>
-      {% endfor %}
-    </ol>
-  {% if done == steps | length %}
-  </details>
-  {% else %}
-  </div>
-  {% endif %}
-</section>
+{% set complete = done == steps | length %}
+{% macro step_list() %}
+<ol class="space-y-2 px-4 py-3 text-sm">
+  {% for step in steps %}
+  {# The step's text starts from 12 rem, wider than any short label («Modpack vinculado», about 9 rem): what
+     follows it (its action, its note) goes under it, aligned with the text, before the label wraps (at 360 px
+     «después de «Servidor vinculado»» left «Build creado» almost no room, owner 2026-12-03). #}
+  <li class="flex flex-wrap items-start gap-x-3 gap-y-1">
+    {% if step.done %}{{ ui.icon("circle-check", "mt-0.5 size-4 text-success") }}
+    {% else %}{{ ui.icon("circle", "mt-0.5 size-4 text-muted") }}{% endif %}
+    <div class="min-w-0 flex-1 basis-48">
+      <p class="flex flex-wrap items-baseline gap-x-2">
+        <span class="font-medium{% if step.done %} text-muted{% endif %}">{{ step.label }}</span>
+        {% if step.detail %}<span class="text-xs text-muted break-words">{{ step.detail }}</span>{% endif %}
+      </p>
+      {% if not step.done %}<p class="text-xs text-muted">{{ step.why }}</p>{% endif %}
+    </div>
+    {% if step.action or step.note or step.waits_for %}
+    <div class="ml-7 min-w-0">
+      {% if step.action %}
+      {{ ui.link_button(step.action[0], step.action[1], small=True) }}
+      {% elif step.note %}
+      <span class="text-xs text-muted">{{ step.note }}</span>
+      {% else %}
+      <span class="text-xs text-muted">después de «{{ step.waits_for }}»</span>
+      {% endif %}
+    </div>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ol>
+{% endmacro %}
+{% call(part) ui.panel(title=None if complete else "Para terminar el alta (" ~ done ~ " de " ~ (steps | length) ~ ")",
+                       attrs={"data-onboarding": ""}, flush=True) %}{% if part == "body" %}
+{% if complete %}
+<details class="group text-sm">
+  <summary class="touch-target flex cursor-pointer list-none items-center gap-2 px-4 py-2 text-muted [&::-webkit-details-marker]:hidden">
+    {{ ui.icon("circle-check", "size-4 text-success") }}<span>Alta completa</span>
+  </summary>
+  {{ step_list() }}
+</details>
+{% else %}
+{{ step_list() }}
+{% endif %}
+{% endif %}{% endcall %}

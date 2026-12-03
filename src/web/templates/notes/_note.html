@@ -1,7 +1,10 @@
 {# One note (O8 tanda 2): `found` is a VersionNote. Its verdict, where and by whom, its comment, and its
    error folded, shown as text only (escaped, P3). #}
 {% import "_macros.html" as ui %}
-<article id="note-{{ found.id }}" data-note{% if oob is defined and oob %} hx-swap-oob="outerHTML"{% endif %} class="space-y-1 rounded-xl border border-line bg-raised p-3 text-sm">
+{# A panel (d-7985ee-00aefe) with the note's own compact padding; the frame is what a save swaps out of band. #}
+{% set note_attrs = {"data-note": "", "hx-swap-oob": "outerHTML"} if oob is defined and oob else {"data-note": ""} %}
+{% call(part) ui.panel(tag="article", id="note-" ~ found.id, attrs=note_attrs, flush=True) %}{% if part == "body" %}
+<div class="space-y-1 p-3 text-sm">
   <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
     {{ ui.verdict(found.verdict) }}
     {% if found.version_number %}<span class="font-medium tabular-nums">{{ found.version_number }}</span>{% endif %}
@@ -29,4 +32,5 @@
     <p class="mt-1 break-words whitespace-pre-line text-muted">{{ before.text }}</p>
   </details>
   {% endif %}
-</article>
+</div>
+{% endif %}{% endcall %}

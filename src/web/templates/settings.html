@@ -18,7 +18,8 @@
 {% block content %}
 {{ ui.page_header("Ajustes") }}
 <section class="max-w-prose space-y-3" aria-label="Ajustes">
-  <form method="post" action="/ajustes" class="space-y-4 rounded-xl border border-line bg-raised p-4">
+  {% call(part) ui.panel(tag="form", attrs={"method": "post", "action": "/ajustes"}) %}{% if part == "body" %}
+  <div class="space-y-4">
     {% for name, legend, options, hint in SETTINGS %}
     {% set error = errors.get(name) %}
     <fieldset class="space-y-1" aria-describedby="settings-hint{{ (' ' ~ name ~ '-hint') if hint else '' }}{{ (' ' ~ name ~ '-error') if error else '' }}">
@@ -36,7 +37,8 @@
     {% endfor %}
     <p id="settings-hint" class="text-xs text-muted">Se guardan en este navegador.</p>
     {{ ui.button("Guardar", type="submit") }}
-  </form>
+  </div>
+  {% endif %}{% endcall %}
   {# D5: the result next to what changed, not in the stack at the top right. #}
   {% if saved %}{{ ui.success("Ajustes guardados.") }}{% endif %}
   {# The API keys live on their own page (d-7985ee-309db6). #}
