@@ -396,3 +396,19 @@ def test_the_sweep_follows_helpers_of_the_same_module() -> None:
     client = TestClient(application)
     client.cookies.set("session", session_cookie(session_for(EDITOR), SECRET))
     assert client.post(route.path, headers={"Sec-Fetch-Site": "same-origin"}).status_code == 403
+
+
+def test_the_api_keys_page_reaches_its_rows() -> None:
+    """`/ajustes/claves` (API keys plan, task 7): creating, revoking and deleting each reach their row of the
+    table, so the check of `ApiKeyService` (own key, or an operator) is the one that answers."""
+    reached = {}
+    for context in iter_route_contexts(app().routes):
+        endpoint = context.endpoint
+        if endpoint is None or endpoint.__module__ != "src.routers.web.api_keys" or not (context.methods or set()) & UNSAFE:
+            continue
+        reached[context.path] = calls_any(endpoint, {"key_create", "key_revoke", "key_delete"})
+    assert reached == {
+        "/ajustes/claves": {"key_create"},
+        "/ajustes/claves/{key_id}/revocar": {"key_revoke"},
+        "/ajustes/claves/{key_id}/borrar": {"key_delete"},
+    }

@@ -29,6 +29,8 @@ from src.exceptions import (
     InvalidToken,
 )
 from src.library.auth.api_key import api_keys_enabled, generate_key, key_hash, visible_prefix
+# How old the login may be to create a key (d-7985ee-42a7b3): one value for the service and the IdP's max_age.
+from src.library.auth.recent import RECENT_LOGIN
 from src.library.utils import as_utc, utcnow
 from src.model.audit import AuditTarget
 from src.model.users import ApiKey, ApiKeyPermissions
@@ -42,8 +44,6 @@ KEY_CAP = 10
 EXPIRY_DAYS = (7, 30, 90, 365)
 DEFAULT_EXPIRY_DAYS = 30
 MAX_EXPIRY = timedelta(days=365)
-# How old the login may be to create a key (d-7985ee-42a7b3).
-RECENT_LOGIN = timedelta(minutes=10)
 NAME_MAX = 100
 
 
@@ -96,6 +96,11 @@ class ApiKeyService:
             raise HTTP_422_UNPROCESSABLE_ENTITY("An API key expires after today and within a year")
         return datetime.combine(expires_on + timedelta(days=1), time(), tzinfo=timezone.utc)
 
+    def login_is_recent(self, login_at: Optional[datetime]) -> bool:
+        """Whether a login at `login_at` still lets its session create a key: none is an old one
+        (d-7985ee-33ba13). `key_create` asks this, and the panel asks it to offer the form or the login."""
+        return login_at is not None and self.clock() - as_utc(login_at) <= RECENT_LOGIN
+
     async def key_create(self, actor: Actor, *, name: str, permissions: ApiKeyPermissions,
                          login_at: Optional[datetime], all_packs: bool = False, bundle_ids: Sequence[str] = (),
                          expires_in_days: Optional[int] = None, expires_on: Optional[date] = None) -> NewApiKey:
@@ -106,7 +111,7 @@ class ApiKeyService:
                                      code="api_keys_disabled")
         _refuse_a_key(actor)
         now = self.clock()
-        if login_at is None or now - as_utc(login_at) > RECENT_LOGIN:
+        if not self.login_is_recent(login_at):
             raise HTTP_403_FORBIDDEN("Creating an API key needs a login from the last 10 minutes: log in again",
                                      code="recent_login_required")
         name = name.strip()
@@ -138,6 +143,17 @@ class ApiKeyService:
         if not actor.is_operator:
             raise HTTP_403_FORBIDDEN("Only an operator sees every API key")
         return await self.keyDB.key_list_every()
+
+    async def key_owner_names(self, actor: Actor, keys: Sequence[ApiKey]) -> dict[tuple[str, str], str]:
+        """The name of each key's owner, by `(iss, sub)`, for the operator's list (d-7985ee-195bf5; a read): the
+        IdP's name, then the email, then the subject of an owner no longer stored."""
+        if not actor.is_operator:
+            raise HTTP_403_FORBIDDEN("Only an operator sees every API key")
+        names: dict[tuple[str, str], str] = {}
+        for owner in dict.fromkeys((key.iss, key.sub) for key in keys):
+            user = await self.users.user_find(*owner)
+            names[owner] = next((v for v in ((user.name, user.email) if user else ()) if v), owner[1])
+        return names
 
     async def _managed(self, actor: Actor, key_id: str) -> ApiKey:
         """The key the actor may revoke or delete: theirs, or anyone's for an operator (like `NoteService.archive`).

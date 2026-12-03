@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 import src.routers.web.activity as activity
+import src.routers.web.api_keys as api_keys
 import src.routers.web.home as home
 import src.routers.web.knowledge as knowledge
 import src.routers.web.modpacks as modpacks
@@ -18,6 +19,7 @@ WEB_MODULES = [
     servers,
     activity,
     settings,
+    api_keys,
 ]
 
 def include_routers_web(app: FastAPI) -> None:

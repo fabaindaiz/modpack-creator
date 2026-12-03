@@ -33,6 +33,8 @@ EMPTY_WITHOUT_ACTION: dict[tuple[str, str], str] = {
         "En la lista parcial, «Cargar todas desde Modrinth» está justo encima; en la completa no hay nada que hacer.",
     ("servers/_compare.html", "Ninguna diferencia con el build"):
         "El servidor coincide con el build: el aviso de arriba lo dice y no hay nada que hacer.",
+    ("settings/_api_keys.html", "Todavía no hay claves de API."):
+        "«Crear una clave», el paso siguiente, está justo encima en el mismo fragmento; sin login reciente, o apagadas, ese panel dice por qué no.",
     ("servers/list.html", "Todos los servidores del panel ya están aquí."):
         "Es el estado bueno: no falta ningún servidor por agregar.",
 }
