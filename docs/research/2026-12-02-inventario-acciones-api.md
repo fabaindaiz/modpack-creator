@@ -65,7 +65,7 @@ para que el dueño revise la clasificación antes de construir las tareas 5, 6 y
 | 23 | Quitar un mod | `DELETE /v1/modpack/{id}/project/{project_id}` | `ModpackService.project_remove` | editor | Modpacks | E | a decidir — la misma regla que #22 (punto 4) | a decidir | 404 fuera |
 | 24 | Resolver el pack (guarda la última resolución y el catálogo) | `POST /v1/modpack/{id}/resolve` | `ModpackService.resolve` | editor | Modpacks | E | no: no toca ningún servidor ni build | permitida (Modpacks · editar; la lectura sin resolver es la ruta nueva N3) | 404 fuera |
 | 25 | «Actualizar desde Modrinth» (trabajo de catálogo) | `POST /v1/modpack/{id}/catalog` | `ModpackService.catalog_refresh` | editor | Modpacks | E | no | permitida (Modpacks · editar) | 404 fuera |
-| 26 | Crear un build de prueba | `POST /v1/modpack/{id}/build` `test=true` | `ModpackService.build_request` | editor | Modpacks | E | no: una prueba nunca es «último» ni recomendado | permitida (Modpacks · editar) | 404 fuera |
+| 26 | Crear un build de prueba | `POST /v1/modpack/{id}/build` `test=true` | `ModpackService.build_request` | editor | Publicar builds (corregida, d-7985ee-9d3845; decía Modpacks) | E | no: una prueba nunca es «último» ni recomendado | permitida (Publicar builds · editar; con solo Modpacks, 403) | 404 fuera |
 | 27 | Crear un build normal (pasa a «último») | `POST …/build` `test=false` | `ModpackService.build_request` | editor | Publicar builds | E | no: ningún servidor se actualiza solo (d-7985ee-c2adc8) | permitida (Publicar builds · editar); con solo Modpacks, 403 que lo dice (A2) | 404 fuera |
 | 28 | Listar los builds | `GET /v1/modpack/{id}/build` | `ModpackService.build_find` | editor | Modpacks | L | no | permitida (Modpacks · leer) | 404 fuera |
 | 29 | Ver un build | `GET …/build/{number}` | `ModpackService.build_get` | editor | Modpacks | L | no | permitida (Modpacks · leer) | 404 fuera |
@@ -185,8 +185,8 @@ una clave.
 | 88 | Ver qué pierde un servidor al cambiar de pack | panel | `PterodactylService.link_change` | operador | Servidores | L | — | 403 por operador | — |
 | 89 | Ver los servidores que se pueden vincular | panel | `PterodactylService.linkable_servers` | operador | Servidores | L | — | 403 por operador | — |
 | 90 | «Descargar diagnóstico (.jsonl)» | panel | `DiagnosticsService.export` | operador | ninguna | L | — | 403 por operador | — |
-| 91 | Revocar la clave de otra persona (futura) | panel | `ApiKeyService.revoke` | operador (d-7985ee-195bf5) | ninguna | E | — | 403 por operador | — |
-| 92 | Crear o revocar claves con una clave (futura) | panel | `ApiKeyService.create`, `ApiKeyService.revoke` | editor (login de menos de 10 min) | ninguna | E | no | 403 cerrada (tarea 3 del plan; d-7985ee-42a7b3) | — |
+| 91 | Revocar la clave de otra persona (futura) | panel | `ApiKeyService.key_revoke` | operador (d-7985ee-195bf5) | ninguna | E | — | 403 por operador | — |
+| 92 | Crear o revocar claves con una clave (futura) | panel | `ApiKeyService.key_create`, `ApiKeyService.key_revoke` | editor (login de menos de 10 min) | ninguna | E | no | 403 cerrada (tarea 3 del plan; d-7985ee-42a7b3) | — |
 
 **Acciones de editor que hoy solo están en el panel** y que ninguna clave alcanza mientras no tengan ruta en `/v1`:
 `decision_set` y `decisions_set`, `pin_origin_select` (puede bajar con confirmación: si alguna vez tiene ruta, la
@@ -314,6 +314,21 @@ Cada punto con sus opciones, la recomendada primero.
    sacarlo de su lista; no cambia lo que una clave alcanza.
 10. **`loader_version` y `server_decisions`** son campos de `PATCH` que el plan no clasificaba (puntos 1 y 3). Cambian
     la **tarea 6**.
+
+## Correcciones y cumplimiento (2026-12-03, tarea 6 del plan)
+
+- **#91 y #92** nombraban `ApiKeyService.create` y `.revoke`; los métodos son `key_create` y `key_revoke` (la revisión
+  del plan los renombró: `create` chocaba con `NoteService.create` en la tabla de roles).
+- **#26** (build de prueba) pide **Publicar builds**, no Modpacks: lo decidió el dueño en d-7985ee-9d3845 (A2),
+  después de este inventario.
+- Las filas «a decidir» de arriba quedaron decididas en d-7985ee-658aa9 (todas con la recomendada, salvo #73 y #74);
+  las tablas conservan la lectura original. Lo peligroso para una clave se niega con un 403 `dangerous_action`
+  (`key_dangerous` en `src/library/auth/scopes.py`), en el servicio y antes de escribir: #6, #7, #8 (con valor
+  previo), #12, #14 (pasar a «solo cliente» un mod instalado), #15, #17, #22 y #23 (quitar un mod instalado o de un
+  puente activo), #32 y #37 (un build más viejo que el vigente: el recomendado, si no el último). Lo fijan
+  `tests/test_api_key_dangerous.py` y `tests/test_routes_key_scopes.py::test_no_key_does_a_dangerous_action_by_any_route_or_field`.
+  `PATCH pins` pasa por `_pin_checked` para todos (punto 2). Importar sobre un pack existente (punto 5) espera la
+  tarea 8, que lleva la clave al trabajo.
 
 ## Cuentas
 

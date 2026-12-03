@@ -142,7 +142,9 @@ def test_the_dashboard_lists_are_cards_not_tables() -> None:
     for caption in ("Servidores", "Últimos builds", "Trabajos"):
         assert f'aria-label="{caption}"' in text
     assert f'href="/modpacks/{BUNDLE_ID}"' in text and "#3" in text  # the latest build
-    assert "grid-cols-[minmax(0,1fr)_" in text  # the long text takes the rest, the short ones their width
+    # The long text takes the rest, never under a word of 20 characters; the short ones their width
+    # (tests/test_web_tables.py; owner, 2026-12-03).
+    assert "grid-cols-[minmax(10rem," in text and "minmax(0," not in text
 
 
 def test_an_empty_dashboard_says_so_in_each_list() -> None:

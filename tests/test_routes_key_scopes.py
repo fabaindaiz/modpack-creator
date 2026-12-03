@@ -294,3 +294,49 @@ def test_the_sweep_resolves_a_call_by_the_receivers_class() -> None:
     from src.routers.v1.notes import note_get
 
     assert service_calls(note_get) == {"NoteService.get"}
+
+
+# Each dangerous action of the inventory, by its route or its field (task 6 and the danger part of 16; d-7985ee-a6964a,
+# 058658, 658aa9): method, the path after the pack, query, body, and the inventory's row. The pack is the double of
+# `tests/test_api_key_dangerous.py`: JEI (JJJJJJJJ) runs in the build in force (12), Connector is on, 11 is a test.
+DANGEROUS_REQUESTS: list[tuple[str, str, dict[str, str], Any, str]] = [
+    ("PATCH", "", {}, {"version": "1.21"}, "#6 Minecraft version"),
+    ("PATCH", "", {}, {"loader": "fabric"}, "#7 loader"),
+    ("PATCH", "", {}, {"loader_version": "21.1.80"}, "#8 a loader version already set"),
+    ("PATCH", "", {"confirm_downgrade": "true"}, {"pins": {"JJJJJJJJ": "jei-old0"}}, "#12 a confirmed downgrade"),
+    ("PATCH", "", {}, {"server_decisions": {"JJJJJJJJ": False}}, "#14 client-only a mod that runs"),
+    ("PATCH", "", {}, {"secondary_loaders": []}, "#15 a bridge"),
+    ("PATCH", "", {}, {"name": "renamed", "loader": "fabric"}, "#7 with a safe field"),
+    ("POST", "/via", {"confirm_via": "true"}, {"project_id": "JJJJJJJJ", "native": True}, "#17 a confirmed way"),
+    ("PUT", "/project", {}, ["NNNNNNNN"], "#22 a replace that removes what runs"),
+    ("DELETE", "/project/JJJJJJJJ", {}, None, "#23 removing a mod that runs"),
+    ("DELETE", "/project/u58R1TMW", {}, None, "#23 removing an active bridge"),
+    ("POST", "/build/11/approve", {"recommend": "true"}, None, "#32 approving and recommending an older test"),
+    ("PUT", "/recommended/10", {}, None, "#37 recommending an older build"),
+]
+
+
+def test_no_key_does_a_dangerous_action_by_any_route_or_field() -> None:
+    """With every area at edit and every pack, each dangerous route or field of /v1 is a 403 `dangerous_action`,
+    and the base is never written (the double records every write)."""
+    import main
+    from dependency_injector import providers
+
+    from src.dependences import get_current_actor
+    from tests.test_api_key_dangerous import service
+
+    modpack, base = service()
+    main.container.modpackService.override(providers.Object(modpack))
+    try:
+        application = app()
+        application.dependency_overrides[get_current_actor] = lambda: key_actor(EDIT_ALL)
+        client = TestClient(application, raise_server_exceptions=False)
+        result = {}
+        for method, tail, params, body, row in DANGEROUS_REQUESTS:
+            response = client.request(method, f"/v1/modpack/{PACK_A}{tail}", params=params, json=body)
+            result[row] = (response.status_code, response.json().get("code"))
+    finally:
+        main.container.modpackService.reset_override()
+    assert len(result) == len(DANGEROUS_REQUESTS)
+    assert {row: answer for row, answer in result.items() if answer != (403, "dangerous_action")} == {}
+    assert base.writes == []

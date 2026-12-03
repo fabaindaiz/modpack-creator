@@ -313,7 +313,8 @@ def test_the_confirm_dialog_keeps_its_look() -> None:
 
 def test_the_card_list_keeps_its_look() -> None:
     html = render('{% call ui.card_list("Nada.", "Trabajos") %}<li>x</li>{% endcall %}')
-    assert re.match(r'\s*<ul\b[^>]*aria-label="Trabajos"', html), html
+    # Inside the container its columns follow (ui.CARD_LAYOUTS, owner 2026-12-03).
+    assert re.match(r'\s*<div class="@container">\s*<ul\b[^>]*aria-label="Trabajos"', html), html
     assert frame_classes(html, "ul") == {"divide-y", "divide-line-soft", "rounded-xl", "border", "border-line",
                                          "bg-raised"}
     empty = render('{% call ui.card_list("Nada.") %}{% endcall %}')

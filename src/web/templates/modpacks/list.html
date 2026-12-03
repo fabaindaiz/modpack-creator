@@ -41,7 +41,9 @@
         <label for="new-description" class="text-sm font-medium">Descripción</label>
         <textarea id="new-description" name="description" rows="2" maxlength="2000" class="{{ FIELD }}"></textarea>
       </div>
-      <div class="grid grid-cols-2 gap-3">
+      {# Side by side only where each field has room for its label: «Versión de Minecraft», about 9.6 rem in
+         `font-medium`, wrapped in a fixed `grid-cols-2` at 360 and 1024 px (owner, 2026-12-03). #}
+      <div class="grid grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-3">
         <div>
           <label for="new-version" class="text-sm font-medium">Versión de Minecraft</label>
           {% with field_id="new-version", suggested=None, field_class=FIELD %}{% include "_game_version_field.html" %}{% endwith %}
