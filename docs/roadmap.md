@@ -108,10 +108,10 @@ contexto limpio y corregidos, para correr en paralelo:
 
 Sus páginas (privadas del dueño, regeneradas con `bundle.py plan page`): https://claude.ai/artifact/88ez7U568ewg6uyfRLcSpQ (visual) y https://claude.ai/artifact/AWNnLPoE33XsMMn3Nef3Bt (API keys).
 
-El dueño pidió no implementar todavía. **El primer paso de la próxima sesión** es la respuesta del dueño a lo que sigue
-abierto en el plan de API keys: A2, A5, A7, A8, A9 y A13 (el login reciente con SSO, antes de la tarea 7), cada una con
-su recomendación en el plan. Después: los carriles (`lanes`), con hasta tres agentes. La dependencia del SDK de MCP se
-pregunta antes de la tarea 12.
+El dueño pidió no implementar todavía. **El primer paso de la próxima sesión**, cuando el dueño diga que se implementa: repartir los dos planes en carriles
+(`lanes`), hasta tres agentes a la vez contando todos los vivos. Todo lo que los planes dejaban abierto ya está decidido
+(2026-12-03: d-7985ee-bc0725, 9d3845, 170188, 9118ec, ea4bd5, 33ba13 y, para el SDK de MCP, 7228c8 con el spike
+`docs/research/2026-12-03-sdk-mcp.md`).
 
 El deploy de F1 y de la tanda de pendientes (el dueño corre `./scripts/update.sh` en el servidor);
 el test de roles que falla según el orden: la causa (un override que se filtraba) se arregló en F2, en
