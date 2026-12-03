@@ -7,10 +7,14 @@ from src.model.users.api_key import ApiKeyPermissions
 
 
 class ActorRef(BaseModel):
-    """Who did something, as stored: the identity is `iss` + `sub`; `name` is only for display."""
+    """Who did something, as stored: the identity is `iss` + `sub`; `name` is only for display. Done with an API key,
+    also the key's id and name (API keys plan, task 8): the audit names it, and a job a key queued runs as that key
+    again. Never the secret. Both default to None, so what was stored before keys still reads."""
     iss: str
     sub: str
     name: str
+    key_id: Optional[str] = None
+    key_name: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -42,4 +46,6 @@ class Actor:
             object.__setattr__(self, "is_operator", False)
 
     def ref(self) -> ActorRef:
-        return ActorRef(iss=self.iss, sub=self.sub, name=self.name)
+        if self.key is None:
+            return ActorRef(iss=self.iss, sub=self.sub, name=self.name)
+        return ActorRef(iss=self.iss, sub=self.sub, name=self.name, key_id=self.key.id, key_name=self.key.name)

@@ -2,6 +2,7 @@
 always had, and `code` a short word a script can branch on, the error's own or its status's. `add_error_handlers`
 installs the handlers that write that shape, also for the errors FastAPI and Starlette raise themselves."""
 import logging
+import math as _math
 from typing import Any, Optional
 from typing import ClassVar as _ClassVar
 from fastapi import HTTPException, status
@@ -63,6 +64,10 @@ async def http_error_handler(request: _Request, exc: Exception) -> _Response:
     if not isinstance(exc, _StarletteHTTPException):
         raise exc
     headers = getattr(exc, "headers", None)
+    retry_after = getattr(exc, "retry_after", None)
+    if isinstance(exc, HTTP_429_TOO_MANY_REQUESTS) and retry_after is not None and "Retry-After" not in (headers or {}):
+        # A 429 that knows how long to wait says so (RFC 9110 §10.2.3), in whole seconds.
+        headers = {**(headers or {}), "Retry-After": str(max(1, _math.ceil(retry_after)))}
     if not _is_body_allowed_for_status_code(exc.status_code):
         return _Response(status_code=exc.status_code, headers=headers)
     return _JSONResponse({"detail": exc.detail, "code": error_code(exc)}, status_code=exc.status_code,

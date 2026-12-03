@@ -139,3 +139,23 @@ def test_a_document_stored_before_a_field_existed_still_reads(mongo: MongoRunner
     assert found is not None and found.name == "old"
     assert found.permissions == ApiKeyPermissions() and found.all_packs is False and found.bundle_ids == []
     assert found.prefix == "" and found.last_used_at is None and found.revoked_at is None
+
+
+def test_last_used_is_stamped_only_when_the_last_stamp_is_old_enough(mongo: MongoRunner) -> None:
+    """API keys task 8: `key_touch` writes in one conditional update, so two requests in the same minute stamp once
+    even when they race."""
+    db = ApiKeyDatabase()
+
+    async def scenario() -> tuple[list[bool], Any]:
+        key = await db.key_insert(_key(generate_key()))
+        minute = timedelta(minutes=1)
+        first = await db.key_touch(str(key.id), T0, T0 - minute)
+        racing = await db.key_touch(str(key.id), T0 + timedelta(seconds=1), T0 + timedelta(seconds=1) - minute)
+        later = await db.key_touch(str(key.id), T0 + minute, T0)
+        missing = await db.key_touch("not-an-id", T0, T0)
+        stored = await db.key_get(str(key.id))
+        return [first, racing, later, missing], stored.last_used_at if stored else None
+
+    stamps, last = mongo(scenario)
+    assert stamps == [True, False, True, False]
+    assert last is not None and last.replace(tzinfo=timezone.utc) == T0 + timedelta(minutes=1)

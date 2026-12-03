@@ -83,3 +83,14 @@ def test_a_chosen_target_reads_back_as_a_filter(text: str, expected: tuple[objec
     """The owner, 2026-10-13 (minor 7): the field holds «name · kind»; `kind:id` (old links) still
     works, only for a kind the panel knows, so a name with a colon is still a name."""
     assert parse_target(text) == expected
+
+
+def test_an_event_made_with_a_key_names_the_key() -> None:
+    """API keys task 8: «Quién» reads the owner and the key, never its secret (the event has none)."""
+    from src.model.users.actor import ActorRef
+    from src.web.audit_labels import actor_label
+
+    assert actor_label(ActorRef(iss="i", sub="s", name="Ana")) == "Ana"
+    assert actor_label(ActorRef(iss="i", sub="s", name="Ana", key_id="k1", key_name="CI")) == "Ana con la clave «CI»"
+    # A key named in the event without its name (none is stored so, but the shape allows it): its id.
+    assert actor_label(ActorRef(iss="i", sub="s", name="Ana", key_id="k1")) == "Ana con la clave k1"

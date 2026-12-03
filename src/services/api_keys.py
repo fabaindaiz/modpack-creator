@@ -14,6 +14,7 @@ an off switch must not keep a leaked key from being revoked.
 
 Permissions are checked here, never in a route (d-7985ee-edef1e): the same rules hold for /v1 and for the panel.
 """
+import logging
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone
@@ -30,11 +31,12 @@ from src.exceptions import (
 )
 from src.library.auth.api_key import api_keys_enabled, generate_key, key_hash, visible_prefix
 # How old the login may be to create a key (d-7985ee-42a7b3): one value for the service and the IdP's max_age.
+from src.library.auth.rate import KeyRate
 from src.library.auth.recent import RECENT_LOGIN
 from src.library.utils import as_utc, utcnow
 from src.model.audit import AuditTarget
 from src.model.users import ApiKey, ApiKeyPermissions
-from src.model.users.actor import Actor, ActorKey
+from src.model.users.actor import Actor, ActorKey, ActorRef
 from src.services.audit import AuditSink
 from src.services.users import UsersService
 
@@ -45,6 +47,16 @@ EXPIRY_DAYS = (7, 30, 90, 365)
 DEFAULT_EXPIRY_DAYS = 30
 MAX_EXPIRY = timedelta(days=365)
 NAME_MAX = 100
+# `last_used_at` is written at most this often per key (task 8): «Último uso» is shown to the minute or coarser, and a
+# script making requests every second would otherwise write on every one.
+LAST_USED_EVERY = timedelta(minutes=1)
+
+logger = logging.getLogger("modpack.api_keys")
+
+# Why a job an API key queued did not run (task 8): the key no longer holds. A job's error is read in the panel, in
+# Spanish like the others (text not yet seen by the owner).
+KEY_SPENT = ("La clave de API que pidió este trabajo ya no vale: fue revocada, caducó o se borró, o las claves de API "
+             "están apagadas. No se hizo nada.")
 
 
 
@@ -71,11 +83,13 @@ def _owns(actor: Actor, key: ApiKey) -> bool:
 
 class ApiKeyService:
     def __init__(self, keyDB: ApiKeyDatabase, users: UsersService, audit: AuditSink,
-                 clock: Callable[[], datetime] = utcnow) -> None:
+                 clock: Callable[[], datetime] = utcnow, rate: Optional[KeyRate] = None) -> None:
         self.keyDB = keyDB
         self.users = users
         self.audit = audit
         self.clock = clock
+        # Each key's requests of the minute (task 8), in this process: the service is a singleton.
+        self.rate = rate or KeyRate()
 
     def _expiry(self, now: datetime, expires_in_days: Optional[int], expires_on: Optional[date]) -> datetime:
         """When a new key expires: one of the offered spans, or a date (it works through that day, UTC) or a moment;
@@ -188,11 +202,33 @@ class ApiKeyService:
     async def key_resolve(self, secret: str) -> Actor:
         """The Actor of a request that came with `secret`: its owner, with the key's permissions and packs, never an
         operator. A malformed, unknown, revoked or expired key, an owner gone or no longer authorized, and any key
-        while API_KEYS is off are the same `InvalidToken`."""
+        while API_KEYS is off are the same `InvalidToken`. A key that resolves counts one request against its
+        minute (`KeyRate`: past it, a 429) and is stamped as used, at most once every `LAST_USED_EVERY`."""
         if not api_keys_enabled():
             raise InvalidToken()
         key = await self.keyDB.key_find(secret)
-        if key is None or key.revoked_at is not None or as_utc(key.expires_at) <= self.clock():
+        if key is None:
+            raise InvalidToken()
+        actor = await self._actor_of(key)
+        self.rate.take(str(key.id))
+        await self._stamp_used(key)
+        return actor
+
+    async def key_rebuild(self, ref: ActorRef) -> Actor:
+        """The Actor of a job an API key queued (`ref.key_id`), when the job runs: the key again by its id, under the
+        same rules as a request (`InvalidToken` if it was revoked, expired or deleted meanwhile, its owner is no
+        longer let in, or API_KEYS is off), so the job does what the key may and its audit names it. Not counted
+        against the key's minute nor stamped as used: the request that queued it was."""
+        if not api_keys_enabled() or ref.key_id is None:
+            raise InvalidToken()
+        key = await self.keyDB.key_get(ref.key_id)
+        if key is None or (key.iss, key.sub) != (ref.iss, ref.sub):
+            raise InvalidToken()
+        return await self._actor_of(key)
+
+    async def _actor_of(self, key: ApiKey) -> Actor:
+        """The Actor of a stored key that still holds: not revoked, not expired, its owner still let in."""
+        if key.revoked_at is not None or as_utc(key.expires_at) <= self.clock():
             raise InvalidToken()
         owner = await self.users.user_find(key.iss, key.sub)
         if owner is None or not self.users.authorized_now(owner):
@@ -201,3 +237,27 @@ class ApiKeyService:
         return Actor(iss=key.iss, sub=key.sub, name=name, groups=frozenset(owner.groups), is_operator=False,
                      key=ActorKey(id=str(key.id), name=key.name, permissions=key.permissions,
                                   all_packs=key.all_packs, bundle_ids=frozenset(key.bundle_ids)))
+
+    async def _stamp_used(self, key: ApiKey) -> None:
+        """`last_used_at`, written only when the stored one is `LAST_USED_EVERY` old: the request has just read the
+        key, so most requests write nothing. A failing write is logged and the request goes on: when a key was last
+        used is a hint for its owner, never a reason to refuse a valid key."""
+        now = self.clock()
+        if key.last_used_at is not None and now - as_utc(key.last_used_at) < LAST_USED_EVERY:
+            return
+        try:
+            await self.keyDB.key_touch(str(key.id), now, now - LAST_USED_EVERY)
+        except Exception:
+            logger.warning("stamping an API key as used failed", exc_info=True, extra={"key_id": str(key.id)})
+
+
+async def job_actor(ref: ActorRef, keys: Optional["ApiKeyService"]) -> Actor:
+    """Who runs a job, from who asked for it (`job.requested_by`): a session's request runs as that person, never an
+    operator (each handler that needs the role says so itself); an API key's runs as that key again
+    (`ApiKeyService.key_rebuild`), and fails closed without the key service. `InvalidToken` when the key no longer
+    holds: the handler fails the job before doing anything."""
+    if ref.key_id is None:
+        return Actor(iss=ref.iss, sub=ref.sub, name=ref.name, groups=frozenset(), is_operator=False)
+    if keys is None:
+        raise InvalidToken()
+    return await keys.key_rebuild(ref)
