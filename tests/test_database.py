@@ -18,6 +18,8 @@ from tests.conftest import MongoRunner
 pytestmark = pytest.mark.network
 
 ISS = "https://idp.example.org/application/o/modpack/"
+# What a login stores besides the identity (d-7985ee-84f6d6); tests/test_auth.py checks it.
+LOGIN: dict[str, Any] = {"groups": ["modpack-admins"], "login_at": datetime(2026, 12, 1, tzinfo=timezone.utc)}
 
 
 def identity(sub: str = "abc123", email: str = "owner@example.org", name: str = "Owner") -> UsersProviderAuthentik:
@@ -27,8 +29,8 @@ def identity(sub: str = "abc123", email: str = "owner@example.org", name: str = 
 def test_a_new_identity_creates_one_user_and_finds_it_again(mongo: MongoRunner) -> None:
     async def scenario() -> tuple[Any, Any, int]:
         users = UsersDatabase()
-        first = await users.user_from_provider(identity())
-        again = await users.user_from_provider(identity(email="changed@example.org"))
+        first = await users.user_from_provider(identity(), **LOGIN)
+        again = await users.user_from_provider(identity(email="changed@example.org"), **LOGIN)
         return first.id, again.id, await UsersInternal.count()
 
     first, again, count = mongo(scenario)
@@ -39,8 +41,8 @@ def test_a_new_identity_creates_one_user_and_finds_it_again(mongo: MongoRunner) 
 def test_the_identity_is_issuer_and_subject_not_email(mongo: MongoRunner) -> None:
     async def scenario() -> int:
         users = UsersDatabase()
-        await users.user_from_provider(identity(sub="one"))
-        await users.user_from_provider(identity(sub="two"))
+        await users.user_from_provider(identity(sub="one"), **LOGIN)
+        await users.user_from_provider(identity(sub="two"), **LOGIN)
         return await UsersInternal.count()
 
     assert mongo(scenario) == 2
@@ -54,7 +56,7 @@ def test_a_user_stored_before_subjects_is_migrated_by_email_once(mongo: MongoRun
             "provider": {"type": "authentik", "iss": ISS, "name": "Old name",
                          "email": "owner@example.org", "email_verified": True},
         })
-        user = await UsersDatabase().user_from_provider(identity(name="New name"))
+        user = await UsersDatabase().user_from_provider(identity(name="New name"), **LOGIN)
         stored = await UsersInternal.get(legacy.inserted_id)
         assert stored is not None
         return legacy.inserted_id, user.id, stored.model_dump(), await UsersInternal.count()
@@ -221,7 +223,7 @@ def test_a_user_read_after_a_change_is_the_changed_user(mongo: MongoRunner) -> N
     """Un permiso revocado tiene que valer en el siguiente request, no en 10 minutos (i-7985ee-c7b593)."""
     async def scenario() -> str:
         users = UsersDatabase()
-        user = await users.user_from_provider(identity(name="Before"))
+        user = await users.user_from_provider(identity(name="Before"), **LOGIN)
         await users.user_get(str(user.id))
         await UsersInternal.get_pymongo_collection().update_one({"_id": user.id}, {"$set": {"name": "After"}})
         return (await users.user_get(str(user.id))).name
