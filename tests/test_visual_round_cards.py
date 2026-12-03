@@ -21,26 +21,17 @@ from tests.web_rules import TEMPLATES, ratchet
 CARD_CLASSES = frozenset({"rounded-xl", "border", "border-line", "bg-raised"})
 CLASS_ATTRIBUTE = re.compile(r'(?<![\w:-])class="([^"]*)"')
 # Boxes written by hand, per template outside `_macros.html` (2026-12-03: 46; 42 after task 6 took home.html's
-# four; 34 after task 8, batch A, took its eight). Each batch (tasks 8 to 11) moves its files' boxes to
+# four; 34 after task 8, batch A, took its eight; 24 after task 10, batch C1, took its ten). Each batch (tasks 8 to 11) moves its files' boxes to
 # `ui.panel` or `ui.dialog_frame` and takes their keys out; none grows.
 HAND_CARD_BASELINE: dict[str, int] = {
     "knowledge/_mark_dialog.html": 1,
     "modpacks/_bridge_dialog.html": 1,
-    "modpacks/_bridges.html": 1,
-    "modpacks/_changes.html": 1,
-    "modpacks/_channels.html": 1,
-    "modpacks/_decide_dialog.html": 1,
     "modpacks/_import_forms.html": 3,
-    "modpacks/_mods.html": 1,
-    "modpacks/_pending.html": 1,
     "modpacks/_pin_confirm.html": 1,
     "modpacks/_replacements.html": 1,
-    "modpacks/_suggestions.html": 1,
     "modpacks/_via_confirm.html": 1,
-    "modpacks/_via_tab.html": 1,
     "modpacks/build.html": 1,
     "modpacks/compare.html": 1,
-    "modpacks/detail.html": 2,
     "modpacks/import.html": 1,
     "modpacks/list.html": 1,
     "modpacks/updates.html": 3,

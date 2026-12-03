@@ -43,13 +43,10 @@ EMPTY_WITHOUT_ACTION: dict[tuple[str, str], str] = {
 
 # Empty states without their macro or without their next step, per template outside `_macros.html`
 # (2026-12-03: 22 in 15 files; 17 in 14 after task 6 took home.html's five; 13 in 11 after task 8, batch A,
-# took activity's and knowledge's four). Task 6 and the batches 8 to 11 move their files' to `ui.empty` and
+# took activity's and knowledge's four; 9 in 8 after task 10, batch C1, took the modpack page's four). Task 6 and the batches 8 to 11 move their files' to `ui.empty` and
 # take their keys out; none grows.
 EMPTY_BASELINE: dict[str, int] = {
-    "modpacks/_changes.html": 1,
-    "modpacks/_mods.html": 2,
     "modpacks/_replacements.html": 1,
-    "modpacks/_suggestions.html": 1,
     "modpacks/list.html": 1,
     "modpacks/updates.html": 1,
     "mods/_changelog.html": 1,

@@ -5,14 +5,15 @@
 {% if not current %}
 <p class="text-sm text-muted">Lo pendiente se ve al consultar Modrinth: {{ "todavía no se resolvió." if saved is none else "el modpack cambió desde la última resolución." }}</p>
 {% elif not saved.suggestions %}
-<p class="text-sm text-muted">No hay sugerencias en la resolución vigente.</p>
+{{ ui.empty("inbox", "No hay sugerencias en la resolución vigente.",
+            action=ui.link_button("Ver todos los mods", "/modpacks/" ~ bundle_id ~ "?vista=todos", small=True)) }}
 {% else %}
 {# Iris is suggested for the shaders without it, not as an optional dependency (resolution.py). #}
 {% set shaders = saved.entries | selectattr("project_type", "equalto", "shader") | map(attribute="project_id") | list %}
 <p class="text-xs text-muted">Mods que otros del modpack declaran como dependencia opcional en Modrinth, e Iris si el modpack tiene shaders sin él. No se agregan solos.</p>
-<ul class="divide-y divide-line-soft rounded-xl border border-line bg-raised text-sm">
+{% call(part) ui.panel(tag="ul", flush=True) %}{% if part == "body" %}
   {% for suggestion in saved.suggestions %}
-  <li class="flex flex-wrap items-center gap-2 px-3 py-2">
+  <li class="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
     <div class="min-w-0 flex-1 break-words">
       <span class="font-medium">{{ ui.mod_link(suggestion.project_id, titles.get(suggestion.project_id, suggestion.project_id), pack=bundle_id) }}</span>
       {% if suggestion.requested_by %}<span class="text-xs text-muted">· {{ "necesario para" if suggestion.requested_by | reject("in", shaders) | list | length == 0 else "opcional para" }} {% for requester in suggestion.requested_by %}{{ ui.mod_link(requester, titles.get(requester, requester), pack=bundle_id) }}{% if not loop.last %}, {% endif %}{% endfor %}</span>{% endif %}
@@ -23,5 +24,5 @@
     </form>
   </li>
   {% endfor %}
-</ul>
+{% endif %}{% endcall %}
 {% endif %}

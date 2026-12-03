@@ -991,6 +991,12 @@ def dialog_tag(text: str) -> str:
     return text.split("<dialog")[1].split(">")[0]
 
 
+def carries_the_test_mark(tag: str) -> bool:
+    """Whether a dialog's tag sends `prueba=1` with every request from inside (`hx-vals`), written by hand in
+    single quotes or by `ui.dialog_frame`'s `xmlattr`, which escapes the quotes: htmx reads the same value."""
+    return "hx-vals='{\"prueba\": \"1\"}'" in tag or 'hx-vals="{&#34;prueba&#34;: &#34;1&#34;}"' in tag
+
+
 def assert_no_nested_forms(text: str) -> None:
     depth = 0
     for tag in re.finditer(r"<(/?)form\b", text):
@@ -3495,7 +3501,7 @@ def test_every_action_of_a_tests_dialog_keeps_the_mark(
     modpack.lock = lock(entry("P1"), problems=[Problem(kind="no_file", project_id="P1", detail="x")])
     marked = {**data, "prueba": "1"} if data is not None else None
     response = client.request(method, path if data is not None else path + "&prueba=1", headers=HTMX, data=marked)
-    assert "hx-vals='{\"prueba\": \"1\"}'" in dialog_tag(response.text)
+    assert carries_the_test_mark(dialog_tag(response.text))
     plain = client.request(method, path, headers=HTMX, data=data)
     assert "prueba" not in dialog_tag(plain.text)
 
@@ -3514,7 +3520,7 @@ def test_the_dialog_of_a_blocked_test_job_is_a_tests() -> None:
     client, modpack, _ = setup()
     modpack.lock = lock(entry("P1"), problems=[Problem(kind="no_file", project_id="P1", detail="x")])
     modpack.last_test = True
-    assert "hx-vals='{\"prueba\": \"1\"}'" in dialog_tag(client.get(f"/modpacks/{BUNDLE_ID}/builds/dialogo", headers=HTMX).text)
+    assert carries_the_test_mark(dialog_tag(client.get(f"/modpacks/{BUNDLE_ID}/builds/dialogo", headers=HTMX).text))
     modpack.last_test = False
     assert "prueba" not in dialog_tag(client.get(f"/modpacks/{BUNDLE_ID}/builds/dialogo", headers=HTMX).text)
 

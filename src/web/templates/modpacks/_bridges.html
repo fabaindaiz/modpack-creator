@@ -6,8 +6,11 @@
 {% import "_macros.html" as ui %}
 {% if bridges or bridges_idle %}
 {# Its own section with its «?» (O9 D12), saved on change with «Deshacer». #}
-<form id="bridges" hx-post="/modpacks/{{ bundle_id }}/bridges" hx-trigger="change" hx-target="#bridges" hx-swap="outerHTML"{% if bridges_oob is defined and bridges_oob %} hx-swap-oob="true"{% endif %}
-  class="space-y-3 rounded-xl border border-line bg-raised p-4">
+{% set saves = {"hx-post": "/modpacks/" ~ bundle_id ~ "/bridges", "hx-trigger": "change", "hx-target": "#bridges",
+                 "hx-swap": "outerHTML"} %}
+{% set bridges_attrs = dict(saves, **{"hx-swap-oob": "true"}) if bridges_oob is defined and bridges_oob else saves %}
+{% call(part) ui.panel(tag="form", id="bridges", attrs=bridges_attrs) %}{% if part == "body" %}
+<div class="space-y-3">
   {% for found in bridges %}
   <label class="flex items-start gap-2 text-sm">
     <input type="checkbox" name="bridge" value="{{ found.key }}"{% if found.key in bundle.secondary_loaders %} checked{% endif %}
@@ -22,7 +25,8 @@
   {% for label in bridges_idle %}
   <p class="text-xs text-warning">{{ label }} está activo, pero no sirve en {{ bundle.version }}: no tiene efecto.</p>
   {% endfor %}
-</form>
+</div>
+{% endif %}{% endcall %}
 {% endif %}
 {% include "modpacks/_undo_notice.html" %}
 {# Saving resolves again (spec §4): #mods comes with it, out of band. #}
