@@ -65,7 +65,7 @@
       {% for server in servers %}
       <li class="flex flex-wrap items-center gap-2 px-3 py-2">
         <a href="/servers/{{ server.id }}" class="min-w-0 flex-1 font-medium break-words hover:text-link hover:underline">{{ server.name }}</a>
-        {% if server.is_suspended %}{{ ui.badge("Suspendido", "danger") }}{% elif server.status %}{{ ui.badge(SERVER_STATUS.get(server.status, server.status | replace("_", " ") | capitalize), "warning") }}{% else %}{{ ui.badge("Sin estado especial") }}{% endif %}
+        {% if server.is_suspended %}{{ ui.badge("Suspendido", "danger") }}{% elif server.status %}{{ ui.badge(SERVER_STATUS.get(server.status, server.status | replace("_", " ") | capitalize), "warning") }}{% else %}{{ ui.badge("Sin estado especial", "inactive") }}{% endif %}
         {# Simulating is an operator's (O9 user-walk, A10): an editor reads the server, as on the dashboard. #}
         {% if actor.is_operator %}{{ ui.link_button("Simular instalación", "/servers/" ~ server.id ~ "#instalar", small=True) }}{% else %}{{ ui.link_button("Ver", "/servers/" ~ server.id, small=True) }}{% endif %}
       </li>
