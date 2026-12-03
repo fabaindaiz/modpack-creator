@@ -105,18 +105,35 @@ antes de F1). Lo arregla un `@source not` o un `source(...)` explícito.
 limpieza de la tanda B, hecha. El barrido es determinista desde 6793e03 y 0a17c24. El deploy (`./scripts/update.sh` en el
 servidor) y el CI verde en `main` quedan por confirmar del dueño.
 
-**Siguiente (2026-12-02, rama `design/f3-visual-y-api`, sin código):** dos planes listos, leídos contra el código en
-contexto limpio y corregidos, para correr en paralelo:
-- `docs/superpowers/plans/2026-12-02-ronda-visual.md`: 15 tareas, unas 20 h (i-7985ee-0402c1);
-- `docs/superpowers/plans/2026-12-02-api-keys.md`: 16 tareas, unas 23 h (i-7985ee-426068). Su inventario de acciones
-  está en `docs/research/2026-12-02-inventario-acciones-api.md` (d-7985ee-658aa9).
+**2026-12-03, cierre (s-7985ee-2c38ba): la ronda visual y casi todas las API keys, en `main` (`a625913`, empujado
+por el dueño).** La ronda visual está hecha. Las API keys tienen hechas las tareas 1 a 12, 15 y 16, con la 12 cambiada
+de MCP a «lista para IA», prioridad 1 (d-7985ee-2730aa, d-7985ee-bba5b4). Las 11 decisiones del dueño están en el
+registro, los 202 textos aprobados y la guía de textos en `docs/guia-de-textos.md`. Hubo una revisión en contexto
+limpio de API y auth: tres bajos (uno arreglado, dos en el roadmap).
 
-Sus páginas (privadas del dueño, regeneradas con `bundle.py plan page`): https://claude.ai/artifact/88ez7U568ewg6uyfRLcSpQ (visual) y https://claude.ai/artifact/AWNnLPoE33XsMMn3Nef3Bt (API keys).
+Páginas de los planes (privadas del dueño, regeneradas con `bundle.py plan page`):
+https://claude.ai/artifact/88ez7U568ewg6uyfRLcSpQ (visual) y https://claude.ai/artifact/AWNnLPoE33XsMMn3Nef3Bt (API keys).
 
-El dueño pidió no implementar todavía. **El primer paso de la próxima sesión**, cuando el dueño diga que se implementa: repartir los dos planes en carriles
-(`lanes`), hasta tres agentes a la vez contando todos los vivos. Todo lo que los planes dejaban abierto ya está decidido
-(2026-12-03: d-7985ee-bc0725, 9d3845, 170188, 9118ec, ea4bd5, 33ba13 y, para el SDK de MCP, 7228c8 con el spike
-`docs/research/2026-12-03-sdk-mcp.md`).
+**Para seguir, en orden:**
+1. El segundo barrido de cierre de la ronda visual (`./scripts/visual-sweep.sh`): se cortó por disco lleno. Si pasa
+   igual que el primero (745 capturas, sin problemas), la ronda queda cerrada del todo.
+2. Para el dueño:
+   - los textos «sin ver» de «lista para IA»: los tres 409 de una clave, en castellano, y las secciones nuevas de
+     `/llms.txt` con los textos de la OpenAPI, en inglés;
+   - la cabecera de una clave en el panel («Decisiones pendientes del dueño», 9).
+3. API keys, tarea 13 (documentación: `.env.default`, guía de instalación, referencias) y tarea 14 (revisión de
+   seguridad completa).
+4. «Lista para IA», prioridades 2 y 3 (i-7985ee-43473e), con las opciones ya elegidas.
+5. F4.
+
+**En otra máquina:**
+- podman o Docker con su VM encendida, para test-mongo y el barrido;
+- hatch con Python 3.12;
+- `npm ci` y el Chromium de Playwright;
+- no hace falta `.env.yaml`.
+
+**Para mezclar sin checkout dentro del sandbox:** `git fetch . design/f3-visual-y-api:main`. El push lo corre el dueño:
+el sandbox no lee la clave SSH.
 
 El deploy de F1 y de la tanda de pendientes (el dueño corre `./scripts/update.sh` en el servidor);
 el test de roles que falla según el orden: la causa (un override que se filtraba) se arregló en F2, en
