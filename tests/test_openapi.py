@@ -510,3 +510,70 @@ def test_llms_txt_names_the_dangerous_actions_code() -> None:
     said `insufficient_scope`, and a client branching on it would have asked for a wider key that does not help."""
     text = (Path(__file__).resolve().parent.parent / "src" / "web" / "llms.md").read_text()
     assert "Those answer 403 `dangerous_action`" in text
+
+
+# An unknown field in a body is refused, never ignored (T5 of d-7985ee-f3ccd6): `{"pinz": …}` sent to a PATCH answered
+# 200 with nothing changed, and the client believed the pin was set.
+
+def _objects(spec: dict[str, Any], node: Any, where: str, seen: set[str]) -> Iterator[tuple[str, dict[str, Any]]]:
+    """Every object schema with named properties under `node`, nested ones included, each component once."""
+    if not isinstance(node, dict):
+        return
+    if "$ref" in node:
+        name = node["$ref"].rsplit("/", 1)[1]
+        if name in seen:
+            return
+        seen.add(name)
+        yield from _objects(spec, spec["components"]["schemas"][name], name, seen)
+        return
+    if "properties" in node:
+        yield where, node
+        for field, child in node["properties"].items():
+            yield from _objects(spec, child, f"{where}.{field}", seen)
+    for key in ("items", "additionalProperties"):
+        yield from _objects(spec, node.get(key), where, seen)
+    for key in ("anyOf", "oneOf", "allOf"):
+        for child in node.get(key, []):
+            yield from _objects(spec, child, where, seen)
+
+
+def test_every_json_body_declares_additional_properties_false() -> None:
+    """Each object a JSON body takes, nested ones included, says `additionalProperties: false`: the schema tells a
+    client what the route does with a field it does not know (refuse it)."""
+    spec = schema()
+    bodies, objects, wrong = 0, 0, []
+    for op_id, op in by_operation_id().items():
+        body = op.get("requestBody", {}).get("content", {}).get("application/json", {}).get("schema")
+        if body is None:
+            continue
+        bodies += 1
+        for where, node in _objects(spec, body, op_id, set()):
+            objects += 1
+            if node.get("additionalProperties") is not False:
+                wrong.append(where)
+    assert wrong == []
+    assert bodies >= 14 and objects >= 13  # the 10 body models, SideInput and the body's NoteTarget; 4 lists of ids
+
+
+def test_every_body_model_refuses_an_unknown_field_by_name() -> None:
+    """The model of each JSON body refuses its own example with one field more, and the error names that field."""
+    from pydantic import ValidationError
+
+    examined, wrong = 0, list[tuple[str, Any]]()
+    for op_id, context in route_contexts().items():
+        bodies = context.dependant.body_params
+        annotation = bodies[0].field_info.annotation if bodies else None
+        if not (isinstance(annotation, type) and issubclass(annotation, BaseModel)):
+            continue
+        examined += 1
+        example = next(iter(by_operation_id()[op_id]["requestBody"]["content"]["application/json"]["examples"].values()))
+        try:
+            annotation.model_validate({**example["value"], "pinz": {"AANobbMI": "mc1.21.1-0.6.0"}})
+        except ValidationError as error:
+            found = [(e["type"], e["loc"]) for e in error.errors()]
+            if found != [("extra_forbidden", ("pinz",))]:
+                wrong.append((op_id, found))
+        else:
+            wrong.append((op_id, "accepted"))
+    assert wrong == []
+    assert examined == 10

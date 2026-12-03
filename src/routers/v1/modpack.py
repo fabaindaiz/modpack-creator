@@ -3,7 +3,7 @@ from dependency_injector.wiring import Provide, inject
 from fastapi import APIRouter, Body, Depends, Query, Request
 from starlette.datastructures import UploadFile
 from typing import Optional
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, ConfigDict, field_validator
 from fastapi import Response
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
@@ -120,6 +120,7 @@ async def bundle_update(
     return response
 
 class ViaChange(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     project_id: str
     # True: to its native versions; False: back through its bridge.
     native: bool
@@ -221,6 +222,7 @@ class SavedResolution(BaseModel):
 
 class PinChoice(BaseModel):
     """The version a mod is pinned to: a Modrinth version id of that mod."""
+    model_config = ConfigDict(extra="forbid")
     version_id: str
 
 @router.get("/modpack/{id}/mods", response_model=ModList, responses=errors(403, 404, 422))
@@ -424,6 +426,7 @@ async def build_approve(
 class BuildPatch(BaseModel):
     """What changes in a build after it is made (O8 B2, B3): its name (empty or null takes it away)
     and its star. Nothing it froze."""
+    model_config = ConfigDict(extra="forbid")
     name: Optional[str] = None
     starred: Optional[bool] = None
     stable: Optional[bool] = None

@@ -1,6 +1,6 @@
 from beanie import Document, Indexed, PydanticObjectId
 from datetime import datetime
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from pymongo import ASCENDING, IndexModel
 from typing import Annotated, Optional
 from src.library.datatypes import CustomEnum
@@ -86,7 +86,9 @@ class PackProject(BaseModel):
 
 class ModpackBundleCreate(BaseModel):
     """What a client may set when creating a bundle: never its content or build pointers, which
-    only ModpackService changes."""
+    only ModpackService changes. A request body, never stored: a field it does not know is a 422
+    that names it, not a field ignored (T5 of d-7985ee-f3ccd6)."""
+    model_config = ConfigDict(extra="forbid")
     name: str
     description: str
     version: str
@@ -98,6 +100,8 @@ class ModpackBundleCreate(BaseModel):
     server_decisions: dict[str, bool] = {}
 
 class ModpackBundlePatch(BaseModel):
+    # A request body, never stored: `{"pinz": …}` is a 422, not a 200 that changes nothing.
+    model_config = ConfigDict(extra="forbid")
     name: Optional[str] = None
     description: Optional[str] = None
     version: Optional[str] = None

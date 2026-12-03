@@ -3,7 +3,7 @@ from typing import Literal, Optional
 
 from dependency_injector.wiring import Provide, inject
 from fastapi import APIRouter, Body, Depends, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from src.dependences import Dependences, KnowledgeService, get_current_actor
 from src.model.modpack.known_issue import KnownIssue
@@ -18,7 +18,9 @@ router = APIRouter(
 
 class IssueMark(BaseModel):
     """Two mods that fail together, or one version alone (`b` empty), seen in the pack `bundle_id` (O8 tanda 3,
-    D13). It is always a suspicion: a `status` sent here is ignored. `key` makes a request sent twice one entry."""
+    D13). It is always a suspicion: a `status` sent here is a 422, like any field it does not know (T5 of
+    d-7985ee-f3ccd6). `key` makes a request sent twice one entry."""
+    model_config = ConfigDict(extra="forbid")
     bundle_id: str
     a: SideInput
     b: Optional[SideInput] = None
@@ -30,6 +32,7 @@ class IssueMark(BaseModel):
 
 
 class IssueJoin(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     bundle_id: str
     # Notes of that pack only (422 otherwise).
     note_ids: list[str] = []
@@ -38,6 +41,7 @@ class IssueJoin(BaseModel):
 
 
 class IssueEdit(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     a: SideInput
     b: Optional[SideInput] = None
     game_version: Optional[str] = None
