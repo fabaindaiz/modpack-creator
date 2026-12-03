@@ -514,6 +514,8 @@ PRIMARY_MAX = 2  # at most two prominent buttons (primary or tinted) visible on 
 # Empty until the first run with MongoDB copies the report's counts here: until then everything is reported
 # (each entry's "measures") and nothing fails.
 # The redesign counts of the sweep of 2026-12-01 (F1 done); the layout shift, the larger of two runs. Only shrinks.
+# `wrapped_short` and `split_words` (added 2026-12-03, after the owner saw short texts split and words cut in the
+# jobs columns) have no key yet either: the first run after the fixes takes what is left as their keys.
 # `truncated` and `wrapped_labels` (added 2026-12-01, after the owner's notes on cut text and split labels) have no
 # key yet: their next run reports every count above 0 as «nuevo» (known 0). That is expected: the run's counts
 # become their keys here, or the pages get fixed.
@@ -1205,6 +1207,61 @@ MEASURE_JS = """({min}) => {""" + _COLOUR_HELPERS + """
             wrapped_labels.push({selector: describe(el), text, height: Math.round(bottom - top), line: Math.round(line)});
         }
     }
+    // Short text split over lines (the owner, 2026-12-03: «un texto no debería nunca partirse en muchas líneas,
+    // sobre todo si es corto»): any element, not only a label (a table cell, a column of a card's line, a heading),
+    // whose whole text is at most 24 characters, that is not a piece of a sentence (the block it sits in holds at
+    // most 40), and whose text spans more than 1.6 × its line-height. What `wrapped_labels` counts is not counted twice.
+    const squash = (text) => text.trim().replace(/\\s+/g, ' ');
+    const wrapped_short = [];
+    const measured = new Set();
+    const shortWalker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let node = shortWalker.nextNode(); node; node = shortWalker.nextNode()) {
+        const el = node.parentElement;
+        if (!el || measured.has(el) || !node.textContent.trim()) continue;
+        measured.add(el);
+        if (!visible(el)) continue;
+        if (el.closest(LABELS)) continue;
+        const text = squash(el.textContent);
+        if (text.length === 0 || text.length > 24) continue;
+        let block = el;
+        while (block.parentElement && getComputedStyle(block).display.startsWith('inline')) block = block.parentElement;
+        if (squash(block.textContent).length > 40) continue;
+        let top = Infinity, bottom = -Infinity, line = 0;
+        const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        for (let part = texts.nextNode(); part; part = texts.nextNode()) {
+            if (!part.textContent.trim() || !visible(part.parentElement)) continue;
+            const style = getComputedStyle(part.parentElement);
+            line = Math.max(line, style.lineHeight === 'normal' ? 1.2 * parseFloat(style.fontSize) : parseFloat(style.lineHeight));
+            const range = document.createRange();
+            range.selectNodeContents(part);
+            for (const rect of range.getClientRects()) {
+                if (rect.width <= 0 || rect.height <= 0) continue;
+                top = Math.min(top, rect.top);
+                bottom = Math.max(bottom, rect.bottom);
+            }
+        }
+        if (bottom > top && bottom - top > 1.6 * line) {
+            wrapped_short.push({selector: describe(el), text, height: Math.round(bottom - top), line: Math.round(line)});
+        }
+    }
+    // A word cut across lines («Operato/r», «program/ado»): a column squeezed to nothing with `overflow-wrap:
+    // break-word` cuts a word anywhere. Every word of 2 to 20 characters is a range; more than one line top among its
+    // rects is a cut (a hyphenated break too). A longer token (an id, a path, a slug) must break or it widens the page.
+    const split_words = [];
+    const wordWalker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let node = wordWalker.nextNode(); node; node = wordWalker.nextNode()) {
+        const el = node.parentElement;
+        if (!el || !node.textContent.trim() || !visible(el)) continue;
+        for (const match of node.textContent.matchAll(/\\S{2,}/g)) {
+            if (match[0].length > 20) continue;
+            const range = document.createRange();
+            range.setStart(node, match.index);
+            range.setEnd(node, match.index + match[0].length);
+            const tops = new Set([...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0)
+                .map((r) => Math.round(r.top)));
+            if (tops.size > 1) split_words.push({selector: describe(el), word: match[0].slice(0, 40)});
+        }
+    }
     // REQ-22 (d-7985ee-dcc0da, d-7985ee-9fb1d0): at no width does the sections row scroll sideways. The pixels the
     // visible `nav` of sections, or its list, hides (`scrollWidth - clientWidth`); the page's own overflow does not
     // see a row that scrolls inside its box. The «Menú» twin is hidden from `sm:` and the row under it.
@@ -1215,7 +1272,7 @@ MEASURE_JS = """({min}) => {""" + _COLOUR_HELPERS + """
             if (box) section_scroll = Math.max(section_scroll, box.scrollWidth - box.clientWidth);
         }
     }
-    return {small_targets, crowded, primaries, low_contrast, truncated, wrapped_labels, section_scroll};
+    return {small_targets, crowded, primaries, low_contrast, truncated, wrapped_labels, wrapped_short, split_words, section_scroll};
 }"""
 
 # One step of the Tab walk, on document.activeElement: its problems, as lines for the report.
@@ -1443,6 +1500,8 @@ def check_redesign(browser: Any, base: str, out: Path, ids: dict[str, str], cook
                           "truncated": len(found["truncated"]),
                           # HIG: with text at 200 % a label may use the lines it needs.
                           "wrapped_labels": 0 if context == TEXT_ZOOM else len(found["wrapped_labels"]),
+                          "wrapped_short": 0 if context == TEXT_ZOOM else len(found["wrapped_short"]),
+                          "split_words": len(found["split_words"]),
                           # In pixels, in every context: text at 200 % too (REQ-22: at no width).
                           "section_scroll": found["section_scroll"]}
                 entry = _report(response, errors, _new_counts(f"{context}:{name}", counts))
@@ -1454,6 +1513,8 @@ def check_redesign(browser: Any, base: str, out: Path, ids: dict[str, str], cook
                                     "focus": focus[:DETAIL_LIMIT],
                                     "truncated": found["truncated"][:DETAIL_LIMIT],
                                     "wrapped_labels": found["wrapped_labels"][:DETAIL_LIMIT],
+                                    "wrapped_short": found["wrapped_short"][:DETAIL_LIMIT],
+                                    "split_words": found["split_words"][:DETAIL_LIMIT],
                                     "layout_shift": {"first_paint": shifts["first_paint"],
                                                      "entries": shifts["entries"][:DETAIL_LIMIT]},
                                     # Read after the Tab walk: every poll the page would have sent while it was

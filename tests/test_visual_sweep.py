@@ -70,7 +70,7 @@ def test_sweep_known_keys_are_context_page_measure() -> None:
     """SWEEP_KNOWN is filled from the first run's report: each key «<context>:<page>:<measure>» names a redesign
     context, a page of `pages()` and a measure the sweep counts, and each value is a count."""
     measures = {"small_targets", "crowded", "primaries_over", "low_contrast", "focus", "layout_shift_milli",
-                "overflow_px", "truncated", "wrapped_labels", "section_scroll"}
+                "overflow_px", "truncated", "wrapped_labels", "wrapped_short", "split_words", "section_scroll"}
     for key, value in sweep.SWEEP_KNOWN.items():
         parts = key.split(":")
         assert len(parts) == 3, f"{key}: la clave es <contexto>:<página>:<medida>"
@@ -265,7 +265,7 @@ def test_sweep_known_holds_the_first_baseline() -> None:
     """F0's last step: SWEEP_KNOWN is filled, every key a context, a page and a measure the sweep counts."""
     assert sweep.SWEEP_KNOWN
     measures = {"small_targets", "crowded", "primaries_over", "low_contrast", "focus", "layout_shift_milli", "overflow_px",
-                "truncated", "wrapped_labels", "section_scroll"}
+                "truncated", "wrapped_labels", "wrapped_short", "split_words", "section_scroll"}
     for key, count in sweep.SWEEP_KNOWN.items():
         context, page, measure = key.split(":")
         assert measure in measures and count > 0 and page
@@ -399,7 +399,7 @@ def test_wrapped_labels_counts_short_labels_split_over_lines() -> None:
     assert "bottom - top > 1.6 * line" in wrapped
     for field in ("selector: describe(el)", "text,", "height: Math.round(bottom - top)"):
         assert field in wrapped, field
-    assert "return {small_targets, crowded, primaries, low_contrast, truncated, wrapped_labels, section_scroll};" in js
+    assert "return {small_targets, crowded, primaries, low_contrast, truncated, wrapped_labels, wrapped_short, split_words, section_scroll};" in js
 
 
 def test_the_redesign_counts_and_details_carry_truncated_and_wrapped_labels() -> None:
@@ -497,7 +497,7 @@ class FakePage:
     def evaluate(self, script: str, arg: Any = None) -> Any:
         if script == sweep.MEASURE_JS:
             return {"small_targets": [], "crowded": [], "primaries": list(PRIMARIES), "low_contrast": [],
-                    "truncated": [], "wrapped_labels": [], "section_scroll": 37}
+                    "truncated": [], "wrapped_labels": [], "wrapped_short": [], "split_words": [], "section_scroll": 37}
         if script == sweep.FOCUS_WALK_JS:
             return []
         if script == sweep.SHIFT_DETAIL_JS:
@@ -673,7 +673,7 @@ def test_section_scroll_measures_the_visible_sections_row_and_its_list() -> None
     assert "if (!visible(nav)) continue;" in section
     assert "nav.querySelector('ul')" in section
     assert "box.scrollWidth - box.clientWidth" in section
-    assert ("return {small_targets, crowded, primaries, low_contrast, truncated, wrapped_labels, section_scroll};"
+    assert ("return {small_targets, crowded, primaries, low_contrast, truncated, wrapped_labels, wrapped_short, split_words, section_scroll};"
             in sweep.MEASURE_JS)
 
 
