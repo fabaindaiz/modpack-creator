@@ -86,3 +86,22 @@ def test_one_predicate_is_the_first_thing_creating_and_resolving_check() -> None
     names = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)} | {
         n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
     assert "API_KEYS" not in names and not any("getenv" in n or n == "environ" for n in names)
+
+
+def test_with_keys_off_a_valid_key_in_the_header_is_401(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Task 4: the header path asks the same predicate. The key worked while on; off, the same request is the generic
+    401 and the base is never asked."""
+    from tests.test_api_key_auth import INVALID, bearer, build_world
+
+    worlds = build_world(monkeypatch)
+    world = next(worlds)
+    try:
+        assert world.client.get("/who", headers=bearer(world.editor_key)).status_code == 200
+        monkeypatch.setattr(api_key_module, "API_KEYS", False)
+        world.keys.lookups = 0
+        for path in ("/who", "/me"):
+            answer = world.client.get(path, headers=bearer(world.editor_key))
+            assert (answer.status_code, answer.json()) == (401, INVALID), path
+        assert world.keys.lookups == 0
+    finally:
+        worlds.close()

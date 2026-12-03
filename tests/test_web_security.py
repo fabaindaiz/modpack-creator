@@ -60,6 +60,23 @@ def test_no_headers_passes():
     assert _client().post("/x").status_code == 200
 
 
+KEY_HEADER = {"Authorization": "Bearer mpc_" + "A" * 43}
+
+
+@pytest.mark.parametrize("browser", [{"Sec-Fetch-Site": "cross-site"}, {"Sec-Fetch-Site": "same-site"},
+                                     {"Origin": "https://evil.example"}])
+def test_a_key_does_not_exempt_a_cross_site_write(browser: dict[str, str]) -> None:
+    """API keys, task 4 (d-7985ee-491c83 unchanged): a browser's cross-site write carrying a key is still 403. A key
+    in the header is not what a forged form sends, but exempting it would make the check depend on the auth."""
+    r = _client().post("/x", headers={**KEY_HEADER, **browser})
+    assert (r.status_code, r.json()["code"]) == (403, "cross_origin")
+
+
+def test_a_key_without_browser_headers_passes() -> None:
+    # A script or a tool with a key: no Sec-Fetch-Site and no Origin, so not a browser.
+    assert _client().post("/x", headers=KEY_HEADER).status_code == 200
+
+
 def test_get_is_never_checked():
     assert _client().get("/x", headers={"Sec-Fetch-Site": "cross-site"}).status_code == 200
 
@@ -133,10 +150,18 @@ def test_main_app_refuses_a_cross_site_write_to_v1() -> None:
 
 
 def test_main_app_sends_the_csp_on_the_panel_and_not_on_the_docs() -> None:
+    """The docs need a session or a key (d-7985ee-747e35): with one, the docs page and the schema go without the CSP
+    (Swagger UI loads from a CDN); `/llms.txt`, beside them, keeps it, as does every other page."""
     import main
+    from tests._actors import EDITOR, session_for
+    from tests._session import session_cookie
 
-    client = TestClient(main.app)
+    client = TestClient(main.app, base_url="https://testserver")
     panel = client.get("/", follow_redirects=False)
     assert panel.status_code in (302, 303, 307) and panel.headers["Content-Security-Policy"] == CSP
-    docs = client.get(main.DOCS_PATH)
-    assert docs.status_code == 200 and "Content-Security-Policy" not in docs.headers
+    client.cookies.set("session", session_cookie(session_for(EDITOR)))
+    for path in (main.DOCS_PATH, f"{main.DOCS_PATH}/oauth2-redirect", "/openapi.json"):
+        docs = client.get(path)
+        assert docs.status_code == 200 and "Content-Security-Policy" not in docs.headers, path
+    llms = client.get("/llms.txt")
+    assert llms.status_code == 200 and llms.headers["Content-Security-Policy"] == CSP

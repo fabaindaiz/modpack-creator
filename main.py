@@ -89,10 +89,16 @@ async def lifespan(app: FastAPI):
     await dependences.close_clients(container)
 
 DOCS_PATH = getenv("DOCS_PATH", "/docs")
+REDOCS_PATH = getenv_opt("REDOCS_PATH")
+# FastAPI's own docs, ReDoc and schema are public: off here, and served by src/routers/v1/docs.py only to a session
+# or an API key (d-7985ee-747e35). Operations are named by their function (d-7985ee-e4db22).
+from src.routers.v1.docs import csp_exempt_paths, include_docs, operation_id
 app = FastAPI(title="Modpack Creator API",
               version=getenv("VERSION", "dev"),
-              docs_url=DOCS_PATH,
-              redoc_url=getenv_opt("REDOCS_PATH"),
+              docs_url=None,
+              redoc_url=None,
+              openapi_url=None,
+              generate_unique_id_function=operation_id,
               openapi_tags=tags_metadata,
               lifespan=lifespan)
 # Every error answers {detail, code} (d-7985ee-ca8f3c). At import: the handlers are fixed when the app first
@@ -107,6 +113,8 @@ app.include_router(health.router)
 from fastapi.staticfiles import StaticFiles
 from src.web import STATIC_DIR
 include_routers_web(app)
+# The docs, the schema and /llms.txt, at import like the panel: they need only the session or a key.
+include_docs(app, DOCS_PATH, REDOCS_PATH)
 app.mount("/static", StaticFiles(directory=STATIC_DIR, check_dir=False), name="static")
 
 # CORS only for origins named explicitly: with credentials, a wildcard makes Starlette echo any
@@ -130,15 +138,12 @@ app.add_middleware(
     max_age=int(getenv("SESSION_MAX_AGE", "43200")),
     same_site="lax")
 
-# Unsafe requests must come from this origin, and responses carry a strict CSP (the API docs are
+# Unsafe requests must come from this origin, and responses carry a strict CSP (the docs routes are
 # exempt: they load their assets from a CDN). Both sit inside RequestIdMiddleware.
 from src.library.web_security import SameOriginMiddleware, SecurityHeadersMiddleware
 # SecurityHeadersMiddleware is outside SameOriginMiddleware, so its 403 carries the headers too.
-REDOCS_PATH = getenv_opt("REDOCS_PATH")
 app.add_middleware(SameOriginMiddleware)
-app.add_middleware(
-    SecurityHeadersMiddleware,
-    exempt_prefixes=(DOCS_PATH, "/openapi.json", *([REDOCS_PATH] if REDOCS_PATH else [])))
+app.add_middleware(SecurityHeadersMiddleware, exempt_prefixes=csp_exempt_paths(DOCS_PATH, REDOCS_PATH))
 
 # Added last, so it runs first: every request, including the session's 401s, gets an id and a line.
 app.add_middleware(RequestIdMiddleware, on_finish=RECORDER.observe_request)

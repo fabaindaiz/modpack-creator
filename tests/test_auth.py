@@ -87,9 +87,9 @@ def test_identity_is_issuer_and_subject_not_email() -> None:
 def test_session_without_a_user_is_unauthenticated() -> None:
     from src.dependences import get_current_user
 
-    request = Request({"type": "http", "session": {"_state_oauth2_x": "pending login"}})
+    request = Request({"type": "http", "headers": [], "session": {"_state_oauth2_x": "pending login"}})
     with pytest.raises(HTTP_401_UNAUTHORIZED):
-        asyncio.run(get_current_user(request, users=cast(Any, None)))
+        asyncio.run(get_current_user(request, credentials=None, users=cast(Any, None), keys=cast(Any, None)))
 
 
 # What each login stores, so an API key can ask later whether its owner is still authorized
