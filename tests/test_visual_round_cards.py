@@ -20,13 +20,13 @@ from tests.web_rules import TEMPLATES, ratchet
 # not matter).
 CARD_CLASSES = frozenset({"rounded-xl", "border", "border-line", "bg-raised"})
 CLASS_ATTRIBUTE = re.compile(r'(?<![\w:-])class="([^"]*)"')
-# Boxes written by hand, per template outside `_macros.html` (2026-12-03: 46). Each batch (tasks 8 to 11)
-# moves its files' boxes to `ui.panel` or `ui.dialog_frame` and takes their keys out; none grows.
+# Boxes written by hand, per template outside `_macros.html` (2026-12-03: 46; 42 after task 6 took home.html's
+# four). Each batch (tasks 8 to 11) moves its files' boxes to `ui.panel` or `ui.dialog_frame` and takes their
+# keys out; none grows.
 HAND_CARD_BASELINE: dict[str, int] = {
     "_my_jobs.html": 1,
     "_onboarding.html": 1,
     "activity/_job_row.html": 1,
-    "home.html": 4,
     "knowledge/_edit_dialog.html": 1,
     "knowledge/_exists.html": 1,
     "knowledge/_mark_dialog.html": 1,
@@ -61,7 +61,7 @@ HAND_CARD_BASELINE: dict[str, int] = {
 # The macros that draw a frame and the dicts their classes may come from. `chip` and `empty` (tasks 6 and 7b)
 # fall under the same rule once they exist.
 FRAME_MACROS = ("panel", "dialog_frame", "chip", "empty")
-FRAME_DICTS = ("PANEL_TONES", "DIALOG_WIDTHS", "DIALOG_KINDS")
+FRAME_DICTS = ("PANEL_TONES", "DIALOG_WIDTHS", "DIALOG_KINDS", "CHIP_TONES")
 STATE_TONES = ("success", "warning", "danger", "info")
 
 

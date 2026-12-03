@@ -468,12 +468,22 @@
    dropdown is `dialog_frame`; no template writes `rounded-xl border border-line bg-raised` by hand
    (HAND_CARD_BASELINE, tests/test_visual_round_cards.py). Every variant is a whole class from a dict,
    so Tailwind sees it (`@source "../templates"`); a value outside its dict fails at render.
-   A state's left edge, 3 px in the state's colour, never alone: the panel writes the badge too (P2). #}
+   A state's left edge, 3 px in the state's `-edge` colour (3:1 on surface and raised, d-7985ee-a2b193),
+   never alone: the panel writes the badge too (P2). #}
 {% set PANEL_TONES = {
-  "success": "border-l-[3px] border-l-success",
-  "warning": "border-l-[3px] border-l-warning",
-  "danger": "border-l-[3px] border-l-danger",
-  "info": "border-l-[3px] border-l-info",
+  "success": "border-l-[3px] border-l-success-edge",
+  "warning": "border-l-[3px] border-l-warning-edge",
+  "danger": "border-l-[3px] border-l-danger-edge",
+  "info": "border-l-[3px] border-l-info-edge",
+} %}
+{# A chip: an icon on its soft square (d-7985ee-a2b193). `accent` heads a card and an empty state; a state's
+   tone («Todo en orden», `success`) is its tone's text on its `-soft`, the badge's pair (REQ-3). #}
+{% set CHIP_TONES = {
+  "accent": "bg-accent-soft text-accent-ink",
+  "success": "bg-success-soft text-success",
+  "warning": "bg-warning-soft text-warning",
+  "danger": "bg-danger-soft text-danger",
+  "info": "bg-info-soft text-info",
 } %}
 {# A dialog's width; `menu` is the dropdown's, and only the dropdown's. #}
 {% set DIALOG_WIDTHS = {
@@ -488,6 +498,12 @@
 } %}
 {# `panel`'s `icon` argument hides the `icon` macro inside it. #}
 {% set draw_icon = icon %}
+
+{# An icon in its chip, 28 px: `{{ ui.chip("server") }}`, or `{{ ui.chip("circle-check", "success") }}`. `tone` is
+   a key of CHIP_TONES; a value outside it fails at render. #}
+{% macro chip(name, tone="accent") -%}
+<span class="inline-flex size-7 shrink-0 items-center justify-center rounded-lg {{ CHIP_TONES[tone] }}">{{ draw_icon(name) }}</span>
+{%- endmacro %}
 
 {#
   A card: `{% call(part) ui.panel(title, icon, count) %}` renders the header's actions when
@@ -506,7 +522,7 @@
 <{{ tag }}{% if id %} id="{{ id }}"{% endif %}{{ attrs | xmlattr }} class="divide-y divide-line-soft rounded-xl border border-line bg-raised{% if tone %} {{ PANEL_TONES[tone] }}{% endif %}">
   {%- if title or tone or actions | trim %}
   <div class="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
-    {%- if icon %}<span class="inline-flex size-7 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent-ink">{{ draw_icon(icon) }}</span>{% endif %}
+    {%- if icon %}{{ chip(icon) }}{% endif %}
     {%- if title %}<h2 class="min-w-0 text-lg font-semibold">{{ title }}</h2>{% endif %}
     {%- if count is not none %}<span class="text-sm text-muted tabular-nums">{{ count }}</span>{% endif %}
     {%- if tone %}{{ badge(tone_label, tone) }}{% endif %}
@@ -529,7 +545,7 @@
    `empty` puts it on a panel; `table` and `card_list` put it in their empty row. #}
 {% macro empty_body(icon, text, action=None) %}
 <div class="flex flex-col items-center gap-2 py-3 text-center text-sm">
-  <span class="inline-flex size-7 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent-ink">{{ draw_icon(icon) }}</span>
+  {{ chip(icon) }}
   <p class="text-muted">{{ text }}</p>
   {%- if action %}
   <div class="flex flex-wrap justify-center gap-2">{{ action }}</div>
