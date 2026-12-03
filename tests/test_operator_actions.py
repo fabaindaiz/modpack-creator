@@ -22,7 +22,7 @@ from src.database.jobs import JobDatabase
 from src.database.pterodactyl import PterodactylDatabase
 from src.exceptions import HTTP_403_FORBIDDEN
 from src.model.audit import AuditTarget
-from src.model.jobs import Job
+from src.model.jobs import Job, JobStatus
 from src.model.modpack import ModpackBundle
 from src.model.pterodactyl import PterodactylServer
 from tests._actors import EDITOR, OPERATOR, RecordingAudit
@@ -239,7 +239,7 @@ def test_rollback_of_a_superseded_update_is_refused_before_auditing(mongo: Mongo
     assert mongo(scenario) == ([409, 200], 4, 1)
 
 
-async def rollback(server_id: str, update: Job, mode: str, created_at: datetime, status: str = "failed") -> Job:
+async def rollback(server_id: str, update: Job, mode: str, created_at: datetime, status: JobStatus = "failed") -> Job:
     return await Job(kind="server_rollback", key=f"server:{server_id}",
                      payload={"server_id": server_id, "update_id": str(update.id), "mode": mode}, status=status,
                      active=False, created_at=created_at).insert()
@@ -372,7 +372,7 @@ def test_last_failed_is_the_newest_failed_attempt(mongo: MongoRunner) -> None:
 @pytest.mark.parametrize("status", ["failed", "done"])
 @pytest.mark.parametrize("checkpoint", [{}, {"preflight": {}}, {"preflight": {}, "staging": {}},
                                         {"backup": {}}, {"backup": {}, "swap": {}}])
-def test_any_later_real_update_supersedes(mongo: MongoRunner, checkpoint: dict[str, Any], status: str) -> None:
+def test_any_later_real_update_supersedes(mongo: MongoRunner, checkpoint: dict[str, Any], status: JobStatus) -> None:
     """R17: cualquier actualización real posterior supera a U, haya escrito o no: también una
     rechazada en el preflight, sin checkpoint. U ya no se ofrece; se restaura a mano."""
     async def scenario() -> tuple[Any, ...]:

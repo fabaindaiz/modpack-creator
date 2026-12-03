@@ -37,6 +37,9 @@ STATUS_CODES: dict[int, str] = {
 }
 # A request that fails FastAPI's validation (its detail is FastAPI's list of errors).
 INVALID_REQUEST = "invalid_request"
+# The `Retry-After` of a 429 that does not know the wait: the Modrinth limiter's pause for a bare 429
+# (`BARE_429_PAUSE`, which this module cannot import without a cycle; tests/test_api_key_rate.py keeps them equal).
+RETRY_AFTER_UNKNOWN = 2
 
 
 class ApiError(HTTPException):
@@ -64,10 +67,12 @@ async def http_error_handler(request: _Request, exc: Exception) -> _Response:
     if not isinstance(exc, _StarletteHTTPException):
         raise exc
     headers = getattr(exc, "headers", None)
-    retry_after = getattr(exc, "retry_after", None)
-    if isinstance(exc, HTTP_429_TOO_MANY_REQUESTS) and retry_after is not None and "Retry-After" not in (headers or {}):
-        # A 429 that knows how long to wait says so (RFC 9110 §10.2.3), in whole seconds.
-        headers = {**(headers or {}), "Retry-After": str(max(1, _math.ceil(retry_after)))}
+    if exc.status_code == 429 and "Retry-After" not in (headers or {}):
+        # Every 429 says how long to wait (RFC 9110 §10.2.3), in whole seconds, as the schema declares: the wait it
+        # knows, or the pause of a bare 429 (Modrinth sends no Retry-After).
+        retry_after = getattr(exc, "retry_after", None)
+        wait = max(1, _math.ceil(retry_after)) if retry_after is not None else RETRY_AFTER_UNKNOWN
+        headers = {**(headers or {}), "Retry-After": str(wait)}
     if not _is_body_allowed_for_status_code(exc.status_code):
         return _Response(status_code=exc.status_code, headers=headers)
     return _JSONResponse({"detail": exc.detail, "code": error_code(exc)}, status_code=exc.status_code,

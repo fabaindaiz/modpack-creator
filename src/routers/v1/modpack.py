@@ -8,7 +8,8 @@ from fastapi import Response
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from src.exceptions import HTTP_422_UNPROCESSABLE_ENTITY, CatalogPending
-from src.routers.v1.openapi import DANGEROUS_403, Examples, errors
+from src.routers.v1.jobs import accepted
+from src.routers.v1.openapi import DANGEROUS_403, Examples, accepted as accepted_202, errors
 from src.routers.web.modpacks import _copy_room, _upload_room
 from src.web import BUNDLE_REF
 from src.model.jobs import Job
@@ -346,13 +347,15 @@ async def pin_unset(
     pin is left as it is."""
     return await modpack.pin_unset(id, project_id, actor)
 
-@router.post("/modpack/{id}/build", response_model=Job, status_code=202, responses=errors(403, 404, 409, 422, described={
+@router.post("/modpack/{id}/build", response_model=Job, status_code=202, responses={**accepted_202(), **errors(
+    403, 404, 409, 422, described={
     409: "The modpack, resolved from the catalog, has problems or undecided mods (`build_blocked`), or a build of the "
          "other kind (normal or test) is running (`conflict`).",
-}))
+})})
 @inject
 async def build_create(
         id: str,
+        response: Response,
         test: bool = Query(False, description="a test build (O8 B1): never the latest nor the recommended until approved"),
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
         actor: Actor = Depends(get_current_actor)
@@ -362,7 +365,7 @@ async def build_create(
     one, the other kind (normal or test) is a 409, and a modpack with problems or undecided mods is a 409
     `build_blocked` before anything is queued. A test build is never the latest nor the recommended until approved,
     and no build is installed on a server."""
-    return await modpack.build_request(bundle_id=id, actor=actor, test=test)
+    return accepted(await modpack.build_request(bundle_id=id, actor=actor, test=test), response)
 
 @router.get("/modpack/{id}/build", response_model=list[ModpackBuild], responses=errors(403, 404, 422))
 @inject
@@ -474,10 +477,12 @@ async def build_recommend(
     one in force (403 `dangerous_action`), and nothing is installed on a server."""
     return await modpack.build_recommend(bundle_id=id, number=number, actor=actor)
 
-@router.post("/modpack/{id}/catalog", response_model=Job, status_code=202, responses=errors(403, 404, 422))
+@router.post("/modpack/{id}/catalog", response_model=Job, status_code=202,
+             responses={**accepted_202(), **errors(403, 404, 422)})
 @inject
 async def modpack_catalog(
         id: str,
+        response: Response,
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
         actor: Actor = Depends(get_current_actor),
         ):
@@ -485,16 +490,18 @@ async def modpack_catalog(
     202 with the catalog job; poll `job_get`. Needs a session, or an API key with edit in Modpacks that reaches this
     modpack. Once a minute per modpack, and while one is queued it answers that one; it changes none of the modpack's
     mods, pins or builds."""
-    return await modpack.catalog_refresh(id, actor)
+    return accepted(await modpack.catalog_refresh(id, actor), response)
 
 def _into(into: Optional[str]) -> Optional[str]:
     if into and not re.fullmatch(BUNDLE_REF, into):
         raise HTTP_422_UNPROCESSABLE_ENTITY("Ese modpack no existe")
     return into or None
 
-@router.post("/modpack/import/modrinth", response_model=Job, status_code=202, responses=errors(403, 404, 422))
+@router.post("/modpack/import/modrinth", response_model=Job, status_code=202,
+             responses={**accepted_202(), **errors(403, 404, 422)})
 @inject
 async def modpack_import_modrinth(
+        response: Response,
         ref: str = Query(..., min_length=1, max_length=500, description="A Modrinth modpack: URL, slug or id"),
         into: Optional[str] = Query(None, description="A pack whose content it replaces; a new pack if empty"),
         importer: ModpackImportService = Depends(Provide[Dependences.modpackImportService]),
@@ -504,14 +511,14 @@ async def modpack_import_modrinth(
     holds the report; poll `job_get`. Needs a session, or an API key with edit in Import: a new modpack (no `into`)
     needs a key for every modpack, and `into` must be within the key's. With `into` it replaces what that modpack
     brings and keeps what the admin added; it never builds nor touches a server."""
-    return await importer.import_modrinth(ref.strip(), actor, into=_into(into))
+    return accepted(await importer.import_modrinth(ref.strip(), actor, into=_into(into)), response)
 
 @router.post("/modpack/import/mrpack", response_model=Job, status_code=202,
-             responses=errors(403, 404, 413, 422, 429, described={
+             responses={**accepted_202(), **errors(403, 404, 413, 422, 429, described={
                  413: "The upload is past 1 GiB (`content_too_large`); nothing is written.",
-                 429: "The temporary disk the uploads in flight and the files kept for their jobs may take is full "
-                      "(`quota_exceeded`): try again in a moment.",
-             }),
+                 429: "Or the temporary disk the uploads in flight and the files kept for their jobs may take is full "
+                      "(`quota_exceeded`).",
+             })},
              openapi_extra={"requestBody": {"content": {"multipart/form-data": {"schema": {
                  "type": "object", "required": ["archivo"],
                  "properties": {"archivo": {"type": "string", "format": "binary",
@@ -519,6 +526,7 @@ async def modpack_import_modrinth(
 @inject
 async def modpack_import_mrpack(
         request: Request,
+        response: Response,
         into: Optional[str] = Query(None, description="A pack whose content it replaces; a new pack if empty"),
         importer: ModpackImportService = Depends(Provide[Dependences.modpackImportService]),
         actor: Actor = Depends(get_current_actor),
@@ -537,11 +545,14 @@ async def modpack_import_mrpack(
         if not isinstance(archivo, UploadFile):
             raise HTTP_422_UNPROCESSABLE_ENTITY("Falta el archivo (campo «archivo»)")
         async with _copy_room(archivo):
-            return await importer.import_upload(archivo.file, archivo.filename or "", actor, into=_into(into))
+            job = await importer.import_upload(archivo.file, archivo.filename or "", actor, into=_into(into))
+            return accepted(job, response)
 
-@router.post("/modpack/import/curseforge", response_model=Job, status_code=202, responses=errors(403, 404, 422))
+@router.post("/modpack/import/curseforge", response_model=Job, status_code=202,
+             responses={**accepted_202(), **errors(403, 404, 422)})
 @inject
 async def modpack_import_curseforge_code(
+        response: Response,
         code: str = Query(..., min_length=1, max_length=40, description="A CurseForge profile code (it lives 7 days)"),
         into: Optional[str] = Query(None, description="A pack whose content it replaces; a new pack if empty"),
         importer: ModpackImportService = Depends(Provide[Dependences.modpackImportService]),
@@ -551,11 +562,11 @@ async def modpack_import_curseforge_code(
     session, or an API key with edit in Import: a new modpack (no `into`) needs a key for every modpack, and `into`
     must be within the key's. Only with the owner's CurseForge key (422 without it); it uses an undocumented
     CurseForge endpoint (C5), and nothing of CurseForge's is kept."""
-    return await importer.import_curseforge_code(code, actor, into=_into(into))
+    return accepted(await importer.import_curseforge_code(code, actor, into=_into(into)), response)
 
 @router.post("/modpack/{id}/resolve", response_model=Lock, responses={
-    202: {"model": Job, "description": "The catalog lacks something: the catalog job that brings it. Poll `job_get`, "
-                                        "then ask again."},
+    **accepted_202("The catalog lacks something: the catalog job that brings it. Poll `job_get` at `Location`, "
+                   "then ask again.", model=Job),
     **errors(403, 404, 422, 429, 502),
 })
 @inject
@@ -573,7 +584,9 @@ async def modpack_resolve(
     try:
         return await modpack.resolve(bundle_id=id, actor=actor)
     except CatalogPending as pending:
-        return JSONResponse(status_code=202, content=jsonable_encoder(pending.job))
+        answer = JSONResponse(status_code=202, content=jsonable_encoder(pending.job))
+        accepted(pending.job, answer)
+        return answer
 
 @router.get("/replacement", response_model=list[ModpackReplacement], responses=errors(403))
 @inject

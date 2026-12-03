@@ -11,6 +11,11 @@ class JobProgress(BaseModel):
     done: int
     total: int
 
+# Every value `JobDatabase` writes: queued when asked (and again when an attempt fails with attempts left), running
+# while a worker holds its lease, done or failed when it ends. The last two are final.
+JobStatus = Literal["queued", "running", "done", "failed"]
+JOB_FINAL_STATES: tuple[JobStatus, ...] = ("done", "failed")
+
 class Job(Document):
     """A durable job (i-7985ee-0ec295): claimed atomically by one worker at a time under a lease,
     with a checkpoint per step. Delivery is at least once: a step that already ran is in
@@ -21,7 +26,7 @@ class Job(Document):
     key: Optional[str] = None
     payload: dict[str, Any] = Field(default_factory=dict)
 
-    status: str = "queued"  # queued, running, done or failed
+    status: JobStatus = Field(default="queued", description="`queued`, `running`, then `done` or `failed`, which are final.")
     # True while queued or running: the partial index filters on it. A boolean and not
     # `status $in [...]`, which partial indexes accept only from MongoDB 6.0.
     active: bool = True

@@ -1,12 +1,13 @@
 from dependency_injector.wiring import Provide, inject
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from typing import Optional
 from src.library.scan import Comparison, LocalFile
 from src.model.modpack import PackProject
 from src.model.jobs import Job
 from src.model.pterodactyl import PterodactylServer, ServerScan
 from src.model.pterodactyl.server import PterodactylFile
-from src.routers.v1.openapi import CLOSED_403, OPERATOR_403, errors
+from src.routers.v1.jobs import accepted
+from src.routers.v1.openapi import CLOSED_403, OPERATOR_403, accepted as accepted_202, errors
 from src.dependences import *
 
 router = APIRouter(
@@ -118,13 +119,15 @@ async def server_link_bundle(
     reaches it, since a key is never an operator. Nothing is installed on the server."""
     return await pterodactylService.server_link_bundle(id, bundle_id, actor=actor)
 
-@router.post("/server/{id}/import", response_model=Job, status_code=202, responses=errors(403, 404, 409, 422, described={
+@router.post("/server/{id}/import", response_model=Job, status_code=202, responses={**accepted_202(), **errors(
+    403, 404, 409, 422, described={
     403: OPERATOR_403,
     409: ACTIVE_JOB_409,
-}))
+})})
 @inject
 async def server_import(
         id: str,
+        response: Response,
         pterodactylService: PterodactylService = Depends(Provide[Dependences.pterodactylService]),
         actor: Actor = Depends(get_current_actor)
         ):
@@ -134,7 +137,7 @@ async def server_import(
     with the operator role; no API key reaches it, since a key is never an operator. One per server: asking again
     answers the running job, and nothing is written to the server.
     """
-    return await pterodactylService.import_request(id, actor=actor)
+    return accepted(await pterodactylService.import_request(id, actor=actor), response)
 
 @router.post("/server/{id}/import/confirm", response_model=list[PackProject],
              responses=errors(403, 404, 422, described={403: OPERATOR_403}))
@@ -165,13 +168,15 @@ async def server_import_local(
     operator. A local file stays on the server and never goes into a .mrpack."""
     return await pterodactylService.import_local(id, path, actor=actor)
 
-@router.post("/server/{id}/update", response_model=Job, status_code=202, responses=errors(403, 404, 409, 422, described={
+@router.post("/server/{id}/update", response_model=Job, status_code=202, responses={**accepted_202(), **errors(
+    403, 404, 409, 422, described={
     403: OPERATOR_403,
     409: "The server already has an active job, is linked to no modpack, or its modpack has no build (`conflict`).",
-}))
+})})
 @inject
 async def server_update_build(
         id: str,
+        response: Response,
         build: Optional[int] = Query(None, description="Build number; by default the recommended, else the latest"),
         dry_run: bool = Query(True, description="Read and verify everything, write nothing; false to really update"),
         updates: UpdateService = Depends(Provide[Dependences.updateService]),
@@ -182,16 +187,18 @@ async def server_update_build(
     operator role; no API key reaches it, since a key is never an operator. It is a dry run unless `dry_run=false`,
     and even then nothing is written unless the installation enables Pterodactyl writes (`PTERODACTYL_WRITES`).
     """
-    return await updates.enqueue_update(id, actor=actor, build=build, dry_run=dry_run)
+    return accepted(await updates.enqueue_update(id, actor=actor, build=build, dry_run=dry_run), response)
 
-@router.post("/server/{id}/rollback", response_model=Job, status_code=202, responses=errors(403, 404, 409, 422, described={
+@router.post("/server/{id}/rollback", response_model=Job, status_code=202, responses={**accepted_202(), **errors(
+    403, 404, 409, 422, described={
     403: OPERATOR_403,
     409: "The job is not the latest failed update of this server, was a dry run, or the server already has an active "
          "job (`conflict`).",
-}))
+})})
 @inject
 async def server_rollback(
         id: str,
+        response: Response,
         update: str = Query(..., description="The id of the failed update job"),
         mode: str = Query(..., description="A: bring the old jars back. B: restore the pre-update backup (loses what was played since)"),
         updates: UpdateService = Depends(Provide[Dependences.updateService]),
@@ -200,15 +207,17 @@ async def server_rollback(
     """Queue undoing a failed update: `A` brings the old jars back, `B` restores the backup taken before it (losing
     what was played since). Needs a session with the operator role; no API key reaches it, since a key is never an
     operator. It is never automatic, and it writes only if Pterodactyl writes are enabled."""
-    return await updates.enqueue_rollback(id, update, mode, actor=actor)
+    return accepted(await updates.enqueue_rollback(id, update, mode, actor=actor), response)
 
-@router.post("/server/{id}/scan", response_model=Job, status_code=202, responses=errors(403, 404, 409, 422, described={
+@router.post("/server/{id}/scan", response_model=Job, status_code=202, responses={**accepted_202(), **errors(
+    403, 404, 409, 422, described={
     403: CLOSED_403,
     409: ACTIVE_JOB_409,
-}))
+})})
 @inject
 async def server_scan(
         id: str,
+        response: Response,
         directory: str = Query("/mods"),
         full: bool = Query(False, description="Hash every jar again, trusting no cached hash"),
         jobs: JobService = Depends(Provide[Dependences.jobService]),
@@ -220,16 +229,17 @@ async def server_scan(
     Needs a session: no API key queues a scan, whatever its permissions (403 `insufficient_scope`). It only reads the
     server; until 0.3.2 this answered the scan itself, made inside the request (O6).
     """
-    return await jobs.enqueue_scan(id, actor=actor, full=full, directory=directory)
+    return accepted(await jobs.enqueue_scan(id, actor=actor, full=full, directory=directory), response)
 
-@router.post("/server/{id}/scan/job", response_model=Job, status_code=202, responses=errors(403, 404, 409, 422,
-                                                                                           described={
+@router.post("/server/{id}/scan/job", response_model=Job, status_code=202, responses={**accepted_202(), **errors(
+    403, 404, 409, 422, described={
     403: CLOSED_403,
     409: ACTIVE_JOB_409,
-}))
+})})
 @inject
 async def server_scan_job(
         id: str,
+        response: Response,
         full: bool = Query(False, description="Hash every jar again, trusting no cached hash"),
         jobs: JobService = Depends(Provide[Dependences.jobService]),
         actor: Actor = Depends(get_current_actor)
@@ -238,7 +248,7 @@ async def server_scan_job(
     Queue a scan of the server's mods, run by the job worker: 202 with the `server_scan` job; poll `job_get`. Needs a
     session: no API key queues a scan, whatever its permissions (403 `insufficient_scope`). It only reads the server.
     """
-    return await jobs.enqueue_scan(id, actor=actor, full=full)
+    return accepted(await jobs.enqueue_scan(id, actor=actor, full=full), response)
 
 @router.get("/server/{id}/scan", response_model=ServerScan, responses=errors(403, 404, 422))
 @inject

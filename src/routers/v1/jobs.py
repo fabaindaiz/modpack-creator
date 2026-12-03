@@ -1,4 +1,4 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Response
 from src.model.jobs import Job
 from src.routers.v1.openapi import errors
 from src.dependences import *
@@ -6,6 +6,14 @@ from src.dependences import *
 router = APIRouter(
     tags=["jobs"],
 )
+
+
+def accepted(job: Job, response: Response) -> Job:
+    """The 202 of a route that queued `job` points at where to follow it (RFC 9110 §15.3.3): `Location` is its
+    `job_get`, relative to the host, as `/v1` is mounted. Every route that answers a job with 202 goes through
+    here (tests/test_openapi.py); `openapi.accepted` documents the header."""
+    response.headers["Location"] = f"/v1/job/{job.id}"
+    return job
 
 @router.get("/job/{id}", response_model=Job, responses=errors(403, 404, 422, described={
     404: "No such job (`not_found`), or a job an API key may not see: one of an area it does not read, or of a "
