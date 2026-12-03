@@ -85,6 +85,8 @@
   --accent: oklch(51.1% 0.23 277); /* #4f46e5: 5.86 on surface, 6.29 on raised */
   --accent-soft: oklch(96.5% 0.018 277); /* #f0f3ff: accent-ink 9.04 on it */
   --accent-ink: oklch(40% 0.2 277); /* #3729af: 9.04 on accent-soft */
+  --accent-soft-hover: oklch(93% 0.036 277); /* #e1e6ff, the tinted button hovered: accent-ink 8.08 */
+  --accent-soft-active: oklch(89.5% 0.052 277); /* #d3daff, pressed: accent-ink 7.26 */
   --focus: oklch(51.1% 0.23 277); /* the accent: 5.86 on surface, 6.29 on raised */
 
   --ink: #16181c;
@@ -92,6 +94,7 @@
   --faint: #9aa1a9;
   --placeholder: #6a7178; /* oklch(54.5% 0.014 251.6), from 70.6%: 4.61 on surface, 4.95 on raised */
   --subtle: #eceef0;
+  --subtle-active: #e3e6ea; /* a ghost button pressed: ink-soft 8.48 */
   --tint: #f6f7f8;
   --scrim: #111316;
   --line-soft: #eceef0;
@@ -100,6 +103,7 @@
   --link: oklch(45.7% 0.23 277); /* #4332d2: 7.46 on surface, 8.00 on raised */
   --primary: oklch(51.1% 0.23 277); /* #4f46e5: on-primary 6.29 */
   --primary-hover: oklch(45.7% 0.23 277); /* #4332d2: on-primary 8.00 */
+  --primary-active: oklch(40.5% 0.21 277); /* #3826b6, pressed: on-primary 9.90 */
   --on-primary: #ffffff;
   /* The swatches of «Ajustes»: each accent's own colour, whatever the accent in use. */
   --swatch-indigo: oklch(51.1% 0.23 277); /* the indigo accent: 5.86 on surface, 6.29 on raised */
@@ -119,6 +123,7 @@
   --danger-line: oklch(80.8% 0.114 19.571);
   --danger-solid: oklch(57.7% 0.245 27.325);
   --danger-solid-hover: oklch(50.5% 0.213 27.518);
+  --danger-solid-active: oklch(44.4% 0.177 26.899); /* #9f0712, pressed: on-danger 8.36 */
   --on-danger: #ffffff;
   --info: oklch(50% 0.134 242.749);
   --info-ink: oklch(39.1% 0.09 240.876);
@@ -135,6 +140,8 @@
     --accent: oklch(68% 0.158 277); /* #818cf8: 6.24 on surface, 5.67 on raised */
     --accent-soft: oklch(27.9% 0.09 277 / 0.6); /* #1d203f over raised (accent-ink 10.94 on it), #191c3b over surface (11.46) */
     --accent-ink: oklch(88% 0.06 277); /* #cdd5ff: 10.94 on accent-soft over raised, 11.46 over surface */
+    --accent-soft-hover: oklch(32% 0.1 277 / 0.7); /* #242650 over raised (accent-ink 9.92), #21234d over surface (10.31) */
+    --accent-soft-active: oklch(36% 0.11 277 / 0.8); /* #2c2f64 over raised (accent-ink 8.57), #2a2d62 over surface (8.82) */
     --focus: oklch(68% 0.158 277); /* the accent: 6.24 on surface, 5.67 on raised */
 
     --ink: #e6e8eb;
@@ -142,6 +149,7 @@
     --faint: #656d75;
     --placeholder: #9aa1a9;
     --subtle: #32363b; /* oklch(33% 0.011 253.5), from 29.9%: a step above line */
+    --subtle-active: #3d4248; /* a ghost button pressed, a step above subtle: ink-soft 6.08 */
     --tint: #2a2e3366;
     --scrim: #111316;
     --line-soft: #22252a; /* oklch(26.4% 0.01 254), from 29.9%: between raised and line */
@@ -150,6 +158,7 @@
     --link: oklch(76% 0.13 277); /* #9ca9ff: 8.45 on surface, 7.68 on raised */
     --primary: oklch(68% 0.158 277); /* #818cf8: on-primary 6.24 */
     --primary-hover: oklch(74% 0.158 277); /* #939fff: on-primary 7.66 */
+    --primary-active: oklch(80% 0.13 277); /* #a9b5ff, pressed, the step past hover: on-primary 9.52 */
     --on-primary: #111316;
     --swatch-indigo: oklch(68% 0.158 277); /* the indigo accent: 6.24 on surface, 5.67 on raised */
     --swatch-green: #16a34a; /* the green accent: 5.65 on surface, 5.13 on raised */
@@ -168,6 +177,7 @@
     --danger-line: oklch(63.7% 0.237 25.331 / 0.4);
     --danger-solid: oklch(58.5% 0.237 25.331); /* from 63.7%: on-danger 4.74 */
     --danger-solid-hover: oklch(52% 0.191 22.216); /* from 70.4%, now darker than danger-solid: on-danger 6.10 */
+    --danger-solid-active: oklch(46% 0.17 22); /* #a21829, pressed: on-danger 7.78 */
     --on-danger: #ffffff;
     --info: oklch(82.8% 0.111 230.318);
     --info-ink: oklch(90.1% 0.058 230.902);
@@ -178,18 +188,22 @@
 
 /* The green accent (owner, 2026-12-01): a choice in «Ajustes», kept per browser in the `accent`
    cookie; indigo stays the default. The owner's greens (the emerald scale above), measured against
-   the F1 matrix (tests/test_redesign_visual.py). Green is then the accent and «ok» at once, so every
-   «ok» state shows its check (`accent-green:` in the `ok_check` macro, P2). `:root[data-accent]`
+   the F1 matrix (tests/test_redesign_visual.py). Green is then the accent and «ok» at once; every
+   «ok» state shows its check in every theme anyway, since the badges task (d-7985ee-d57c08), so
+   the `accent-green:` variant is no longer needed for that. `:root[data-accent]`
    weighs more than `:root`, so the light block would win in dark too: the dark one follows it,
    nested, with the same weight. */
 :root[data-accent="green"] {
   --accent: #15803d; /* 4.68 on surface, 5.02 on raised */
   --primary: #15803d; /* on-primary 5.02 */
   --primary-hover: #166534; /* on-primary 7.13 */
+  --primary-active: #14532d; /* pressed: on-primary 9.11 */
   --on-primary: #ffffff;
   --link: #166534; /* 6.65 on surface, 7.13 on raised */
   --focus: #15803d; /* the accent: 4.68 on surface, 5.02 on raised */
   --accent-soft: #ecfdf3; /* accent-ink 8.64 on it */
+  --accent-soft-hover: #d1fadf; /* the tinted button hovered: accent-ink 8.00 */
+  --accent-soft-active: #a6f4c5; /* pressed: accent-ink 7.10 */
   --accent-ink: #14532d; /* 8.64 on accent-soft */
 }
 
@@ -198,10 +212,13 @@
     --accent: #16a34a; /* 5.65 on surface, 5.13 on raised */
     --primary: #16a34a; /* on-primary 5.65 */
     --primary-hover: #22c55e; /* on-primary 8.17 */
+    --primary-active: #4ade80; /* pressed, the step past hover: on-primary 10.68 */
     --on-primary: #111316;
     --link: #4ade80; /* 10.68 on surface, 9.71 on raised */
     --focus: #16a34a; /* the accent: 5.65 on surface, 5.13 on raised */
     --accent-soft: #08241499; /* #0f2119 over raised (accent-ink 13.07 on it), #0c1d15 over surface (13.61) */
+    --accent-soft-hover: #0f3d22b3; /* #123322 over raised (accent-ink 10.75), #10301e over surface (11.18) */
+    --accent-soft-active: #14532dcc; /* pressed: #15482b over raised (accent-ink 8.21), #134628 over surface (8.46) */
     --accent-ink: #a6f4c5; /* 13.07 on accent-soft over raised, 13.61 over surface */
   }
 }
@@ -246,6 +263,8 @@
   --color-accent: var(--accent);
   --color-accent-soft: var(--accent-soft);
   --color-accent-ink: var(--accent-ink);
+  --color-accent-soft-hover: var(--accent-soft-hover);
+  --color-accent-soft-active: var(--accent-soft-active);
   --color-focus: var(--focus);
 
   --color-ink: var(--ink);
@@ -253,6 +272,7 @@
   --color-faint: var(--faint);
   --color-placeholder: var(--placeholder);
   --color-subtle: var(--subtle);
+  --color-subtle-active: var(--subtle-active);
   --color-tint: var(--tint);
   --color-scrim: var(--scrim);
   --color-line-soft: var(--line-soft);
@@ -261,6 +281,7 @@
   --color-link: var(--link);
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);
+  --color-primary-active: var(--primary-active);
   --color-on-primary: var(--on-primary);
   --color-swatch-indigo: var(--swatch-indigo);
   --color-swatch-green: var(--swatch-green);
@@ -279,6 +300,7 @@
   --color-danger-line: var(--danger-line);
   --color-danger-solid: var(--danger-solid);
   --color-danger-solid-hover: var(--danger-solid-hover);
+  --color-danger-solid-active: var(--danger-solid-active);
   --color-on-danger: var(--on-danger);
   --color-info: var(--info);
   --color-info-ink: var(--info-ink);
