@@ -53,7 +53,7 @@ class FakeModpack:
     async def known_counts(self, bundles: list[Any]) -> dict[str, int]:
         return {}
 
-    async def bundle_get(self, bundle_id: str) -> ModpackBundle:
+    async def bundle_get(self, bundle_id: str, *, actor: Any = None) -> ModpackBundle:
         return self.bundle
 
     jobs: list[Any] = []
@@ -64,7 +64,7 @@ class FakeModpack:
     async def resolve_current(self, bundle_id: str, actor: Any = None) -> None:
         return None  # a pack the catalog lacks: it stays as it is (O9 D2)
 
-    async def build_find(self, bundle_id: str) -> list[ModpackBuild]:
+    async def build_find(self, bundle_id: str, *, actor: Any = None) -> list[ModpackBuild]:
         return []
 
     async def current_resolutions(self, bundles: list[ModpackBundle]) -> dict[str, Any]:
@@ -118,7 +118,7 @@ class FakeChecks:
 
 
 class FakePtero:
-    async def server_find(self) -> list[Any]:
+    async def server_find(self, *, actor: Any = None) -> list[Any]:
         return []
 
 
@@ -246,7 +246,7 @@ def test_a_modpack_with_only_test_builds_says_to_approve_one_not_that_it_has_non
     client, modpack, checks = setup()
     modpack.bundle.latest_build = modpack.bundle.recommended_build = None
 
-    async def only_tests(bundle_id: str) -> list[ModpackBuild]:
+    async def only_tests(bundle_id: str, *, actor: Any = None) -> list[ModpackBuild]:
         return [ModpackBuild.model_construct(id=PydanticObjectId(), bundle_id=BUNDLE_ID, number=n, created_at=T0, test=True)
                 for n in (1, 2)]
     modpack.build_find = only_tests  # type: ignore[method-assign]

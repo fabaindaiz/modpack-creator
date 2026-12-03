@@ -11,6 +11,7 @@ from src.library.notes import cut_error, mask_secrets
 from src.model.audit import AuditTarget
 from src.model.modpack.note import NoteTarget, NoteVersion, Verdict, VersionNote
 from src.model.users import Actor
+from src.library.auth.scopes import Area, in_scope, key_area, not_found
 from src.services.audit import AuditSink
 
 # A comment's length; the error has its own cut (`cut_error`).
@@ -41,6 +42,7 @@ class NoteService:
         self.modpackDB = modpackDB
         self.clock = clock
 
+    @key_area(Area.NOTES, "edit", pack="bundle_id")
     async def create(self, bundle_id: str, target: NoteTarget, verdict: Verdict, text: str, error: Optional[str],
                      server_id: Optional[str], key: str, actor: Actor) -> VersionNote:
         """Write a note on a build or a mod's version (editor). The same `key` is the same note: a form
@@ -71,14 +73,23 @@ class NoteService:
         await self.audit.record(actor, "note.create", _bundle(bundle_id), {"note_id": str(note.id), "verdict": verdict})
         return note
 
-    async def get(self, note_id: str) -> VersionNote:
-        return await self.noteDB.get(note_id)
+    @key_area(Area.NOTES, "read")
+    async def get(self, note_id: str, *, actor: Optional[Actor]) -> VersionNote:
+        """A note; one of a pack out of a key's scope is a 404, as a note that does not exist (d-7985ee-167102)."""
+        return await self._note(note_id, actor)
 
+    async def _note(self, note_id: str, actor: Optional[Actor]) -> VersionNote:
+        note = await self.noteDB.get(note_id)
+        if not in_scope(actor, note.bundle_id):
+            raise not_found("Note", note_id)
+        return note
+
+    @key_area(Area.NOTES, "edit")
     async def edit(self, note_id: str, verdict: Verdict, text: str, error: Optional[str], rev: int,
                    actor: Actor) -> VersionNote:
         """Edit a note: only its author (403), and only from the revision read (409, user-walk N15). What
         it said before is kept (D11)."""
-        note = await self.noteDB.get(note_id)
+        note = await self._note(note_id, actor)
         if (note.author.iss, note.author.sub) != (actor.iss, actor.sub):
             raise HTTP_403_FORBIDDEN("Solo quien escribió la nota la edita")
         before = NoteVersion(verdict=note.verdict, text=note.text, error=note.error, at=note.edited_at or note.at)
@@ -89,9 +100,10 @@ class NoteService:
         await self.audit.record(actor, "note.edit", _bundle(note.bundle_id), {"note_id": note_id})
         return await self.noteDB.get(note_id)
 
+    @key_area(Area.NOTES, "edit")
     async def archive(self, note_id: str, actor: Actor, archived: bool = True) -> VersionNote:
         """Archive a note, or bring it back: its author does, and an operator does anyone's (D10)."""
-        note = await self.noteDB.get(note_id)
+        note = await self._note(note_id, actor)
         # Not `operator_only`: an editor archives their own note; only another's is an operator's.
         if (note.author.iss, note.author.sub) != (actor.iss, actor.sub) and not actor.is_operator:
             raise HTTP_403_FORBIDDEN("Solo un operador archiva la nota de otra persona")
@@ -105,7 +117,8 @@ class NoteService:
         """The notes behind an entry of the knowledge base, never an archived one (O8 tanda 3, a read)."""
         return await self.noteDB.find_by_ids(note_ids)
 
-    async def find(self, bundle_id: str, *, build_number: Optional[int] = None, project_id: Optional[str] = None,
+    @key_area(Area.NOTES, "read", pack="bundle_id")
+    async def find(self, bundle_id: str, *, actor: Optional[Actor], build_number: Optional[int] = None, project_id: Optional[str] = None,
                    version_ids: Optional[list[str]] = None, archived: bool = False, limit: int = 200) -> list[VersionNote]:
         """A pack's notes, newest first (a read)."""
         return await self.noteDB.find(bundle_id, build_number=build_number, project_id=project_id,

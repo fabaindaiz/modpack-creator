@@ -191,14 +191,14 @@ class FakeModpack:
         if self.error is not None:
             raise self.error
 
-    async def bundle_find(self) -> list[ModpackBundle]:
+    async def bundle_find(self, *, actor: Any = None) -> list[ModpackBundle]:
         return [self.bundle]
 
     async def bundle_create(self, bundle: ModpackBundle, actor: Actor) -> ModpackBundle:
         self._record("bundle_create", bundle, actor)
         return self.bundle
 
-    async def bundle_get(self, bundle_id: str) -> ModpackBundle:
+    async def bundle_get(self, bundle_id: str, *, actor: Any = None) -> ModpackBundle:
         return self.bundle
 
     async def decision_set(self, bundle_id: str, project_id: str, server: bool, actor: Actor) -> ModpackBundle:
@@ -371,7 +371,7 @@ class FakeModpack:
     async def resolution(self, bundle_id: str) -> Optional[tuple[ModpackResolution, bool]]:
         return (self.saved, self.stale) if self.saved else None
 
-    async def build_find(self, bundle_id: str) -> list[ModpackBuild]:
+    async def build_find(self, bundle_id: str, *, actor: Any = None) -> list[ModpackBuild]:
         return self.builds
 
     async def pack_warnings(self, bundle: Any) -> dict[str, list[Any]]:
@@ -402,7 +402,7 @@ class FakeModpack:
     async def build_verdicts(self, bundle_id: str) -> dict[int, tuple[str, int]]:
         return self.verdicts
 
-    async def build_get(self, bundle_id: str, number: int) -> ModpackBuild:
+    async def build_get(self, bundle_id: str, number: int, *, actor: Any = None) -> ModpackBuild:
         found = next((b for b in self.builds if b.number == number), None)
         if found is None:
             raise HTTP_404_NOT_FOUND(f"Bundle '{bundle_id}' has no build {number}")
@@ -426,11 +426,11 @@ class FakeModpack:
         return self.approved if self.approved is not None else \
             ApproveResult(bundle=self.bundle, approved=True, in_force=number, newer=[])
 
-    async def build_mrpack(self, bundle_id: str, number: int) -> tuple[str, bytes]:
+    async def build_mrpack(self, bundle_id: str, number: int, *, actor: Any = None) -> tuple[str, bytes]:
         self._record("build_mrpack", bundle_id, number)
         return "Pack-Uno-2.mrpack", b"PK-fake"
 
-    async def replacement_find(self) -> list[ModpackReplacement]:
+    async def replacement_find(self, *, actor: Any = None) -> list[ModpackReplacement]:
         return self.rules
 
     async def replacement_set(self, project_id: str, replacement: Optional[str], actor: Actor) -> ModpackReplacement:
@@ -497,7 +497,7 @@ class FakePtero:
     def __init__(self) -> None:
         self.servers: list[PterodactylServer] = []
 
-    async def server_find(self) -> list[PterodactylServer]:
+    async def server_find(self, *, actor: Any = None) -> list[PterodactylServer]:
         return self.servers
 
     async def linkable_servers(self, actor: Actor) -> list[PterodactylServer]:
@@ -603,7 +603,7 @@ def test_detail_lists_the_mods_in_one_list_with_their_titles() -> None:
 def test_detail_of_a_missing_bundle_is_a_404() -> None:
     client, modpack, _ = setup()
 
-    async def missing(bundle_id: str) -> ModpackBundle:
+    async def missing(bundle_id: str, *, actor: Any = None) -> ModpackBundle:
         raise HTTP_404_NOT_FOUND("Bundle 'x' not found")
 
     modpack.bundle_get = missing  # type: ignore[method-assign]

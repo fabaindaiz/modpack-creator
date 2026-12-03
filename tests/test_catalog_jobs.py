@@ -128,7 +128,7 @@ def test_a_buildable_pack_leaves_one_build_job_that_checks_and_freezes(mongo: Mo
         api.calls.clear()
         await run_jobs(service)
         done = await JobDatabase().get(str(first.id))
-        bundle = await service.bundle_get(bundle_id)
+        bundle = await service.bundle_get(bundle_id, actor=None)
         return first, again, done, bundle.latest_build, [c[0] for c in api.calls], [e[0] for e in audit.events]
 
     first, again, done, latest, calls, events = mongo(scenario)
@@ -216,7 +216,7 @@ def test_a_build_job_retried_after_its_insert_does_not_make_a_second_build(mongo
         await worker.run_once()  # the retry
         from beanie import PydanticObjectId
         builds = [b.number for b in await ModpackBuild.find(ModpackBuild.bundle_id == PydanticObjectId(bundle_id)).to_list()]
-        return builds, (await JobDatabase().get(str(job.id))).status, (await service.bundle_get(bundle_id)).latest_build
+        return builds, (await JobDatabase().get(str(job.id))).status, (await service.bundle_get(bundle_id, actor=None)).latest_build
 
     builds, status, latest = mongo(scenario)
     assert builds == [1] and status == "done" and latest == 1
@@ -352,8 +352,8 @@ def test_a_test_build_job_carries_its_mark_and_never_meets_a_normal_one(mongo: M
         with pytest.raises(HTTPException) as normal:
             await service.build_request(bundle_id, EDITOR)
         await run_jobs(service)
-        bundle = await service.bundle_get(bundle_id)
-        built = await service.build_get(bundle_id, 1)
+        bundle = await service.bundle_get(bundle_id, actor=None)
+        built = await service.build_get(bundle_id, 1, actor=None)
         return test.payload, again.id == test.id, normal.value.status_code, built.test, bundle.latest_build
 
     payload, same, refused, is_test, latest = mongo(scenario)

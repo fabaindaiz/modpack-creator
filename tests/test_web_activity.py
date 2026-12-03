@@ -53,7 +53,7 @@ class FakeJobs:
         self.calls.append(kwargs)
         return self.jobs
 
-    async def get(self, job_id: str) -> Job:
+    async def get(self, job_id: str, *, actor: Any = None) -> Job:
         if not self.jobs:
             raise HTTP_404_NOT_FOUND("no job")
         return self.jobs[0]
@@ -173,7 +173,7 @@ def test_row_tolerates_a_missing_server() -> None:
     client, jobs, _, ptero = setup(OPERATOR)
     jobs.jobs = [finished_dry_run()]
 
-    async def gone(server_id: str) -> Any:
+    async def gone(server_id: str, *, actor: Any = None) -> Any:
         raise HTTP_404_NOT_FOUND("no server")
 
     ptero.server_get = gone  # type: ignore[method-assign]

@@ -8,6 +8,7 @@ from typing import Any, Awaitable, Callable, Literal, Optional, Protocol, runtim
 from uuid import uuid4
 from src.database.jobs import JobDatabase
 from src.database.pterodactyl import PterodactylDatabase
+from fastapi import HTTPException
 from src.exceptions import HTTP_404_NOT_FOUND, HTTP_409_CONFLICT
 from src.model.jobs import Job, JobProgress, RollbackState, UpdateState, is_real_update
 from src.library.api.limiter import ON_WAIT
@@ -15,7 +16,21 @@ from src.model.audit import AuditTarget
 from src.model.users import Actor
 from src.services.audit import AuditSink
 from src.library.utils import as_utc, utcnow
-from src.services.pterodactyl import SCAN_DIRECTORY, PterodactylService
+from src.services.pterodactyl import KEY_NO_SERVER_WRITES, SCAN_DIRECTORY, PterodactylService
+from src.library.auth.scopes import AREAS, Area, in_scope, key_allows, key_area, key_closed, key_packs, not_found
+
+# The area a key reads a job by, by its kind (d-7985ee-658aa9, point 9): a pack's jobs are Modpacks, an import is
+# Import, a server's are Servers. A kind not here (a notification) no key sees.
+JOB_AREAS: dict[str, Area] = {
+    "build_create": Area.MODPACKS,
+    "catalog_refresh": Area.MODPACKS,
+    "update_check": Area.MODPACKS,
+    "modpack_import": Area.IMPORT,
+    "server_scan": Area.SERVERS,
+    "server_import": Area.SERVERS,
+    "server_update": Area.SERVERS,
+    "server_rollback": Area.SERVERS,
+}
 
 # How often a periodic scan is a full one when SCAN_FULL_EVERY_DAYS is not set (owner, 2026-10-12):
 # the server's activity sees a restored backup, but not a move between nodes, a reinstall from the
@@ -217,6 +232,7 @@ class JobService():
         self.audit = audit
         self.notifier = notifier
 
+    @key_closed(KEY_NO_SERVER_WRITES)
     async def enqueue_scan(self, server_id: str, actor: Optional[Actor], full: bool = False,
                            directory: str = SCAN_DIRECTORY, full_reason: Optional[str] = None) -> Job:
         """Queue a scan of a server (of its mods, or of `directory`); 409 if the server already has
@@ -234,8 +250,32 @@ class JobService():
             await self.audit.record(actor, "server.scan.queue", AuditTarget(kind="server", id=server_id), details)
         return job
 
-    async def get(self, job_id: str) -> Job:
-        return await self.jobDB.get(job_id)
+    @key_area(AREAS, "read")
+    async def get(self, job_id: str, *, actor: Optional[Actor]) -> Job:
+        """A job. A key sees it if it reads the area of its kind and its pack, or its server's pack, is in its scope;
+        otherwise it is a 404, as a job that does not exist (d-7985ee-658aa9, point 9)."""
+        job = await self.jobDB.get(job_id)
+        if actor is not None and actor.key is not None and not await self._key_sees(job, actor):
+            raise not_found("Job", job_id)
+        return job
+
+    async def _key_sees(self, job: Job, actor: Actor) -> bool:
+        area = JOB_AREAS.get(job.kind)
+        if area is None or not key_allows(actor, area, "read"):
+            return False
+        if key_packs(actor) is None:
+            return True
+        if area is Area.SERVERS:
+            server_id = job.payload.get("server_id")
+            if not isinstance(server_id, str):
+                return False
+            try:
+                server = await self.pterodactylDB.server_get(server_id)
+            except HTTPException:
+                return False
+            return in_scope(actor, server.bundle_id)
+        bundle_id = job.payload.get("bundle_id")
+        return in_scope(actor, bundle_id if isinstance(bundle_id, str) else None)
 
     async def active_for_server(self, server_id: str) -> Optional[Job]:
         """The server's active job, if any (scans, updates and rollbacks share its key)."""

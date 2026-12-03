@@ -221,7 +221,7 @@ def test_a_server_version_for_another_target_never_displaces_the_builds_floor(mo
         api = RecordedModrinthAPI()
         service, bundle_id = await bundle(api, "iris")
         await service.build_create(bundle_id, actor=EDITOR)
-        build = await service.build_get(bundle_id, 1)
+        build = await service.build_get(bundle_id, 1, actor=None)
         locked = next(e.version_id for e in build.lock.entries if e.project_id == SODIUM)
         other = ModrinthVersion.parse(
             id="OTHERMC1", project_id=SODIUM, author_id="a", name="x", version_number="9.9", version_type="release",

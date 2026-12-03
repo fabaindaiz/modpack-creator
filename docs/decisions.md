@@ -112,6 +112,7 @@ los dos, o una fila mal formada, hace fallar el test. El nombre del método no s
 | `ApiKeyService.key_revoke` | editor | Revoca una API key, al instante: la propia, o la de cualquiera si es operador (d-7985ee-195bf5; chequeado en el servicio, como `NoteService.archive`). Una clave no revoca claves. |
 | `ApiKeyService.key_delete` | editor | Borra una API key revocada o caducada para hacer lugar bajo el tope (d-7985ee-170188); una activa es un 409. La propia, o la de cualquiera si es operador; una clave no borra claves. |
 | `ModpackService.bundle_create` | editor | Crea un bundle. |
+| `ModpackService._bundle_create` | editor | Lo mismo que `bundle_create`, sin el chequeo de la API key: lo llama la importación después de su propio chequeo (Importar · editar), para que importar no pida Modpacks (API keys, tarea 5). |
 | `ModpackService.bundle_update` | editor | Cambia los datos de un bundle; los pins, reemplazos y decisiones, solo en las claves que manda. |
 | `ModpackService.bundle_replacement_delete` | editor | Borra la regla de reemplazo propia de un bundle para un mod. |
 | `ModpackService.decision_set` | editor | Decide si un mod va en el servidor o solo en el cliente. |
@@ -127,6 +128,7 @@ los dos, o una fila mal formada, hace fallar el test. El nombre del método no s
 | `ModpackService.build_request` | editor | «Crear build» en el panel: rechaza al instante un pack bloqueado (resuelto desde el catálogo) o deja el trabajo de build, que revisa Modrinth, resuelve y congela. |
 | `ModpackService.project_add` | editor | Agrega mods al bundle. |
 | `ModpackService.pack_replace` | editor | Reemplaza la lista de mods del bundle. |
+| `ModpackService._pack_replace` | editor | Lo mismo que `pack_replace`, sin el chequeo de área de la API key: lo llama la importación después de su propio chequeo y del alcance del pack (API keys, tarea 5). |
 | `ModpackImportService.import_upload` | editor | Importa un archivo subido (O6): la petición solo lo guarda y encola el trabajo de importación, que lo lee, distingue un .mrpack, el zip de una instancia de Prism (T6: sin abrir los mundos; un `.jar.disabled` entra «Desactivado» y un `.pw.toml` sin su jar nombra su versión de Modrinth) o el de CurseForge (T5, solo con la clave propia del dueño, C1: sus archivos pasan a sha1 con una request a CurseForge; lo que no está en Modrinth se informa con los ids del manifiesto, C2, C3), lo identifica en Modrinth y crea un pack o reemplaza el contenido de uno (lo que agregó el admin se queda). El archivo se borra al terminar el trabajo. |
 | `ModpackImportService.import_curseforge_code` | editor | Importa un código de perfil de CurseForge (C5, decisión del dueño): el trabajo baja el zip del perfil por un endpoint no documentado; si falla, lo dice y no toca nada más. Solo con clave. |
 | `ModpackImportService.import_modrinth` | editor | Importa un modpack publicado en Modrinth, por URL, slug o id, en un trabajo: crea un pack o reemplaza el contenido de uno. |
@@ -151,6 +153,7 @@ los dos, o una fila mal formada, hace fallar el test. El nombre del método no s
 | `KnowledgeService.issue_withdraw` | editor | Quien marcó una sospecha la retira: pasa a descartada; la de otra persona, 403; una que ya no es sospecha, 409. |
 | `ModpackService.build_stable` | editor | Marca un build «estable» o le quita la marca (O8 tanda 2, T3b); una prueba se aprueba antes. |
 | `ModpackService.build_star` | editor | Destaca un build o le quita la estrella (O8 B3). |
+| `ModpackService.build_patch` | editor | `PATCH /v1/modpack/{id}/build/{n}`: nombra, destaca o marca estable un build con `build_name`, `build_star` y `build_stable`; a una API key le pide cada área que necesitan los campos antes de escribir nada (API keys, tarea 5). |
 | `ModpackService.build_approve` | editor | Aprueba un build de prueba (O8 B1): deja de ser prueba, «último» avanza si es el más nuevo y, si se pide, queda recomendado. |
 | `ModpackService.replacement_set` | editor | Fija el reemplazo de un mod. |
 | `ModpackService.replacement_delete` | editor | Borra el reemplazo de un mod. |

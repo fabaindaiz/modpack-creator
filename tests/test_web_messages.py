@@ -226,23 +226,24 @@ def test_v1_still_answers_in_english() -> None:
     middleware, as main mounts them, and taken out again."""
     import main
 
-    from src.dependences import get_current_user
+    from src.dependences import get_current_actor
     from src.routers.v1 import include_routers_v1
+    from tests._actors import EDITOR
 
     class Raising:
-        async def build_get(self, bundle_id: str, number: int) -> Any:
+        async def build_get(self, bundle_id: str, number: int, *, actor: Any = None) -> Any:
             raise HTTP_409_CONFLICT("Bundle 'b1' has no build")
 
     main.container.modpackService.override(providers.Object(Raising()))
     app = main.app
     routes = list(app.router.routes)
     include_routers_v1(app)
-    app.dependency_overrides[get_current_user] = lambda: None
+    app.dependency_overrides[get_current_actor] = lambda: EDITOR
     try:
         response = TestClient(app, base_url="https://testserver").get("/v1/modpack/b1/build/2")
     finally:
         main.container.modpackService.reset_override()
         app.router.routes[:] = routes
-        app.dependency_overrides.pop(get_current_user, None)
+        app.dependency_overrides.pop(get_current_actor, None)
     assert response.status_code == 409
     assert response.json() == {"detail": "Bundle 'b1' has no build", "code": "conflict"}

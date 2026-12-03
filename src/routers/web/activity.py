@@ -54,11 +54,11 @@ def _day(value: Optional[str], label: str) -> Optional[datetime]:
     except ValueError:
         raise HTTP_422_UNPROCESSABLE_ENTITY(f"«{label}» no es una fecha válida (AAAA-MM-DD)")
 
-async def _server_names(pterodactylService: PterodactylService) -> dict[str, str]:
+async def _server_names(pterodactylService: PterodactylService, actor: Actor) -> dict[str, str]:
     """Server id to name, for the tables."""
-    return {str(server.id): server.name for server in await pterodactylService.server_find()}
+    return {str(server.id): server.name for server in await pterodactylService.server_find(actor=actor)}
 
-async def _server_context(job: Job, pterodactylService: PterodactylService,
+async def _server_context(job: Job, pterodactylService: PterodactylService, actor: Actor,
                           jobService: Optional[JobService] = None,
                           modrinthService: Optional[ModrinthService] = None) -> dict[str, Any]:
     """A job about a server carries the server's name (for the real run's confirmation hint); a
@@ -71,7 +71,7 @@ async def _server_context(job: Job, pterodactylService: PterodactylService,
     server_id = job.payload.get("server_id")
     if isinstance(server_id, str):
         try:
-            context["server_name"] = (await pterodactylService.server_get(server_id)).name
+            context["server_name"] = (await pterodactylService.server_get(server_id, actor=actor)).name
         except HTTPException:
             pass
         if jobService is not None and job.kind == "server_update" and job.status == "done" \
@@ -133,8 +133,8 @@ async def job_list(
     chosen = f"servidor:{server_id}" if server_id else (f"pack:{bundle_id}" if bundle_id else "")
     filters = {"sobre": chosen, "tipo": tipo or "", "estado": estado or ""}
     return render(request, "activity/jobs.html", actor, jobs=jobs, filters=filters, older=older,
-                  server_names=await _server_names(pterodactylService),
-                  pack_names={str(b.id): b.name for b in await modpackService.bundle_find()}, nav_active="jobs")
+                  server_names=await _server_names(pterodactylService, actor),
+                  pack_names={str(b.id): b.name for b in await modpackService.bundle_find(actor=actor)}, nav_active="jobs")
 
 @router.get("/jobs/{job_id}")
 @inject
@@ -147,9 +147,9 @@ async def job_page(
         modrinthService: ModrinthService = Depends(Provide[Dependences.modrinthService]),
         ):
     """One job in full: the shared detail, with its plan and, for an operator, the real run."""
-    job = await jobService.get(job_id)
+    job = await jobService.get(job_id, actor=actor)
     return render(request, "activity/job.html", actor, job=job, nav_active="jobs",
-                  **await _server_context(job, pterodactylService, jobService, modrinthService))
+                  **await _server_context(job, pterodactylService, actor, jobService, modrinthService))
 
 @router.get("/jobs/{job_id}/row")
 @inject
@@ -164,9 +164,9 @@ async def job_row(
     """One job's detail: what an active detail polls. A finished one also tells the page
     (`HX-Trigger: job-finished`), so its sections reload (F19): only once, since a finished row
     does not poll again, and never for an active one, which would reload the page every 2 s."""
-    job = await jobService.get(job_id)
+    job = await jobService.get(job_id, actor=actor)
     response = render(request, "activity/_job_row.html", actor, job=job,
-                      **await _server_context(job, pterodactylService, jobService, modrinthService))
+                      **await _server_context(job, pterodactylService, actor, jobService, modrinthService))
     if not job.active:
         response.headers["HX-Trigger"] = JOB_FINISHED
     return response
@@ -184,7 +184,7 @@ async def job_preview(
     """What a finished dry run's plan changes on its server, with changelogs: loaded by the result
     after the page, because it may wait for Modrinth. A read; anything but a finished dry run with a
     plan is a 404."""
-    job = await jobService.get(job_id)
+    job = await jobService.get(job_id, actor=actor)
     server_id = job.payload.get("server_id")
     build = job.checkpoint.get("preflight", {}).get("build")
     if job.kind != "server_update" or job.status != "done" or is_real_update(job) \
@@ -204,8 +204,8 @@ async def job_summary(
         ):
     """The line of one job's card (its `<summary>`): what an active card polls. Only the line, so
     an open card stays open while it polls."""
-    job = await jobService.get(job_id)
-    context = await _server_context(job, pterodactylService)
+    job = await jobService.get(job_id, actor=actor)
+    context = await _server_context(job, pterodactylService, actor)
     names = {job.payload["server_id"]: context["server_name"]} if "server_name" in context else {}
     return render(request, "activity/_job_summary.html", actor, job=job, server_names=names)
 

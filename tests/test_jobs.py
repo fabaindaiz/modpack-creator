@@ -216,7 +216,7 @@ def test_a_scan_job_runs_the_scan_and_is_exclusive_per_server(mongo: MongoRunner
         with pytest.raises(HTTPException) as refused:
             await service.enqueue_scan("abc", actor=EDITOR)
         await JobWorker(JobDatabase(), service.handlers(), owner="w1", clock=lambda: T0).run_once()
-        stored = await service.get(str(job.id))
+        stored = await service.get(str(job.id), actor=None)
         return stored.status, stored.checkpoint, scans.scanned, refused.value.status_code
 
     assert mongo(scenario) == ("done", {"scan": {"scan_id": "scan-1", "files": 3}, "drift": {"notified": False}},
@@ -234,7 +234,7 @@ def test_a_scan_job_of_another_directory_scans_it_and_compares_nothing(mongo: Mo
         service = JobService(jobDB=JobDatabase(), pterodactylService=cast(Any, scans), pterodactylDB=cast(Any, None), audit=RecordingAudit())
         job = await service.enqueue_scan("abc", actor=EDITOR, directory="/config")
         await JobWorker(JobDatabase(), service.handlers(), owner="w1", clock=lambda: T0).run_once()
-        stored = await service.get(str(job.id))
+        stored = await service.get(str(job.id), actor=None)
         return stored.status, stored.payload, stored.checkpoint, scans.scanned
 
     status, payload, checkpoint, scanned = mongo(scenario)

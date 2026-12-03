@@ -95,6 +95,12 @@ NOT_AUDITED: dict[str, str] = {
     "ModrinthService.project_create_many": "solo escribe proyectos en el catálogo local, copiados de Modrinth",
     "ModrinthService.project_update": "solo refresca un proyecto del catálogo local desde Modrinth",
     "ModrinthService.project_update_many": "solo refresca proyectos del catálogo local desde Modrinth",
+    "ModpackService.bundle_create": ("chequea la API key y audita a través de _bundle_create, que la importación "
+                                     "llama sin ese chequeo (API keys, tarea 5)"),
+    "ModpackService.pack_replace": ("chequea la API key y audita a través de _pack_replace, que la importación "
+                                    "llama sin ese chequeo (API keys, tarea 5)"),
+    "ModpackService.build_patch": ("no escribe por sí mismo: llama a build_name, build_star y build_stable, que "
+                                   "auditan cada cambio"),
 }
 
 

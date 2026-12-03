@@ -18,9 +18,9 @@ async def project_find(
         game_version: Optional[str] = Query(None, description="Filter by game versions"),
         loader: Optional[MinecraftLoaders] = Query(None, description="Filter by loaders"),
         modrinth: ModrinthService = Depends(Provide[Dependences.modrinthService]),
-        current_user = Depends(get_current_user)
+        actor: Actor = Depends(get_current_actor)
         ):
-    return await modrinth.project_find(game_version=game_version, loader=loader)
+    return await modrinth.project_find(game_version=game_version, loader=loader, actor=actor)
 
 @router.post(
     path="/modrinth/project",
@@ -30,9 +30,9 @@ async def project_find(
 async def project_create_many(
         slugs: list[str],
         modrinth: ModrinthService = Depends(Provide[Dependences.modrinthService]),
-        current_user = Depends(get_current_user)
+        actor: Actor = Depends(get_current_actor)
         ):
-    response = await modrinth.project_create_many(slugs=slugs)
+    response = await modrinth.project_create_many(slugs=slugs, actor=actor)
     return response
 
 @router.patch(
@@ -43,9 +43,9 @@ async def project_create_many(
 async def project_update_many(
         ids: list[str],
         modrinth: ModrinthService = Depends(Provide[Dependences.modrinthService]),
-        current_user = Depends(get_current_user)
+        actor: Actor = Depends(get_current_actor)
         ):
-    response = await modrinth.project_update_many(project_ids=ids)
+    response = await modrinth.project_update_many(project_ids=ids, actor=actor)
     return response
 
 @router.get(
@@ -56,7 +56,7 @@ async def project_update_many(
 async def project_get(
         id: str,
         modrinth: ModrinthService = Depends(Provide[Dependences.modrinthService]),
-        current_user = Depends(get_current_user)
+        actor: Actor = Depends(get_current_actor)
         ):
-    response = await modrinth.project_get(project_id=id)
+    response = await modrinth.project_get(project_id=id, actor=actor)
     return response

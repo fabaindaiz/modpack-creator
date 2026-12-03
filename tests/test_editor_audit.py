@@ -130,7 +130,7 @@ async def pack_replace(audit: RecordingAudit, actor: Actor) -> str:
 async def project_remove(audit: RecordingAudit, actor: Actor) -> str:
     service = modpack(audit)
     bundle_id = await bundle_of(service, audit, "iris")
-    [project] = (await service.project_find(bundle_id))
+    [project] = (await service.project_find(bundle_id, actor=None))
     await service.project_remove(bundle_id, project.project_id, actor=actor)
     return bundle_id
 

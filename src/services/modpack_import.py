@@ -34,6 +34,7 @@ from src.model.modpack import ModpackBundle
 from src.model.modrinth import ModrinthProject, ModrinthVersion
 from src.model.modrinth.version import ModrinthVersionFile
 from src.model.users import Actor
+from src.library.auth.scopes import Area, key_area
 from src.model.utils import MinecraftLoaders
 from src.services.audit import AuditSink
 from src.library.utils import MODRINTH_ID
@@ -119,6 +120,12 @@ class ModpackImportService():
         self.downloader = downloader
         self.audit = audit
 
+    @key_area(Area.IMPORT, "edit", pack="into", new_pack_if_none=True)
+    async def import_allowed(self, actor: Actor, into: Optional[str] = None) -> None:
+        """Whether this caller may import (into `into`, or as a new pack): the upload route asks it before it
+        reserves the temporary disk or reads the file, so a key without Import leaves nothing behind."""
+
+    @key_area(Area.IMPORT, "edit", pack="into", new_pack_if_none=True)
     async def import_upload(self, file: IO[bytes], filename: str, actor: Actor, into: Optional[str] = None) -> Job:
         """
         Import an uploaded .mrpack, Prism instance zip (T6) or CurseForge zip (T5) in the person's
@@ -166,6 +173,7 @@ class ModpackImportService():
     def curseforge_enabled(self) -> bool:
         return self.curseforge is not None and self.curseforge.enabled
 
+    @key_area(Area.IMPORT, "edit", pack="into", new_pack_if_none=True)
     async def import_curseforge_code(self, code: str, actor: Actor, into: Optional[str] = None) -> Job:
         """
         Import a CurseForge profile code (C5, owner's decision: an undocumented endpoint, behind the
@@ -186,6 +194,7 @@ class ModpackImportService():
         if not self.curseforge_enabled:
             raise HTTP_422_UNPROCESSABLE_ENTITY(NO_CURSEFORGE_KEY)
 
+    @key_area(Area.IMPORT, "edit", pack="into", new_pack_if_none=True)
     async def import_modrinth(self, ref: str, actor: Actor, into: Optional[str] = None) -> Job:
         """
         Import a modpack published on Modrinth (by URL, slug or id) in the person's import job. A
@@ -422,12 +431,15 @@ class ModpackImportService():
                                           *(v.project_id for v in hinted if MODRINTH_ID.fullmatch(v.project_id))]))
         unknown = [f.path for f in content.files if f.sha512 not in found] + \
                   [j.path for j in content.override_jars if j.sha512 not in found]
+        # The private implementations (scopes.py, «Calls between services»): the import's own check was Import ·
+        # edit with the pack's scope, when it was asked; creating its pack or replacing its content never asks a
+        # key for Modpacks too.
         if target is None:
-            target = await self.modpackService.bundle_create(ModpackBundle(
+            target = await self.modpackService._bundle_create(ModpackBundle(
                 name=content.name, description=f"Importado de {source}", version=content.game_version,
                 loader=loader, loader_version=content.loader_version), actor)
         bundle_id = str(target.id)
-        await self.modpackService.pack_replace(bundle_id, project_ids, actor)
+        await self.modpackService._pack_replace(bundle_id, project_ids, actor)
         decisions: dict[str, bool] = {}
         for file in content.files:
             version = found.get(file.sha512)

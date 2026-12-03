@@ -22,6 +22,7 @@ from src.model.modrinth import ModrinthProject, ModrinthVersion
 from src.model.pterodactyl import BundleForServer, PanelServers, ImportCandidate, ImportResult, ProjectCandidate, PterodactylFile, PterodactylServer, ServerScan
 from src.exceptions import *
 from src.library.auth.roles import operator_only
+from src.library.auth.scopes import Area, in_scope, key_area, key_closed, key_packs, not_found
 from src.model.audit import AuditTarget
 from src.model.users import Actor
 from src.model.utils import MinecraftLoaders
@@ -38,6 +39,10 @@ SCAN_MAX_BYTES = 128 * 1024 * 1024
 # signed URL and the download): a large first scan is paced by this and by the panel.
 SCAN_CONCURRENCY = 4
 SCAN_DIRECTORY = "/mods"
+# What no API key does with a server, whatever its permissions (d-7985ee-8b8143, d-7985ee-658aa9): `/v1` speaks
+# English (d-7985ee-9352c3).
+KEY_NO_SERVER_WRITES = "An API key never changes servers: register, refresh and scan them from the panel"
+KEY_NO_SERVER_FILES = "An API key cannot list the files of a server: open the server in the panel"
 READING_JARS = "Leyendo los jars del servidor"
 READING_METADATA = "Leyendo metadatos de jars"
 SEARCHING = "Buscando en Modrinth"
@@ -101,9 +106,15 @@ class PterodactylService():
         self.modpackDB = modpackDB
         self.audit = audit
 
-    async def server_external(self) -> list[PterodactylServer]:
-        """Every server the panel key can see, straight from the panel."""
-        return list(await self.pterodactylAPI.server_get_many())
+    @key_area(Area.SERVERS, "read")
+    async def server_external(self, *, actor: Optional[Actor]) -> list[PterodactylServer]:
+        """Every server the panel key can see, straight from the panel. A key limited to some packs sees only the
+        ones registered and linked to its packs (d-7985ee-658aa9, point 8)."""
+        servers = list(await self.pterodactylAPI.server_get_many())
+        if key_packs(actor) is None:
+            return servers
+        linked = {s.uuid for s in await self.server_find(actor=actor)}
+        return [s for s in servers if s.uuid in linked]
 
     async def panel_servers(self, force: bool = False) -> PanelServers:
         """The panel's servers (U6): the kept list while younger than PANEL_LIST_TTL, unless `force`;
@@ -114,7 +125,7 @@ class PterodactylService():
         if kept is not None and kept_at is not None and not force and self.clock() - kept_at < PANEL_LIST_TTL:
             return PanelServers(servers=_servers(kept.servers), fetched_at=kept_at, not_client_key=not_client_key)
         try:
-            servers = await self.server_external()
+            servers = await self.server_external(actor=None)
         except Exception as error:
             logger.warning("The panel's server list failed", exc_info=True)
             # A 401/403 is the credential, not an outage (i-7985ee-b3f343): asking again won't help.
@@ -135,12 +146,26 @@ class PterodactylService():
                                     left.total_seconds())
         return await self.panel_servers(force=True)
 
-    async def server_find(self) -> list[PterodactylServer]:
-        return await self.pterodactylDB.server_find().to_list()
+    @key_area(Area.SERVERS, "read")
+    async def server_find(self, *, actor: Optional[Actor]) -> list[PterodactylServer]:
+        """The registered servers; for a key limited to some packs, only those linked to them."""
+        servers = await self.pterodactylDB.server_find().to_list()
+        packs = key_packs(actor)
+        return servers if packs is None else [s for s in servers if s.bundle_id is not None and str(s.bundle_id) in packs]
 
-    async def server_get(self, server_id: str) -> PterodactylServer:
-        return await self.pterodactylDB.server_get(server_id)
+    @key_area(Area.SERVERS, "read")
+    async def server_get(self, server_id: str, *, actor: Optional[Actor]) -> PterodactylServer:
+        return await self._server_in_scope(server_id, actor)
 
+    async def _server_in_scope(self, server_id: str, actor: Optional[Actor]) -> PterodactylServer:
+        """The server; for a key limited to some packs, one not linked to them (or to none) is a 404, as a server
+        that does not exist (d-7985ee-658aa9, point 8)."""
+        server = await self.pterodactylDB.server_get(server_id)
+        if key_packs(actor) is not None and not in_scope(actor, server.bundle_id):
+            raise not_found("Server", server_id)
+        return server
+
+    @key_closed(KEY_NO_SERVER_WRITES)
     async def server_create(self, uuid: str, actor: Actor) -> PterodactylServer:
         """
         Create a new Pterodactyl server.
@@ -153,6 +178,7 @@ class PterodactylService():
         await self.audit.record(actor, "server.create", _target(str(created.id)), {"uuid": uuid})
         return created
     
+    @key_closed(KEY_NO_SERVER_WRITES)
     async def server_update(self, server_id: str, actor: Actor) -> PterodactylServer:
         """
         Update a Pterodactyl server.
@@ -230,7 +256,8 @@ class PterodactylService():
             logger.warning("taking an unlinked server's pin origins from its pack failed", exc_info=True,
                            extra={"server_id": str(server.id)})
     
-    async def server_files(self, server_id: str, directory: str) -> list[PterodactylFile]:
+    @key_closed(KEY_NO_SERVER_FILES)
+    async def server_files(self, server_id: str, directory: str, *, actor: Optional[Actor]) -> list[PterodactylFile]:
         """
         Get the files of a Pterodactyl server.
         
@@ -448,7 +475,10 @@ class PterodactylService():
             await self.modrinthDB.version_upsert_many(found.values())
         return result
 
-    async def scan_latest(self, server_id: str, directory: str = SCAN_DIRECTORY) -> ServerScan:
+    @key_area(Area.SERVERS, "read")
+    async def scan_latest(self, server_id: str, directory: str = SCAN_DIRECTORY, *, actor: Optional[Actor]) -> ServerScan:
+        if key_packs(actor) is not None:
+            await self._server_in_scope(server_id, actor)
         scan = await self.pterodactylDB.scan_latest(server_id, directory)
         if scan is None:
             raise HTTP_404_NOT_FOUND(f"Server '{server_id}' has no scan of {directory}")
@@ -467,11 +497,12 @@ class PterodactylService():
         number = bundle.recommended_build or bundle.latest_build
         if number is None:
             return None
-        comparison = await self.compare(server_id, server.bundle_id, number)
+        comparison = await self.compare(server_id, server.bundle_id, number, actor=None)
         return drift_message(server.name, bundle.name, number, comparison)
 
+    @key_area(Area.SERVERS, "read", pack="bundle_id")
     async def compare(self, server_id: str, bundle_id: Optional[str] = None, build: Optional[int] = None,
-                      directory: str = SCAN_DIRECTORY) -> Comparison:
+                      directory: str = SCAN_DIRECTORY, *, actor: Optional[Actor]) -> Comparison:
         """
         Compare a server's latest scan with a build of a bundle (i-7985ee-4364a3): what matches,
         what has another version, what is missing, extra or unknown.
@@ -479,8 +510,9 @@ class PterodactylService():
         :param bundle_id: By default, the bundle the server is linked to; 409 if it has none.
         :param build: The build number; by default the recommended one, else the latest.
         """
+        server = await self._server_in_scope(server_id, actor) if key_packs(actor) is not None else None
         if bundle_id is None:
-            bundle_id = (await self.pterodactylDB.server_get(server_id)).bundle_id
+            bundle_id = (server or await self.pterodactylDB.server_get(server_id)).bundle_id
             if bundle_id is None:
                 raise HTTP_409_CONFLICT(f"Server '{server_id}' is not linked to a bundle: name one, or link it")
         bundle = await self.modpackDB.bundle_get(bundle_id)
@@ -488,7 +520,7 @@ class PterodactylService():
         if number is None:
             raise HTTP_409_CONFLICT(f"Bundle '{bundle_id}' has no build to compare with")
         frozen = await self.modpackDB.build_get(bundle_id, number)
-        scan = await self.scan_latest(server_id, directory)
+        scan = await self.scan_latest(server_id, directory, actor=None)
         return compare(scan.files, frozen.lock.entries, frozen.local_files, bundle.claimed_files)
 
     async def compare_names(self, comparison: Comparison) -> dict[str, str]:
@@ -515,7 +547,7 @@ class PterodactylService():
         if server.bundle_id is None:
             raise HTTP_409_CONFLICT(f"Server '{server_id}' is not linked to a bundle: link it before importing")
         bundle = await self.modpackDB.bundle_get(server.bundle_id)
-        return server, bundle, await self.scan_latest(server_id)
+        return server, bundle, await self.scan_latest(server_id, actor=None)
 
     @operator_only
     async def import_request(self, server_id: str, actor: Actor, created_bundle_id: Optional[str] = None) -> Job:

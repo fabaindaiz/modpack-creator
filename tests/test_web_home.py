@@ -189,7 +189,7 @@ def test_a_pack_whose_bridged_mods_have_a_native_version_says_so() -> None:
 class Waiting(FakePterodactyl):
     """Each server's scan answers only once every server's scan was asked for: read one after another,
     the first never answers."""
-    async def scan_latest(self, server_id: str, directory: str = "/mods") -> Any:
+    async def scan_latest(self, server_id: str, directory: str = "/mods", *, actor: Any = None) -> Any:
         self.asked = getattr(self, "asked", 0) + 1
         for _ in range(50):
             if self.asked >= len(self.servers):

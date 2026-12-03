@@ -71,7 +71,7 @@ def test_a_project_modrinth_does_not_know_is_refused(mongo: MongoRunner) -> None
         with pytest.raises(HTTPException) as refused:
             await service.project_add(bundle_id, ["iris", "no-such-mod"], ProjectOrigin.pack, actor=EDITOR)
         assert "no-such-mod" in str(refused.value.detail)
-        return len(await service.project_find(bundle_id))
+        return len(await service.project_find(bundle_id, actor=None))
 
     assert mongo(scenario) == 0
 
@@ -92,7 +92,7 @@ def test_concurrent_additions_are_all_kept(mongo: MongoRunner) -> None:
         service, bundle_id = await empty_bundle()
         await asyncio.gather(service.project_add(bundle_id, ["iris"], ProjectOrigin.pack, actor=EDITOR),
                              service.project_add(bundle_id, ["fabric-api"], ProjectOrigin.admin, actor=EDITOR))
-        return content(await service.project_find(bundle_id))
+        return content(await service.project_find(bundle_id, actor=None))
 
     assert mongo(scenario) == {IRIS: "pack", FABRIC_API: "admin"}
 
@@ -129,7 +129,7 @@ def test_builds_are_numbered_and_latest_follows_the_newest(mongo: MongoRunner) -
         await service.project_add(bundle_id, ["iris"], ProjectOrigin.pack, actor=EDITOR)
         first = await service.build_create(bundle_id, actor=EDITOR)
         second = await service.build_create(bundle_id, actor=EDITOR)
-        stored = await service.bundle_get(bundle_id)
+        stored = await service.bundle_get(bundle_id, actor=None)
         return [first.number, second.number], stored.latest_build, stored.recommended_build
 
     assert mongo(scenario) == ([1, 2], 2, None)
@@ -142,7 +142,7 @@ def test_a_build_does_not_change_when_the_bundle_does(mongo: MongoRunner) -> Non
         await service.build_create(bundle_id, actor=EDITOR)
         await service.project_add(bundle_id, ["fabric-api"], ProjectOrigin.admin, actor=EDITOR)
         await service.build_create(bundle_id, actor=EDITOR)
-        first, second = await service.build_get(bundle_id, 1), await service.build_get(bundle_id, 2)
+        first, second = await service.build_get(bundle_id, 1, actor=None), await service.build_get(bundle_id, 2, actor=None)
         return {e.project_id for e in first.lock.entries}, {e.project_id for e in second.lock.entries}
 
     assert mongo(scenario) == ({IRIS, SODIUM}, {IRIS, SODIUM, FABRIC_API})
@@ -170,7 +170,7 @@ def test_a_lock_with_problems_is_not_built(mongo: MongoRunner) -> None:
         await service.project_add(bundle_id, ["iris"], ProjectOrigin.pack, actor=EDITOR)
         with pytest.raises(HTTPException) as refused:
             await service.build_create(bundle_id, actor=EDITOR)
-        return refused.value.status_code, await service.build_find(bundle_id)
+        return refused.value.status_code, await service.build_find(bundle_id, actor=None)
 
     assert mongo(scenario) == (409, [])
 
@@ -209,7 +209,7 @@ def test_undecided_build_raises_build_blocked_still_a_409(mongo: MongoRunner) ->
             await service.build_create(bundle_id, actor=EDITOR)
         error = caught.value
         saved = (await service.resolution(bundle_id))[0]  # type: ignore[index]
-        assert saved.lock == error.lock and await service.build_find(bundle_id) == []
+        assert saved.lock == error.lock and await service.build_find(bundle_id, actor=None) == []
         return (error.status_code, error.only_undecided, [e.project_id for e in error.lock.undecided],
                 error.detail, saved.lock)
 
@@ -262,7 +262,7 @@ def test_a_build_exports_as_a_valid_mrpack(mongo: MongoRunner) -> None:
         service, bundle_id = await empty_bundle()
         await service.project_add(bundle_id, ["iris", "fabric-api"], ProjectOrigin.pack, actor=EDITOR)
         await service.build_create(bundle_id, actor=EDITOR)
-        filename, data = await service.build_mrpack(bundle_id, 1)
+        filename, data = await service.build_mrpack(bundle_id, 1, actor=None)
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             return filename, json.loads(archive.read("modrinth.index.json"))
 
@@ -282,7 +282,7 @@ def test_a_build_without_a_loader_version_does_not_export(mongo: MongoRunner) ->
         await service.bundle_update(bundle_id, ModpackBundlePatch(loader=MinecraftLoaders.neoforge), actor=EDITOR)
         build = await service.build_create(bundle_id, actor=EDITOR)
         with pytest.raises(HTTPException) as refused:
-            await service.build_mrpack(bundle_id, build.number)
+            await service.build_mrpack(bundle_id, build.number, actor=None)
         return build.loader_version, refused.value.status_code
 
     assert mongo(scenario) == (None, 409)
@@ -314,7 +314,7 @@ def test_a_build_freezes_the_bundles_local_files_and_the_mrpack_leaves_them_out(
         await service.project_add(bundle_id, ["iris"], ProjectOrigin.pack, actor=EDITOR)
         await service.modpackDB.bundle_local_file_add(bundle_id, LocalFile(filename="private.jar", sha512="p" * 128, sha1="p" * 40, size=10))
         build = await service.build_create(bundle_id, actor=EDITOR)
-        _, data = await service.build_mrpack(bundle_id, build.number)
+        _, data = await service.build_mrpack(bundle_id, build.number, actor=None)
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             index = json.loads(archive.read("modrinth.index.json"))
         return [f.filename for f in build.local_files], [f["path"] for f in index["files"]]
@@ -359,8 +359,8 @@ def test_a_test_build_is_numbered_but_never_moves_latest(mongo: MongoRunner) -> 
         await service.project_add(bundle_id, ["iris"], ProjectOrigin.pack, actor=EDITOR)
         await service.build_create(bundle_id, actor=EDITOR)
         test = await service.build_create(bundle_id, actor=EDITOR, test=True)
-        stored = await service.bundle_get(bundle_id)
-        return test.number, (await service.build_get(bundle_id, 2)).test, stored.latest_build
+        stored = await service.bundle_get(bundle_id, actor=None)
+        return test.number, (await service.build_get(bundle_id, 2, actor=None)).test, stored.latest_build
 
     assert mongo(scenario) == (2, True, 1)
 
@@ -371,8 +371,8 @@ def test_retrying_a_test_builds_job_never_moves_latest(mongo: MongoRunner) -> No
         await service.project_add(bundle_id, ["iris"], ProjectOrigin.pack, actor=EDITOR)
         await service.build_create(bundle_id, actor=EDITOR, test=True, job_id="j1")
         await service.build_create(bundle_id, actor=EDITOR, test=True, job_id="j1")  # the retry
-        stored = await service.bundle_get(bundle_id)
-        return [b.number for b in await service.build_find(bundle_id)], stored.latest_build
+        stored = await service.bundle_get(bundle_id, actor=None)
+        return [b.number for b in await service.build_find(bundle_id, actor=None)], stored.latest_build
 
     assert mongo(scenario) == ([1], None)
 
@@ -408,12 +408,12 @@ def test_approving_moves_latest_and_only_forward(mongo: MongoRunner) -> None:
     async def scenario() -> tuple[Any, ...]:
         service, bundle_id = await _normal_test_normal()
         first = await service.build_approve(bundle_id, 2, EDITOR)
-        latest_then = (await service.bundle_get(bundle_id)).latest_build
+        latest_then = (await service.bundle_get(bundle_id, actor=None)).latest_build
         await service.build_create(bundle_id, actor=EDITOR, test=True)  # 3, a test
         await service.build_create(bundle_id, actor=EDITOR)  # 4
         old = await service.build_approve(bundle_id, 3, EDITOR)
-        return (first.approved, latest_then, (await service.build_get(bundle_id, 2)).test,
-                old.approved, old.in_force, old.newer, (await service.bundle_get(bundle_id)).latest_build)
+        return (first.approved, latest_then, (await service.build_get(bundle_id, 2, actor=None)).test,
+                old.approved, old.in_force, old.newer, (await service.bundle_get(bundle_id, actor=None)).latest_build)
 
     assert mongo(scenario) == (True, 2, False, True, 4, [4], 4)
 
@@ -422,7 +422,7 @@ def test_approve_and_recommend_does_both(mongo: MongoRunner) -> None:
     async def scenario() -> tuple[Any, ...]:
         service, bundle_id = await _normal_test_normal()
         result = await service.build_approve(bundle_id, 2, EDITOR, recommend=True)
-        return result.bundle.recommended_build, result.in_force, (await service.build_get(bundle_id, 2)).test
+        return result.bundle.recommended_build, result.in_force, (await service.build_get(bundle_id, 2, actor=None)).test
 
     assert mongo(scenario) == (2, 2, False)
 
@@ -432,7 +432,7 @@ def test_approving_says_when_the_build_was_made(mongo: MongoRunner) -> None:
     async def scenario() -> bool:
         service, bundle_id = await _normal_test_normal()
         result = await service.build_approve(bundle_id, 2, EDITOR)
-        return result.created_at == (await service.build_get(bundle_id, 2)).created_at
+        return result.created_at == (await service.build_get(bundle_id, 2, actor=None)).created_at
 
     assert mongo(scenario) is True
 
@@ -448,7 +448,7 @@ def test_approve_and_recommend_on_an_already_approved_build_never_moves_the_reco
         service.audit = audit = RecordingAudit()
         stale = await service.build_approve(bundle_id, 2, EDITOR, recommend=True)
         return (stale.approved, stale.recommended, stale.in_force,
-                (await service.bundle_get(bundle_id)).recommended_build, [e[0] for e in audit.events])
+                (await service.bundle_get(bundle_id, actor=None)).recommended_build, [e[0] for e in audit.events])
 
     assert mongo(scenario) == (False, False, 3, 3, [])
 
@@ -469,7 +469,7 @@ def test_recommending_a_test_is_refused(mongo: MongoRunner) -> None:
         service, bundle_id = await _normal_test_normal()
         with pytest.raises(HTTPException) as refused:
             await service.build_recommend(bundle_id, 2, EDITOR)
-        return refused.value.status_code, refused.value.detail, (await service.bundle_get(bundle_id)).recommended_build
+        return refused.value.status_code, refused.value.detail, (await service.bundle_get(bundle_id, actor=None)).recommended_build
 
     # In Spanish: the panel shows it as it is (final review).
     assert mongo(scenario) == (409, "El build 2 está sin aprobar: apruébalo primero.", None)
@@ -499,7 +499,7 @@ def test_naming_a_build_never_rewrites_its_lock(mongo: MongoRunner) -> None:
         before = await service.build_create(bundle_id, actor=EDITOR)
         await service.build_name(bundle_id, 1, "  con Iris 1.7 ", EDITOR)
         await service.build_star(bundle_id, 1, True, EDITOR)
-        after = await service.build_get(bundle_id, 1)
+        after = await service.build_get(bundle_id, 1, actor=None)
         with pytest.raises(ValueError):
             await ModpackDatabase().build_set(bundle_id, 1, {"lock": None})
         # Read back from MongoDB on both sides: dates come naive and to the millisecond (final review).
@@ -541,7 +541,7 @@ def test_a_test_is_approved_before_stable(mongo: MongoRunner) -> None:
         service, bundle_id = await _normal_test_normal()
         with pytest.raises(HTTPException) as refused:
             await service.build_stable(bundle_id, 2, True, EDITOR)
-        return refused.value.status_code, refused.value.detail, (await service.build_get(bundle_id, 2)).stable
+        return refused.value.status_code, refused.value.detail, (await service.build_get(bundle_id, 2, actor=None)).stable
 
     assert mongo(scenario) == (409, "Aprueba el build antes de marcarlo estable.", False)
 

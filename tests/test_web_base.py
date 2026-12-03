@@ -42,10 +42,10 @@ class FakePterodactyl:
         self.servers = servers
         self.drifts = drifts
 
-    async def server_find(self) -> list[PterodactylServer]:
+    async def server_find(self, *, actor: Any = None) -> list[PterodactylServer]:
         return self.servers
 
-    async def scan_latest(self, server_id: str, directory: str = "/mods") -> ServerScan:
+    async def scan_latest(self, server_id: str, directory: str = "/mods", *, actor: Any = None) -> ServerScan:
         if server_id not in self.drifts:
             raise HTTP_404_NOT_FOUND(f"Server '{server_id}' has no scan of {directory}")
         return ServerScan.model_construct(id=PydanticObjectId(), server_id=PydanticObjectId(server_id),
@@ -93,7 +93,7 @@ class FakeJobs:
         return self.jobs[:limit]
 
     async def find(self, *, server_id: Optional[str], kind: Optional[str], status: Optional[str],
-                   before_id: Optional[str], limit: int) -> list[Job]:
+                   before_id: Optional[str], limit: int, actor: Any = None) -> list[Job]:
         assert status in ("failed", "done") and server_id is None and kind is None and before_id is None
         return (self.failed if status == "failed" else self.done)[:limit]
 
@@ -349,7 +349,7 @@ class FailingPterodactyl(FakePterodactyl):
         super().__init__([], {})
         self.error = error
 
-    async def server_find(self) -> list[PterodactylServer]:
+    async def server_find(self, *, actor: Any = None) -> list[PterodactylServer]:
         raise self.error
 
 

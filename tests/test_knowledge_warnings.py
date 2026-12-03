@@ -114,7 +114,7 @@ def test_a_confirmed_issue_never_blocks_a_build_and_its_card_warns(mongo: MongoR
         await service.project_add(bundle_id, ["sodium", "iris"], ProjectOrigin.pack, actor=EDITOR)
         await seed("confirmed")
         build = await service.build_create(bundle_id, actor=EDITOR)
-        warned = await service.pack_warnings(await service.bundle_get(bundle_id))
+        warned = await service.pack_warnings(await service.bundle_get(bundle_id, actor=None))
         return build.number, warned[IRIS][0].where
 
     assert mongo(scenario) == (1, ["build 1"])
@@ -130,7 +130,7 @@ def test_a_card_never_shows_a_suspicion(mongo: MongoRunner) -> None:
         await service.project_add(bundle_id, ["sodium", "iris"], ProjectOrigin.pack, actor=EDITOR)
         await seed("suspected")
         await service.build_create(bundle_id, actor=EDITOR)
-        bundle = await service.bundle_get(bundle_id)
+        bundle = await service.bundle_get(bundle_id, actor=None)
         return await service.pack_warnings(bundle), (await service.known_counts([bundle])).get(bundle_id, 0)
 
     assert mongo(scenario) == ({}, 0)
@@ -168,9 +168,9 @@ def test_the_dashboard_reads_the_base_once_for_every_pack(mongo: MongoRunner) ->
             service, bundle_id = await empty_bundle()
             await service.project_add(bundle_id, ["sodium", "iris"], ProjectOrigin.pack, actor=EDITOR)
             await service.build_create(bundle_id, actor=EDITOR)
-            bundles.append(await service.bundle_get(bundle_id))
+            bundles.append(await service.bundle_get(bundle_id, actor=None))
         _, lonely = await empty_bundle()
-        bundles.append(await service.bundle_get(lonely))
+        bundles.append(await service.bundle_get(lonely, actor=None))
         await seed("confirmed")
         knowledge, catalog = CountingKnowledge(), CountingCatalog()
         service.knowledgeDB, service.modrinthDB = knowledge, catalog
