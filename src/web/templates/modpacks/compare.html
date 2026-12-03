@@ -19,14 +19,14 @@ Build {{ number }}{% if b and b.test %} · Sin aprobar{% endif %}{% if b and b.n
 {% if preview.request %}
 <section class="space-y-1" aria-labelledby="request-changes">
   <h2 id="request-changes" class="text-lg font-semibold text-ink-soft">En el pedido</h2>
-  <ul class="divide-y divide-line-soft rounded-xl border border-line bg-raised text-sm">
+  {% call(part) ui.panel(tag="ul", flush=True) %}{% if part == "body" %}
     {% for change in preview.request %}
-    <li class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-3 py-2">
+    <li class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-3 py-2 text-sm">
       <span class="min-w-0 break-words">{{ change.label }}{% if change.project_id %}: {{ titles.get(change.project_id, change.project_id) }}{% endif %}</span>
       <span class="text-xs tabular-nums text-muted">{{ change.before }} → {{ change.after }}</span>
     </li>
     {% endfor %}
-  </ul>
+  {% endif %}{% endcall %}
 </section>
 {% endif %}
 {% include "modpacks/_changes.html" %}

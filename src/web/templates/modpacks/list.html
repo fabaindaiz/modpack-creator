@@ -13,7 +13,9 @@
 <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
   <div class="min-w-0 lg:col-span-2">
     {% call ui.section("Modpacks", id="modpacks", help="modpacks") %}
-    {% call ui.table(["Modpack", "Versión", "Loader", "Último build", "Recomendado"], empty="Sin modpacks. Crea uno con «Crear modpack».", caption="Modpacks") %}
+    {# With none yet, the next step is the form beside it (under it on a phone): «Crear modpack» (d-7985ee-4a33c9). #}
+    {% call ui.table(["Modpack", "Versión", "Loader", "Último build", "Recomendado"], empty="Sin modpacks. Crea uno con «Crear modpack».", caption="Modpacks",
+                     empty_icon="package", action=ui.next_step("Crear un modpack", "#nuevo", kind="secondary")) %}
     {% for bundle in bundles %}
     <tr>
       <td data-label="Modpack" class="max-w-[18rem] break-words">
@@ -32,7 +34,8 @@
 
   <div>
     {% call ui.section("Nuevo modpack", id="nuevo", help="nuevo-modpack") %}
-    <form method="post" action="/modpacks" class="space-y-3 rounded-xl border border-line bg-raised p-4">
+    {% call(part) ui.panel(tag="form", attrs={"method": "post", "action": "/modpacks"}) %}{% if part == "body" %}
+    <div class="space-y-3">
       <div>
         <label for="new-name" class="text-sm font-medium">Nombre</label>
         <input id="new-name" name="name" type="text" required maxlength="120" class="{{ FIELD }}">
@@ -62,7 +65,8 @@
         <input id="new-loader-version" name="loader_version" type="text" maxlength="40" class="{{ FIELD }}">
       </div>
       {{ ui.button("Crear modpack", type="submit") }}
-    </form>
+    </div>
+    {% endif %}{% endcall %}
     {% endcall %}
   </div>
 </div>

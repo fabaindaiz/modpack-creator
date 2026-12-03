@@ -11,8 +11,8 @@
 {% set only = only if only is defined else None %}
 {% if only is none %}<div id="import-forms" class="grid grid-cols-1 gap-4 md:grid-cols-2">{% endif %}
   {% if only is none or only == "import-file-form" %}
-  <form id="import-file-form" hx-post="/modpacks/importar" hx-encoding="multipart/form-data" hx-target="#import-result" hx-swap="innerHTML" hx-include="#import-target"
-    class="space-y-3 rounded-xl border border-line bg-raised p-4">
+  {% call(part) ui.panel(tag="form", id="import-file-form", attrs={"hx-post": "/modpacks/importar", "hx-encoding": "multipart/form-data", "hx-target": "#import-result", "hx-swap": "innerHTML", "hx-include": "#import-target"}) %}{% if part == "body" %}
+  <div class="space-y-3">
     <div>
       <label for="import-file" class="text-sm font-medium">Archivo .mrpack{{ ", zip de Prism o de CurseForge" if curseforge else " o zip de Prism" }}</label>
       <input id="import-file" name="archivo" type="file" accept=".mrpack,.zip" required
@@ -22,11 +22,12 @@
       <p class="mt-1 text-xs text-muted">.mrpack hasta 50 MiB. El zip de Prism hasta 1 GiB: los mundos no se leen; exportarlo sin saves/ sube más rápido.</p>
     </div>
     {{ ui.button("Importar archivo", type="submit", attrs={"data-progress": "Subiendo…"}) }}
-  </form>
+  </div>
+  {% endif %}{% endcall %}
   {% endif %}
   {% if only is none or only == "import-ref-form" %}
-  <form id="import-ref-form" hx-post="/modpacks/importar" hx-target="#import-result" hx-swap="innerHTML" hx-include="#import-target"
-    class="space-y-3 rounded-xl border border-line bg-raised p-4">
+  {% call(part) ui.panel(tag="form", id="import-ref-form", attrs={"hx-post": "/modpacks/importar", "hx-target": "#import-result", "hx-swap": "innerHTML", "hx-include": "#import-target"}) %}{% if part == "body" %}
+  <div class="space-y-3">
     <div>
       <label for="import-ref" class="text-sm font-medium">Modpack de Modrinth</label>
       <input id="import-ref" name="ref" type="text" required maxlength="500"
@@ -37,11 +38,12 @@
       <p class="mt-1 text-xs text-muted">La URL, el nombre corto o el id. Sin versión, se usa la más nueva.</p>
     </div>
     {{ ui.button("Importar de Modrinth", type="submit") }}
-  </form>
+  </div>
+  {% endif %}{% endcall %}
   {% endif %}
   {% if curseforge and (only is none or only == "import-code-form") %}
-  <form id="import-code-form" hx-post="/modpacks/importar" hx-target="#import-result" hx-swap="innerHTML" hx-include="#import-target"
-    class="space-y-3 rounded-xl border border-line bg-raised p-4">
+  {% call(part) ui.panel(tag="form", id="import-code-form", attrs={"hx-post": "/modpacks/importar", "hx-target": "#import-result", "hx-swap": "innerHTML", "hx-include": "#import-target"}) %}{% if part == "body" %}
+  <div class="space-y-3">
     <div>
       <label for="import-code" class="text-sm font-medium">Código de perfil de CurseForge</label>
       <input id="import-code" name="codigo" type="text" required maxlength="40"
@@ -52,6 +54,7 @@
       <p class="mt-1 text-xs text-muted">Dura 7 días desde que lo compartes.</p>
     </div>
     {{ ui.button("Importar código", type="submit") }}
-  </form>
+  </div>
+  {% endif %}{% endcall %}
   {% endif %}
 {% if only is none %}</div>{% endif %}

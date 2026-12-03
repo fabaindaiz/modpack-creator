@@ -3507,7 +3507,10 @@ def test_the_downgrade_dialog_of_a_tests_dialog_keeps_the_mark() -> None:
     response = client.post(f"/modpacks/{BUNDLE_ID}/pins", headers=HTMX,
                            data={"project_id": "P2", "version_id": "ver-51", "contexto": "dialogo", "prueba": "1"})
     assert response.headers["HX-Retarget"] == "#pin-dialog"
-    assert "hx-vals='{\"prueba\": \"1\"}'" in dialog_tag(response.text)
+    # The value as the browser reads it: `ui.dialog_frame` writes it escaped, in double quotes (visual round).
+    from html import unescape
+
+    assert 'hx-vals="{"prueba": "1"}"' in unescape(dialog_tag(response.text))
 
 
 def test_the_dialog_of_a_blocked_test_job_is_a_tests() -> None:

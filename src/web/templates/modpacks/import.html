@@ -6,8 +6,12 @@
 {% call ui.page_header("Importar modpack", "Un .mrpack, el zip de una instancia de Prism" ~ (", un zip o código de CurseForge" if curseforge else "") ~ " o un modpack publicado en Modrinth: crea un modpack nuevo o reemplaza el contenido de uno.") %}
 {{ ui.link_button("Volver a los modpacks", "/modpacks") }}
 {% endcall %}
-{# Where the import goes, for every form below (O9 D5): they include it (hx-include). #}
-<fieldset id="import-target" class="mb-4 min-w-0 space-y-2 rounded-xl border border-line bg-raised p-4 text-sm">
+{# Where the import goes, for every form below (O9 D5): they include it (hx-include). The panel is a <div>
+   around the <fieldset>: a legend is its fieldset's first child, and a fieldset is min-content wide unless
+   told otherwise. #}
+<div class="mb-4">
+{% call(part) ui.panel(tag="div") %}{% if part == "body" %}
+<fieldset id="import-target" class="min-w-0 space-y-2 text-sm">
   <legend class="sr-only">Dónde importar</legend>
   <label class="flex items-center gap-2"><input type="radio" name="destino" value="nuevo"{% if not chosen %} checked{% endif %}> Crear un modpack nuevo</label>
   <div class="flex flex-wrap items-center gap-2">
@@ -19,5 +23,7 @@
   </div>
   <p class="text-xs text-muted">Al reemplazar, los mods del modpack se reemplazan con los del archivo; lo que agregaste a mano se queda.</p>
 </fieldset>
+{% endif %}{% endcall %}
+</div>
 {% include "modpacks/_import_form.html" %}
 {% endblock %}

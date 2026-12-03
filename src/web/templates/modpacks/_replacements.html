@@ -2,7 +2,8 @@
    Each mod opens its card (no pack: the rules are global). #}
 {% import "_macros.html" as ui %}
 <div id="replacements" class="space-y-4">
-  <form hx-post="/replacements" hx-target="#replacements" hx-swap="outerHTML" class="flex flex-wrap items-end gap-3 rounded-xl border border-line bg-raised p-4">
+  {% call(part) ui.panel(tag="form", attrs={"hx-post": "/replacements", "hx-target": "#replacements", "hx-swap": "outerHTML"}) %}{% if part == "body" %}
+  <div class="flex flex-wrap items-end gap-3">
     <div class="min-w-[12rem] flex-1">
       <label for="rule-project" class="text-sm font-medium">Proyecto a reemplazar</label>
       <input id="rule-project" name="project_id" type="text" required maxlength="200" pattern="[A-Za-z0-9_\-]+" placeholder="Id o nombre corto de Modrinth"
@@ -14,9 +15,12 @@
         class="mt-1 block w-full rounded-md border-0 bg-raised px-2.5 py-1.5 text-sm ring-1 ring-inset ring-control focus-visible:outline-2 focus-visible:outline-focus">
     </div>
     {{ ui.button("Guardar regla", type="submit") }}
-  </form>
+  </div>
+  {% endif %}{% endcall %}
 
-  {% call ui.table(["Proyecto", "Se reemplaza por", ""], empty="Sin reglas. Guarda una arriba.", caption="Reemplazos globales") %}
+  {# With none yet, the next step is the form right above: its first field (d-7985ee-4a33c9). #}
+  {% call ui.table(["Proyecto", "Se reemplaza por", ""], empty="Sin reglas. Guarda una arriba.", caption="Reemplazos globales",
+                   empty_icon="refresh-cw", action=ui.next_step("Escribir una regla", "#rule-project", kind="secondary")) %}
   {% for rule in rules %}
   <tr data-rule="{{ rule.project_id }}">
     <td data-label="Proyecto" class="max-w-[16rem] break-words">

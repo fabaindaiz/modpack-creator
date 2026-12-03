@@ -2,8 +2,7 @@
    dialog, opened on arrival (data-autoopen, app.js), that says the change and its risk and sends it
    again confirmed. Needs `bundle_id`, `refused` (ViaChangeRefused) and `native` ("1" or "0"). #}
 {% import "_macros.html" as ui %}
-<dialog data-autoopen aria-labelledby="via-confirm-title"
-  class="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-xl border border-line bg-raised p-0 text-ink shadow-xl backdrop:bg-scrim/50">
+{% call ui.dialog_frame(None, attrs={"data-autoopen": "", "aria-labelledby": "via-confirm-title"}) %}
   <form class="space-y-4 p-5" hx-post="/modpacks/{{ bundle_id }}/via" hx-target="#mods" hx-swap="outerHTML">
     <h2 id="via-confirm-title" class="text-lg font-semibold" autofocus tabindex="-1">{{ "Pasar a nativa" if native == "1" else "Volver al puente" }}</h2>
     <div class="space-y-2 text-sm text-ink-soft">
@@ -18,4 +17,4 @@
       {{ ui.button("Pasar igual", kind="danger", type="submit") }}
     </div>
   </form>
-</dialog>
+{% endcall %}

@@ -2,8 +2,7 @@
    is sent confirmed, as the downgrade dialog sends it: this dialog is that confirmation. #}
 {% import "_macros.html" as ui %}
 {% if suggestion %}
-<dialog data-autoopen aria-labelledby="suggestion-title"
-  class="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-xl border border-line bg-raised p-0 text-ink shadow-xl backdrop:bg-scrim/50">
+{% call ui.dialog_frame(None, attrs={"data-autoopen": "", "aria-labelledby": "suggestion-title"}) %}
   {# From the pack's card or the mod's page: the answer reloads whichever it is (final review, important 2). #}
   <form class="space-y-4 p-5" hx-post="/modpacks/{{ bundle_id }}/pins" hx-swap="none">
     <input type="hidden" name="recargar" value="1">
@@ -20,7 +19,7 @@
       {{ ui.button("Fijar", type="submit") }}
     </div>
   </form>
-</dialog>
+{% endcall %}
 {% else %}
 <div id="notices" hx-swap-oob="beforeend">{{ ui.notice("Ya no hay una versión que sugerir.", "info", autoclose=True) }}</div>
 {% endif %}

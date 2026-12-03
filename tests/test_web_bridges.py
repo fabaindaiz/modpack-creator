@@ -325,4 +325,7 @@ def test_the_bridge_dialog_of_a_tests_dialog_keeps_the_mark() -> None:
     response = client.post(f"/modpacks/{BUNDLE_ID}/projects", headers={**HTMX, "HX-Trigger": "hit-add-FM"},
                            data={"ref": "FM", "contexto": "dialogo", "prueba": "1"})
     assert response.headers["HX-Retarget"] == "#bridge-dialog"
-    assert "hx-vals='{\"prueba\": \"1\"}'" in response.text.split("<dialog")[1].split(">")[0]
+    # The value as the browser reads it: `ui.dialog_frame` writes it escaped, in double quotes (visual round).
+    from html import unescape
+
+    assert 'hx-vals="{"prueba": "1"}"' in unescape(response.text.split("<dialog")[1].split(">")[0])

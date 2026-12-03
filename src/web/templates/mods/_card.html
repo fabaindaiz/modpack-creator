@@ -75,9 +75,9 @@
   <section class="space-y-2" aria-labelledby="uses-{{ "panel-" if compact else "" }}{{ project.project_id }}">
     <h3 id="uses-{{ "panel-" if compact else "" }}{{ project.project_id }}" class="text-sm font-semibold text-ink-soft">Dónde se usa</h3>
     {% if page.uses %}
-    <ul class="divide-y divide-line-soft rounded-xl border border-line bg-raised text-sm">
+    {% call(part) ui.panel(tag="ul", flush=True) %}{% if part == "body" %}
       {% for use in page.uses %}
-      <li class="space-y-1 px-3 py-2">
+      <li class="space-y-1 px-3 py-2 text-sm">
         <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
           <a href="/modpacks/{{ use.bundle_id }}{{ '?vista=problemas' if use.problem else '' }}" class="{{ LINK }} wrap-anywhere">{{ use.bundle_name }}</a>
           {% if use.origin == "admin" %}{{ ui.badge("Agregado") }}{% elif use.origin == "pack" %}{{ ui.badge("Del modpack") }}{% endif %}
@@ -103,21 +103,21 @@
         {% endif %}
       </li>
       {% endfor %}
-    </ul>
+    {% endif %}{% endcall %}
     {% else %}
     <p class="text-sm text-muted">Ningún modpack lo usa.</p>
     {% endif %}
 
     {% if page.servers %}
-    <ul class="divide-y divide-line-soft rounded-xl border border-line bg-raised text-sm">
+    {% call(part) ui.panel(tag="ul", flush=True) %}{% if part == "body" %}
       {% for server in page.servers %}
-      <li class="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2">
+      <li class="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 text-sm">
         <a href="/servers/{{ server.server_id }}" class="{{ LINK }} wrap-anywhere">{{ server.server_name }}</a>
         {% if server.version %}<span class="font-mono text-xs break-all text-muted">{{ server.version }}</span>{% endif %}
         <span class="text-xs text-muted">escaneado {{ ui.when(server.scanned_at) }}</span>
       </li>
       {% endfor %}
-    </ul>
+    {% endif %}{% endcall %}
     {% else %}
     <p class="text-sm text-muted">Ningún servidor lo tiene en su último escaneo.</p>
     {% endif %}

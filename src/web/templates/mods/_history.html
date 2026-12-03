@@ -43,7 +43,8 @@
     {% endif %}
   </ul>
   {% else %}
-  <p class="text-sm text-muted">Todavía no hay nada que contar de este mod en el modpack.</p>
+  {# Nothing yet: the mod's history starts with the first build that holds it (d-7985ee-4a33c9). #}
+  {{ ui.empty("history", "Todavía no hay nada que contar de este mod en el modpack.", action=ui.next_step("Ver los builds", "/modpacks/" ~ bundle_id ~ "#builds-section", kind="secondary")) }}
   {% endif %}
 </div>
 {% endif %}
