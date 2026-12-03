@@ -206,7 +206,9 @@ def contrast_pairs(focus: set[str] | frozenset[str] = frozenset()) -> list[tuple
     pairs += [("on-danger", b, 4.5) for b in ("danger-solid", "danger-solid-hover")]
     pairs += [(t, f"{tone}-soft", 4.5) for tone in ("success", "warning", "danger", "info")
               for t in (tone, f"{tone}-ink")]
-    pairs += [("accent-ink", "accent-soft", 4.5)]  # the accent badge (F1, D1)
+    pairs += [("accent-ink", "accent-soft", 4.5)]  # the accent badge (F1, D1); the chip of the visual round
+    # The accent mark is an outline with no fill since d-7985ee-d57c08: its text sits on the page.
+    pairs += [("accent-ink", b, 4.5) for b in ("surface", "raised")]
     pairs += [("control", b, 3.0) for b in ("raised", "surface")]
     # The swatches of «Ajustes» (owner, 2026-12-01) are marks too: each accent's colour beside its name.
     pairs += [(mark, b, 3.0) for mark in sorted({"accent", "swatch-indigo", "swatch-green", *focus})
@@ -917,8 +919,6 @@ def test_the_accent_is_not_a_status_colour() -> None:
     assert not problems, "; ".join(problems)
 
 
-ACCENT_GREEN_VARIANT = re.compile(
-    r"""@custom-variant\s+accent-green\s*\(\s*&:where\(\s*\[data-accent=["']green["']\]\s*\*\s*\)\s*\)\s*;""")
 CHECK_ICON = re.compile(r"""<svg\b[^>]*class="([^"]*)"[^>]*>\s*<use href="[^"]*#circle-check"\s*>""")
 
 
@@ -929,8 +929,8 @@ def render_badge(call: str) -> str:
 
 
 # What reads «ok» by its colour: a success class on an element, a hand-written success notice, and a
-# success tone kept in a `{% set %}` table. What carries the check: the green-only icon (`ok_check`),
-# the icon itself, or a «✓»/«✔» in the text, which shows in both accents.
+# success tone kept in a `{% set %}` table. What carries the check: the icon (`ok_check`, shown in every
+# theme since d-7985ee-d57c08), or a «✓»/«✔» in the text.
 SUCCESS_TONE = re.compile(r"""(?<![\w-])(?:text|bg|border|ring)-success(?:-\w+)?(?![\w-])"""
                           r"""|NOTICE_TONES\[\s*["']success["']\s*\]|data-notice-tone="success\"""")
 OK_CHECK = re.compile(r"ok_check\(|#circle-check|✓|✔")
@@ -966,28 +966,26 @@ def count_success_without_check(text: str) -> int:
     return count
 
 
-def test_in_the_green_accent_every_ok_state_carries_a_check() -> None:
-    """P2, never the colour alone (owner, 2026-12-01, d-7985ee-21c25a): with the green accent the
-    panel's marks are green too, so every state that reads «ok» shows a check: a success badge, a
-    success notice (`ui.success`, `ui.notice(..., "success")`), and every element toned success in a
-    template (the «ya puedes crear el build» boxes, an import's result, the newer version, the select
-    «En el servidor»). The icon is hidden unless `<html data-accent="green">` (the `accent-green`
-    variant): indigo is unchanged (the D1 test above holds the default theme)."""
-    assert ACCENT_GREEN_VARIANT.search(APP_CSS.read_text()), "app.css no define la variante accent-green"
+def test_in_every_theme_every_ok_state_carries_a_check() -> None:
+    """P2, never the colour alone (owner, 2026-12-01, d-7985ee-21c25a; in every theme since
+    d-7985ee-d57c08): every state that reads «ok» shows a check: a success badge, a success notice
+    (`ui.success`, `ui.notice(..., "success")`), and every element toned success in a template (the «ya
+    puedes crear el build» boxes, an import's result, the newer version, the select «En el servidor»).
+    The icon shows in every accent, not only in the green one: no `hidden`, no `accent-green:inline`."""
     assert "circle-check" in (ROOT / "src/web/assets/icons.txt").read_text().split()
     for call in ('{{ ui.badge("Listo", "success") }}', '{{ ui.success("Guardado.") }}',
                  '{{ ui.notice("El servidor coincide.", "success") }}', '{{ ui.ok_check() }}'):
         success = CHECK_ICON.search(render_badge(call))
         assert success, f"{call} no lleva el ícono de check"
         classes = success.group(1).split()
-        assert "hidden" in classes and "accent-green:inline" in classes, (call, classes)
+        assert "hidden" not in classes and not [c for c in classes if c.startswith("accent-green:")], (call, classes)
     for call in ('{{ ui.badge("Recomendado", "accent") }}', '{{ ui.badge("Editor", "neutral") }}',
                  '{{ ui.badge("Falló", "danger") }}', '{{ ui.notice("Falló.") }}',
                  '{{ ui.notice("Ojo.", "warning") }}', '{{ ui.notice("Dato.", "info") }}'):
         assert "#circle-check" not in render_badge(call), call
-    # A verdict «✔ funcionó» already starts with its check: a second one would only repeat it.
+    # A verdict «funcionó» carries the same check as a success badge, once, and no «✔» besides.
     works = render_badge('{{ ui.verdict("works") }}')
-    assert "✔" in works and "#circle-check" not in works
+    assert "✔" not in works and works.count("#circle-check") == 1
     found = Counter({source_key(path): n for path in templates() if (n := count_success_without_check(path.read_text()))})
     problems = ratchet(found, SUCCESS_CHECK_BASELINE, "SUCCESS_CHECK_BASELINE")
     assert not problems, "\n".join(problems)

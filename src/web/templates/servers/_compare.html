@@ -35,7 +35,7 @@
   {% endfor %}
   {% for file in comparison.unknown %}
   <tr data-category="unknown">
-    <td data-label="Estado">{{ ui.badge("Desconocido", "neutral") }}</td>
+    <td data-label="Estado">{{ ui.badge("Desconocido", "inactive") }}</td>
     <td data-label="Mod" class="text-muted">Ninguno</td>
     <td data-label="Archivo" class="font-mono text-xs break-all">{{ file.path }}</td>
     <td data-label="Detalle" class="text-xs text-muted">{{ "demasiado grande para leerlo" if file.status == "too_large" else "Modrinth no lo conoce" }}</td>

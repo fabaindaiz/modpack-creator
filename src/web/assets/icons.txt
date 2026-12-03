@@ -20,3 +20,5 @@ circle-help
 shield
 menu
 circle-user
+circle-x
+circle-dot

@@ -12,15 +12,36 @@
   "ghost": "text-ink-soft hover:bg-subtle focus-visible:outline-focus",
 } %}
 
-{# `success` is a state a person reads as «ok» (Listo, funcionó, Coincide); `accent` is the panel's
-   own mark (Recomendado, estable), never a state (D1; ACCENT_USES in tests/test_redesign_visual.py). #}
+{# A badge's shape says its category (d-7985ee-d57c08): a **state** is a pill with its own icon (✓ ok,
+   ⚠ warning, ✕ failure, ● in progress, ○ inactive, d-7985ee-377535), in every theme; a **datum**
+   (`neutral`: a loader, a version, a channel, a role) is a neutral rectangle with no state icon; the
+   panel's **mark** (`accent`: Recomendado, Estable, En uso) is an accent outline with no fill, never a
+   state (D1; ACCENT_USES in tests/test_redesign_visual.py). A neutral state («Sin escaneo», «sin
+   probar») takes `inactive` (NEUTRAL_USES in tests/test_visual_round_badges.py). Every class is written
+   whole, so Tailwind sees it. #}
 {% set BADGE_TONES = {
-  "neutral": "bg-subtle text-ink-soft ring-muted/20",
-  "success": "bg-success-soft text-success ring-success/20",
-  "accent": "bg-accent-soft text-accent-ink ring-accent/20",
-  "warning": "bg-warning-soft text-warning ring-warning/20",
-  "danger": "bg-danger-soft text-danger ring-danger/20",
-  "info": "bg-info-soft text-info ring-info/20",
+  "neutral": "bg-subtle text-ink-soft",
+  "accent": "text-accent-ink ring-1 ring-inset ring-accent",
+  "success": "bg-success-soft text-success ring-1 ring-inset ring-success/20",
+  "warning": "bg-warning-soft text-warning ring-1 ring-inset ring-warning/20",
+  "danger": "bg-danger-soft text-danger ring-1 ring-inset ring-danger/20",
+  "info": "bg-info-soft text-info ring-1 ring-inset ring-info/20",
+  "inactive": "bg-subtle text-ink-soft ring-1 ring-inset ring-muted/20",
+} %}
+{% set BADGE_ICONS = {
+  "success": "circle-check",
+  "warning": "triangle-alert",
+  "danger": "circle-x",
+  "info": "circle-dot",
+  "inactive": "circle",
+} %}
+{% set BADGE_SHAPES = {
+  "state": "rounded-full whitespace-nowrap",
+  "state-wrap": "rounded-lg whitespace-normal",
+  "datum": "rounded whitespace-nowrap",
+  "datum-wrap": "rounded whitespace-normal",
+  "mark": "rounded whitespace-nowrap",
+  "mark-wrap": "rounded whitespace-normal",
 } %}
 
 {% set NOTICE_TONES = {
@@ -108,38 +129,40 @@
 <svg class="shrink-0 {{ classes }}" aria-hidden="true" focusable="false"><use href="{{ asset_url('icons.svg') }}#{{ name }}"></use></svg>
 {%- endmacro %}
 
-{# The check of a state that reads «ok» (P2, owner 2026-12-01, d-7985ee-21c25a): with the green accent
-   the panel's marks and «ok» share a hue, so every success state shows it; hidden in indigo, where the
-   colour alone already tells them apart. The badge and the success notice carry it; a hand-written
-   success element puts it inside, or just before it (tests/test_redesign_visual.py). It is always sized:
-   `size-4` unless `classes` names a `size-*` (an SVG without a size draws 300 × 150; F2 sweep, a row's
-   check pushed its select 135 px out of a phone's page). #}
+{# The check of a state that reads «ok» (P2, d-7985ee-21c25a), in every theme since d-7985ee-d57c08: a
+   success badge and the success notice carry it; a hand-written success element puts it inside, or just
+   before it (tests/test_redesign_visual.py). It is always sized: `size-4` unless `classes` names a
+   `size-*` (an SVG without a size draws 300 × 150; F2 sweep, a row's check pushed its select 135 px out
+   of a phone's page). #}
 {% macro ok_check(classes="") -%}
 {%- set ns = namespace(sized=false) -%}
 {%- for name in classes.split() if name.startswith("size-") %}{% set ns.sized = true %}{% endfor -%}
-{{ icon("circle-check", ((classes if ns.sized else "size-4 " ~ classes) | trim) ~ " hidden accent-green:inline") }}
+{{ icon("circle-check", (classes if ns.sized else "size-4 " ~ classes) | trim) }}
 {%- endmacro %}
 
-{# A small label: a role, a status, a state. #}
-{# A note's verdict (O8 tanda 2): a sign, its tone, and what it says. #}
+{# A note's verdict (O8 tanda 2): a sign, its tone, and what it says. The badge draws the tone's state
+   icon; the sign is for plain text (compare.html). With a count, the count is the badge's text and the
+   icon gets the verdict's word for a screen reader. #}
 {% set VERDICTS = {"works": ("✔", "success", "funcionó"), "fails": ("✘", "danger", "falló"),
-                   "issues": ("⚠", "warning", "con problemas"), "untested": ("·", "neutral", "sin probar")} %}
+                   "issues": ("⚠", "warning", "con problemas"), "untested": ("·", "inactive", "sin probar")} %}
 {% macro verdict(kind, count=None) -%}
-{%- set v = VERDICTS.get(kind, ("·", "neutral", kind)) -%}
-{{ badge(v[0] ~ (" " ~ count if count is not none else " " ~ v[2]), v[1], title=v[2]) }}
+{%- set v = VERDICTS.get(kind, ("·", "inactive", kind)) -%}
+{%- if count is none %}{{ badge(v[2], v[1]) }}{% else %}{{ badge(count, v[1], title=v[2], icon_label=v[2]) }}{% endif -%}
 {%- endmacro %}
 
-{# `icon_name`: a Lucide icon before the text (icons.txt), so a role reads by more than its colour.
-   With the green accent (owner, 2026-12-01; `<html data-accent="green">`) the marks are green too, so
-   a success badge shows a check before its text (P2), hidden in indigo; a verdict that already starts
-   with «✔» keeps only that one. Its 13 px text sits in a 20 px line plus 2 px above and below (about
-   5 px of room each side) and 8 px at the sides, on one line always (owner, 2026-12-01: «el estado
-   tiene muy poco espacio»). `wrap=True`, only for a text too long for a phone, lets it take two lines,
-   with corners that suit them. #}
-{% macro badge(text, tone="neutral", title=None, icon_name=None, wrap=False) %}
-{% set check = tone == "success" and not icon_name and not (text | string).startswith("✔") %}
-<span class="inline-flex items-center {{ 'rounded-lg whitespace-normal' if wrap else 'rounded-full whitespace-nowrap' }} px-2 py-0.5 text-xs leading-5 font-medium ring-1 ring-inset {{ 'gap-1 ' if icon_name or check else '' }}{{ BADGE_TONES[tone] }}"
-  {%- if title %} title="{{ title }}"{% endif %}>{% if icon_name %}{{ icon(icon_name, "size-3.5") }}{% elif check %}{{ ok_check("size-3.5") }}{% endif %}{{ text }}</span>
+{# A small label: a role, a datum, a state, a mark; its shape and icon come from its tone (BADGE_TONES).
+   A state draws its own icon; `icon_name` gives a datum an icon of its own (Lucide, icons.txt), so a
+   role reads by more than its colour. `icon_label` names the state icon for a screen reader when the
+   text alone does not say the state (a verdict's count). Its 13 px text sits in a 20 px line plus 2 px
+   above and below (about 5 px of room each side) and 8 px at the sides, on one line always (owner,
+   2026-12-01: «el estado tiene muy poco espacio»). `wrap=True`, only for a text too long for a phone,
+   lets it take two lines, with corners that suit them. #}
+{% macro badge(text, tone="neutral", title=None, icon_name=None, wrap=False, icon_label=None) %}
+{% set state_icon = BADGE_ICONS.get(tone) %}
+{% set shape = ("state" if state_icon else "mark" if tone == "accent" else "datum") ~ ("-wrap" if wrap else "") %}
+{% set drawn = state_icon or icon_name %}
+<span class="inline-flex items-center {{ BADGE_SHAPES[shape] }} px-2 py-0.5 text-xs leading-5 font-medium gap-1 {{ BADGE_TONES[tone] }}"
+  {%- if title %} title="{{ title }}"{% endif %}>{% if drawn %}{{ icon(drawn, "size-3.5") }}{% endif %}{% if drawn and icon_label %}<span class="sr-only">{{ icon_label }}</span>{% endif %}{{ text }}</span>
 {% endmacro %}
 
 {#

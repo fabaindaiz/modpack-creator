@@ -12,7 +12,7 @@ from src.model.modpack.known_issue import LIVE_PAIR_INDEX, KnownIssue
 from src.model.modpack.note import VersionNote
 from src.model.modrinth import ModrinthGone, ModrinthProject, ModrinthSearch, ModrinthUnknown, ModrinthVersion, ModrinthVersionList
 from src.model.pterodactyl import PanelServerList, PterodactylInstance, PterodactylServer, ServerScan
-from src.model.users import UsersInternal
+from src.model.users import ApiKey, UsersInternal
 from src.library.utils import getenv
 
 MONGODB_URI = getenv("MONGODB_URI")
@@ -52,7 +52,7 @@ async def init_databases(client: AsyncMongoClient, prefix: str = "") -> None:
     await ensure_live_pair_index(KnownIssue.get_pymongo_collection())
     await init_beanie(database=client[f"{prefix}modrinth"], document_models=[ModrinthProject, ModrinthVersion, ModrinthVersionList, ModrinthUnknown, ModrinthSearch, ModrinthGone])
     await init_beanie(database=client[f"{prefix}pterodactyl"], document_models=[PterodactylInstance, PterodactylServer, ServerScan, PanelServerList])
-    await init_beanie(database=client[f"{prefix}userdata"], document_models=[UsersInternal])
+    await init_beanie(database=client[f"{prefix}userdata"], document_models=[UsersInternal, ApiKey])
     await init_beanie(database=client[f"{prefix}jobs"], document_models=[Job])
     await init_beanie(database=client[f"{prefix}audit"], document_models=[AuditEvent])
     await init_beanie(database=client[f"{prefix}diagnostics"], document_models=[DiagnosticEvent])
