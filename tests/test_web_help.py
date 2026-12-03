@@ -87,16 +87,17 @@ def test_how_it_works_is_in_the_navigation_and_marked_when_open() -> None:
     assert re.search(r'<a href="/como-funciona"\s+aria-current="page"', page)
 
 
-def test_below_1536_px_the_sections_take_a_row_of_their_own_with_how_it_works_in_it() -> None:
-    """Owner, 2026-10-22: at 768 px the sections did not fit beside the name (since batch B). Below
-    1536 px they drop to a full-width row, as on a phone; from 1536 px, one row (owner, 2026-10-30: with
-    «Conocimiento» the row no longer fit beside the name at 1280 px). «Cómo funciona» is
-    one more section, with its text, and nothing else in the header links to it."""
+def test_the_sections_take_a_row_of_their_own_with_how_it_works_in_it() -> None:
+    """Owner, 2026-10-22: at 768 px the sections did not fit beside the name (since batch B), so they drop to a
+    full-width row, as on a phone. Since d-7985ee-dcc0da (the visual round) that holds at every width: no `2xl:`
+    class brings them back beside the name from 1536 px. «Cómo funciona» is one more section, with its text, and
+    nothing else in the header links to it."""
     home = base_client(EDITOR).get("/").text
     nav = re.search(r'<nav aria-label="Secciones" class="([^"]*)".*?</nav>', home, re.S)
     assert nav is not None
     classes = nav.group(1).split()
-    assert {"order-last", "w-full", "2xl:order-none", "2xl:w-auto", "2xl:flex-1"} <= set(classes)
+    assert {"order-last", "w-full"} <= set(classes)
+    assert not [c for c in classes if c.startswith("2xl:")]
     assert not [c for c in classes if c.startswith("md:")]
     assert re.search(r'<li>\s*<a href="/como-funciona"[^>]*>.*?Cómo funciona</a>', nav.group(0), re.S)
     header = home[home.index("<header"):home.index("</header>")]

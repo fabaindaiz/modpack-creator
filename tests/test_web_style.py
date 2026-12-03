@@ -122,11 +122,11 @@ def test_the_footer_says_the_panel_is_not_modrinth_s_and_links_the_licenses() ->
 
 
 # The icons lucide-static 1.56.0's LICENSE says derive from Feather (MIT, Cole Bemis), under the names
-# the panel uses: Lucide renamed alert-triangle to triangle-alert and help-circle to circle-help (the
-# old names are aliases of the same drawing in that package).
+# the panel uses: Lucide renamed alert-triangle to triangle-alert, help-circle to circle-help and x-circle to
+# circle-x (the old names are aliases of the same drawing in that package).
 FEATHER = {"airplay", "alert-circle", "alert-octagon", "triangle-alert", "aperture", "arrow-down", "arrow-left",
            "arrow-right", "arrow-up", "at-sign", "calendar", "cast", "check", "chevron-down", "chevron-left",
-           "chevron-right", "chevron-up", "circle", "clipboard", "clock", "code", "command", "compass",
+           "chevron-right", "chevron-up", "circle", "circle-x", "clipboard", "clock", "code", "command", "compass",
            "crosshair", "database", "download", "external-link", "feather", "hash", "headphones", "circle-help",
            "info", "key", "layout", "link", "loader", "lock", "log-in", "log-out", "maximize", "minimize", "minus",
            "monitor", "moon", "move", "music", "plus", "power", "radio", "rss", "search", "server", "share",
@@ -155,7 +155,7 @@ def test_the_feather_list_is_the_one_lucide_ships() -> None:
     text = notice.read_text()
     listed = set(text[text.index("derived from the Feather project:"):text.index("The MIT License")].split(":")[1]
                  .replace(",", " ").split())
-    renamed = {"alert-triangle": "triangle-alert", "help-circle": "circle-help"}
+    renamed = {"alert-triangle": "triangle-alert", "help-circle": "circle-help", "x-circle": "circle-x"}
     used = set(ICONS.read_text().split())
     assert {renamed.get(n, n) for n in listed} & used == FEATHER & used
 
@@ -163,9 +163,9 @@ def test_the_feather_list_is_the_one_lucide_ships() -> None:
 def test_controls_take_the_owner_s_radii() -> None:
     macros = (TEMPLATES / "_macros.html").read_text()
     button = macros[macros.index("{% macro button("):macros.index("{% endmacro %}", macros.index("{% macro button("))]
-    badge = macros[macros.index("{% macro badge("):macros.index("{% endmacro %}", macros.index("{% macro badge("))]
+    shapes = macros[macros.index("{% set BADGE_SHAPES"):macros.index("%}", macros.index("{% set BADGE_SHAPES"))]
     assert "rounded-lg" in button and "rounded-md" not in button  # 8px
-    assert "rounded-full" in badge  # a pill
+    assert re.search(r'"state":\s*"[^"]*\brounded-full\b', shapes)  # a state is a pill (d-7985ee-d57c08)
     assert "rounded-xl" in macros[macros.index("{% macro card_list("):]  # 12px cards
 
 
