@@ -3,9 +3,11 @@
    stays open; with nothing left the list says `my-jobs-done` and #my-jobs empties. `lista` renders
    the list alone. #}
 {% import "_macros.html" as ui %}
+{# The dropdown is the popover frame (d-7985ee-00fa04): the frame polls and is replaced whole, the list inside. #}
 {% macro job_list() %}
-<ul id="my-jobs-list" hx-get="/trabajos/mios?lista=1" hx-trigger="every 3s" hx-swap="outerHTML"
-  class="absolute z-20 mt-2 space-y-3 max-sm:inset-x-4 max-sm:top-full sm:right-0 sm:w-80 sm:max-w-[calc(100vw-2rem)] rounded-xl border border-line bg-raised p-3 text-sm shadow-lg">
+{% call ui.dialog_frame("my-jobs-list", width="menu", kind="popover",
+                        attrs={"hx-get": "/trabajos/mios?lista=1", "hx-trigger": "every 3s", "hx-swap": "outerHTML"}) %}
+<ul class="space-y-3">
   {% for job in jobs %}
   {% set href = "/modpacks/" ~ job.payload.bundle_id if job.payload.get("bundle_id") else ("/servers/" ~ job.payload.server_id if job.payload.get("server_id") else "/jobs/" ~ job.id) %}
   <li class="space-y-1">
@@ -14,6 +16,7 @@
   </li>
   {% endfor %}
 </ul>
+{% endcall %}
 {% endmacro %}
 {% if lista %}
 {% if jobs %}{{ job_list() }}<span id="my-jobs-count" hx-swap-oob="true" title="{{ jobs | length }} en curso">{{ jobs | length }}<span class="max-sm:sr-only"> en curso</span></span>{% endif %}

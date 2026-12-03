@@ -32,7 +32,9 @@
     {% endfor %}
   </ul>
   {% else %}
-  <p class="text-sm text-muted">Sin notas vigentes.</p>
+  {# A note is written on a mod of a modpack: the next step is the first pack it was seen in that still exists. #}
+  {% set seen = issue.seen_in | select("in", names) | list %}
+  {{ ui.empty("book-open", "Sin notas vigentes.", action=ui.link_button("Ir al modpack", "/modpacks/" ~ seen[0]) if seen else None) }}
   {% endif %}
 </section>
 

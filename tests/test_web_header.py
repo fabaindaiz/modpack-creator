@@ -130,7 +130,8 @@ def test_the_jobs_list_stays_on_screen_under_sm() -> None:
     text = test_client.get("/trabajos/mios", headers=HTMX).text
     details = set(classes_of(opening(text, r"<details\b[^>]*>")))
     assert "sm:relative" in details and "relative" not in details, "bajo sm: la lista se ancla al resumen"
-    listed = set(classes_of(opening(text, r'<ul id="my-jobs-list"[^>]*>')))
+    # The popover frame of `ui.dialog_frame` (d-7985ee-00fa04), the list inside it.
+    listed = set(classes_of(opening(text, r'<div id="my-jobs-list"[^>]*>')))
     assert {"absolute", "max-sm:inset-x-4", "max-sm:top-full", "sm:right-0", "sm:w-80"} <= listed, listed
     assert not listed & {"right-0", "w-80"}
     # It anchors to the header's row, the positioned ancestor under sm:.

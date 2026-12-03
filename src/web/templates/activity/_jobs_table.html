@@ -5,7 +5,9 @@
 #}
 {% import "_macros.html" as ui %}
 {% from "activity/_job_parts.html" import COLS, HEADERS %}
-{% call ui.card_list("Todavía no hay trabajos.", "Trabajos", headers=HEADERS, cols=COLS, layout="container", striped=striped_jobs | default(false)) %}
+{# With none yet, the next step is where a job starts: a server's scan, simulation or update (d-7985ee-4a33c9). #}
+{% call ui.card_list("Todavía no hay trabajos.", "Trabajos", headers=HEADERS, cols=COLS, layout="container", striped=striped_jobs | default(false),
+                     empty_icon="list-checks", action=ui.next_step("Ver los servidores", "/servers", kind="secondary")) %}
 {% for job in jobs %}
 {% include "activity/_job_card.html" %}
 {% endfor %}

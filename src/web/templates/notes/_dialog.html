@@ -4,8 +4,7 @@
    twice. #}
 {% import "_macros.html" as ui %}
 {% set editing = found is not none %}
-<dialog data-autoopen aria-labelledby="note-dialog-title"
-  class="m-auto max-h-[calc(100dvh-2rem)] w-[min(36rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-line bg-raised p-0 text-ink shadow-xl backdrop:bg-scrim/50">
+{% call ui.dialog_frame(None, width="medium", scroll=True, attrs={"data-autoopen": "", "aria-labelledby": "note-dialog-title"}) %}
   <form class="space-y-4 p-5" data-draft="{{ draft }}"
     {%- if editing %} hx-post="/notas/{{ found.id }}"{% else %} hx-post="/modpacks/{{ bundle_id }}/notas"{% endif %}
     hx-target="#note-dialog" hx-swap="innerHTML">
@@ -56,4 +55,4 @@
       {{ ui.button("Guardar", type="submit") }}
     </div>
   </form>
-</dialog>
+{% endcall %}

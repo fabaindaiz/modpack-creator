@@ -7,9 +7,12 @@
 {% from "activity/_job_parts.html" import error_detail %}
 {% set label, tone = ui.JOB_STATUS.get(job.status, (job.status, "neutral")) %}
 {% set dry_run = job.kind == "server_update" and job.payload.get("dry_run") is not sameas false %}
-<div id="job-{{ job.id }}" data-job="{{ job.id }}"
-  class="space-y-2 rounded-xl border border-line bg-raised p-3 text-sm"
-  {%- if job.active %} hx-get="/jobs/{{ job.id }}/row" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
+{# A panel (d-7985ee-00aefe) with the row's own compact padding: its id and its poll go on the frame, which
+   the answer replaces whole. #}
+{% set row_attrs = {"data-job": job.id | string, "hx-get": "/jobs/" ~ job.id ~ "/row", "hx-trigger": "every 2s",
+                     "hx-swap": "outerHTML"} if job.active else {"data-job": job.id | string} %}
+{% call(part) ui.panel(tag="div", id="job-" ~ job.id, attrs=row_attrs, flush=True) %}{% if part == "body" %}
+<div class="space-y-2 p-3 text-sm">
   <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
     <span class="font-medium">{{ ui.job_kind(job) }}{% if dry_run %} (simulación){% endif %}</span>
     {{ ui.badge(label, tone) }}
@@ -35,3 +38,4 @@
   {% include "servers/_dry_run.html" %}
   {% endif %}
 </div>
+{% endif %}{% endcall %}
