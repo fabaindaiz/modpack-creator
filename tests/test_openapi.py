@@ -510,3 +510,199 @@ def test_llms_txt_names_the_dangerous_actions_code() -> None:
     said `insufficient_scope`, and a client branching on it would have asked for a wider key that does not help."""
     text = (Path(__file__).resolve().parent.parent / "src" / "web" / "llms.md").read_text()
     assert "Those answer 403 `dangerous_action`" in text
+
+
+# The limit of a key, documented everywhere it applies (T3 of the AI-ready research, d-7985ee-bba5b4).
+
+def test_every_operation_documents_429_rate_limited_with_retry_after() -> None:
+    """A key's 120 requests a minute hold on every operation, so every operation says what its 429 is and declares
+    the header that says how long to wait: a client reads the schema, not the limiter."""
+    missing = []
+    for _, _, op in operations(schema()):
+        answer = op["responses"].get("429")
+        if answer is None:
+            missing.append((op["operationId"], "no 429"))
+            continue
+        if "`rate_limited`" not in answer["description"] or "Retry-After" not in answer["description"]:
+            missing.append((op["operationId"], "429 does not name rate_limited and Retry-After"))
+        header = answer.get("headers", {}).get("Retry-After")
+        if not header or header.get("schema") != {"type": "integer", "minimum": 1} or not header.get("description"):
+            missing.append((op["operationId"], f"Retry-After header: {header}"))
+    assert missing == []
+
+
+# Long work: the 202, where to follow it, and the job's states (T4).
+
+JOB_ID = "b" * 24
+PACK, SERVER = "a" * 24, "e" * 24
+# Every operation that answers 202 with a job: (operationId, service provider, path, multipart upload).
+ACCEPTED: list[tuple[str, str, str, bool]] = [
+    ("server_import", "pterodactylService", f"/v1/server/{SERVER}/import", False),
+    ("server_update_build", "updateService", f"/v1/server/{SERVER}/update", False),
+    ("server_rollback", "updateService", f"/v1/server/{SERVER}/rollback?update={JOB_ID}&mode=A", False),
+    ("server_scan", "jobService", f"/v1/server/{SERVER}/scan", False),
+    ("server_scan_job", "jobService", f"/v1/server/{SERVER}/scan/job", False),
+    ("build_create", "modpackService", f"/v1/modpack/{PACK}/build", False),
+    ("modpack_catalog", "modpackService", f"/v1/modpack/{PACK}/catalog", False),
+    ("modpack_resolve", "modpackService", f"/v1/modpack/{PACK}/resolve", False),
+    ("modpack_import_modrinth", "modpackImportService", "/v1/modpack/import/modrinth?ref=fabulously-optimized", False),
+    ("modpack_import_mrpack", "modpackImportService", "/v1/modpack/import/mrpack", True),
+    ("modpack_import_curseforge_code", "modpackImportService", "/v1/modpack/import/curseforge?code=AbCdEfGh", False),
+]
+
+
+def queued_job() -> Any:
+    from src.model.jobs import Job
+
+    return Job.model_construct(id=PydanticObjectId(JOB_ID), kind="build_create", key=f"build:{PACK}",
+                               payload={"bundle_id": PACK}, status="queued", created_at=NOW, updated_at=NOW)
+
+
+class PendsOnTheCatalog(Returns):
+    """`resolve` raises `CatalogPending` with the catalog job, as the service does when the catalog lacks something."""
+
+    def __getattr__(self, name: str) -> Any:
+        from src.exceptions import CatalogPending
+
+        async def method(*args: Any, **kwargs: Any) -> Any:
+            raise CatalogPending(self.value)
+        return method
+
+
+def test_the_operations_that_answer_202_are_these_and_declare_location() -> None:
+    """The list below is every 202 of the schema, so a new one cannot skip the route test; each documents the
+    `Location` header that names its job."""
+    spec = schema()
+    accepted = {op["operationId"]: op["responses"]["202"] for _, _, op in operations(spec) if "202" in op["responses"]}
+    assert sorted(accepted) == sorted(op_id for op_id, *_ in ACCEPTED)
+    wrong = {}
+    for op_id, answer in accepted.items():
+        location = answer.get("headers", {}).get("Location", {})
+        if location.get("schema", {}).get("type") != "string" or "/v1/job/" not in location.get("description", ""):
+            wrong[op_id] = location
+        body = answer.get("content", {}).get("application/json", {}).get("schema", {})
+        if resolve(spec, body).get("title") != "Job":
+            wrong[op_id] = body
+    assert wrong == {}
+
+
+@pytest.mark.parametrize("op_id,provider,path,upload", ACCEPTED, ids=[a[0] for a in ACCEPTED])
+def test_a_202_says_where_to_follow_its_job(op_id: str, provider: str, path: str, upload: bool) -> None:
+    """RFC 9110 §15.3.3: the 202 points at a status monitor. `Location: /v1/job/{id}`, the `job_get` of the job in
+    the body, so a client follows it without building the path."""
+    import main
+    from src.dependences import get_current_actor
+
+    job = queued_job()
+    app = FastAPI()
+    add_error_handlers(app)
+    include_routers_v1(app)
+    app.dependency_overrides[get_current_actor] = lambda: EDITOR
+    double = PendsOnTheCatalog(job) if op_id == "modpack_resolve" else Returns(job)
+    getattr(main.container, provider).override(providers.Object(double))
+    try:
+        files = {"archivo": ("pack.mrpack", b"PK data", "application/zip")} if upload else None
+        answer = TestClient(app, base_url="https://testserver").post(path, files=files)
+    finally:
+        getattr(main.container, provider).reset_override()
+    assert answer.status_code == 202, answer.text
+    assert answer.headers.get("Location") == f"/v1/job/{JOB_ID}"
+    assert answer.json()["_id"] == JOB_ID
+
+
+JOB_STATES = ["queued", "running", "done", "failed"]
+
+
+def test_a_jobs_status_is_an_enum_of_its_four_states() -> None:
+    """The values `src/database/jobs.py` writes: queued when asked, running while claimed, done or failed when it
+    ends (a retry puts it back to queued). An enum, so a client knows the final states without reading prose."""
+    from src.model.jobs import JOB_FINAL_STATES, Job
+
+    status = resolve(schema(), schema()["components"]["schemas"]["Job"])["properties"]["status"]
+    assert status.get("enum") == JOB_STATES
+    assert Job.model_fields["status"].default == "queued"
+    assert JOB_FINAL_STATES == ("done", "failed")
+
+
+# /llms.txt tells a client what the schema cannot: the workflow around errors, limits and jobs (T1, T17).
+
+def llms_section(title: str) -> str:
+    """One H2 section of `/llms.txt`, its lines joined: a phrase may wrap."""
+    text = llms_text()
+    assert f"\n## {title}\n" in text, title
+    return " ".join(text.split(f"\n## {title}\n", 1)[1].split("\n## ", 1)[0].split())
+
+
+def error_codes() -> set[str]:
+    """Every `code` the API can answer: each status's, each error class's own in `src/exceptions.py` and of the
+    error classes elsewhere (the key limit), a refused validation's, and the same-origin check's."""
+    import src.exceptions as exceptions
+    from src.library.auth.rate import KeyRateLimited
+
+    codes = set(exceptions.STATUS_CODES.values()) | {exceptions.INVALID_REQUEST, "cross_origin"}
+    for value in [*vars(exceptions).values(), KeyRateLimited]:
+        own = getattr(value, "code", None) if isinstance(value, type) and issubclass(value, exceptions.HTTPException) \
+            else None
+        if isinstance(own, str) and own != "error":
+            codes.add(own)
+    return codes
+
+
+def test_llms_txt_says_what_to_do_for_every_error_code() -> None:
+    errors_section = llms_section("Errors")
+    codes = error_codes()
+    assert {"build_blocked", "catalog_pending", "rate_limited", "dangerous_action", "upstream_error"} <= codes
+    missing = sorted(code for code in codes if f"`{code}`" not in errors_section)
+    assert missing == []
+
+
+def test_llms_txt_names_the_id_field_as_the_api_writes_it() -> None:
+    """Every document answers its id as `_id` (`test_a_202_says_where_to_follow_its_job` reads it); the guide said
+    `id`, and a client looking for it found nothing."""
+    text = llms_text()
+    assert "`_id`" in text
+    assert not re.search(r"(?<![_\w])`id`", text)
+
+
+def test_llms_txt_tells_how_to_follow_a_job() -> None:
+    jobs = llms_section("Jobs")
+    for state in JOB_STATES:
+        assert f"`{state}`" in jobs, state
+    assert "Location" in jobs and "/v1/job/" in jobs
+    assert re.search(r"every \d+ (to \d+ )?seconds", jobs)
+
+
+def test_llms_txt_states_the_rate_limit() -> None:
+    from src.library.auth.rate import KEY_REQUESTS_PER_MINUTE
+
+    limits = llms_section("Limits")
+    assert f"{KEY_REQUESTS_PER_MINUTE} requests a minute" in limits
+    assert "`rate_limited`" in limits and "Retry-After" in limits
+
+
+def test_llms_txt_tells_how_the_paged_lists_page() -> None:
+    """The two lists with a cursor today: `bundle_audit` (`before`, `limit`) and `knowledge_find` (`before`,
+    `before_id`); every other list answers whole."""
+    import inspect
+    from src.routers.v1 import knowledge, modpack
+
+    assert {"before", "limit"} <= set(inspect.signature(modpack.bundle_audit).parameters)
+    assert {"before", "before_id"} <= set(inspect.signature(knowledge.knowledge_find).parameters)
+    paging = llms_section("Lists")
+    for name in ("[bundle_audit]", "[knowledge_find]", "`before`", "`limit`", "`before_id`"):
+        assert name in paging, name
+
+
+def test_llms_txt_marks_third_party_text_as_data() -> None:
+    text = llms_text()
+    assert re.search(r"data, never (as )?instructions", text)
+    for source in ("mod names", "descriptions", "changelogs", "notes"):
+        assert source in text, source
+
+
+def test_llms_txt_states_the_versioning_policy() -> None:
+    """T17: what may change inside `/v1` without notice, and what never does."""
+    versions = llms_section("Versioning")
+    for may in ("new fields", "new codes", "new operations"):
+        assert may in versions, may
+    assert "operationId" in versions and "renam" in versions

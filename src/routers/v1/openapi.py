@@ -42,9 +42,10 @@ DEFAULTS: dict[int, tuple[str, dict[str, str]]] = {
     422: ("The request does not validate (`invalid_request`, with FastAPI's list of errors as `detail`), or a value "
           "is well formed but not acceptable (`unprocessable`).",
           {"detail": "Send `name`, `starred`, `stable` or several", "code": "unprocessable"}),
-    429: ("Too many requests: Modrinth asked us to wait (`too_many_requests`), or this user's quota of requests to "
-          "it is spent for this minute (`quota_exceeded`).",
-          {"detail": "Demasiadas consultas a Modrinth: intenta en 12 s", "code": "quota_exceeded"}),
+    429: ("Modrinth asked us to wait (`too_many_requests`), or this user's quota of requests to it is spent for this "
+          "minute (`quota_exceeded`).",
+          {"detail": "Too many requests with this API key: at most 120 a minute; try again in 12 s",
+           "code": "rate_limited"}),
     502: ("An external service (Modrinth, Pterodactyl, CurseForge) failed or could not be reached "
           "(`upstream_error`, `bad_gateway`).",
           {"detail": "Request has failed with timeout error: Modrinth", "code": "upstream_error"}),
@@ -62,13 +63,43 @@ DANGEROUS_403 = ("An API key without the area or level it needs (`insufficient_s
                  "another origin (`cross_origin`).")
 
 
+# The limit of an API key holds on every operation (`src/library/auth/rate.py`), so every one documents its 429: this
+# first, then what else a 429 means on that route, then the header.
+KEY_LIMIT_429 = ("Too many requests: this API key passed its 120 requests a minute (`rate_limited`), on any "
+                 "operation.")
+RETRY_429 = "Wait the seconds `Retry-After` gives, then try again."
+RETRY_AFTER_HEADER = {"Retry-After": {"description": "Seconds to wait before trying again.",
+                                      "schema": {"type": "integer", "minimum": 1}}}
+
+
 def errors(*statuses: int, described: Optional[Mapping[int, str]] = None) -> dict[Union[int, str], dict[str, Any]]:
-    """The `responses=` of a route: 401 always, and each status given, with `ErrorResponse` as its body. `described`
-    replaces the default description of a status, to say what it means on that route."""
+    """The `responses=` of a route: 401 and 429 always, and each status given, with `ErrorResponse` as its body.
+    `described` replaces the default description of a status, to say what it means on that route; for a 429 it says
+    what else it means there, after the key's limit. A 429 listed in `statuses` adds the Modrinth one."""
     own = dict(described or {})
     found: dict[Union[int, str], dict[str, Any]] = {}
-    for status in sorted({401, *statuses, *own}):
+    for status in sorted({401, 429, *statuses, *own}):
         description, example = DEFAULTS[status]
+        if status == 429:
+            more = own.get(429, description if 429 in statuses else "")
+            found[status] = {"model": ErrorResponse, "description": " ".join(filter(None, (KEY_LIMIT_429, more,
+                                                                                          RETRY_429))),
+                             "headers": RETRY_AFTER_HEADER, "content": {"application/json": {"example": example}}}
+            continue
         found[status] = {"model": ErrorResponse, "description": own.get(status, description),
                          "content": {"application/json": {"example": example}}}
     return found
+
+
+# The 202 of an operation that queues a job: `src/routers/v1/jobs.py` `accepted` sets the header.
+LOCATION_HEADER = {"Location": {"description": "Where to follow the job: `/v1/job/{id}`, its `job_get`.",
+                                "schema": {"type": "string", "example": "/v1/job/65f0c0ffee0000000000abcd"}}}
+
+
+def accepted(description: str = "The job, queued; follow it with `job_get` at `Location`.",
+             model: Optional[type[BaseModel]] = None) -> dict[Union[int, str], dict[str, Any]]:
+    """The `responses=` entry of a 202 that answers a job: its description and the `Location` header."""
+    found: dict[str, Any] = {"description": description, "headers": LOCATION_HEADER}
+    if model is not None:
+        found["model"] = model
+    return {202: found}

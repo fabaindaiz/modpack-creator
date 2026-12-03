@@ -7,7 +7,8 @@
   (in-process-guarantees): the app runs as one uvicorn process.
 - **Last used.** Resolving a key stamps `last_used_at` at most once a minute: the request already reads the key, so
   it knows when it was last stamped and writes only when that is a minute old. The keys page shows it.
-- Any 429 of the API carries `Retry-After` when it knows how long to wait (a Modrinth quota too).
+- Any 429 of the API carries `Retry-After`: the wait when it knows it (a Modrinth quota too), and the limiter's pause
+  for a bare 429 when it does not.
 """
 import asyncio
 import math
@@ -131,6 +132,26 @@ def test_a_429_of_the_api_says_when_to_try_again() -> None:
     answer = TestClient(app).get("/busy")
     assert answer.status_code == 429 and answer.headers["Retry-After"] == str(math.ceil(12.2))
     assert answer.json() == {"detail": "Modrinth is busy", "code": "quota_exceeded"}
+
+
+def test_a_429_that_does_not_know_the_wait_still_says_when_to_try_again() -> None:
+    """Modrinth's own 429 carries no Retry-After (`src/library/api/limiter.py`), and once the read's retries are
+    spent it reaches the route without a wait. Every documented 429 declares the header (T3 of the AI-ready
+    research), so it answers the limiter's pause for a bare 429 rather than nothing."""
+    from src.exceptions import HTTP_429_TOO_MANY_REQUESTS, RETRY_AFTER_UNKNOWN
+    from src.library.api.limiter import BARE_429_PAUSE
+
+    app = FastAPI()
+    add_error_handlers(app)
+
+    @app.get("/busy")
+    async def busy() -> None:
+        raise HTTP_429_TOO_MANY_REQUESTS("Rate limited: Too Many Requests")
+
+    answer = TestClient(app).get("/busy")
+    assert answer.status_code == 429 and answer.headers["Retry-After"] == str(RETRY_AFTER_UNKNOWN)
+    assert RETRY_AFTER_UNKNOWN == math.ceil(BARE_429_PAUSE)
+    assert answer.json() == {"detail": "Rate limited: Too Many Requests", "code": "too_many_requests"}
 
 
 # ── Last used ───────────────────────────────────────────────────────────────────────────────────────────────
