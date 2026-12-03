@@ -234,3 +234,8 @@ class InsufficientScope(HTTP_403_FORBIDDEN):
 
     def __init__(self, detail: str) -> None:
         super().__init__(detail, headers={"WWW-Authenticate": 'Bearer error="insufficient_scope"'})
+
+class DangerousForKey(InsufficientScope):
+    """A dangerous action asked by an API key (d-7985ee-a6964a, 058658, 658aa9): no key does it, whatever its
+    permissions; it stays for the panel. A 403 with its own `code`, so a script tells it from a missing area."""
+    code = "dangerous_action"

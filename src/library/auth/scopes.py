@@ -6,7 +6,10 @@ check runs before the body awaits anything, so a key without the level gets 403 
 base is touched. `pack=` names the argument that holds the pack: a key limited to other packs gets 404, the same
 answer as a pack that does not exist. `all_packs=True` marks an action that creates a pack or reaches every pack
 (A6 of the plan): a limited key gets 403. `key_closed(reason)` marks what no key does whatever its permissions:
-a server's writes and its files (d-7985ee-8b8143, d-7985ee-658aa9).
+a server's writes and its files (d-7985ee-8b8143, d-7985ee-658aa9). `key_dangerous(actor, what)` refuses a
+dangerous action to every key (403 `dangerous_action`, d-7985ee-a6964a, 058658, 658aa9): unlike the two
+decorators it runs inside the method, once the service has read whether the change is dangerous (a loader that
+differs, a mod that is installed, a build older than the one in force), and always before the first write.
 
 A request without a key (a session) always passes: the panel's checks are the roles. `actor=None` is an internal
 call (a job, the scheduler, another service after its own check) and passes too: every route passes its `Actor`,
@@ -26,7 +29,7 @@ from typing import Any, Literal, Optional, ParamSpec, TypeVar, Union
 
 from fastapi import HTTPException
 
-from src.exceptions import HTTP_404_NOT_FOUND, InsufficientScope
+from src.exceptions import HTTP_404_NOT_FOUND, DangerousForKey, InsufficientScope
 from src.model.users.actor import Actor, ActorKey
 
 
@@ -124,6 +127,19 @@ def key_all_packs(actor: Optional[Actor]) -> None:
     """403 for a key limited to some packs, before an action that creates a pack or reaches every pack (A6)."""
     if key_packs(actor) is not None:
         raise InsufficientScope("This API key is limited to some modpacks: this action needs a key for all of them")
+
+
+def is_key(actor: Optional[Actor]) -> bool:
+    """Whether this caller is an API key (not a session, not an internal call)."""
+    return actor is not None and actor.key is not None
+
+
+def key_dangerous(actor: Optional[Actor], what: str) -> None:
+    """403 `dangerous_action` for any key, whatever its permissions (d-7985ee-a6964a, 058658, 658aa9): `what` says
+    the action, in English as all of /v1 (d-7985ee-9352c3). A session passes: the panel keeps asking it to confirm
+    (d-7985ee-56a529). Called by the service before it writes anything, once it knows the action is dangerous."""
+    if is_key(actor):
+        raise DangerousForKey(f"An API key cannot {what}: do it in the panel")
 
 
 def _verb(level: Level) -> str:

@@ -11,12 +11,13 @@ from fastapi import HTTPException
 
 from src.database.modpack import ModpackDatabase
 from src.database.modrinth import ModrinthDatabase
-from src.model.modpack import ModpackBundle, ModpackBundlePatch
+from src.model.modpack import ModpackBundle, ModpackBundlePatch, PackProject, ProjectOrigin
 from src.model.utils import MinecraftLoaders
 from src.services.modpack import ModpackService
 from tests._actors import EDITOR, RecordingAudit
 from tests.conftest import MongoRunner
 from tests.test_builds import FakeLoaders
+from tests.test_mod_list import version
 
 pytestmark = pytest.mark.network
 
@@ -36,7 +37,10 @@ async def stored(bundle_id: str) -> ModpackBundle:
 
 def test_a_pin_sent_keeps_the_other_pins(mongo: MongoRunner) -> None:
     async def scenario() -> dict[str, str]:
-        service, bundle_id, _ = await bundle(pins={"AAAA": "a1", "BBBB": "b1"})
+        # A pin sent passes «fijar»'s review (d-7985ee-658aa9, point 2): of a project of the pack, a version of it.
+        service, bundle_id, _ = await bundle(pins={"AAAA": "a1", "BBBB": "b1"}, projects=[
+            PackProject(project_id=p, origin=ProjectOrigin.admin) for p in ("AAAA", "CCCC")])
+        await ModrinthDatabase().version_upsert_many([version("a2", "AAAA", "2", 2), version("c1", "CCCC", "1", 1)])
         await service.bundle_update(bundle_id, ModpackBundlePatch(pins={"AAAA": "a2", "CCCC": "c1"}), EDITOR)
         return (await stored(bundle_id)).pins
 
