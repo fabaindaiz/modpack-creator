@@ -136,8 +136,13 @@ separarlas (una línea es una rama), y conviene que la de API keys tenga una ram
 
 ## The owner's
 
-- [now] **El barrido corre en esta máquina**: con podman y un MongoDB descartable, solo, en la tarea 1, en cada gate
-  de capturas y dos veces al cierre. Si prefieres correrlo tú, las tareas 1, 13 y 14 se detienen ahí.
+- [decided] **Cómo corre esta tanda** (el dueño, 2026-12-03, al pedir «verifica el plan e implementa con hasta 3 agentes
+  paralelos»): el agente corre `test-mongo.sh` y el barrido aquí con podman, solos y en serie, y detiene lo que
+  arranca. Las capturas se publican después de cada hito y el trabajo sigue: nada va a `main` sin su visto bueno. Los
+  textos nuevos los proponen los agentes con la guía de F2, marcados «sin ver», y el dueño los aprueba en una tanda
+  antes del merge. Primero van los primeros hitos de cada plan (visual M1 a M3, API keys M1 y M2) y después el resto.
+  Cada tarea la hace un agente en su propio worktree; el orquestador corre el gate ahí, hace el commit y lo integra en
+  `design/f3-visual-y-api`, con hasta tres agentes a la vez.
 - [decided] **Cómo cabe el tintado en REQ-14** (d-7985ee-f52fe3): tintado solo en «Actualizaciones»; en el tablero,
   solo la primera tarjeta de atención queda principal; el servidor, el servidor nuevo y el modpack, sin tintado hasta
   F4; el barrido cuenta `data-prominent`. Va en las tareas 4, 6 y 9.
