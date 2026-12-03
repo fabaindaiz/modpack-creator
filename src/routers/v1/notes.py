@@ -1,16 +1,16 @@
 from typing import Optional
 
 from dependency_injector.wiring import Provide, inject
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Body, Depends, Query
 from pydantic import BaseModel
 
 from src.dependences import Dependences, NoteService, get_current_actor
 from src.model.modpack.note import NoteTarget, Verdict, VersionNote
 from src.model.users import Actor
+from src.routers.v1.openapi import Examples, errors
 
 router = APIRouter(
     tags=["notes"],
-    responses={404: {"description": "Not found"}},
 )
 
 
@@ -33,19 +33,40 @@ class NoteEdit(BaseModel):
     rev: int
 
 
-@router.post("/modpack/{id}/notes", response_model=VersionNote, status_code=201)
+NOTE_CREATE_EXAMPLES: Examples = {
+    "build": {"summary": "A build that fails, with the error pasted",
+              "value": {"target": {"build_number": 3}, "verdict": "fails", "text": "Crashes when joining",
+                        "error": "java.lang.NullPointerException: ...", "key": "note-2026-12-03-001"}},
+    "version": {"summary": "A mod's version that works",
+                "value": {"target": {"project_id": "AANobbMI", "version_id": "Yp8wLY1P", "version_number": "0.6.0"},
+                          "verdict": "works", "key": "note-2026-12-03-002"}},
+}
+NOTE_EDIT_EXAMPLES: Examples = {
+    "edit": {"summary": "Change the verdict, from the revision read",
+             "value": {"verdict": "issues", "text": "Works, but the minimap flickers", "rev": 0}},
+}
+CONFLICT_409 = "The note was edited since the revision sent (`conflict`): read it again."
+
+
+@router.post("/modpack/{id}/notes", response_model=VersionNote, status_code=201, responses=errors(403, 404, 409, 422,
+                                                                                                 described={
+    409: "The `key` is already another note's, of another person or modpack (`conflict`): open the form again.",
+}))
 @inject
 async def note_create(
         id: str,
-        note: NoteCreate,
+        note: NoteCreate = Body(openapi_examples=NOTE_CREATE_EXAMPLES),
         notes: NoteService = Depends(Provide[Dependences.noteService]),
         actor: Actor = Depends(get_current_actor)
         ):
-    """Write a note; its error is masked and cut as in the panel."""
+    """Write a note on a build or on a mod's version of the modpack: its verdict, a comment and an error pasted,
+    which is masked and cut as in the panel. Needs a session, or an API key with edit in Notes that reaches this
+    modpack. The same `key` sent twice is one note, and a note changes nothing in the modpack or its builds."""
     return await notes.create(id, note.target, note.verdict, note.text, note.error, note.server_id, note.key, actor)
 
 
-@router.get("/modpack/{id}/notes", response_model=list[VersionNote], response_model_exclude={"__all__": {"error"}})
+@router.get("/modpack/{id}/notes", response_model=list[VersionNote], response_model_exclude={"__all__": {"error"}},
+            responses=errors(403, 404, 422))
 @inject
 async def note_find(
         id: str,
@@ -55,38 +76,53 @@ async def note_find(
         notes: NoteService = Depends(Provide[Dependences.noteService]),
         actor: Actor = Depends(get_current_actor)
         ):
-    """A pack's notes, newest first, without their error (user-walk N21): GET /v1/note/{id} has it."""
+    """A modpack's notes, newest first, of a build or of a mod's versions if asked. Needs a session, or an API key with
+    read in Notes that reaches this modpack. The error of each note is left out (user-walk N21): `note_get` has it."""
     return await notes.find(id, actor=actor, build_number=build, project_id=project, archived=archived)
 
 
-@router.get("/note/{note_id}", response_model=VersionNote)
+@router.get("/note/{note_id}", response_model=VersionNote, responses=errors(403, 404, 422))
 @inject
 async def note_get(
         note_id: str,
         notes: NoteService = Depends(Provide[Dependences.noteService]),
         actor: Actor = Depends(get_current_actor)
         ):
+    """One note with its error and its earlier versions. Needs a session, or an API key with read in Notes that reaches
+    the note's modpack; outside it, the note is a 404 as one that does not exist. It only reads."""
     return await notes.get(note_id, actor=actor)
 
 
-@router.patch("/note/{note_id}", response_model=VersionNote)
+@router.patch("/note/{note_id}", response_model=VersionNote, responses=errors(403, 404, 409, 422, described={
+    403: "Not the note's author (`forbidden`), an API key without edit in Notes (`insufficient_scope`), or a write sent "
+         "from another origin (`cross_origin`).",
+    409: CONFLICT_409,
+}))
 @inject
 async def note_edit(
         note_id: str,
-        edit: NoteEdit,
+        edit: NoteEdit = Body(openapi_examples=NOTE_EDIT_EXAMPLES),
         notes: NoteService = Depends(Provide[Dependences.noteService]),
         actor: Actor = Depends(get_current_actor)
         ):
-    """Edit a note: only its author, from the revision read."""
+    """Edit a note: its verdict, comment and error, from the revision read (`rev`); the version before is kept. Needs a
+    session, or an API key with edit in Notes that reaches the note's modpack. Only its author edits it, and an edit
+    from an older revision is a 409 that writes nothing."""
     return await notes.edit(note_id, edit.verdict, edit.text, edit.error, edit.rev, actor)
 
 
-@router.delete("/note/{note_id}", response_model=VersionNote)
+@router.delete("/note/{note_id}", response_model=VersionNote, responses=errors(403, 404, 409, 422, described={
+    409: "The note changed meanwhile (`conflict`): read it again.",
+    403: "Neither the note's author nor an operator (`forbidden`), an API key without edit in Notes "
+         "(`insufficient_scope`), or a write sent from another origin (`cross_origin`).",
+}))
 @inject
 async def note_archive(
         note_id: str,
         notes: NoteService = Depends(Provide[Dependences.noteService]),
         actor: Actor = Depends(get_current_actor)
         ):
-    """Archive a note (deleting is archiving): its author, or an operator."""
+    """Archive a note, which is how a note is deleted, and answer it archived. Needs a session, or an API key with edit
+    in Notes that reaches the note's modpack. Only its author or an operator archives it, and nothing is erased: it
+    stays readable with `archived=true`."""
     return await notes.archive(note_id, actor)

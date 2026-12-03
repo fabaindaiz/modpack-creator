@@ -5,33 +5,45 @@ from src.library.scan import Comparison, LocalFile
 from src.model.modpack import PackProject
 from src.model.jobs import Job
 from src.model.pterodactyl import PterodactylServer, ServerScan
+from src.model.pterodactyl.server import PterodactylFile
+from src.routers.v1.openapi import CLOSED_403, OPERATOR_403, errors
 from src.dependences import *
 
 router = APIRouter(
     tags=["pterodactyl"],
 )
 
-@router.get("/server/external")
+# A server's job: one at a time per server.
+ACTIVE_JOB_409 = "The server already has an active job (`conflict`)."
+
+@router.get("/server/external", response_model=list[PterodactylServer], responses=errors(403, 429, 502))
 @inject
 async def server_external(
         pterodactylService: PterodactylService = Depends(Provide[Dependences.pterodactylService]),
         actor: Actor = Depends(get_current_actor)
         ):
     """
-    Get all Pterodactyl servers.
+    Every server the Pterodactyl panel's key can see, asked of the panel now, registered here or not. Needs a session,
+    or an API key with read in Servers; a key limited to some modpacks gets only the registered servers linked to
+    them. It only reads the panel: registering a server is `server_create`.
     """
     response = await pterodactylService.server_external(actor=actor)
     return response
 
-@router.get("/server")
+@router.get("/server", response_model=list[PterodactylServer], responses=errors(403))
 @inject
 async def server_find(
         pterodactylService: PterodactylService = Depends(Provide[Dependences.pterodactylService]),
         actor: Actor = Depends(get_current_actor)
         ):
+    """The servers registered here, each with the modpack it is linked to (`bundle_id`). Needs a session, or an API
+    key with read in Servers; a key limited to some modpacks gets only the servers linked to them. It reads the base,
+    not the panel: `server_external` asks the panel."""
     return await pterodactylService.server_find(actor=actor)
 
-@router.post("/server")
+@router.post("/server", response_model=PterodactylServer, responses=errors(403, 409, 422, 429, 502, described={
+    403: CLOSED_403,
+}))
 @inject
 async def server_create(
         uuid: str,
@@ -39,12 +51,16 @@ async def server_create(
         actor: Actor = Depends(get_current_actor)
         ):
     """
-    Create a new Pterodactyl server.
+    Register a server of the Pterodactyl panel here, by its uuid, as the panel describes it now. Needs a session: no
+    API key does it, whatever its permissions (403 `insufficient_scope`). It reads the panel and writes nothing to the
+    server; linking it to a modpack is `server_link_bundle`.
     """
     response = await pterodactylService.server_create(uuid=uuid, actor=actor)
     return response
 
-@router.patch("/server")
+@router.patch("/server", response_model=PterodactylServer, responses=errors(403, 404, 422, 429, 502, described={
+    403: CLOSED_403,
+}))
 @inject
 async def server_update(
         server_id: str,
@@ -52,22 +68,28 @@ async def server_update(
         actor: Actor = Depends(get_current_actor)
         ):
     """
-    Update a Pterodactyl server.
+    Refresh a registered server with what the Pterodactyl panel says of it now, keeping the modpack it is linked to.
+    Needs a session: no API key does it, whatever its permissions (403 `insufficient_scope`). It reads the panel and
+    writes nothing to the server.
     """
     response = await pterodactylService.server_update(server_id=server_id, actor=actor)
     return response
 
-@router.get("/server/{id}")
+@router.get("/server/{id}", response_model=PterodactylServer, responses=errors(403, 404, 422))
 @inject
 async def server_get_id(
         id: str,
         pterodactylService: PterodactylService = Depends(Provide[Dependences.pterodactylService]),
         actor: Actor = Depends(get_current_actor)
         ):
+    """One registered server and the modpack it is linked to (`bundle_id`). Needs a session, or an API key with read in
+    Servers; for a key limited to some modpacks, a server not linked to them is a 404, as one that does not exist. It
+    reads the base, not the panel."""
     response = await pterodactylService.server_get(id, actor=actor)
     return response
 
-@router.get("/server/{id}/files")
+@router.get("/server/{id}/files", response_model=list[PterodactylFile], responses=errors(403, 404, 422, 429, 502,
+                                                                                         described={403: CLOSED_403}))
 @inject
 async def server_files_get_id(
         id: str,
@@ -75,10 +97,15 @@ async def server_files_get_id(
         pterodactylService: PterodactylService = Depends(Provide[Dependences.pterodactylService]),
         actor: Actor = Depends(get_current_actor)
         ):
+    """The files of a directory of the server, asked of the Pterodactyl panel now. Needs a session: no API key lists a
+    server's files, whatever its permissions (403 `insufficient_scope`, d-7985ee-658aa9). It lists only: it reads no
+    file's content and changes none."""
     response = await pterodactylService.server_files(id, directory, actor=actor)
     return response
 
-@router.put("/server/{id}/bundle", response_model=PterodactylServer)
+@router.put("/server/{id}/bundle", response_model=PterodactylServer, responses=errors(403, 404, 409, 422, described={
+    403: OPERATOR_403,
+}))
 @inject
 async def server_link_bundle(
         id: str,
@@ -86,10 +113,15 @@ async def server_link_bundle(
         pterodactylService: PterodactylService = Depends(Provide[Dependences.pterodactylService]),
         actor: Actor = Depends(get_current_actor)
         ):
-    """Link the server to the bundle it runs: scans are compared with it by default."""
+    """Link the server to the modpack it runs, or unlink it with an empty `bundle_id`: scans are compared with it by
+    default, and its versions become floors of that modpack. Needs a session with the operator role; no API key
+    reaches it, since a key is never an operator. Nothing is installed on the server."""
     return await pterodactylService.server_link_bundle(id, bundle_id, actor=actor)
 
-@router.post("/server/{id}/import", response_model=Job, status_code=202)
+@router.post("/server/{id}/import", response_model=Job, status_code=202, responses=errors(403, 404, 409, 422, described={
+    403: OPERATOR_403,
+    409: ACTIVE_JOB_409,
+}))
 @inject
 async def server_import(
         id: str,
@@ -97,13 +129,15 @@ async def server_import(
         actor: Actor = Depends(get_current_actor)
         ):
     """
-    Queue the server's import (T1, U5/S7): it scans, then brings the jars its bundle does not
-    explain into the bundle: by hash as the admin's, by metadata as candidates to confirm, the
-    rest as local files. One per server: asking again answers the running job.
+    Queue the server's import (T1, U5/S7): it scans, then brings into its modpack the jars the modpack does not
+    explain, by hash as the admin's, by metadata as candidates to confirm, the rest as local files. Needs a session
+    with the operator role; no API key reaches it, since a key is never an operator. One per server: asking again
+    answers the running job, and nothing is written to the server.
     """
     return await pterodactylService.import_request(id, actor=actor)
 
-@router.post("/server/{id}/import/confirm", response_model=list[PackProject])
+@router.post("/server/{id}/import/confirm", response_model=list[PackProject],
+             responses=errors(403, 404, 422, described={403: OPERATOR_403}))
 @inject
 async def server_import_confirm(
         id: str,
@@ -112,10 +146,13 @@ async def server_import_confirm(
         pterodactylService: PterodactylService = Depends(Provide[Dependences.pterodactylService]),
         actor: Actor = Depends(get_current_actor)
         ):
-    """Confirm that a jar of the server is this Modrinth project."""
+    """Confirm that a jar of the server, found by an import, is this Modrinth project, and answer the modpack's mods.
+    Needs a session with the operator role; no API key reaches it, since a key is never an operator. It changes the
+    modpack, never the server."""
     return await pterodactylService.import_confirm(id, path, project_id, actor=actor)
 
-@router.post("/server/{id}/import/local", response_model=list[LocalFile])
+@router.post("/server/{id}/import/local", response_model=list[LocalFile],
+             responses=errors(403, 404, 422, described={403: OPERATOR_403}))
 @inject
 async def server_import_local(
         id: str,
@@ -123,10 +160,15 @@ async def server_import_local(
         pterodactylService: PterodactylService = Depends(Provide[Dependences.pterodactylService]),
         actor: Actor = Depends(get_current_actor)
         ):
-    """Keep a jar of the server as a local file of its bundle."""
+    """Keep a jar of the server as a local file of its modpack (a jar not on Modrinth, known by its hash), and answer
+    the modpack's local files. Needs a session with the operator role; no API key reaches it, since a key is never an
+    operator. A local file stays on the server and never goes into a .mrpack."""
     return await pterodactylService.import_local(id, path, actor=actor)
 
-@router.post("/server/{id}/update", response_model=Job, status_code=202)
+@router.post("/server/{id}/update", response_model=Job, status_code=202, responses=errors(403, 404, 409, 422, described={
+    403: OPERATOR_403,
+    409: "The server already has an active job, is linked to no modpack, or its modpack has no build (`conflict`).",
+}))
 @inject
 async def server_update_build(
         id: str,
@@ -136,12 +178,17 @@ async def server_update_build(
         actor: Actor = Depends(get_current_actor)
         ):
     """
-    Queue an update of the server to a build of its bundle. A dry run unless dry_run=false, and
-    even then nothing is written unless PTERODACTYL_WRITES is enabled. Follow it with GET /job/{id}.
+    Queue an update of the server to a build of its modpack; follow it with `job_get`. Needs a session with the
+    operator role; no API key reaches it, since a key is never an operator. It is a dry run unless `dry_run=false`,
+    and even then nothing is written unless the installation enables Pterodactyl writes (`PTERODACTYL_WRITES`).
     """
     return await updates.enqueue_update(id, actor=actor, build=build, dry_run=dry_run)
 
-@router.post("/server/{id}/rollback", response_model=Job, status_code=202)
+@router.post("/server/{id}/rollback", response_model=Job, status_code=202, responses=errors(403, 404, 409, 422, described={
+    403: OPERATOR_403,
+    409: "The job is not the latest failed update of this server, was a dry run, or the server already has an active "
+         "job (`conflict`).",
+}))
 @inject
 async def server_rollback(
         id: str,
@@ -150,10 +197,15 @@ async def server_rollback(
         updates: UpdateService = Depends(Provide[Dependences.updateService]),
         actor: Actor = Depends(get_current_actor)
         ):
-    """Queue rollback A or B of a failed update; never automatic."""
+    """Queue undoing a failed update: `A` brings the old jars back, `B` restores the backup taken before it (losing
+    what was played since). Needs a session with the operator role; no API key reaches it, since a key is never an
+    operator. It is never automatic, and it writes only if Pterodactyl writes are enabled."""
     return await updates.enqueue_rollback(id, update, mode, actor=actor)
 
-@router.post("/server/{id}/scan", response_model=Job, status_code=202)
+@router.post("/server/{id}/scan", response_model=Job, status_code=202, responses=errors(403, 404, 409, 422, described={
+    403: CLOSED_403,
+    409: ACTIVE_JOB_409,
+}))
 @inject
 async def server_scan(
         id: str,
@@ -163,14 +215,18 @@ async def server_scan(
         actor: Actor = Depends(get_current_actor)
         ):
     """
-    Queue a scan of a server (which jars it has and which Modrinth version each is; it only reads
-    the server), as POST /server/{id}/scan/job does: 202 with the `server_scan` job. Poll
-    /v1/job/{id}, then GET /server/{id}/scan for the result. 409 if the server already has an
-    active job. Until 0.3.2 this answered the scan itself, made inside the request (O6).
+    Queue a scan of a directory of the server (which jars it has, and which Modrinth version each is), as
+    `server_scan_job` does: 202 with the `server_scan` job; poll `job_get`, then `server_scan_latest` for the result.
+    Needs a session: no API key queues a scan, whatever its permissions (403 `insufficient_scope`). It only reads the
+    server; until 0.3.2 this answered the scan itself, made inside the request (O6).
     """
     return await jobs.enqueue_scan(id, actor=actor, full=full, directory=directory)
 
-@router.post("/server/{id}/scan/job", response_model=Job, status_code=202)
+@router.post("/server/{id}/scan/job", response_model=Job, status_code=202, responses=errors(403, 404, 409, 422,
+                                                                                           described={
+    403: CLOSED_403,
+    409: ACTIVE_JOB_409,
+}))
 @inject
 async def server_scan_job(
         id: str,
@@ -179,11 +235,12 @@ async def server_scan_job(
         actor: Actor = Depends(get_current_actor)
         ):
     """
-    Queue a scan of the server, run by the job worker. 409 if the server already has an active job.
+    Queue a scan of the server's mods, run by the job worker: 202 with the `server_scan` job; poll `job_get`. Needs a
+    session: no API key queues a scan, whatever its permissions (403 `insufficient_scope`). It only reads the server.
     """
     return await jobs.enqueue_scan(id, actor=actor, full=full)
 
-@router.get("/server/{id}/scan", response_model=ServerScan)
+@router.get("/server/{id}/scan", response_model=ServerScan, responses=errors(403, 404, 422))
 @inject
 async def server_scan_latest(
         id: str,
@@ -191,9 +248,12 @@ async def server_scan_latest(
         pterodactylService: PterodactylService = Depends(Provide[Dependences.pterodactylService]),
         actor: Actor = Depends(get_current_actor)
         ):
+    """The server's latest scan of a directory: each jar and the Modrinth version it is, if known. Needs a session, or
+    an API key with read in Servers; for a key limited to some modpacks, a server not linked to them is a 404. It
+    reads the stored scan and does not scan again."""
     return await pterodactylService.scan_latest(id, directory=directory, actor=actor)
 
-@router.get("/server/{id}/compare", response_model=Comparison)
+@router.get("/server/{id}/compare", response_model=Comparison, responses=errors(403, 404, 422))
 @inject
 async def server_compare(
         id: str,
@@ -204,6 +264,8 @@ async def server_compare(
         actor: Actor = Depends(get_current_actor)
         ):
     """
-    Compare the server's latest scan with a build of a bundle.
+    Compare the server's latest scan with a build of a modpack: what matches, what is missing, extra or of another
+    version. Needs a session, or an API key with read in Servers that reaches the server and `bundle_id`'s modpack.
+    It reads the stored scan and the build; it neither scans nor changes the server.
     """
     return await pterodactylService.compare(id, bundle_id, build=build, directory=directory, actor=actor)
