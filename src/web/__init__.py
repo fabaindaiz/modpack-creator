@@ -92,8 +92,7 @@ def static_url(name: str) -> str:
 # an accent, means DEFAULT_ACCENT. Violet (305°) and fuchsia (330°) since d-7985ee-2e2be0. Each but the default
 # has its `:root[data-accent="<name>"]` block in app.css, in light and dark (tests/test_redesign_visual.py).
 ACCENT_COOKIE = "accent"
-ACCENTS = ("indigo", "green", "violet", "fuchsia")
-DEFAULT_ACCENT = "indigo"
+from src.library.accents import ACCENTS, DEFAULT_ACCENT  # noqa: E402  (src/library/accents.py: the sweep reads it too)
 
 
 def accent_of(request: Request) -> str:

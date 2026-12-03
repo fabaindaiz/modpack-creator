@@ -758,3 +758,18 @@ def test_the_seed_s_times_come_from_one_clock() -> None:
     assert "now" in inspect.signature(sweep.seed).parameters
     for function in (sweep.seed, sweep.seed_builds, sweep.seed_knowledge):
         assert "datetime.now(" not in inspect.getsource(function), function.__name__
+
+
+def test_the_sweep_imports_without_the_apps_configuration() -> None:
+    """The sweep's driver runs without the app's environment (it hands one to the app it starts): importing a module that
+    reads a required variable at import time stopped the whole sweep (2026-12-03, `from src.web import ACCENTS`)."""
+    import os
+    import subprocess
+    import sys
+    root = Path(__file__).resolve().parent.parent
+    # What scripts/visual-sweep.sh gives the driver: MONGODB_URI and PYTHONPATH, nothing of the app's .env.
+    env = {key: value for key, value in os.environ.items() if not key.startswith(("OIDC_", "SESSION_", "MONGODB_", "PTERODACTYL_"))}
+    env.update(MONGODB_URI="mongodb://127.0.0.1:1", PYTHONPATH=str(root))
+    result = subprocess.run([sys.executable, "-c", "import scripts.visual_sweep"], cwd=root, env=env, capture_output=True,
+                            text=True, timeout=60)
+    assert result.returncode == 0, result.stderr[-2000:]

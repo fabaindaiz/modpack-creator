@@ -43,7 +43,7 @@ from src.model.modrinth import ModrinthProject, ModrinthVersion
 from src.model.pterodactyl import PterodactylServer, ServerScan
 from src.model.users.actor import ActorRef
 from src.model.utils import MinecraftLoaders
-from src.web import ACCENTS, DEFAULT_ACCENT
+from src.library.accents import ACCENTS, DEFAULT_ACCENT
 from tests._actors import EDITOR, OPERATOR, session_for
 from tests._session import session_cookie
 
