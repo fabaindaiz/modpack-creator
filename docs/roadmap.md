@@ -740,13 +740,35 @@ Decidido en la revisión del 2026-12-02:
 - **Caducidad:** la elige el dueño de la clave, con un año como máximo (d-7985ee-4f1e3f).
 - **Controles:** el interruptor `API_KEYS` (d-7985ee-016ae3), un login reciente para crear una clave (d-7985ee-42a7b3) y
   un operador que revoca cualquier clave (d-7985ee-195bf5).
-- **Documentación:** `/docs` deja de ser público (d-7985ee-747e35). Se documenta con OpenAPI, `llms.txt` y MCP stdio
-  (d-7985ee-e4db22).
+- **Documentación:** `/docs` deja de ser público (d-7985ee-747e35). Se documenta con OpenAPI y `llms.txt`
+  (d-7985ee-e4db22); sin MCP (d-7985ee-2730aa, 2026-12-03). La tarea 12 pasa a «lista para IA», prioridad 1
+  (d-7985ee-bba5b4).
 - **Primera tanda de rutas:** d-7985ee-8a1be1.
 - **Decididos por el agente:** el formato `mpc_` con SHA-256 (d-7985ee-36a9c9) y un límite de tasa por clave
   (d-7985ee-eab7de).
 
 Sigue el plan con la plantilla (d-7985ee-9409ac). Corre en paralelo con la ronda visual.
+
+### La API lista para IA, prioridades 2 y 3 — Planeada, con opciones elegidas · i-7985ee-43473e
+De `docs/research/2026-12-03-api-lista-para-ia.md` §3. La prioridad 1 entra con la tarea 12 del plan de API keys
+(d-7985ee-bba5b4). Queda:
+- **Prioridad 2** (unos 735 min):
+  - T6, errores de `/v1` en inglés (d-7985ee-de70c6);
+  - T7, marcas por operación, con lo solo del panel visible (d-7985ee-1fb8db);
+  - T8, errores con datos y `code` como enum;
+  - T9, enums de respuesta;
+  - T10, una descripción por parámetro;
+  - T11, un esquema por tag.
+- **Prioridad 3** (unos 800 min):
+  - T12, paginación uniforme;
+  - T13, una descripción por propiedad;
+  - T14, ejemplos de respuesta;
+  - T15, idempotencia escrita;
+  - T16, `scope` en el 403;
+  - T17, política de versiones;
+  - T18, descripciones de tres frases.
+
+Reabre si el dueño lo pide o si un agente real que use la API tropieza con uno de estos huecos.
 
 ### Un endpoint MCP por HTTP dentro de la app — Descartada (2026-12-03) · i-7985ee-44ab41
 Descartada: el dueño no quiere un MCP (d-7985ee-2730aa, 2026-12-03); la API queda lista para que una IA la use por OpenAPI y `/llms.txt`. Lo que se iba a averiguar, como registro:
