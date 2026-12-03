@@ -8,7 +8,8 @@
   {% if comparison.in_sync %}
   {{ ui.notice("El servidor coincide con el build " ~ build_number ~ ".", "success") }}
   {% endif %}
-  {% call ui.table(["Estado", "Mod", "Archivo", "Detalle"], empty="Nada que comparar.", caption="Comparación con el build " ~ build_number) %}
+  {% call ui.table(["Estado", "Mod", "Archivo", "Detalle"], empty="Ninguna diferencia con el build " ~ build_number ~ ".", empty_icon="git-compare",
+                caption="Comparación con el build " ~ build_number) %}
   {% for file in comparison.different_version %}
   <tr data-category="different_version">
     <td data-label="Estado">{{ ui.badge("Otra versión", "warning") }}</td>

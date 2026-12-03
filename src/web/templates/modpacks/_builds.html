@@ -104,7 +104,7 @@
   {% endcall %}
   {% endif %}
   {% if not builds %}
-  <p class="text-sm text-muted">Sin builds. Crea uno con «Crear build».</p>
+  {{ ui.empty("hammer", "Sin builds. Crea uno con «Crear build».") }}
   {% else %}
   {# «Solo destacados» is a filter of the moment, never remembered (O8 B3). #}
   <label class="flex items-center gap-2 text-sm">
@@ -117,7 +117,9 @@
   {% for build in view.shown %}{{ build_row(build) }}{% endfor %}
   {% endcall %}
   {% else %}
-  <p class="text-sm text-muted">Sin builds destacados. Destaca uno con su ☆.</p>
+  {{ ui.empty("hammer", "Sin builds destacados. Destaca uno con su ☆.",
+              action=ui.button("Ver todos los builds", kind="secondary", small=True, attrs={
+                "hx-get": "/modpacks/" ~ bundle_id ~ "/builds", "hx-target": "#builds", "hx-swap": "outerHTML"})) }}
   {% endif %}
   {% if view.folded %}
   <details data-folded-builds>
