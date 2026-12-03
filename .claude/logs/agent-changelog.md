@@ -27,6 +27,10 @@ está al final del archivo, para que nada entre este párrafo y la primera entra
   - Investigación en `docs/research/2026-12-03-api-lista-para-ia.md`.
   - Hecha la prioridad 1: `/llms.txt` completo; 429 con `Retry-After` en toda operación y en todo 429 real; 202 con
     `Location`; `Job.status` como enum; campos desconocidos con 422; el 409 a una clave la manda al panel.
+- **Desarrollo más autónomo, investigado (i-7985ee-6ecbad):** el dueño pidió el push automático y luego replantear el
+  flujo para que cada verificación la haga cumplir su herramienta. `docs/research/2026-12-03-autonomia-y-verificaciones.md`
+  numera 78 reglas (46 solo escritas), dice qué ofrece cada herramienta según su documentación primaria y propone E1 a
+  E13 con su costo. Nada aplicado: el push sigue bloqueado por el sandbox hasta que el dueño decida E1.
 - **Arreglos:** `/llms.txt` decía `insufficient_scope` para una acción peligrosa; un `auth_time` futuro contaba como
   reciente (hallazgo de la revisión).
 

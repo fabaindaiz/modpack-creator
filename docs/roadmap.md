@@ -115,16 +115,18 @@ Páginas de los planes (privadas del dueño, regeneradas con `bundle.py plan pag
 https://claude.ai/artifact/88ez7U568ewg6uyfRLcSpQ (visual) y https://claude.ai/artifact/AWNnLPoE33XsMMn3Nef3Bt (API keys).
 
 **Para seguir, en orden:**
-1. El segundo barrido de cierre de la ronda visual (`./scripts/visual-sweep.sh`): se cortó por disco lleno. Si pasa
+1. Revisar con el dueño, tema por tema, `docs/research/2026-12-03-autonomia-y-verificaciones.md` (i-7985ee-6ecbad),
+   empezando por el push automático (E1, E2, E4). Hasta que lo decida, el push lo corre él: el sandbox no lee la clave SSH.
+2. El segundo barrido de cierre de la ronda visual (`./scripts/visual-sweep.sh`): se cortó por disco lleno. Si pasa
    igual que el primero (745 capturas, sin problemas), la ronda queda cerrada del todo.
-2. Para el dueño:
+3. Para el dueño:
    - los textos «sin ver» de «lista para IA»: los tres 409 de una clave, en castellano, y las secciones nuevas de
      `/llms.txt` con los textos de la OpenAPI, en inglés;
    - la cabecera de una clave en el panel («Decisiones pendientes del dueño», 9).
-3. API keys, tarea 13 (documentación: `.env.default`, guía de instalación, referencias) y tarea 14 (revisión de
+4. API keys, tarea 13 (documentación: `.env.default`, guía de instalación, referencias) y tarea 14 (revisión de
    seguridad completa).
-4. «Lista para IA», prioridades 2 y 3 (i-7985ee-43473e), con las opciones ya elegidas.
-5. F4.
+5. «Lista para IA», prioridades 2 y 3 (i-7985ee-43473e), con las opciones ya elegidas.
+6. F4.
 
 **En otra máquina:**
 - podman o Docker con su VM encendida, para test-mongo y el barrido;
