@@ -1,3 +1,4 @@
+from src.database.api_key import ApiKeyDatabase
 from src.database.audit import AuditDatabase
 from src.database.diagnostics import DiagnosticsDatabase
 from src.database.health import HealthDatabase
@@ -11,6 +12,7 @@ from src.database.update_check import UpdateCheckDatabase
 from src.database.users import UsersDatabase
 
 __all__ = [
+    "ApiKeyDatabase",
     "AuditDatabase",
     "DiagnosticsDatabase",
     "HealthDatabase",
