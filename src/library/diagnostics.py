@@ -87,6 +87,9 @@ SCHEMA: dict[str, dict[str, str]] = {
 # Secrets that can show up in an exception's text: a bearer token, `key=value` pairs whose key names
 # a secret, and any URL's query string.
 _REDACTIONS = (
+    # An API key pasted anywhere, without `Bearer` in front (d-7985ee-36a9c9): from 8 characters of its secret, so
+    # a key cut short is hidden too, while the bare prefix in a sentence is left alone.
+    (re.compile(r"mpc_[A-Za-z0-9_-]{8,}"), "mpc_[redacted]"),
     (re.compile(r"(?i)(bearer\s+)[^\s\"',;]+"), r"\1[redacted]"),
     (re.compile(r"(?i)((?:token|secret|password|passwd|api[_-]?key|authorization|cookie|session)[\"']?\s*[:=]\s*[\"']?)"
                 r"(?!bearer\b)[^\s\"'&,;]+"), r"\1[redacted]"),

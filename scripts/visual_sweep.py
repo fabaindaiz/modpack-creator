@@ -47,7 +47,7 @@ from tests._actors import EDITOR, OPERATOR, session_for
 from tests._session import session_cookie
 
 SECRET = "sweep-secret"
-WIDTHS = (360, 768, 1280)
+WIDTHS = (360, 768, 1024, 1280)
 # Where the mod's card, the tabs and the build dialog with problems are checked and shot (the
 # operator): narrow and wide in light, wide in dark.
 MOD_CARD_CONTEXTS = {("light", 360), ("light", 1280), ("dark", 1280)}
@@ -506,8 +506,8 @@ def pages(ids: dict[str, str]) -> dict[str, str]:
 
 
 # F0 of the redesign round (spec 2026-11-30-rediseno-panel-design, «En el barrido»): what only a browser can
-# measure. D6: a target is 44 × 44 on touch and 28 × 28 with a desktop pointer.
-TARGET_MIN = {360: 44, 1280: 28}
+# measure. D6: a target is 44 × 44 on touch and 28 × 28 with a desktop pointer (1024 since d-7985ee-9fb1d0).
+TARGET_MIN = {360: 44, 1024: 28, 1280: 28}
 PRIMARY_MAX = 2  # at most two primary buttons visible on a page
 # Today's counts per "<context>:<page>:<measure>". A count above its entry is reported «nuevo» as a problem; one
 # below it, «bajó» (printed, not failed): the entry shrinks in the same commit.
@@ -648,6 +648,46 @@ SWEEP_KNOWN: dict[str, int] = {
     'dark-touch-360:server:small_targets': 11,
     'dark-touch-360:servers:small_targets': 4,
     'dark-touch-360:updates:small_targets': 8,
+    'light-desktop-1024:audit:crowded': 49,
+    'light-desktop-1024:audit:small_targets': 1,
+    'light-desktop-1024:build:small_targets': 6,
+    'light-desktop-1024:compare:crowded': 4,
+    'light-desktop-1024:compare:small_targets': 10,
+    'light-desktop-1024:dryrun:small_targets': 14,
+    'light-desktop-1024:help:small_targets': 12,
+    'light-desktop-1024:home:crowded': 18,
+    'light-desktop-1024:home:primaries_over': 1,
+    'light-desktop-1024:home:small_targets': 21,
+    'light-desktop-1024:import-job:small_targets': 1,
+    'light-desktop-1024:import:small_targets': 2,
+    'light-desktop-1024:job:small_targets': 1,
+    'light-desktop-1024:jobs:crowded': 8,
+    'light-desktop-1024:jobs:small_targets': 8,
+    'light-desktop-1024:knowledge-entry:crowded': 1,
+    'light-desktop-1024:knowledge-entry:small_targets': 1,
+    'light-desktop-1024:knowledge-suspicion:small_targets': 2,
+    'light-desktop-1024:knowledge:small_targets': 5,
+    'light-desktop-1024:modpack-bridge-tab:small_targets': 6,
+    'light-desktop-1024:modpack-bridged:crowded': 6,
+    'light-desktop-1024:modpack-bridged:small_targets': 7,
+    'light-desktop-1024:modpack-downgrade:crowded': 3,
+    'light-desktop-1024:modpack-downgrade:small_targets': 9,
+    'light-desktop-1024:modpack-filtered:crowded': 3,
+    'light-desktop-1024:modpack-filtered:small_targets': 9,
+    'light-desktop-1024:modpack-pending:crowded': 2,
+    'light-desktop-1024:modpack-pending:small_targets': 5,
+    'light-desktop-1024:modpack-suggestions:crowded': 3,
+    'light-desktop-1024:modpack-suggestions:small_targets': 9,
+    'light-desktop-1024:modpack:crowded': 603,
+    'light-desktop-1024:modpack:small_targets': 309,
+    'light-desktop-1024:modpacks:small_targets': 7,
+    'light-desktop-1024:replacements:small_targets': 2,
+    'light-desktop-1024:server-new:primaries_over': 1,
+    'light-desktop-1024:server-new:small_targets': 1,
+    'light-desktop-1024:server:primaries_over': 1,
+    'light-desktop-1024:server:small_targets': 9,
+    'light-desktop-1024:servers:small_targets': 6,
+    'light-desktop-1024:updates:small_targets': 8,
     'light-desktop-1280:audit:crowded': 49,
     'light-desktop-1280:audit:small_targets': 1,
     'light-desktop-1280:build:small_targets': 6,
@@ -1092,8 +1132,10 @@ MEASURE_JS = """({min, primary}) => {""" + _COLOUR_HELPERS + """
             if (gap < 8) crowded.push({a: describe(a.el), b: describe(b.el), gap: Math.round(gap)});
         }
     }
+    // Each one by selector and text, so REQ-14's count is checked against what the page shows (the visual round).
     const primaries = [...document.querySelectorAll('button, a')]
-        .filter((el) => el.classList.contains(primary) && visible(el)).length;
+        .filter((el) => el.classList.contains(primary) && visible(el))
+        .map((el) => ({selector: describe(el), text: (el.innerText || '').trim().replace(/\\s+/g, ' ').slice(0, 60)}));
     // Every element with text of its own, once. WCAG 1.4.3 exempts the text of an inactive component: a disabled
     // form control (`:disabled` matches too the controls a disabled fieldset disables, not its first <legend>'s) or
     // one marked aria-disabled. The text beside it (a disabled fieldset's legend, hints, errors) is not exempt, so
@@ -1163,7 +1205,17 @@ MEASURE_JS = """({min, primary}) => {""" + _COLOUR_HELPERS + """
             wrapped_labels.push({selector: describe(el), text, height: Math.round(bottom - top), line: Math.round(line)});
         }
     }
-    return {small_targets, crowded, primaries, low_contrast, truncated, wrapped_labels};
+    // REQ-22 (d-7985ee-dcc0da, d-7985ee-9fb1d0): at no width does the sections row scroll sideways. The pixels the
+    // visible `nav` of sections, or its list, hides (`scrollWidth - clientWidth`); the page's own overflow does not
+    // see a row that scrolls inside its box. The «Menú» twin is hidden from `sm:` and the row under it.
+    let section_scroll = 0;
+    for (const nav of document.querySelectorAll('nav[aria-label="Secciones"]')) {
+        if (!visible(nav)) continue;
+        for (const box of [nav, nav.querySelector('ul')]) {
+            if (box) section_scroll = Math.max(section_scroll, box.scrollWidth - box.clientWidth);
+        }
+    }
+    return {small_targets, crowded, primaries, low_contrast, truncated, wrapped_labels, section_scroll};
 }"""
 
 # One step of the Tab walk, on document.activeElement: its problems, as lines for the report.
@@ -1328,9 +1380,11 @@ def _lower_counts(where: str, counts: dict[str, int]) -> list[str]:
 
 # The redesign round's contexts (F0): name, colour scheme, width and the browser context's options. Always at 360 on
 # touch and at 1280, light and dark; once, in light at 1280, with reduced motion, with forced colours and with text
-# at 200 %; and the green accent. Every name has keys in SWEEP_KNOWN (tests/test_visual_sweep.py).
+# at 200 %; the green accent; and light at 1024 (d-7985ee-9fb1d0). Every name has keys in SWEEP_KNOWN (tests/test_visual_sweep.py).
 REDESIGN_CONTEXTS: list[tuple[str, str, int, dict[str, Any]]] = [
     ("light-touch-360", "light", 360, dict(has_touch=True, is_mobile=True)),
+    # Between the tablet and the desktop (d-7985ee-9fb1d0): where the sections row drops its icons.
+    ("light-desktop-1024", "light", 1024, {}),
     ("light-desktop-1280", "light", 1280, {}),
     ("dark-touch-360", "dark", 360, dict(has_touch=True, is_mobile=True)),
     ("dark-desktop-1280", "dark", 1280, {}),
@@ -1392,12 +1446,14 @@ def check_redesign(browser: Any, base: str, out: Path, ids: dict[str, str], cook
                 focus = walk_focus(page)
                 # Every measure is a count, so SWEEP_KNOWN compares them all; the shift in thousandths.
                 counts = {"small_targets": len(found["small_targets"]), "crowded": len(found["crowded"]),
-                          "primaries_over": max(0, found["primaries"] - PRIMARY_MAX),
+                          "primaries_over": max(0, len(found["primaries"]) - PRIMARY_MAX),
                           "low_contrast": len(found["low_contrast"]), "focus": len(focus),
                           "layout_shift_milli": round(shift * 1000), "overflow_px": overflow,
                           "truncated": len(found["truncated"]),
                           # HIG: with text at 200 % a label may use the lines it needs.
-                          "wrapped_labels": 0 if context == TEXT_ZOOM else len(found["wrapped_labels"])}
+                          "wrapped_labels": 0 if context == TEXT_ZOOM else len(found["wrapped_labels"]),
+                          # In pixels, in every context: text at 200 % too (REQ-22: at no width).
+                          "section_scroll": found["section_scroll"]}
                 entry = _report(response, errors, _new_counts(f"{context}:{name}", counts))
                 entry["measures"] = counts
                 entry["lowered"] = _lower_counts(f"{context}:{name}", counts)
