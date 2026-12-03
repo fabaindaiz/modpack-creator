@@ -150,10 +150,18 @@ def test_main_app_refuses_a_cross_site_write_to_v1() -> None:
 
 
 def test_main_app_sends_the_csp_on_the_panel_and_not_on_the_docs() -> None:
+    """The docs need a session or a key (d-7985ee-747e35): with one, the docs page and the schema go without the CSP
+    (Swagger UI loads from a CDN); `/llms.txt`, beside them, keeps it, as does every other page."""
     import main
+    from tests._actors import EDITOR, session_for
+    from tests._session import session_cookie
 
-    client = TestClient(main.app)
+    client = TestClient(main.app, base_url="https://testserver")
     panel = client.get("/", follow_redirects=False)
     assert panel.status_code in (302, 303, 307) and panel.headers["Content-Security-Policy"] == CSP
-    docs = client.get(main.DOCS_PATH)
-    assert docs.status_code == 200 and "Content-Security-Policy" not in docs.headers
+    client.cookies.set("session", session_cookie(session_for(EDITOR)))
+    for path in (main.DOCS_PATH, f"{main.DOCS_PATH}/oauth2-redirect", "/openapi.json"):
+        docs = client.get(path)
+        assert docs.status_code == 200 and "Content-Security-Policy" not in docs.headers, path
+    llms = client.get("/llms.txt")
+    assert llms.status_code == 200 and llms.headers["Content-Security-Policy"] == CSP

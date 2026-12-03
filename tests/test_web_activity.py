@@ -53,7 +53,7 @@ class FakeJobs:
         self.calls.append(kwargs)
         return self.jobs
 
-    async def get(self, job_id: str) -> Job:
+    async def get(self, job_id: str, *, actor: Any = None) -> Job:
         if not self.jobs:
             raise HTTP_404_NOT_FOUND("no job")
         return self.jobs[0]
@@ -173,7 +173,7 @@ def test_row_tolerates_a_missing_server() -> None:
     client, jobs, _, ptero = setup(OPERATOR)
     jobs.jobs = [finished_dry_run()]
 
-    async def gone(server_id: str) -> Any:
+    async def gone(server_id: str, *, actor: Any = None) -> Any:
         raise HTTP_404_NOT_FOUND("no server")
 
     ptero.server_get = gone  # type: ignore[method-assign]
@@ -196,8 +196,11 @@ def test_jobs_table_links_each_row_to_its_page_and_names_the_server() -> None:
     text = client.get("/jobs").text
     assert f'href="/jobs/{jobs.jobs[0].id}"' in text
     assert f'href="/servers/{SERVER_ID}"' in text and ptero.server.name in text
-    for header in ("Tipo", "Servidor", "Estado", "Paso", "Pedido por", "Creado"):
+    # Four columns (owner, 2026-12-03): the step under the badge, the date under who asked.
+    for header in ("Tipo", "Sobre", "Estado", "Quién y cuándo"):
         assert header in text
+    for gone in ("Paso", "Pedido por", "Creado"):
+        assert f">{gone}<" not in text
 
 
 def _summary_of(text: str, job_id: Any) -> str:
@@ -282,6 +285,11 @@ def test_job_summary_route_answers_the_summary_alone() -> None:
     response = client.get(f"/jobs/{jobs.jobs[0].id}/summary")
     assert response.status_code == 200 and response.text.lstrip().startswith("<summary")
     assert "<details" not in response.text and "every 2s" in response.text
+    # The polled line keeps the layout of the card it replaces: stacked under the list's `@2xl`, its
+    # four columns from there (owner, 2026-12-03), never the viewport's `sm:` it had before.
+    line = response.text[response.text.index("<div"):]
+    line = line[:line.index(">")]
+    assert "@2xl:grid" in line and "@2xl:grid-cols-[" in line and "sm:grid" not in line, line
     jobs.jobs = [make_job(status="done", active=False)]
     assert "every 2s" not in client.get(f"/jobs/{jobs.jobs[0].id}/summary").text
 
@@ -767,10 +775,10 @@ def test_the_filters_ask_htmx_for_the_list_and_keep_a_submit_button() -> None:
 def test_the_server_column_of_a_job_card_is_the_widest() -> None:
     """The owner, 2026-10-13, using the demo: a long server name wrapped over many lines in Trabajos."""
     parts = Path("src/web/templates/activity/_job_parts.html").read_text()
-    cols = re.search(r"sm:grid-cols-\[([^\]]+)\]", parts)
+    cols = re.search(r"@2xl:grid-cols-\[([^\]]+)\]", parts)
     assert cols is not None
     shares = [float(f) for f in re.findall(r"minmax\([^,]+,([0-9.]+)fr\)", cols.group(1))]
-    assert shares[1] == max(shares) and shares[1] >= 2 * min(shares)  # Tipo, Servidor, Estado, Paso, Pedido por
+    assert shares[1] == max(shares) and shares[1] >= 2 * min(shares)  # Tipo, Sobre, Estado, Quién y cuándo
 
 
 def test_the_jobs_filters_apply_when_changed() -> None:

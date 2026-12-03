@@ -183,7 +183,7 @@ async def _mods_context(modpackService: ModpackService, updateCheckService: Upda
     is asked at most once, inside mod_list, within one deadline. `cards` has a card for every row
     and every problem's mod; `origins` is the pack's project ids → origin. `shown` are the rows the
     filters keep, and `filter_counts` what each filter option would show (A6, A12)."""
-    bundle = await modpackService.bundle_get(bundle_id)
+    bundle = await modpackService.bundle_get(bundle_id, actor=actor)
     check = await updateCheckService.latest(bundle_id)
     mods = await modpackService.mod_list(bundle_id, check, bundle=bundle)
     if mods.resolution is None or mods.stale:
@@ -254,7 +254,7 @@ async def _resolved(request: Request, actor: Actor, modpackService: ModpackServi
     pending = _has_pending(saved)
     lock = mods.resolution.lock if mods.resolution else None
     ready = lock is not None and not mods.stale and not pending and not lock.problems and lock.complete
-    builds = await modpackService.build_find(bundle_id)
+    builds = await modpackService.build_find(bundle_id, actor=actor)
     return render(request, "modpacks/_mods.html", actor, success=success, builds_oob=True, builds=builds,
                   view=await _builds_view(modpackService, context["bundle"], builds), pending=pending, ready=ready, **context)
 
@@ -281,7 +281,7 @@ async def _acted(request: Request, actor: Actor, modpackService: ModpackService,
         # resolution it reads is the one just saved, this lock.
         context = await _mods_context(modpackService, updateCheckService, bundle_id, _vista_from(request), _filters_from(request), actor)
         mods = context["mods"]
-        builds = await modpackService.build_find(bundle_id)
+        builds = await modpackService.build_find(bundle_id, actor=actor)
         # A test's dialog stays a test's after an action (O8 B1, user-walk W7): its requests carry the mark.
         return _dialog(request, actor, lock, done=success, mods_oob=True, builds_oob=True, builds=builds,
                        test=await _test_mark(request),
@@ -326,7 +326,7 @@ async def _build_dialog(request: Request, actor: Actor, modpackService: ModpackS
     titles = {i: cards[i].title if i in cards else i for i in named}
     if explain and reason is None:
         reason = _blocked_reason(lock, titles)
-    return _dialog(request, actor, lock, bundle=await modpackService.bundle_get(bundle_id), bundle_id=bundle_id,
+    return _dialog(request, actor, lock, bundle=await modpackService.bundle_get(bundle_id, actor=actor), bundle_id=bundle_id,
                    titles=titles, cards=cards, reason=reason, test=test)
 
 def _blocked_reason(lock: Lock, titles: dict[str, str]) -> str:
@@ -344,8 +344,8 @@ def _blocked_reason(lock: Lock, titles: dict[str, str]) -> str:
 async def _builds(request: Request, actor: Actor, modpackService: ModpackService, bundle_id: str,
                   success: Optional[str] = None, next_servers: Optional[list[Any]] = None,
                   starred_only: bool = False) -> Response:
-    bundle = await modpackService.bundle_get(bundle_id)
-    builds = await modpackService.build_find(bundle_id)
+    bundle = await modpackService.bundle_get(bundle_id, actor=actor)
+    builds = await modpackService.build_find(bundle_id, actor=actor)
     pending = _has_pending(await modpackService.resolution(bundle_id))
     return render(request, "modpacks/_builds.html", actor, bundle_id=bundle_id, bundle=bundle, builds=builds,
                   pending=pending, success=success, next_servers=next_servers,
@@ -361,7 +361,7 @@ async def _builds_view(modpackService: ModpackService, bundle: Any, builds: list
 
 async def _replacements(request: Request, actor: Actor, modpackService: ModpackService,
                         modrinthService: ModrinthService, fragment: bool) -> Response:
-    rules = await modpackService.replacement_find()
+    rules = await modpackService.replacement_find(actor=actor)
     titles = await _titles(modrinthService, [r.project_id for r in rules] + [r.replacement for r in rules if r.replacement])
     name = "modpacks/_replacements.html" if fragment else "modpacks/replacements.html"
     return render(request, name, actor, rules=rules, titles=titles, nav_active="modpacks")
@@ -392,7 +392,7 @@ async def modpack_list(
         modrinthService: ModrinthService = Depends(Provide[Dependences.modrinthService]),
         ):
     """Every bundle, and the form to create one (its Minecraft version from Modrinth's list, F09)."""
-    bundles = await modpackService.bundle_find()
+    bundles = await modpackService.bundle_find(actor=actor)
     return render(request, "modpacks/list.html", actor, bundles=bundles, loaders=[l.value for l in MinecraftLoaders],
                   game_versions=await modrinthService.game_versions_release())
 
@@ -465,7 +465,7 @@ async def modpack_import_page(
     progress, or their last one, shows in the form's result (O9 user-walk, A2). The one place to
     import (O9 D5): a new pack, or the content of the pack chosen (`en`, from the pack's link)."""
     last = await importService.last_import(actor)
-    bundles = await modpackService.bundle_find()
+    bundles = await modpackService.bundle_find(actor=actor)
     chosen = en if en is not None and any(str(b.id) == en for b in bundles) else None
     return render(request, "modpacks/import.html", actor, curseforge=importService.curseforge_enabled,
                   nav_active="modpacks", last_job=last[0] if last else None, last_report=last[1] if last else None,
@@ -543,9 +543,9 @@ async def modpack_detail(
     servers linked to it, its channels and its local files. A tab asks for this page and keeps only
     #mods."""
     context = await _mods_context(modpackService, updateCheckService, bundle_id, vista, _filters_from(request), actor)
-    builds = await modpackService.build_find(bundle_id)
+    builds = await modpackService.build_find(bundle_id, actor=actor)
     linked = str(context["bundle"].id)
-    every = await pterodactylService.server_find()
+    every = await pterodactylService.server_find(actor=actor)
     servers = [s for s in every if s.bundle_id == linked]
     saved = context["mods"].resolution
     # A build made a moment ago (by its job, E9) offers to simulate it on the linked servers.
@@ -589,7 +589,7 @@ async def modpack_search(
     bridge's guest loader, only the mods that do not run natively, each labelled. Its count is
     known only once it is opened: one more request, on that click. A `via` that is not an active
     bridge of the pack is the native search."""
-    bundle = await modpackService.bundle_get(bundle_id)
+    bundle = await modpackService.bundle_get(bundle_id, actor=actor)
     text = q.strip()
     loader = str(bundle.loader.value)
     active = active_bridge(bundle)
@@ -664,7 +664,7 @@ async def project_add(
     if len(refs) > 1 and not confirm_bridge:
         raise HTTP_422_UNPROCESSABLE_ENTITY("Varios mods se agregan juntos solo al confirmar lo que entra con un puente")
     main = refs[0]
-    bundle = await modpackService.bundle_get(bundle_id)
+    bundle = await modpackService.bundle_get(bundle_id, actor=actor)
     if not confirm_bridge:
         # From the catalog only: what it lacks, the catalog job brings (CatalogPending, O6).
         missing = await modpackService.bridge_companions_now(bundle_id, main, actor)
@@ -743,7 +743,7 @@ async def project_versions(
         raise HTTP_422_UNPROCESSABLE_ENTITY("Eso no es un id de Modrinth")
     versions: list[Any] = []
     failed = False
-    pinned = (await modpackService.bundle_get(bundle_id)).pins.get(project_id)
+    pinned = (await modpackService.bundle_get(bundle_id, actor=actor)).pins.get(project_id)
     try:
         versions = await modpackService.project_versions(bundle_id, project_id)
     except (UpstreamError, TimeoutError):
@@ -768,7 +768,7 @@ async def modpack_channels(
         raise HTTP_422_UNPROCESSABLE_ENTITY("Elige al menos un canal")
     if not chosen <= set(CHANNELS):
         raise HTTP_422_UNPROCESSABLE_ENTITY("Los canales son estable, beta y alpha")
-    before = (await modpackService.bundle_get(bundle_id)).channels
+    before = (await modpackService.bundle_get(bundle_id, actor=actor)).channels
     updated = await modpackService.bundle_update(
         bundle_id, ModpackBundlePatch(channels=[c for c in CHANNELS if c in chosen]), actor)
     # Saved on change (O9 D12): the notice undoes it, and #mods comes resolved anew (D2).
@@ -821,7 +821,7 @@ async def modpack_bridges(
     answers with #mods out of band. From a problem's card («Reactivar el puente», `contexto`) it
     answers where it was clicked, like the card's other actions."""
     chosen = [str(v) for k, v in (await request.form()).multi_items() if k == "bridge"]
-    before = (await modpackService.bundle_get(bundle_id)).secondary_loaders
+    before = (await modpackService.bundle_get(bundle_id, actor=actor)).secondary_loaders
     updated = await modpackService.bundle_update(bundle_id, ModpackBundlePatch(secondary_loaders=chosen), actor)
     if contexto is not None:
         acted = await _acted(request, actor, modpackService, updateCheckService, bundle_id, contexto,
@@ -838,7 +838,7 @@ async def modpack_bridges(
     pending = _has_pending((mods.resolution, mods.stale) if mods.resolution else None)
     lock = mods.resolution.lock if mods.resolution else None
     ready = lock is not None and not mods.stale and not pending and not lock.problems and lock.complete
-    builds = await modpackService.build_find(bundle_id)
+    builds = await modpackService.build_find(bundle_id, actor=actor)
     return render(request, "modpacks/_bridges.html", actor, **{
         **context, "bundle_id": bundle_id, "bundle": updated, "mods_oob": True, **_bridges_context(updated),
         # #builds too, like every answer that resolved again (_resolved).
@@ -927,7 +927,7 @@ async def pin_origin(
     origin per linked server (2026-10-22). An older version than the mod's floor is not saved: the
     answer is the pin dialog, into #pin-dialog, that sends the same choice again with
     `confirm_downgrade` (d-7985ee-c62c61). The answer offers to put the one before back (O9 D4)."""
-    record = (await modpackService.bundle_get(bundle_id)).pin_origins.get(project_id)
+    record = (await modpackService.bundle_get(bundle_id, actor=actor)).pin_origins.get(project_id)
     key = record.selected_key if record is not None else None
     before = {"project_id": project_id,
               "origin": record.selected.value if record is not None and record.selected is not None else PinSource.resolution.value,
@@ -1162,7 +1162,7 @@ async def update_page(
     changelogs. A read: Modrinth failing shows as "changelog no disponible", never as an error. Every
     mod it lists has its card: the catalog is filled once for all of them (the titles are the
     check's)."""
-    bundle = await modpackService.bundle_get(bundle_id)
+    bundle = await modpackService.bundle_get(bundle_id, actor=actor)
     check = await updateCheckService.latest(bundle_id)
     counted = [u for u in check.updates if not u.pinned] if check else []
     pinned = [u for u in check.updates if u.pinned] if check else []
@@ -1174,7 +1174,7 @@ async def update_page(
     # The check in progress shows in #check-job with its progress (O9 D6).
     running = [j for j in await modpackService.active_jobs(bundle_id) if j.kind == "update_check"]
     # A pack with only test builds says so, not that it has none (O8 user-walk W9): read only then.
-    test_builds = sorted(b.number for b in await modpackService.build_find(bundle_id) if b.test) \
+    test_builds = sorted(b.number for b in await modpackService.build_find(bundle_id, actor=actor) if b.test) \
         if (bundle.recommended_build or bundle.latest_build) is None else []
     return render(request, "modpacks/updates.html", actor, bundle=bundle, bundle_id=bundle_id, check=check,
                   check_job=running[0] if running else None, test_builds=test_builds,
@@ -1390,7 +1390,7 @@ async def build_compare(
         ):
     """What changes from build `de` to build `a`, with the changelogs of what arrives. A read:
     Modrinth failing shows as "changelog no disponible", never as an error."""
-    bundle = await modpackService.bundle_get(bundle_id)
+    bundle = await modpackService.bundle_get(bundle_id, actor=actor)
     preview = await modpackService.compare_builds(bundle_id, de, a)
     changes = preview.changes
     # The mods of the changes, of the request's changes and those that asked for them (O8 B4), titled.
@@ -1398,7 +1398,7 @@ async def build_compare(
     named += [c.project_id for c in preview.request if c.project_id]
     named += [r for reason in preview.reasons.values() for r in reason.requested_by]
     titles = await _titles(modrinthService, sorted(set(named)))
-    sides = {b.number: b for b in await modpackService.build_find(bundle_id) if b.number in (de, a)}
+    sides = {b.number: b for b in await modpackService.build_find(bundle_id, actor=actor) if b.number in (de, a)}
     return render(request, "modpacks/compare.html", actor, bundle=bundle, bundle_id=bundle_id, preview=preview,
                   titles=titles, de=de, a=a, sides=sides, nav_active="modpacks")
 
@@ -1418,10 +1418,10 @@ async def build_page(
         ):
     """A build (O8 tanda 2, T1 of d-7985ee-16be41): its marks, «¿Funcionó?» with its notes (the 5 newest,
     all with `todas`, the archived with `archivadas`), and its mods. 404 for one that does not exist."""
-    bundle = await modpackService.bundle_get(bundle_id)
-    build = await modpackService.build_get(bundle_id, number)
-    builds = await modpackService.build_find(bundle_id)
-    notes = await noteService.find(bundle_id, build_number=number, archived=archivadas == "1")
+    bundle = await modpackService.bundle_get(bundle_id, actor=actor)
+    build = await modpackService.build_get(bundle_id, number, actor=actor)
+    builds = await modpackService.build_find(bundle_id, actor=actor)
+    notes = await noteService.find(bundle_id, build_number=number, archived=archivadas == "1", actor=actor)
     counts: dict[str, int] = {}
     for found in notes:
         counts[found.verdict] = counts.get(found.verdict, 0) + 1
@@ -1443,7 +1443,7 @@ async def build_mrpack(
         actor: Actor = Depends(get_web_actor),
         modpackService: ModpackService = Depends(Provide[Dependences.modpackService]),
         ):
-    filename, data = await modpackService.build_mrpack(bundle_id, number)
+    filename, data = await modpackService.build_mrpack(bundle_id, number, actor=actor)
     return Response(content=data, media_type=MRPACK_TYPE,
                     headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 

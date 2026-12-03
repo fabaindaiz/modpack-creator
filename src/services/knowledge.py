@@ -13,6 +13,7 @@ from src.database.note import NoteDatabase
 from src.exceptions import *
 from src.library.api.client.modrinth import ModrinthAPI
 from src.library.auth.roles import operator_only
+from src.library.auth.scopes import Area, key_area, key_packs
 from src.library.changes import VersionFacts
 from src.library.knowledge import KnownWarning, issue_applies, same_hotfix_group, side_state, warning_of
 from src.library.utils import as_utc
@@ -227,6 +228,23 @@ class KnowledgeService:
         sides.sort(key=lambda s: s.project_id)
         return sides[0], sides[1] if len(sides) > 1 else None
 
+    async def _scoped(self, issues: Sequence[KnownIssue], actor: Optional[Actor]) -> list[KnownIssue]:
+        """The entries as this caller sees them: for a key limited to some packs, without the packs and the notes
+        out of its scope (d-7985ee-658aa9, point 10). The entry itself is global and stays visible."""
+        packs = key_packs(actor)
+        if packs is None:
+            return list(issues)
+        note_ids = sorted({n for issue in issues for n in issue.note_ids})
+        own = {str(n.id) for n in await self.noteDB.find_by_ids(note_ids, archived_too=True)
+               if n.bundle_id in packs} if note_ids else set()
+        return [issue.model_copy(update={"seen_in": [b for b in issue.seen_in if b in packs],
+                                         "note_ids": [n for n in issue.note_ids if n in own]})
+                for issue in issues]
+
+    async def _one(self, issue: KnownIssue, actor: Optional[Actor]) -> KnownIssue:
+        return (await self._scoped([issue], actor))[0]
+
+    @key_area(Area.KNOWLEDGE, "edit", pack="bundle_id")
     async def issue_mark(self, bundle_id: str, a: SideInput, b: Optional[SideInput], game_version: Optional[str],
                    loader: Optional[str], summary: str, note_ids: list[str], key: str, actor: Actor) -> KnownIssue:
         """Mark two mods, or one version alone (`b` None, K-Q4), as a suspicion seen in this pack (editor).
@@ -248,7 +266,7 @@ class KnowledgeService:
         except PairTaken:
             raise await self._pair_taken(first, second) from None
         await self.audit.record(actor, "knowledge.mark", _target(str(issue.id)), {"bundle_id": bundle_id})
-        return issue
+        return await self._one(issue, actor)
 
     async def _pair_taken(self, a: IssueSide, b: Optional[IssueSide], issue_id: Optional[str] = None) -> HTTPException:
         """The 409 of a pair that already has a live entry other than `issue_id` (review B2): it names the entry, or
@@ -264,6 +282,7 @@ class KnowledgeService:
         if isinstance(error, IssueExists):
             raise error
 
+    @key_area(Area.KNOWLEDGE, "edit", pack="bundle_id")
     async def issue_join(self, issue_id: str, bundle_id: str, note_ids: list[str], actor: Actor,
                          also_game_version: Optional[str] = None) -> KnownIssue:
         """Add this pack and these notes to an entry, without repeating them (editor), whatever its revision: two
@@ -285,8 +304,9 @@ class KnowledgeService:
             raise HTTP_409_CONFLICT(ISSUE_BUSY)
         widened = {"also_game_version": widen} if "also_game_versions" in add else {}
         await self.audit.record(actor, "knowledge.join", _target(issue_id), {"bundle_id": bundle_id, **widened})
-        return await self.knowledgeDB.get(issue_id)
+        return await self._one(await self.knowledgeDB.get(issue_id), actor)
 
+    @key_area(Area.KNOWLEDGE, "edit")
     async def issue_edit(self, issue_id: str, rev: int, a: SideInput, b: Optional[SideInput], game_version: Optional[str],
                    loader: Optional[str], summary: str, actor: Actor,
                    also_game_versions: Optional[list[str]] = None) -> KnownIssue:
@@ -313,7 +333,7 @@ class KnowledgeService:
         if not written:
             raise HTTP_409_CONFLICT(ISSUE_BUSY)
         await self.audit.record(actor, "knowledge.edit", _target(issue_id), {})
-        return await self.knowledgeDB.get(issue_id)
+        return await self._one(await self.knowledgeDB.get(issue_id), actor)
 
     @operator_only
     async def issue_status(self, issue_id: str, rev: int, status: Literal["suspected", "confirmed", "rejected"],
@@ -332,6 +352,7 @@ class KnowledgeService:
         await self.audit.record(actor, "knowledge.status", _target(issue_id), {"status": status})
         return await self.knowledgeDB.get(issue_id)
 
+    @key_area(Area.KNOWLEDGE, "edit")
     async def issue_withdraw(self, issue_id: str, actor: Actor) -> KnownIssue:
         """Its author takes back their own suspicion (user-walk K23): it becomes rejected. Another person's is
         403; an entry no longer suspected is 409."""
@@ -343,18 +364,21 @@ class KnowledgeService:
         if not await self.knowledgeDB.update(issue_id, issue.rev, {"status": "rejected", "updated_at": self.clock()}):
             raise HTTP_409_CONFLICT(ISSUE_BUSY)
         await self.audit.record(actor, "knowledge.withdraw", _target(issue_id), {})
-        return await self.knowledgeDB.get(issue_id)
+        return await self._one(await self.knowledgeDB.get(issue_id), actor)
 
-    async def get(self, issue_id: str) -> KnownIssue:
-        return await self.knowledgeDB.get(issue_id)
+    @key_area(Area.KNOWLEDGE, "read")
+    async def get(self, issue_id: str, *, actor: Optional[Actor]) -> KnownIssue:
+        return await self._one(await self.knowledgeDB.get(issue_id), actor)
 
+    @key_area(Area.KNOWLEDGE, "read")
     async def find(self, project: Optional[str] = None, status: Optional[str] = None,
                    game_version: Optional[str] = None, before: Optional[datetime] = None,
-                   before_id: Optional[str] = None, limit: int = 20) -> list[KnownIssue]:
+                   before_id: Optional[str] = None, limit: int = 20, *, actor: Optional[Actor]) -> list[KnownIssue]:
         """Entries newest first, of a mod, in a state, on a Minecraft version (a read); a page after (`before`,
-        `before_id`)."""
-        return await self.knowledgeDB.find(project=project, status=[status] if status else None,
-                                           game_version=game_version, before=before, before_id=before_id, limit=limit)
+        `before_id`). A limited key reads them without the packs and notes out of its scope."""
+        return await self._scoped(await self.knowledgeDB.find(
+            project=project, status=[status] if status else None, game_version=game_version, before=before,
+            before_id=before_id, limit=limit), actor)
 
     async def range_choices(self, issue: KnownIssue) -> dict[str, list[IssueVersion]]:
         """For «Arreglado en», by project: the catalog's versions of each side's mod, newest first, after its

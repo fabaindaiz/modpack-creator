@@ -31,10 +31,10 @@ class ServerRow:
     scanned_at: Optional[datetime]
 
 async def _server_row(pterodactylService: PterodactylService, server: PterodactylServer,
-                      bundle_names: dict[str, str]) -> ServerRow:
+                      bundle_names: dict[str, str], actor: Actor) -> ServerRow:
     bundle_name = bundle_names.get(server.bundle_id) if server.bundle_id else None
     try:
-        scan = await pterodactylService.scan_latest(str(server.id))
+        scan = await pterodactylService.scan_latest(str(server.id), actor=actor)
     except HTTPException as error:
         if error.status_code != 404:
             raise
@@ -61,8 +61,8 @@ async def home(
     builds = await modpackService.latest_builds()
     bundle_names = {str(bundle.id): bundle.name for bundle, _ in builds}
     # Each server's latest scan, read together: one after another, a dozen servers add up.
-    servers = list(await asyncio.gather(*[_server_row(pterodactylService, server, bundle_names)
-                                          for server in await pterodactylService.server_find()]))
+    servers = list(await asyncio.gather(*[_server_row(pterodactylService, server, bundle_names, actor)
+                                          for server in await pterodactylService.server_find(actor=actor)]))
     jobs = await jobService.recent(RECENT_JOBS)
     bundle_ids = [str(bundle.id) for bundle, _ in builds]
     # One query for every modpack; the pinned updates are shown on their page, never counted here.

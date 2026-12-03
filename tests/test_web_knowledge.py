@@ -49,7 +49,7 @@ class Knowledge:
         self.hinted = game_version
         return self.hint
 
-    async def get(self, issue_id: str) -> Any:
+    async def get(self, issue_id: str, *, actor: Any = None) -> Any:
         return type("Issue", (), {"id": issue_id, "summary": "pantalla negra", "status": "confirmed"})()
 
     async def suspected_count(self) -> int:
@@ -197,11 +197,11 @@ class Base(Knowledge):
 
     async def find(self, project: Optional[str] = None, status: Optional[str] = None, game_version: Optional[str] = None,
                    before: Optional[datetime] = None, before_id: Optional[str] = None,
-                   limit: int = 20) -> list[KnownIssue]:
+                   limit: int = 20, *, actor: Any = None) -> list[KnownIssue]:
         self.asked.append((project, status, game_version, before) + ((before_id,) if before_id else ()))
         return self.entries[:limit]
 
-    async def get(self, issue_id: str) -> Any:
+    async def get(self, issue_id: str, *, actor: Any = None) -> Any:
         return self.entries[0]
 
     async def issue_status(self, issue_id: str, rev: int, status: str, actor: Actor) -> Any:

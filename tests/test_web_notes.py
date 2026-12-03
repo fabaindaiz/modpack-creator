@@ -43,7 +43,7 @@ class Notes:
         return note(verdict, text, build_number=target.build_number, project_id=target.project_id,
                     version_id=target.version_id, version_number=target.version_number)
 
-    async def get(self, note_id: str) -> Any:
+    async def get(self, note_id: str, *, actor: Any = None) -> Any:
         return note("fails", "antes", build_number=15)
 
     async def edit(self, note_id: str, verdict: str, text: str, error: Optional[str], rev: int, actor: Actor) -> Any:

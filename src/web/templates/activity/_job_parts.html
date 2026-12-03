@@ -1,16 +1,22 @@
 {#
   What a job's card and its polled line share: the columns (a Tailwind class written whole, so the
-  build sees it), their headings, and the parts of the line.
+  build sees it), their headings, and the parts of the line. The list is a container
+  (`layout="container"`, ui.CARD_LAYOUTS): four columns from its own `@2xl` (42 rem) on, two lines
+  under it (owner, 2026-12-03).
 #}
 {% import "_macros.html" as ui %}
-{# «Estado» never narrower than its longest badge, «En curso» (8 characters at 13 px, about 63 px, plus
-   16 px of padding and its state icon with its gap, 18 px: 6.1 rem), so the badge never overflows its
-   column (tests/test_web_tables.py). #}
-{# «Paso» holds its longest word, «actualizaciones» (15 characters at 12 px, about 6.8 rem), and breaks
-   only between words (`wrap-normal` on its cell), never inside one: «Resolviend / o»
-   (tests/test_web_tables.py). #}
-{% set COLS = "sm:grid-cols-[minmax(6.5rem,1.2fr)_minmax(0,2.2fr)_minmax(6.25rem,1fr)_minmax(7.5rem,1fr)_minmax(0,1fr)_8rem]" %}
-{% set HEADERS = ["Tipo", "Sobre", "Estado", "Paso", "Pedido por", "Creado"] %}
+{# Each short column is as wide as its longest text of up to 24 characters, measured in Inter
+   (tests/test_web_tables.py, KIND_REM and STEP_REM), so none splits:
+   - «Tipo», 11.75 rem: «Deshacer una instalación», 11.14 rem, +3% for `font-medium`. «Búsqueda de
+     actualizaciones» (27 characters, 13.3 rem) breaks between its words where the column is at its least;
+   - «Sobre», free text, takes the rest (2.2 shares) and breaks a word only when it is longer than the column;
+   - «Estado», 10.25 rem: the badge, «En curso» (about 5.6 rem with its icon), and under it the step,
+     «Buscando actualizaciones», 10 rem; a longer step breaks between words (`wrap-normal`);
+   - «Quién y cuándo», 9.5 rem: who asked, and under it the date, «2026-11-30 17:42 UTC» without
+     JavaScript, about 9.25 rem in tabular figures; its heading, about 7.7 rem, holds one line.
+   With their gaps and the line's ▸ they need 41.75 rem: they show from 42. #}
+{% set COLS = "@2xl:grid-cols-[minmax(11.75rem,1.2fr)_minmax(5.5rem,2.2fr)_minmax(10.25rem,1fr)_minmax(9.5rem,1fr)]" %}
+{% set HEADERS = ["Tipo", "Sobre", "Estado", "Quién y cuándo"] %}
 
 {# The server a job is about: its payload's, or its key's (`server:<id>`); empty when none. #}
 {% macro server_of(job) -%}
@@ -29,25 +35,37 @@
 {% endif %}
 {% endmacro %}
 
-{# The line of a job: kind, server, status, step, who, when; under them, the error of a failed one. #}
+{# The line of a job, stacked: the kind and what it is about; then the badge, the step, who and when,
+   in line. From the list's `@2xl` the two rows dissolve (`contents`) into four columns: «Estado» with
+   the step under the badge, «Quién y cuándo» with the date under who asked. Under both, the error of a
+   failed one. #}
 {% macro summary_parts(job, server_names) %}
 {% set label, tone = ui.JOB_STATUS.get(job.status, (job.status, "neutral")) %}
 {% set dry_run = job.kind == "server_update" and job.payload.get("dry_run") is not sameas false %}
 {% set server_id = server_of(job) | trim %}
-<span class="font-medium">{{ ui.job_kind(job) }}{% if dry_run %} (simulación){% endif %}</span>
-<span class="min-w-0">
-  {# A server's, else a pack's (O9 D13). #}
-  {% set bundle_id = job.payload.get("bundle_id") %}
-  {% if server_id %}<a href="/servers/{{ server_id }}" class="hover:underline">{{ server_names.get(server_id, "Servidor desconocido") }}</a>
-  {% elif bundle_id %}<a href="/modpacks/{{ bundle_id }}" class="hover:underline">{{ pack_names.get(bundle_id, "Modpack") if pack_names is defined else "Modpack" }}</a>
-  {% else %}<span class="text-muted">Ninguno</span>{% endif %}
+<span class="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 @2xl:contents">
+  <span class="font-medium">{{ ui.job_kind(job) }}{% if dry_run %} (simulación){% endif %}</span>
+  <span class="min-w-0 wrap-break-word">
+    {# A server's, else a pack's (O9 D13). #}
+    {% set bundle_id = job.payload.get("bundle_id") %}
+    {% if server_id %}<a href="/servers/{{ server_id }}" class="hover:underline">{{ server_names.get(server_id, "Servidor desconocido") }}</a>
+    {% elif bundle_id %}<a href="/modpacks/{{ bundle_id }}" class="hover:underline">{{ pack_names.get(bundle_id, "Modpack") if pack_names is defined else "Modpack" }}</a>
+    {% else %}<span class="text-muted">Ninguno</span>{% endif %}
+  </span>
 </span>
-<span class="min-w-0">{{ ui.badge(label, tone) }}</span>
-<span class="min-w-0 wrap-normal text-xs text-muted">{{ ui.JOB_STEP.get(job.step, job.step) if job.step else "" }}</span>
-<span class="min-w-0 text-xs text-muted">{{ job.requested_by.name if job.requested_by else "programado" }}</span>
-<span class="text-xs text-muted">{{ ui.when(job.created_at, absolute=True, article=False) }}</span>
+<span class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 @2xl:contents">
+  <span class="contents @2xl:flex @2xl:min-w-0 @2xl:flex-col @2xl:items-start @2xl:gap-0.5">
+    {{ ui.badge(label, tone) }}
+    {% if job.step %}<span class="min-w-0 wrap-normal text-xs text-muted">{{ ui.JOB_STEP.get(job.step, job.step) }}</span>{% endif %}
+  </span>
+  <span class="contents @2xl:flex @2xl:min-w-0 @2xl:flex-col @2xl:items-start @2xl:gap-0.5">
+    <span class="min-w-0 wrap-normal text-xs text-muted">{{ job.requested_by.name if job.requested_by else "programado" }}</span>
+    <span class="text-xs text-muted">{{ ui.when(job.created_at, absolute=True, article=False) }}</span>
+  </span>
+</span>
 {# A failed job's error goes under its row, across every column (HIG: the long text of a row goes
-   below it, not in a narrow column; owner, 2026-12-01); its own line in the stacked layout too. #}
+   below it, not in a narrow column; owner, 2026-12-01); its own line in the stacked layout too. It
+   can hold an id or a URL: a word longer than the line breaks (`wrap-break-word`), never a short one. #}
 {# The error as the panel says it (src/web/messages.py); the English original is under «Ver detalle» in the card's body. #}
-{% if job.status == "failed" and job.error %}{% set error_text, error_original = job.error | job_error %}<span class="min-w-0 basis-full text-xs break-words text-danger sm:col-span-full">{{ error_text }}</span>{% endif %}
+{% if job.status == "failed" and job.error %}{% set error_text, error_original = job.error | job_error %}<span class="min-w-0 text-xs wrap-break-word text-danger @2xl:col-span-full">{{ error_text }}</span>{% endif %}
 {% endmacro %}

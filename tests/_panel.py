@@ -5,6 +5,7 @@ Simula lo que la actualización observa y cambia: los archivos del servidor, su 
 terminan después de crearse), el cupo de backups y un servidor que se cae al arrancar. Registra
 cada escritura, para afirmar que el modo simulación no escribe nada.
 """
+from typing import Any
 import hashlib
 from src.exceptions import UpstreamError
 from datetime import datetime, timezone
@@ -40,13 +41,13 @@ class StatefulPanel:
 
     # Lecturas.
 
-    async def server_get(self, server_id: str) -> PterodactylServer:
+    async def server_get(self, server_id: str, *, actor: Any = None) -> PterodactylServer:
         """The server as the panel describes it: the scan reads its node (a transfer leaves no event)."""
         return PterodactylServer(identifier="1a2b3c4d", internal_id=1, uuid=server_id, name="Survival", node="n1",
                                  description="", status=self.status, is_suspended=False, is_installing=False,
                                  is_transferring=False)
 
-    async def server_files(self, server_id: str, directory: str) -> list[PterodactylFile]:
+    async def server_files(self, server_id: str, directory: str, *, actor: Any = None) -> list[PterodactylFile]:
         prefix = directory.rstrip("/") + "/"
         # As Wings: listing a directory that does not exist is a 404, which the panel passes on
         # (A1, docs/research/2026-10-09-flujo-actualizacion-y-caches.md). It returned [] before.

@@ -27,13 +27,14 @@ from src.database.note import NoteDatabase
 from src.model.jobs import Job
 from src.library.bridges import BRIDGES, REPLACES, VIA_RISK, bridge as find_bridge, companions, guest_of
 from src.library.resolution import CHANNEL_RANK, EXCEPTION_CHANNELS, Candidate, Catalog, Lock, LockEntry, ResolveRequest, Target, free_request, merge_replacements, request_digest, resolve
-from src.model.modpack import BUNDLE_KEYED_FIELDS, AvailableUpdate, LoaderVersion, UpdateCheck, ModpackBuild, ModpackBundle, ModpackBundlePatch, ModpackReplacement, ModpackResolution, PackProject, PinOrigin, PinRecord, PinSource, ProjectOrigin
+from src.model.modpack import BUNDLE_KEYED_FIELDS, AvailableUpdate, LoaderVersion, UpdateCheck, ModpackBuild, ModpackBundle, ModpackBundleCreate, ModpackBundlePatch, ModpackReplacement, ModpackResolution, PackProject, PinOrigin, PinRecord, PinSource, ProjectOrigin
 from src.library.pins import ORIGIN_LABEL, PIN_WRITE_TRIES, PinView, import_is_safe, import_selects, pack_target, pin_view, resolution_inputs, version_problem
 from src.model.modrinth import ModrinthProject, ModrinthVersion, ModrinthVersionList, VersionBrief
 from src.model.modrinth.version import ModrinthDependencyType
 from src.model.pterodactyl import PterodactylServer, ServerScan
 from src.model.audit import AuditTarget
 from src.model.users import Actor
+from src.library.auth.scopes import Area, key_area, key_packs, key_require
 from src.services.audit import AuditSink
 from src.services.modrinth import FILL_DEADLINE, fill_catalog
 from src.library.utils import MODRINTH_ID, as_utc
@@ -536,17 +537,32 @@ class ModpackService():
         self.audit = audit
         self.notifier = notifier
 
-    async def bundle_find(self) -> list[ModpackBundle]:
-        return await self.modpackDB.bundle_find().to_list()
+    @key_area(Area.MODPACKS, "read")
+    async def bundle_find(self, *, actor: Optional[Actor]) -> list[ModpackBundle]:
+        """Every pack; for a key limited to some packs, only those (d-7985ee-167102)."""
+        bundles = await self.modpackDB.bundle_find().to_list()
+        packs = key_packs(actor)
+        return bundles if packs is None else [b for b in bundles if str(b.id) in packs]
 
-    async def bundle_create(self, bundle: ModpackBundle, actor: Actor) -> ModpackBundle:
+    @key_area(Area.MODPACKS, "edit", all_packs=True)
+    async def bundle_create(self, bundle: ModpackBundle | ModpackBundleCreate, actor: Actor) -> ModpackBundle:
+        """Create a pack; from `/v1` it arrives as the request's model and becomes a document only after the key's
+        check (a document is the base's)."""
+        if not isinstance(bundle, ModpackBundle):
+            bundle = ModpackBundle(**bundle.model_dump())
+        return await self._bundle_create(bundle, actor)
+
+    async def _bundle_create(self, bundle: ModpackBundle, actor: Actor) -> ModpackBundle:
+        """`bundle_create` without the key's check: for a service that checked its own (an import)."""
         created = await self.modpackDB.bundle_insert(bundle=bundle)
         await self.audit.record(actor, "bundle.create", _bundle(str(created.id)))
         return created
 
-    async def bundle_get(self, bundle_id: str) -> ModpackBundle:
+    @key_area(Area.MODPACKS, "read", pack="bundle_id")
+    async def bundle_get(self, bundle_id: str, *, actor: Optional[Actor]) -> ModpackBundle:
         return await self.modpackDB.bundle_get(bundle_id=bundle_id)
 
+    @key_area(Area.MODPACKS, "edit", pack="bundle_id")
     async def bundle_update(self, bundle_id: str, patch: ModpackBundlePatch, actor: Actor,
                             confirm_downgrade: bool = False) -> ModpackBundle:
         """Change the fields sent, and the maps only at the keys sent (see ModpackBundlePatch).
@@ -584,6 +600,7 @@ class ModpackService():
         await self.audit.record(actor, "bundle.update", _bundle(bundle_id))
         return updated
 
+    @key_area(Area.MODPACKS, "edit", pack="bundle_id")
     async def bundle_replacement_delete(self, bundle_id: str, project_id: str, actor: Actor) -> ModpackBundle:
         """Remove the pack's own replacement rule for one mod; the global rule, if any, applies
         again. 422 for an id that is not a Modrinth id, 404 if the pack has no rule for it."""
@@ -803,6 +820,7 @@ class ModpackService():
             raise DowngradeRefused(downgrade.text, downgrade)
         return found, downgrade
 
+    @key_area(Area.MODPACKS, "edit", pack="bundle_id")
     async def via_set(self, bundle_id: str, project_id: str, native: bool, actor: Actor,
                       confirm: bool = False) -> ModpackBundle:
         """Move a mod to its native versions (`native`) or back to the bridge's (batch C,
@@ -910,9 +928,11 @@ class ModpackService():
 
     # Content (i-7985ee-063a3a).
 
-    async def project_find(self, bundle_id: str) -> list[PackProject]:
+    @key_area(Area.MODPACKS, "read", pack="bundle_id")
+    async def project_find(self, bundle_id: str, *, actor: Optional[Actor]) -> list[PackProject]:
         return (await self.modpackDB.bundle_get(bundle_id)).projects
 
+    @key_area(Area.MODPACKS, "edit", pack="bundle_id")
     async def project_add(self, bundle_id: str, refs: list[str], origin: ProjectOrigin, actor: Actor) -> list[PackProject]:
         """
         Add Modrinth projects to a bundle, by slug or id, marked with their origin.
@@ -1021,12 +1041,18 @@ class ModpackService():
         known |= {p.project_id: p.title for p in await self._projects_fetch(lacking)} if lacking else {}
         return [(c, known.get(c, c)) for c in missing]
 
+    @key_area(Area.MODPACKS, "edit", pack="bundle_id")
     async def pack_replace(self, bundle_id: str, refs: list[str], actor: Actor) -> list[PackProject]:
         """
         Replace what the pack brings with `refs`; what the admin added stays (d-7985ee-b15dd4).
 
         :return: The bundle's projects afterwards.
         """
+        return await self._pack_replace(bundle_id, refs, actor)
+
+    async def _pack_replace(self, bundle_id: str, refs: list[str], actor: Actor) -> list[PackProject]:
+        """`pack_replace` without the key's area: for a service that checked its own (an import, with Import ·
+        edit and the pack's scope), so importing never asks for Modpacks · edit."""
         await self.modpackDB.bundle_get(bundle_id)
         projects = await self._modrinth_projects(refs)
         replaced = await self.modpackDB.bundle_pack_replace(
@@ -1034,6 +1060,7 @@ class ModpackService():
         await self.audit.record(actor, "bundle.project.replace", _bundle(bundle_id), {"refs": list(refs)})
         return replaced
 
+    @key_area(Area.MODPACKS, "edit", pack="bundle_id")
     async def project_remove(self, bundle_id: str, project_id: str, actor: Actor) -> ProjectRemoval:
         """Remove a project from the pack. Its pin, server decision and channel exception go with it,
         in the same write, unless the last saved resolution brings it as a dependency of another mod;
@@ -1464,6 +1491,7 @@ class ModpackService():
 
     # Resolution (i-7985ee-7f735a).
 
+    @key_area(Area.MODPACKS, "edit", pack="bundle_id")
     async def resolve(self, bundle_id: str, actor: Optional[Actor] = None) -> Lock:
         """
         Resolve a bundle into a lock from the catalog, never waiting for Modrinth (spec
@@ -1517,6 +1545,7 @@ class ModpackService():
         await self._resolution_save(bundle, request, lock)
         return lock
 
+    @key_area(Area.MODPACKS, "edit", pack="bundle_id")
     async def catalog_refresh(self, bundle_id: str, actor: Actor) -> Job:
         """
         "Actualizar desde Modrinth" (E3): a catalog job that checks the pack now, inside the window
@@ -2163,6 +2192,8 @@ class ModpackService():
 
     # Builds (i-7985ee-098611).
 
+    # Any build, a test one too, is «Publicar builds» for a key (d-7985ee-9d3845).
+    @key_area(Area.BUILDS, "edit", pack="bundle_id")
     async def build_request(self, bundle_id: str, actor: Actor, test: bool = False) -> Job:
         """
         "Crear build" in the panel (E9): resolved from the catalog first, with no request, a pack
@@ -2299,7 +2330,8 @@ class ModpackService():
             await self.modrinthDB.version_upsert_many(fresh)
         return any(stored.get(v.version_id) != v.model_dump(include=fields, mode="json") for v in fresh)
 
-    async def build_find(self, bundle_id: str) -> list[ModpackBuild]:
+    @key_area(Area.MODPACKS, "read", pack="bundle_id")
+    async def build_find(self, bundle_id: str, *, actor: Optional[Actor]) -> list[ModpackBuild]:
         return await self.modpackDB.build_find(bundle_id)
 
     async def latest_builds(self) -> list[tuple[ModpackBundle, Optional[ModpackBuild]]]:
@@ -2308,10 +2340,12 @@ class ModpackService():
         latest = await self.modpackDB.build_find_latest(bundles)
         return [(bundle, latest.get(bundle.id) if bundle.id is not None else None) for bundle in bundles]
 
-    async def build_get(self, bundle_id: str, number: int) -> ModpackBuild:
+    @key_area(Area.MODPACKS, "read", pack="bundle_id")
+    async def build_get(self, bundle_id: str, number: int, *, actor: Optional[Actor]) -> ModpackBuild:
         return await self.modpackDB.build_get(bundle_id, number)
 
-    async def build_mrpack(self, bundle_id: str, number: int) -> tuple[str, bytes]:
+    @key_area(Area.MODPACKS, "read", pack="bundle_id")
+    async def build_mrpack(self, bundle_id: str, number: int, *, actor: Optional[Actor]) -> tuple[str, bytes]:
         """
         A build as a .mrpack for players (i-7985ee-7352b3): the same files the server gets, by
         their Modrinth URL, validated against the format before it is returned.
@@ -2334,6 +2368,7 @@ class ModpackService():
         safe = re.sub(r"[^A-Za-z0-9._-]+", "-", bundle.name).strip("-") or "modpack"
         return f"{safe}-{number}.mrpack", data
 
+    @key_area(Area.BUILDS, "edit", pack="bundle_id")
     async def build_recommend(self, bundle_id: str, number: int, actor: Actor) -> ModpackBundle:
         """Point recommended at an existing build; going back is pointing at an older one. Never at a
         test build (H2, d-7985ee-3bb53b): it is approved first, or with `build_approve(recommend=True)`."""
@@ -2343,12 +2378,34 @@ class ModpackService():
         await self.audit.record(actor, "build.recommend", _bundle(bundle_id), {"number": number})
         return bundle
 
+    @key_area((Area.MODPACKS, Area.BUILDS), "edit", pack="bundle_id")
+    async def build_patch(self, bundle_id: str, number: int, fields: Mapping[str, Any], actor: Actor) -> ModpackBuild:
+        """`PATCH …/build/{number}` (O8 B2, B3): its name (Modpacks), its star (Modpacks) and «estable» (Publicar
+        builds, A2), each only when sent. Every area the fields need is asked before anything is written, so a key
+        that may name but not mark stable gets its 403 with nothing changed."""
+        assert fields, "the route refuses an empty PATCH (422) before it calls this"
+        if "name" in fields or "starred" in fields:
+            key_require(actor, Area.MODPACKS, "edit")
+        if "stable" in fields:
+            key_require(actor, Area.BUILDS, "edit")
+        build: Optional[ModpackBuild] = None
+        if "name" in fields:
+            build = await self.build_name(bundle_id, number, fields["name"], actor)
+        if "starred" in fields:
+            build = await self.build_star(bundle_id, number, bool(fields["starred"]), actor)
+        if "stable" in fields:
+            build = await self.build_stable(bundle_id, number, bool(fields["stable"]), actor)
+        assert build is not None
+        return build
+
+    @key_area(Area.MODPACKS, "edit", pack="bundle_id")
     async def build_name(self, bundle_id: str, number: int, name: Optional[str], actor: Actor) -> ModpackBuild:
         """Name a build (O8 B2): trimmed, at most 60 characters; empty takes the name away."""
         build = await self.modpackDB.build_set(bundle_id, number, {"name": build_name(name)})
         await self.audit.record(actor, "build.name", _bundle(bundle_id), {"number": number, "name": build.name})
         return build
 
+    @key_area(Area.BUILDS, "edit", pack="bundle_id")
     async def build_stable(self, bundle_id: str, number: int, stable: bool, actor: Actor) -> ModpackBuild:
         """Mark a build «estable», or take the mark away (O8 tanda 2, T3b of d-7985ee-16be41). A test is
         approved first, as for recommending it (409)."""
@@ -2358,12 +2415,14 @@ class ModpackService():
         await self.audit.record(actor, "build.stable", _bundle(bundle_id), {"number": number, "stable": stable})
         return build
 
+    @key_area(Area.MODPACKS, "edit", pack="bundle_id")
     async def build_star(self, bundle_id: str, number: int, starred: bool, actor: Actor) -> ModpackBuild:
         """Star a build or take its star away (O8 B3): the state is said, never toggled (user-walk W14)."""
         build = await self.modpackDB.build_set(bundle_id, number, {"starred": starred})
         await self.audit.record(actor, "build.star", _bundle(bundle_id), {"number": number, "starred": starred})
         return build
 
+    @key_area(Area.BUILDS, "edit", pack="bundle_id")
     async def build_approve(self, bundle_id: str, number: int, actor: Actor, recommend: bool = False) -> ApproveResult:
         """
         Approve a test build (O8 B1): it becomes a normal build, latest moves to it if it is the newest
@@ -2537,14 +2596,18 @@ class ModpackService():
 
     # Global replacement rules (d-7985ee-86fffa).
 
-    async def replacement_find(self) -> list[ModpackReplacement]:
+    @key_area(Area.REPLACEMENTS, "read")
+    async def replacement_find(self, *, actor: Optional[Actor]) -> list[ModpackReplacement]:
         return await self.modpackDB.replacement_find()
 
+    # A global rule reaches every pack: a key limited to some is a 403 (A6).
+    @key_area(Area.REPLACEMENTS, "edit", all_packs=True)
     async def replacement_set(self, project_id: str, replacement: Optional[str], actor: Actor) -> ModpackReplacement:
         rule = await self.modpackDB.replacement_set(ModpackReplacement(project_id=project_id, replacement=replacement))
         await self.audit.record(actor, "replacement.set", _replacement(project_id), {"replacement": replacement})
         return rule
 
+    @key_area(Area.REPLACEMENTS, "edit", all_packs=True)
     async def replacement_delete(self, project_id: str, actor: Actor) -> bool:
         if not await self.modpackDB.replacement_delete(project_id):
             raise HTTP_404_NOT_FOUND(f"No replacement rule for project '{project_id}'")

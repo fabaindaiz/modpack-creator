@@ -9,6 +9,8 @@ from src.database.modrinth import ModrinthDatabase
 from src.model.modrinth import ModrinthProject, ModrinthVersion
 from src.model.modrinth.version import ModrinthVersionDependency
 from src.exceptions import *
+from src.library.auth.scopes import Area, key_area
+from src.model.users import Actor
 from src.library.utils import as_utc, utcnow
 
 # The project types a pack takes (resolution's SUPPORTED_TYPES), as Modrinth's search names them.
@@ -111,7 +113,10 @@ class ModrinthService():
             return True, None
         return False, None
 
-    async def project_find(self, game_version: Optional[str] = None, loader: Optional[str] = None) -> list[ModrinthProject]:
+    # The catalog is Modpacks for a key (A1 of the plan): it names no pack, so a limited key reads it too.
+    @key_area(Area.MODPACKS, "read")
+    async def project_find(self, game_version: Optional[str] = None, loader: Optional[str] = None, *,
+                           actor: Optional[Actor]) -> list[ModrinthProject]:
         return await self.modrinthDB.project_find(game_version=game_version, loader=loader).to_list()
 
     async def search(self, query: str, game_version: Optional[str], loader: Optional[str], limit: int = 10) -> list[dict[str, Any]]:
@@ -144,7 +149,8 @@ class ModrinthService():
         within `deadline` seconds) the ones it lacks or that have no icon; see `fill_catalog`."""
         return await fill_catalog(self.modrinthDB, self.modrinthAPI, project_ids, deadline)
 
-    async def project_get(self, project_id: str) -> ModrinthProject:
+    @key_area(Area.MODPACKS, "read")
+    async def project_get(self, project_id: str, *, actor: Optional[Actor]) -> ModrinthProject:
         return await self.modrinthDB.project_get(project_id)
     
     async def project_create(self, slug: str) -> ModrinthProject:
@@ -157,7 +163,8 @@ class ModrinthService():
         project = await self.modrinthAPI.project_get(slug)
         return await self.modrinthDB.project_insert(project)
     
-    async def project_create_many(self, slugs: list[str]) -> Iterable[ModrinthProject]:
+    @key_area(Area.MODPACKS, "edit")
+    async def project_create_many(self, slugs: list[str], *, actor: Optional[Actor]) -> Iterable[ModrinthProject]:
         """
         Add multiple projects to the database, refreshing those already in it.
         
@@ -177,7 +184,8 @@ class ModrinthService():
         project = await self.modrinthAPI.project_get(document.slug)
         return await self.modrinthDB.project_save(project, document.id)
 
-    async def project_update_many(self, project_ids: list[str]) -> Iterable[ModrinthProject]:
+    @key_area(Area.MODPACKS, "edit")
+    async def project_update_many(self, project_ids: list[str], *, actor: Optional[Actor]) -> Iterable[ModrinthProject]:
         """
         Update multiple projects in the database with what Modrinth returns now.
         

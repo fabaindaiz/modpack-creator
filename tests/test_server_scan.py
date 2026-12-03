@@ -162,7 +162,7 @@ def test_the_latest_scan_is_kept(mongo: MongoRunner) -> None:
         await service.scan(server_id, actor=EDITOR)
         panel.files["b.jar"] = (b"b", T0)
         await service.scan(server_id, actor=EDITOR)
-        return len((await service.scan_latest(server_id)).files), len(await service.scan_find(server_id))
+        return len((await service.scan_latest(server_id, actor=None)).files), len(await service.scan_find(server_id))
 
     assert mongo(scenario) == (2, 2)
 
@@ -192,7 +192,7 @@ def test_a_server_on_the_recommended_build_is_in_sync(mongo: MongoRunner) -> Non
         panel.files = {"fabric-api.jar": (b"fabric api", T0)}
         service, server_id = await setup(panel, modrinth)
         await service.scan(server_id, actor=EDITOR)
-        result = await service.compare(server_id, bundle_id)
+        result = await service.compare(server_id, bundle_id, actor=None)
         return result.in_sync, [f.path for f in result.matching]
 
     assert mongo(scenario) == (True, ["/mods/fabric-api.jar"])
@@ -208,7 +208,7 @@ def test_a_server_with_an_older_version_and_a_jar_by_hand_is_not(mongo: MongoRun
         panel.files = {"fabric-api.jar": (b"old fabric api", T0), "handmade.jar": (b"by hand", T0)}
         service, server_id = await setup(panel, modrinth)
         await service.scan(server_id, actor=EDITOR)
-        result = await service.compare(server_id, bundle_id, build=1)
+        result = await service.compare(server_id, bundle_id, build=1, actor=None)
         return ([(f.version_id or "", e.version_id) for f, e in result.different_version],
                 [f.path for f in result.unknown], [e.project_id for e in result.missing])
 
@@ -226,7 +226,7 @@ def test_comparing_needs_a_scan_and_a_build(mongo: MongoRunner) -> None:
                                       audit=RecordingAudit()).bundle_create(
             ModpackBundle(name="empty", description="", version="26.3", loader=MinecraftLoaders.fabric), actor=EDITOR)
         codes = []
-        for call in (lambda: service.compare(server_id, str(bundle.id)), lambda: service.scan_latest(server_id)):
+        for call in (lambda: service.compare(server_id, str(bundle.id), actor=None), lambda: service.scan_latest(server_id, actor=None)):
             with pytest.raises(HTTPException) as refused:
                 await call()
             codes.append(refused.value.status_code)
@@ -281,7 +281,7 @@ def test_a_server_linked_to_a_bundle_compares_against_it_without_naming_it(mongo
         service, server_id = await setup(panel, modrinth)
         linked = await service.server_link_bundle(server_id, bundle_id, actor=OPERATOR)
         await service.scan(server_id, actor=EDITOR)
-        return linked.bundle_id, (await service.compare(server_id)).in_sync
+        return linked.bundle_id, (await service.compare(server_id, actor=None)).in_sync
 
     bundle_id, in_sync = mongo(scenario)
     assert bundle_id is not None and in_sync
@@ -301,7 +301,7 @@ def test_scan_of_a_linked_server_stores_its_drift(mongo: MongoRunner) -> None:
         unlinked = await service.scan(server_id, actor=None)
         await service.server_link_bundle(server_id, bundle_id, actor=OPERATOR)
         linked = await service.scan(server_id, actor=None)
-        return unlinked.drift, linked.drift, (await service.scan_latest(server_id)).drift
+        return unlinked.drift, linked.drift, (await service.scan_latest(server_id, actor=None)).drift
 
     unlinked, returned, stored = mongo(scenario)
     assert unlinked is None
@@ -320,7 +320,7 @@ def test_comparison_names_versions_by_number_or_by_jar(mongo: MongoRunner) -> No
         panel.files = {"fabric-api.jar": (b"old fabric api", T0)}
         service, server_id = await setup(panel, modrinth)
         await service.scan(server_id, actor=EDITOR)
-        comparison = await service.compare(server_id, bundle_id)
+        comparison = await service.compare(server_id, bundle_id, actor=None)
         labels = await service.compare_names(comparison)
         numbers = {v["id"]: v["version_number"] for v in modrinth.versions}
         [(file, _)] = comparison.different_version
@@ -337,7 +337,7 @@ def test_linking_needs_an_existing_bundle_and_comparing_needs_a_link(mongo: Mong
         service, server_id = await setup(FakePanel(), HashModrinthAPI({}))
         codes = []
         for call in (lambda: service.server_link_bundle(server_id, "000000000000000000000000", actor=OPERATOR),
-                     lambda: service.compare(server_id)):
+                     lambda: service.compare(server_id, actor=None)):
             with pytest.raises(HTTPException) as refused:
                 await call()
             codes.append(refused.value.status_code)
@@ -480,7 +480,7 @@ def test_a_comparison_that_breaks_leaves_the_scan_stored_without_drift(mongo: Mo
 
         service.drift = broken  # type: ignore[method-assign]
         scan = await service.scan(server_id, actor=None)
-        return scan.drift, await service.scan_latest(server_id)
+        return scan.drift, await service.scan_latest(server_id, actor=None)
 
     drift, latest = mongo(scenario)
     assert drift is None and latest is not None
@@ -560,7 +560,7 @@ def test_a_full_scan_stores_why_and_the_node_and_a_moved_server_scans_again(mong
             panel.node = node
             panel.calls.clear()
             await service.scan(server_id, actor=None)
-            latest = await service.scan_latest(server_id)
+            latest = await service.scan_latest(server_id, actor=None)
             seen.append((latest.full, latest.full_reason, latest.node, "download /mods/fabric-api.jar" in panel.calls))
         return seen
 

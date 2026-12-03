@@ -135,7 +135,7 @@ def test_project_update_many_writes_each_project_whatever_order_modrinth_answers
         b = await database.project_insert(project(id="B", slug="b", description="old"))
         api = FakeModrinthAPI(project(id="A", slug="a", description="new a"),
                               project(id="B", slug="b", description="new b"))
-        await modrinth(api).project_update_many([str(a.id), str(b.id)])
+        await modrinth(api).project_update_many([str(a.id), str(b.id)], actor=None)
         return {p.slug: p.description async for p in ModrinthProject.find()}
 
     assert mongo(scenario) == {"a": "new a", "b": "new b"}
@@ -145,7 +145,7 @@ def test_creating_projects_already_stored_refreshes_them_and_loses_none(mongo: M
     async def scenario() -> tuple[dict[str, str], set[str]]:
         await ModrinthDatabase().project_insert(project(id="B", slug="b", description="old"))
         api = FakeModrinthAPI(*(project(id=x.upper(), slug=x, description=f"new {x}") for x in "abc"))
-        created = await modrinth(api).project_create_many(["a", "b", "c"])
+        created = await modrinth(api).project_create_many(["a", "b", "c"], actor=None)
         stored = {p.slug: p.description async for p in ModrinthProject.find()}
         return stored, {p.slug for p in created}
 

@@ -34,6 +34,9 @@ class FakeImport:
             progress=None, waiting_until=None, updated_at=None, created_at=datetime.now(timezone.utc), attempts=0,
             max_attempts=1, error=None, requested_by=EDITOR.ref(), checkpoint={}, step=None)
 
+    async def import_allowed(self, actor: Actor, into: Optional[str] = None) -> None:
+        """/v1's upload asks it before reserving the disk (API keys task 5); a session always may."""
+
     async def import_upload(self, file: Any, filename: str, actor: Actor, into: Optional[str] = None) -> Job:
         # O6: the route hands over the file as it came, unread; the job tells what it is.
         self.calls.append(("import_upload", file.read(), filename, actor, into))

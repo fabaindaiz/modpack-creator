@@ -74,7 +74,7 @@ async def knowledge_find(
         actor: Actor = Depends(get_current_actor)
         ):
     """The base, newest first, 20 at a time."""
-    return await knowledge.find(project, status, game_version, before, before_id)
+    return await knowledge.find(project, status, game_version, before, before_id, actor=actor)
 
 
 @router.get("/knowledge/{issue_id}", response_model=KnownIssue)
@@ -84,7 +84,7 @@ async def knowledge_get(
         knowledge: KnowledgeService = Depends(Provide[Dependences.knowledgeService]),
         actor: Actor = Depends(get_current_actor)
         ):
-    return await knowledge.get(issue_id)
+    return await knowledge.get(issue_id, actor=actor)
 
 
 @router.post("/knowledge/{issue_id}/join", response_model=KnownIssue)

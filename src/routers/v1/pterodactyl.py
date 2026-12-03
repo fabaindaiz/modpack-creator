@@ -15,21 +15,21 @@ router = APIRouter(
 @inject
 async def server_external(
         pterodactylService: PterodactylService = Depends(Provide[Dependences.pterodactylService]),
-        current_user = Depends(get_current_user)
+        actor: Actor = Depends(get_current_actor)
         ):
     """
     Get all Pterodactyl servers.
     """
-    response = await pterodactylService.server_external()
+    response = await pterodactylService.server_external(actor=actor)
     return response
 
 @router.get("/server")
 @inject
 async def server_find(
         pterodactylService: PterodactylService = Depends(Provide[Dependences.pterodactylService]),
-        current_user = Depends(get_current_user)
+        actor: Actor = Depends(get_current_actor)
         ):
-    return await pterodactylService.server_find()
+    return await pterodactylService.server_find(actor=actor)
 
 @router.post("/server")
 @inject
@@ -62,9 +62,9 @@ async def server_update(
 async def server_get_id(
         id: str,
         pterodactylService: PterodactylService = Depends(Provide[Dependences.pterodactylService]),
-        current_user = Depends(get_current_user)
+        actor: Actor = Depends(get_current_actor)
         ):
-    response = await pterodactylService.server_get(id)
+    response = await pterodactylService.server_get(id, actor=actor)
     return response
 
 @router.get("/server/{id}/files")
@@ -73,9 +73,9 @@ async def server_files_get_id(
         id: str,
         directory: str = Query("/"),
         pterodactylService: PterodactylService = Depends(Provide[Dependences.pterodactylService]),
-        current_user = Depends(get_current_user)
+        actor: Actor = Depends(get_current_actor)
         ):
-    response = await pterodactylService.server_files(id, directory)
+    response = await pterodactylService.server_files(id, directory, actor=actor)
     return response
 
 @router.put("/server/{id}/bundle", response_model=PterodactylServer)
@@ -189,9 +189,9 @@ async def server_scan_latest(
         id: str,
         directory: str = Query("/mods"),
         pterodactylService: PterodactylService = Depends(Provide[Dependences.pterodactylService]),
-        current_user = Depends(get_current_user)
+        actor: Actor = Depends(get_current_actor)
         ):
-    return await pterodactylService.scan_latest(id, directory=directory)
+    return await pterodactylService.scan_latest(id, directory=directory, actor=actor)
 
 @router.get("/server/{id}/compare", response_model=Comparison)
 @inject
@@ -201,9 +201,9 @@ async def server_compare(
         build: Optional[int] = Query(None, description="Build number; by default the recommended, else the latest"),
         directory: str = Query("/mods"),
         pterodactylService: PterodactylService = Depends(Provide[Dependences.pterodactylService]),
-        current_user = Depends(get_current_user)
+        actor: Actor = Depends(get_current_actor)
         ):
     """
     Compare the server's latest scan with a build of a bundle.
     """
-    return await pterodactylService.compare(id, bundle_id, build=build, directory=directory)
+    return await pterodactylService.compare(id, bundle_id, build=build, directory=directory, actor=actor)

@@ -25,9 +25,9 @@ router = APIRouter(
 @inject
 async def bundle_find(
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
-        current_user = Depends(get_current_user)
+        actor: Actor = Depends(get_current_actor)
         ):
-    response = await modpack.bundle_find()
+    response = await modpack.bundle_find(actor=actor)
     return response
 
 @router.post("/modpack")
@@ -37,7 +37,7 @@ async def bundle_create(
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
         actor: Actor = Depends(get_current_actor)
         ):
-    response = await modpack.bundle_create(bundle=ModpackBundle(**bundle.model_dump()), actor=actor)
+    response = await modpack.bundle_create(bundle=bundle, actor=actor)
     return response
 
 @router.get("/modpack/{id}")
@@ -45,9 +45,9 @@ async def bundle_create(
 async def bundle_get(
         id: str,
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
-        current_user = Depends(get_current_user)
+        actor: Actor = Depends(get_current_actor)
         ):
-    response = await modpack.bundle_get(bundle_id=id)
+    response = await modpack.bundle_get(bundle_id=id, actor=actor)
     return response
 
 @router.patch("/modpack/{id}")
@@ -98,9 +98,9 @@ async def bundle_replacement_delete(
 async def project_find(
         id: str,
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
-        current_user = Depends(get_current_user)
+        actor: Actor = Depends(get_current_actor)
         ):
-    return await modpack.project_find(bundle_id=id)
+    return await modpack.project_find(bundle_id=id, actor=actor)
 
 @router.post("/modpack/{id}/project", response_model=list[PackProject])
 @inject
@@ -153,9 +153,9 @@ async def build_create(
 async def build_find(
         id: str,
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
-        current_user = Depends(get_current_user)
+        actor: Actor = Depends(get_current_actor)
         ):
-    return await modpack.build_find(bundle_id=id)
+    return await modpack.build_find(bundle_id=id, actor=actor)
 
 @router.get("/modpack/{id}/build/{number}", response_model=ModpackBuild)
 @inject
@@ -163,9 +163,9 @@ async def build_get(
         id: str,
         number: int,
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
-        current_user = Depends(get_current_user)
+        actor: Actor = Depends(get_current_actor)
         ):
-    return await modpack.build_get(bundle_id=id, number=number)
+    return await modpack.build_get(bundle_id=id, number=number, actor=actor)
 
 @router.get("/modpack/{id}/build/{number}/mrpack")
 @inject
@@ -173,10 +173,10 @@ async def build_mrpack(
         id: str,
         number: int,
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
-        current_user = Depends(get_current_user)
+        actor: Actor = Depends(get_current_actor)
         ):
     """The build as a .mrpack for players: the same files the server gets, by Modrinth URL."""
-    filename, data = await modpack.build_mrpack(bundle_id=id, number=number)
+    filename, data = await modpack.build_mrpack(bundle_id=id, number=number, actor=actor)
     return Response(content=data, media_type="application/x-modrinth-modpack+zip",
                     headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
@@ -219,18 +219,11 @@ async def build_patch(
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
         actor: Actor = Depends(get_current_actor)
         ):
-    """Name or star a build; a field left out is left as it is."""
-    sent = patch.model_fields_set
-    if not sent:
+    """Name, star or mark a build stable; a field left out is left as it is. The service asks a key for every
+    area the fields need before it writes anything (and the build is read only by the writes)."""
+    if not patch.model_fields_set:
         raise HTTP_422_UNPROCESSABLE_ENTITY("Send `name`, `starred`, `stable` or several")
-    build = await modpack.build_get(bundle_id=id, number=number)
-    if "name" in sent:
-        build = await modpack.build_name(id, number, patch.name, actor)
-    if patch.starred is not None:
-        build = await modpack.build_star(id, number, patch.starred, actor)
-    if patch.stable is not None:
-        build = await modpack.build_stable(id, number, patch.stable, actor)
-    return build
+    return await modpack.build_patch(id, number, patch.model_dump(include=patch.model_fields_set), actor)
 
 @router.put("/modpack/{id}/recommended/{number}", response_model=ModpackBundle)
 @inject
@@ -290,7 +283,8 @@ async def modpack_import_mrpack(
     it (O6), so a file that is not a pack, a .mrpack past 50 MiB or a pack for another target than
     `into` fails the job, naming why (poll /v1/job/{id}). Any upload past 1 GiB is a 413; past the
     temporary disk the uploads in flight and the files kept for their jobs may take, 429 (the form
-    is read only after reserving it)."""
+    is read only after reserving it). A key without Import is refused before anything is reserved."""
+    await importer.import_allowed(actor, into=_into(into))
     async with _upload_room(request):
         form = await request.form(max_files=1, max_fields=1)
         archivo = form.get("archivo")
@@ -332,10 +326,10 @@ async def modpack_resolve(
 @inject
 async def replacement_find(
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
-        current_user = Depends(get_current_user)
+        actor: Actor = Depends(get_current_actor)
         ):
     """The global replacement rules; each pack can add or override them."""
-    return await modpack.replacement_find()
+    return await modpack.replacement_find(actor=actor)
 
 @router.put("/replacement/{project_id}", response_model=ModpackReplacement)
 @inject

@@ -56,7 +56,7 @@ async def note_find(
         actor: Actor = Depends(get_current_actor)
         ):
     """A pack's notes, newest first, without their error (user-walk N21): GET /v1/note/{id} has it."""
-    return await notes.find(id, build_number=build, project_id=project, archived=archived)
+    return await notes.find(id, actor=actor, build_number=build, project_id=project, archived=archived)
 
 
 @router.get("/note/{note_id}", response_model=VersionNote)
@@ -66,7 +66,7 @@ async def note_get(
         notes: NoteService = Depends(Provide[Dependences.noteService]),
         actor: Actor = Depends(get_current_actor)
         ):
-    return await notes.get(note_id)
+    return await notes.get(note_id, actor=actor)
 
 
 @router.patch("/note/{note_id}", response_model=VersionNote)

@@ -11,7 +11,7 @@ router = APIRouter(
 async def job_get(
         id: str,
         jobs: JobService = Depends(Provide[Dependences.jobService]),
-        current_user = Depends(get_current_user)
+        actor: Actor = Depends(get_current_actor)
         ):
     """A job: its status, attempts, the steps it finished and its error, if any."""
-    return await jobs.get(id)
+    return await jobs.get(id, actor=actor)

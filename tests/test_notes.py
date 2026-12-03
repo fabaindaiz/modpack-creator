@@ -75,7 +75,7 @@ def test_a_note_on_a_build_and_on_a_mod_version(mongo: MongoRunner) -> None:
         on_build = await notes.create("b1", BUILD, "fails", "pantalla negra", None, None, "k1", EDITOR)
         on_mod = await notes.create("b1", IRIS, "works", "anda", "--accessToken eyJx\n", None, "k2", EDITOR)
         return (on_build.build_number, on_mod.project_id, on_mod.error, [e[0] for e in audit.events],
-                [n.id for n in await notes.find("b1", build_number=15)], [n.id for n in await notes.find("b1", project_id=IRIS.project_id)])
+                [n.id for n in await notes.find("b1", build_number=15, actor=None)], [n.id for n in await notes.find("b1", project_id=IRIS.project_id, actor=None)])
 
     build_number, project_id, error, events, by_build, by_mod = mongo(scenario)
     assert build_number == 15 and project_id == "YL57xq9U" and error == "--accessToken ***\n"
@@ -88,7 +88,7 @@ def test_the_same_key_is_one_note(mongo: MongoRunner) -> None:
         notes, _ = service()
         first = await notes.create("b1", BUILD, "fails", "x", None, None, "same", EDITOR)
         again = await notes.create("b1", BUILD, "fails", "x", None, None, "same", EDITOR)
-        return first.id == again.id, len(await notes.find("b1", build_number=15))
+        return first.id == again.id, len(await notes.find("b1", build_number=15, actor=None))
 
     assert mongo(scenario) == (True, 1)
 
@@ -105,7 +105,7 @@ def test_a_repeated_key_never_answers_another_persons_or_another_packs_note(mong
             with pytest.raises(HTTPException) as error:
                 await notes.create(bundle_id, BUILD, "works", "otra", None, None, "same", actor)
             refused.append(error.value.status_code)
-        return refused, (await notes.get(str(mine.id))).text, len(await notes.find("b2", build_number=15))
+        return refused, (await notes.get(str(mine.id), actor=None)).text, len(await notes.find("b2", build_number=15, actor=None))
 
     assert mongo(scenario) == ([409, 409], "mía", 0)
 
@@ -142,7 +142,7 @@ def test_a_note_names_only_a_build_and_a_server_of_its_pack(mongo: MongoRunner) 
                 await notes.create(bundle_id, target, "fails", "x", None, server_id, f"k-{len(refused)}", EDITOR)
             refused.append((error.value.status_code, error.value.detail))
         kept = await notes.create(bundle_id, NoteTarget(build_number=1), "works", "anda", None, ours, "k-ok", EDITOR)
-        return refused, kept.server_name, len(await notes.find(bundle_id))
+        return refused, kept.server_name, len(await notes.find(bundle_id, actor=None))
 
     refused, server_name, stored = mongo(scenario)
     assert refused == [(422, "El build 7 no es de este modpack"), (422, "Ese servidor no está vinculado a este modpack"),
@@ -171,7 +171,7 @@ def test_two_edits_from_one_read_one_is_refused(mongo: MongoRunner) -> None:
         await notes.edit(str(note.id), "fails", "b", None, note.rev, EDITOR)
         with pytest.raises(HTTPException) as stale:
             await notes.edit(str(note.id), "fails", "c", None, note.rev, EDITOR)
-        return stale.value.status_code, (await notes.get(str(note.id))).text
+        return stale.value.status_code, (await notes.get(str(note.id), actor=None)).text
 
     assert mongo(scenario) == (409, "b")
 
@@ -189,8 +189,8 @@ def test_an_editor_archives_only_their_own_and_archived_notes_are_left_out(mongo
             await notes.archive(str(theirs.id), EDITOR)
         await notes.archive(str(mine.id), EDITOR)
         await notes.archive(str(theirs.id), OPERATOR)
-        return (refused.value.status_code, len(await notes.find("b1", build_number=15)),
-                len(await notes.find("b1", build_number=15, archived=True)))
+        return (refused.value.status_code, len(await notes.find("b1", build_number=15, actor=None)),
+                len(await notes.find("b1", build_number=15, archived=True, actor=None)))
 
     assert mongo(scenario) == (403, 0, 2)
 

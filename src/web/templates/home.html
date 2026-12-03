@@ -8,13 +8,24 @@
   "unknown": ("Sin comparar", "inactive"),
   "none": ("Sin escaneo", "inactive"),
 } %}
-{# How each severity of src/library/attention.py reads: its icon and colour (never colour alone:
-   the text says what happens). #}
+{# How each severity of src/library/attention.py reads (d-7985ee-a2b193): its icon, its state tone and the
+   word for it. The card draws the tone's edge and its badge, the word with the tone's icon (`BADGE_ICONS`),
+   so the icon here is that same one: a failure and a warning never share it. Never colour alone: the badge
+   says the severity and the text what happens. A loose end (3) is work to do, as 2. #}
 {% set SEVERITY = {
-  0: ("triangle-alert", "text-danger", "primary"),
-  1: ("triangle-alert", "text-warning", "primary"),
-  2: ("bell", "text-info", "secondary"),
-  3: ("circle", "text-muted", "secondary"),
+  0: ("circle-x", "danger", "Falla"),
+  1: ("triangle-alert", "warning", "Aviso"),
+  2: ("circle-dot", "info", "Por hacer"),
+  3: ("circle-dot", "info", "Por hacer"),
+} %}
+{# The count tiles' tones, whole classes (Tailwind sees nothing put together): the tone's `-soft` behind its
+   `-ink` (REQ-3, 4.5:1). A tile at zero is not a state, so it takes the neutral one. #}
+{% set TILE_TONES = {
+  "danger": "bg-danger-soft text-danger-ink",
+  "warning": "bg-warning-soft text-warning-ink",
+  "info": "bg-info-soft text-info-ink",
+  "success": "bg-success-soft text-success-ink",
+  "inactive": "bg-subtle text-ink-soft",
 } %}
 {# The columns of the dashboard's cards (written whole, so the build sees them): the long text takes
    the rest, the short columns (a state, a date, a number) the width of what they hold
@@ -26,27 +37,51 @@
 {% set SERVER_COLS = "sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_8rem_8rem]" %}
 {% set BUILD_COLS = "sm:grid-cols-[minmax(0,1fr)_8rem_7rem]" %}
 
-{% macro attention_card(item) %}
-{% set icon_name, color, kind = SEVERITY.get(item.severity, SEVERITY[3]) %}
-<li class="flex items-start gap-3 rounded-xl border border-line bg-raised p-3 text-sm">
-  {{ ui.icon(icon_name, "mt-0.5 size-4 " ~ color) }}
-  <div class="min-w-0 flex-1">
-    <p class="break-words">{{ item.text }}</p>
-    {% if item.at %}<p class="text-xs text-muted">{{ ui.when(item.at, article=False) }}</p>{% endif %}
-  </div>
-  {# A pack's updates wait for Modrinth's changelogs (O6): the link says it is loading. #}
-  <div class="shrink-0">{{ ui.link_button(item.action_label, item.href, kind=kind, small=True,
-                                          loading="Cargando…" if item.href.endswith("/actualizaciones") else None) }}</div>
-</li>
+{# An attention card: the edge and the word of its severity, its action on the right. Only the first card's
+   action is primary, the rest secondary: one prominent button on the dashboard (REQ-14, d-7985ee-f52fe3); the
+   severity is said by the edge and the badge, not by the button. #}
+{% macro attention_card(item, first=False) %}
+{% set severity_icon, tone, word = SEVERITY.get(item.severity, SEVERITY[3]) %}
+{% call(part) ui.panel(tag="li", tone=tone, tone_label=word) %}
+{% if part == "actions" %}
+{# A pack's updates wait for Modrinth's changelogs (O6): the link says it is loading. #}
+{{ ui.link_button(item.action_label, item.href, kind="primary" if first else "secondary", small=True,
+                  loading="Cargando…" if item.href.endswith("/actualizaciones") else None) }}
+{% elif part == "body" %}
+<div class="text-sm">
+  <p class="break-words">{{ item.text }}</p>
+  {% if item.at %}<p class="text-xs text-muted">{{ ui.when(item.at, article=False) }}</p>{% endif %}
+</div>
+{% endif %}
+{% endcall %}
 {% endmacro %}
 
 {% block content %}
 {{ ui.page_header("Tablero", "Lo que necesita atención, servidores, builds y trabajos recientes.") }}
 
 {% call ui.section("Necesita atención", id="atencion") %}
+{# The count tiles (d-7985ee-a2b193): how many of each severity, and the servers that match their build.
+   Each tile is its number, the icon of its state and its tone's `-soft`. #}
+{% set tiles = [
+  ("danger", SEVERITY[0][0], attention | selectattr("severity", "equalto", 0) | list | length, "falla", "fallas"),
+  ("warning", SEVERITY[1][0], attention | selectattr("severity", "equalto", 1) | list | length, "aviso", "avisos"),
+  ("info", SEVERITY[2][0], attention | selectattr("severity", "ge", 2) | list | length, "por hacer", "por hacer"),
+  ("success", None, servers | selectattr("state", "equalto", "sync") | list | length,
+   "servidor al día", "servidores al día"),
+] %}
+<ul class="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Resumen">
+  {% for tone, tile_icon, n, one, many in tiles %}
+  <li class="flex items-center gap-2 rounded-lg px-3 py-2 {{ TILE_TONES[tone if n else 'inactive'] }}">
+    {# «ok» carries its check (P2, d-7985ee-21c25a). #}
+    {% if tone == "success" %}{{ ui.ok_check("size-5") }}{% else %}{{ ui.icon(tile_icon, "size-5") }}{% endif %}
+    <span class="text-xl font-semibold tabular-nums">{{ n }}</span>
+    <span class="min-w-0 text-sm">{{ one if n == 1 else many }}</span>
+  </li>
+  {% endfor %}
+</ul>
 {% if attention %}
 <ul class="grid gap-2 lg:grid-cols-2" aria-label="Necesita atención">
-  {% for item in attention[:visible] %}{{ attention_card(item) }}{% endfor %}
+  {% for item in attention[:visible] %}{{ attention_card(item, loop.first) }}{% endfor %}
 </ul>
 {% if attention | length > visible %}
 <details class="group">
@@ -57,13 +92,16 @@
 </details>
 {% endif %}
 {% else %}
-<div class="flex items-start gap-3 rounded-xl border border-line bg-raised p-3 text-sm">
-  {{ ui.icon("circle-check", "mt-0.5 size-4 text-success") }}
+{# What is well shows too: the green chip and the time of the last check (research 2026-12-02, 7A). #}
+{% call(part) ui.panel(tag="div") %}{% if part == "body" %}
+<div class="flex items-start gap-3 text-sm">
+  {{ ui.chip("circle-check", "success") }}
   <div class="min-w-0">
     <p class="font-medium">Todo en orden</p>
     {% if last_check %}<p class="text-xs text-muted">Última búsqueda de actualizaciones: {{ ui.when(last_check, article=False) }}</p>{% endif %}
   </div>
 </div>
+{% endif %}{% endcall %}
 {% endif %}
 {% endcall %}
 
@@ -72,9 +110,9 @@
     {% call ui.section("Servidores", id="servidores") %}
     {# Empty, it says what to do (O9 D11). #}
     {% if not servers %}
-    <p class="rounded-xl border border-line bg-raised px-3 py-2 text-sm text-muted">No hay servidores. <a href="/servers" class="font-medium text-link hover:underline">Agregar uno del panel</a></p>
+    {{ ui.empty("server", "No hay servidores.", action=ui.next_step("Agregar uno del panel", "/servers", kind="secondary")) }}
     {% else %}
-    {% call ui.card_list("No hay servidores.", "Servidores", headers=["Servidor", "Modpack", "Estado", "Último escaneo"], cols=SERVER_COLS) %}
+    {% call ui.card_list(caption="Servidores", headers=["Servidor", "Modpack", "Estado", "Último escaneo"], cols=SERVER_COLS) %}
     {% for row in servers %}
     {% call(part) ui.card("server-card-" ~ row.server.id, SERVER_COLS) %}
     {% if part == "summary" %}
@@ -100,7 +138,7 @@
     {% if row.drift %}
     <pre class="overflow-x-auto rounded-sm bg-surface p-2 font-mono text-xs whitespace-pre-wrap text-ink-soft">{{ row.drift }}</pre>
     {% elif row.state == "none" %}
-    <p class="text-muted">Todavía no se ha escaneado.</p>
+    <p class="text-muted">Nunca se ha escaneado.</p>
     {% else %}
     <p class="text-muted">Su último escaneo no se comparó con un build.</p>
     {% endif %}
@@ -121,9 +159,11 @@
   <div class="min-w-0 xl:col-span-2">
     {% call ui.section("Últimos builds", id="builds") %}
     {% if not builds %}
-    <p class="rounded-xl border border-line bg-raised px-3 py-2 text-sm text-muted">No hay modpacks. <a href="/modpacks#nuevo" class="font-medium text-link hover:underline">Crear</a> o <a href="/modpacks/importar" class="font-medium text-link hover:underline">importar uno</a></p>
+    {{ ui.empty("package", "No hay modpacks.",
+                action=ui.next_step("Crear uno", "/modpacks#nuevo", kind="secondary")
+                       ~ ui.next_step("Importar uno", "/modpacks/importar", kind="secondary")) }}
     {% else %}
-    {% call ui.card_list("No hay modpacks.", "Últimos builds", headers=["Modpack", "Último", "Recomendado"], cols=BUILD_COLS) %}
+    {% call ui.card_list(caption="Últimos builds", headers=["Modpack", "Último", "Recomendado"], cols=BUILD_COLS) %}
     {% for bundle, build in builds %}
     {% set pending = update_counts.get(bundle.id | string, 0) %}
     {% call(part) ui.card("build-card-" ~ bundle.id, BUILD_COLS) %}

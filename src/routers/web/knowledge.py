@@ -50,7 +50,7 @@ async def knowledge_list(
     """The knowledge base (K-Q5): every entry, newest first, by mod, state and Minecraft version, 20 at a time;
     «Ver más» starts after the last one shown, by moment and id (review B5)."""
     entries = await knowledgeService.find(project=mod or None, status=estado, game_version=mc or None, before=antes,
-                                          before_id=antes_id or None, limit=PAGE)
+                                          before_id=antes_id or None, limit=PAGE, actor=actor)
     named = {s.project_id: s.title for e in entries for s in ([e.a] + ([e.b] if e.b else []))}
     filters = {"mod": mod or "", "estado": estado or "", "mc": mc or ""}
     return render(request, "knowledge/list.html", actor, entries=[(e, warning_of(e)) for e in entries],
@@ -71,8 +71,8 @@ async def knowledge_entry(
         ):
     """One entry: each side's range, where it was seen and the notes behind it (verdict and text, never the
     pasted error: the base is read from every pack, user-walk K21), with the actions the person's role allows."""
-    issue = await knowledgeService.get(issue_id)
-    names = {str(b.id): b.name for b in await modpackService.bundle_find()}
+    issue = await knowledgeService.get(issue_id, actor=actor)
+    names = {str(b.id): b.name for b in await modpackService.bundle_find(actor=actor)}
     notes = await noteService.find_by_ids(issue.note_ids)
     return render(request, "knowledge/entry.html", actor, issue=issue, warning=warning_of(issue), names=names,
                   notes=notes, statuses=STATUSES, mine=_mine(issue, actor), can_edit=_can_edit(issue, actor),
@@ -89,7 +89,7 @@ async def edit_dialog(
         ):
     """The dialog to edit an entry: its summary, where it was seen, and «Arreglado en» chosen among the
     catalog's versions of each mod after its start, on its branch (K-Q2)."""
-    issue = await knowledgeService.get(issue_id)
+    issue = await knowledgeService.get(issue_id, actor=actor)
     sides = [issue.a] + ([issue.b] if issue.b is not None else [])
     return render(request, "knowledge/_edit_dialog.html", actor, issue=issue, sides=sides,
                   choices=await knowledgeService.range_choices(issue))
@@ -110,7 +110,7 @@ async def edit(
     """Save the dialog: each side keeps its mod and its «Rota desde»; «Arreglado en» is the one chosen."""
     # A malformed revision is a 422 (typed above); the «Arreglado en» fields are named by project.
     form = await request.form()
-    issue = await knowledgeService.get(issue_id)
+    issue = await knowledgeService.get(issue_id, actor=actor)
 
     def side(found: IssueSide) -> SideInput:
         return SideInput(project_id=found.project_id,
@@ -165,13 +165,13 @@ async def mark_dialog(
         ):
     """The dialog to mark `mod` as suspect, from the comparison of build `de` with build `a` (the one that failed):
     the other mod is chosen among build `a`'s (user-walk K17), with the notes of both builds."""
-    failing = await modpackService.build_get(bundle_id, a)
+    failing = await modpackService.build_get(bundle_id, a, actor=actor)
     entries = {e.project_id: e for e in failing.lock.entries}
     titles = await _titles(modrinthService, sorted(entries | {mod: None}))
     others = sorted(({"project_id": e.project_id, "title": titles.get(e.project_id, e.project_id),
                       "version_number": e.version_number} for p, e in entries.items() if p != mod),
                     key=lambda o: str(o["title"]).lower())
-    notes = [n for number in sorted({de, a}) for n in await noteService.find(bundle_id, build_number=number)]
+    notes = [n for number in sorted({de, a}) for n in await noteService.find(bundle_id, build_number=number, actor=actor)]
     arrived = entries[mod].version_number if mod in entries else None
     target = failing.request.target
     return render(request, "knowledge/_mark_dialog.html", actor, bundle_id=bundle_id, de=de, a=a, mod=mod,
@@ -201,7 +201,7 @@ async def mark(
         ):
     """Mark the suspicion; «la que trae el build» is the version in the build that failed. A pair already in the
     base answers the dialog that offers to join it."""
-    failing = await modpackService.build_get(bundle_id, a)
+    failing = await modpackService.build_get(bundle_id, a, actor=actor)
     versions = {e.project_id: e.version_id for e in failing.lock.entries}
 
     def side(project_id: str, since: str) -> SideInput:
@@ -213,7 +213,7 @@ async def mark(
             bundle_id, side(mod, a_desde), side(b, b_desde) if b else None, mc or None, loader or None, summary,
             note_ids, key or secrets.token_urlsafe(16), actor)
     except IssueExists as exists:
-        found = await knowledgeService.get(exists.issue_id)
+        found = await knowledgeService.get(exists.issue_id, actor=actor)
         # From another Minecraft version, joining may widen the entry: offered unticked, with how likely (K10).
         widen = await knowledgeService.widen_hint(found, failing.request.target.game_version)
         return render(request, "knowledge/_exists.html", actor, issue=found, bundle_id=bundle_id, note_ids=note_ids,

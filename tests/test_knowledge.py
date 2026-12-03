@@ -208,8 +208,8 @@ def test_the_base_lists_by_mod_and_status_and_counts_suspicions(mongo: MongoRunn
         found = await mark(knowledge)
         await mark(knowledge, key="k2", a=SideInput(project_id=IRIS, broken_from=IRIS_BROKEN), b=None)
         await knowledge.issue_status(str(found.id), found.rev, "confirmed", OPERATOR)
-        return (len(await knowledge.find(project=SODIUM)), len(await knowledge.find(project=IRIS)),
-                len(await knowledge.find(status="suspected")), await knowledge.suspected_count())
+        return (len(await knowledge.find(project=SODIUM, actor=None)), len(await knowledge.find(project=IRIS, actor=None)),
+                len(await knowledge.find(status="suspected", actor=None)), await knowledge.suspected_count())
 
     assert mongo(scenario) == (1, 2, 1, 1)
 
@@ -252,8 +252,8 @@ def test_the_next_page_keeps_entries_written_at_the_same_moment(mongo: MongoRunn
         knowledge, _ = service()
         for n in range(3):
             await KnownIssue.insert(stored(f"m{n}"))
-        first = await knowledge.find(limit=2)
-        rest = await knowledge.find(before=first[-1].updated_at, before_id=str(first[-1].id), limit=2)
+        first = await knowledge.find(limit=2, actor=None)
+        rest = await knowledge.find(before=first[-1].updated_at, before_id=str(first[-1].id), limit=2, actor=None)
         return len(first), len(rest), len({str(i.id) for i in first + rest})
 
     assert mongo(scenario) == (2, 1, 3)
@@ -268,8 +268,8 @@ def test_a_malformed_page_cursor_is_a_bad_request(mongo: MongoRunner) -> None:
 
     async def scenario() -> tuple[int, int]:
         knowledge, _ = service()
-        bad = await refused(knowledge.find(before=when, before_id="not-an-id", limit=2))
-        fine = len(await knowledge.find(before=when, before_id="6ae40b7c8901bede28d46699", limit=2))
+        bad = await refused(knowledge.find(before=when, before_id="not-an-id", limit=2, actor=None))
+        fine = len(await knowledge.find(before=when, before_id="6ae40b7c8901bede28d46699", limit=2, actor=None))
         return bad, fine
 
     assert mongo(scenario) == (422, 0)
@@ -410,10 +410,10 @@ def test_joining_widens_only_when_asked_and_as_an_edit_would(mongo: MongoRunner)
         plain = (await knowledge.issue_join(str(found.id), "b2", [], other)).also_game_versions
         alien = await refused(knowledge.issue_join(str(found.id), "b2", [], other, also_game_version="1.21.4"))
         mine = (await knowledge.issue_join(str(found.id), "b2", [], EDITOR, also_game_version="1.21.4")).also_game_versions
-        done = await knowledge.issue_status(str(found.id), (await knowledge.get(str(found.id))).rev, "confirmed", OPERATOR)
+        done = await knowledge.issue_status(str(found.id), (await knowledge.get(str(found.id), actor=None)).rev, "confirmed", OPERATOR)
         confirmed = await refused(knowledge.issue_join(str(done.id), "b2", [], EDITOR, also_game_version="1.21.5"))
         by_operator = (await knowledge.issue_join(str(done.id), "b1", [], OPERATOR, also_game_version="1.21.5")).also_game_versions
-        listed = [str(i.id) for i in await knowledge.find(game_version="1.21.5")]
+        listed = [str(i.id) for i in await knowledge.find(game_version="1.21.5", actor=None)]
         return plain, alien, mine, confirmed, by_operator, listed == [str(found.id)], audit.events[-1][2]
 
     plain, alien, mine, confirmed, by_operator, listed, detail = mongo(scenario)
@@ -456,7 +456,7 @@ def test_an_edit_narrows_the_widened_versions_and_never_repeats_or_revives_one(m
         await knowledge.issue_join(str(found.id), "b2", [], EDITOR, also_game_version="1.21.5")
 
         async def edit(game_version: Any, also: Any) -> Any:
-            entry = await knowledge.get(str(found.id))
+            entry = await knowledge.get(str(found.id), actor=None)
             return (await knowledge.issue_edit(str(found.id), entry.rev, SideInput(project_id=IRIS, broken_from=IRIS_BROKEN),
                                                SideInput(project_id=SODIUM), game_version, None, "x", EDITOR,
                                                also_game_versions=also)).also_game_versions

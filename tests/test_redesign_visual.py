@@ -213,6 +213,11 @@ def contrast_pairs(focus: set[str] | frozenset[str] = frozenset()) -> list[tuple
     # The accent mark is an outline with no fill since d-7985ee-d57c08: its text sits on the page.
     pairs += [("accent-ink", b, 4.5) for b in ("surface", "raised")]
     pairs += [("control", b, 3.0) for b in ("raised", "surface")]
+    # A card's state edge (the visual round, d-7985ee-a2b193): not text, so 3:1 on what the card sits on and is.
+    pairs += [(f"{tone}-edge", b, 3.0) for tone in ("success", "warning", "danger", "info")
+              for b in ("surface", "raised")]
+    # A count tile at zero and the neutral datum badge: ink-soft on subtle.
+    pairs += [("ink-soft", "subtle", 4.5)]
     # The swatches of «Ajustes» (owner, 2026-12-01) are marks too: each accent's colour beside its name.
     pairs += [(mark, b, 3.0) for mark in sorted({"accent", "swatch-indigo", "swatch-green", *focus})
               for b in ("surface", "raised")]

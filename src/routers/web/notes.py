@@ -45,7 +45,7 @@ async def note_new(
         NoteTarget(project_id=mod, version_id=version, version_number=numero)
     about = f"el build {build}" if build is not None else \
         f"{(await _titles(modrinthService, [mod or '']))[mod or '']} {numero or version or ''}".strip()
-    servers = [s for s in await pterodactylService.server_find() if s.bundle_id == bundle_id]
+    servers = [s for s in await pterodactylService.server_find(actor=actor) if s.bundle_id == bundle_id]
     return render(request, "notes/_dialog.html", actor, bundle_id=bundle_id, target=target, about=about,
                   servers=servers, key=secrets.token_urlsafe(16), found=None, error_limits=ERROR_LIMITS,
                   # Per build, or per mod and version (final review, important 5).
@@ -82,7 +82,7 @@ async def note_edit_dialog(
         noteService: NoteService = Depends(Provide[Dependences.noteService]),
         ):
     """The same dialog, with the note as it is and the revision read."""
-    found = await noteService.get(note_id)
+    found = await noteService.get(note_id, actor=actor)
     about = f"el build {found.build_number}" if found.build_number is not None else (found.version_number or "")
     return render(request, "notes/_dialog.html", actor, bundle_id=found.bundle_id, target=None, about=about, servers=[],
                   key="", draft=f"{found.bundle_id}:note-{note_id}", found=found, error_limits=ERROR_LIMITS)

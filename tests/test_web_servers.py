@@ -126,7 +126,7 @@ class FakePterodactyl:
         if self.error is not None:
             raise self.error
 
-    async def server_external(self) -> list[PterodactylServer]:
+    async def server_external(self, *, actor: Any = None) -> list[PterodactylServer]:
         return self.external
 
     async def panel_servers(self, force: bool = False) -> PanelServers:
@@ -139,10 +139,10 @@ class FakePterodactyl:
         self._record("panel_refresh", actor)
         return await self.panel_servers(force=True)
 
-    async def server_find(self) -> list[PterodactylServer]:
+    async def server_find(self, *, actor: Any = None) -> list[PterodactylServer]:
         return [self.server]
 
-    async def server_get(self, server_id: str) -> PterodactylServer:
+    async def server_get(self, server_id: str, *, actor: Any = None) -> PterodactylServer:
         return self.server
 
     async def server_create(self, uuid: str, actor: Actor) -> PterodactylServer:
@@ -165,12 +165,12 @@ class FakePterodactyl:
         self._record("link_change", server_id, bundle_id, actor)
         return self.leaving
 
-    async def scan_latest(self, server_id: str, directory: str = "/mods") -> ServerScan:
+    async def scan_latest(self, server_id: str, directory: str = "/mods", *, actor: Any = None) -> ServerScan:
         if self.scan is None:
             raise HTTP_404_NOT_FOUND("no scan")
         return self.scan
 
-    async def compare(self, server_id: str, bundle_id: Optional[str] = None, build: Optional[int] = None) -> Comparison:
+    async def compare(self, server_id: str, bundle_id: Optional[str] = None, build: Optional[int] = None, *, actor: Any = None) -> Comparison:
         self.compared.append(build)
         if self.comparison is None:
             raise HTTP_409_CONFLICT("not linked")
@@ -234,7 +234,7 @@ class FakeJobs:
         self.calls.append(("enqueue_scan", server_id, actor, full) + (() if directory == "/mods" else (directory,)))
         return job("server_scan", requested_by=actor.ref())
 
-    async def get(self, job_id: str) -> Job:
+    async def get(self, job_id: str, *, actor: Any = None) -> Job:
         found = next((j for j in self.jobs if str(j.id) == job_id), None)
         if found is None:
             raise HTTP_404_NOT_FOUND(f"Job '{job_id}' not found")
@@ -305,7 +305,7 @@ class FakeModpack:
             raise self.preview_error
         return self.preview
 
-    async def bundle_find(self) -> list[ModpackBundle]:
+    async def bundle_find(self, *, actor: Any = None) -> list[ModpackBundle]:
         return [bundle(self.latest, self.recommended) if self.builds else bundle(None, None)]
 
     async def resolution(self, bundle_id: str, bundle: Optional[ModpackBundle] = None) -> Optional[tuple[Any, bool]]:
@@ -314,14 +314,14 @@ class FakeModpack:
             raise self.resolution_error
         return self.saved
 
-    async def bundle_get(self, bundle_id: str) -> ModpackBundle:
+    async def bundle_get(self, bundle_id: str, *, actor: Any = None) -> ModpackBundle:
         return bundle()
 
     async def bundle_create(self, bundle: ModpackBundle, actor: Actor) -> ModpackBundle:
         self.calls.append(("bundle_create", bundle, actor))
         return new_bundle(bundle.name)
 
-    async def build_find(self, bundle_id: str) -> list[ModpackBuild]:
+    async def build_find(self, bundle_id: str, *, actor: Any = None) -> list[ModpackBuild]:
         """Newest first, as ModpackDatabase.build_find gives them."""
         if not self.builds:
             return []
@@ -418,7 +418,7 @@ def test_the_server_page_says_its_panel_status_as_the_modpack_page(status: Optio
 def test_list_survives_an_unreachable_panel() -> None:
     client, fakes = setup()
 
-    async def down() -> list[PterodactylServer]:
+    async def down(*, actor: Any = None) -> list[PterodactylServer]:
         raise RuntimeError("panel down")
 
     fakes.ptero.server_external = down  # type: ignore[method-assign]
@@ -442,7 +442,7 @@ def test_the_panel_list_says_its_age_and_offers_the_refresh() -> None:
 def test_a_panel_that_does_not_answer_shows_the_kept_list_and_its_age() -> None:
     client, fakes = setup()
 
-    async def down() -> list[PterodactylServer]:
+    async def down(*, actor: Any = None) -> list[PterodactylServer]:
         raise RuntimeError("panel down")
 
     fakes.ptero.server_external = down  # type: ignore[method-assign]
@@ -586,7 +586,7 @@ def test_detail_of_a_modpack_without_builds_explains_it_in_spanish() -> None:
 def test_detail_of_a_missing_server_is_a_404() -> None:
     client, fakes = setup()
 
-    async def missing(server_id: str) -> PterodactylServer:
+    async def missing(server_id: str, *, actor: Any = None) -> PterodactylServer:
         raise HTTP_404_NOT_FOUND("Server 'x' not found")
 
     fakes.ptero.server_get = missing  # type: ignore[method-assign]
@@ -1586,7 +1586,7 @@ def test_creating_and_linking_updates_the_link_selector_out_of_band() -> None:
     client, fakes = setup(OPERATOR)
     unlinked(fakes)
 
-    async def with_the_new_one() -> list[ModpackBundle]:
+    async def with_the_new_one(*, actor: Any = None) -> list[ModpackBundle]:
         return [bundle(), new_bundle()]
 
     fakes.modpack.bundle_find = with_the_new_one  # type: ignore[method-assign]
@@ -1604,7 +1604,7 @@ def test_an_editor_creating_one_sees_it_in_the_selector_unselected(mongo: MongoR
     client, fakes = setup(EDITOR)
     unlinked(fakes)
 
-    async def with_the_new_one() -> list[ModpackBundle]:
+    async def with_the_new_one(*, actor: Any = None) -> list[ModpackBundle]:
         return [bundle(), new_bundle()]
 
     fakes.modpack.bundle_find = with_the_new_one  # type: ignore[method-assign]
@@ -1762,7 +1762,7 @@ def test_the_refresh_button_is_there_even_when_the_panel_never_answered() -> Non
     # Owner (2026-10-12, decision 3b).
     client, fakes = setup()
 
-    async def down() -> list[PterodactylServer]:
+    async def down(*, actor: Any = None) -> list[PterodactylServer]:
         raise RuntimeError("panel down")
 
     fakes.ptero.server_external = down  # type: ignore[method-assign]
@@ -1884,7 +1884,7 @@ def test_a_set_up_fact_that_fails_to_read_leaves_its_step_undone_never_a_500() -
 def test_v1_the_latest_scan_says_why_it_was_full_and_the_node() -> None:
     """Owner, 2026-10-21: the reason is in /v1 too, as its code (`full_reason`), with the node."""
     from fastapi import FastAPI
-    from src.dependences import get_current_user
+    from src.dependences import get_current_actor
     from src.routers.v1 import include_routers_v1
 
     _, fakes = setup(EDITOR)
@@ -1892,7 +1892,7 @@ def test_v1_the_latest_scan_says_why_it_was_full_and_the_node() -> None:
     fakes.ptero.scan = fakes.ptero.scan.model_copy(update={"full": True, "full_reason": "node_changed", "node": "n2"})
     app = FastAPI()
     include_routers_v1(app)
-    app.dependency_overrides[get_current_user] = lambda: {"name": "x"}
+    app.dependency_overrides[get_current_actor] = lambda: EDITOR
     answer = TestClient(app, base_url="https://testserver").get(f"/v1/server/{SERVER_ID}/scan")
     assert answer.status_code == 200, answer.text
     assert (answer.json()["full_reason"], answer.json()["node"]) == ("node_changed", "n2")

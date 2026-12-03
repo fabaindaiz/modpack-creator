@@ -92,8 +92,8 @@ async def server_list(
         ):
     """Our servers, and the ones in the Pterodactyl panel that are not here yet. The panel's list is
     kept 5 minutes (U6): the page says how old it is, and shows the kept one if the panel fails."""
-    servers = await pterodactylService.server_find()
-    names = {str(b.id): b.name for b in await modpackService.bundle_find()}
+    servers = await pterodactylService.server_find(actor=actor)
+    names = {str(b.id): b.name for b in await modpackService.bundle_find(actor=actor)}
     panel = await pterodactylService.panel_servers()
     known = {s.uuid for s in servers}
     additions = [s for s in panel.servers if s.uuid not in known]
@@ -139,19 +139,19 @@ async def server_detail(
     """A server: its bundle, the last scan, how it compares with its build (titles and version
     numbers, not ids), and what can be done. Also what #server-main reloads from when a job ends:
     htmx takes that element out of this page."""
-    server = await pterodactylService.server_get(server_id)
-    bundles = await modpackService.bundle_find()
+    server = await pterodactylService.server_get(server_id, actor=actor)
+    bundles = await modpackService.bundle_find(actor=actor)
     bundle = next((b for b in bundles if str(b.id) == server.bundle_id), None)
     scan = None
     try:
-        scan = await pterodactylService.scan_latest(server_id)
+        scan = await pterodactylService.scan_latest(server_id, actor=actor)
     except HTTPException as error:
         if error.status_code != 404:
             raise
     # One read of the last real update for both (review of batch B, minor 5).
     update_state = await jobService.update_state(server_id)
     installed_build = update_state.installed if bundle else None
-    builds = sorted(await modpackService.build_find(str(bundle.id)), key=lambda b: b.number, reverse=True) \
+    builds = sorted(await modpackService.build_find(str(bundle.id), actor=actor), key=lambda b: b.number, reverse=True) \
         if bundle is not None else []
     tests = tuple(b.number for b in builds if b.test)
     # A server running a test build compares against it, not the build in force (O8, user-walk W10).
@@ -166,7 +166,7 @@ async def server_detail(
         compare_note = "Todavía no hay escaneo para comparar."
     else:
         try:
-            comparison = await pterodactylService.compare(server_id, build=against)
+            comparison = await pterodactylService.compare(server_id, build=against, actor=actor)
         except HTTPException as error:
             if error.status_code not in (404, 409):
                 raise
@@ -278,7 +278,7 @@ async def server_new_modpack(
     outcome = await pterodactylService.bundle_for_server(server_id, name, version, loader, import_mods, actor)
     titles = await _import_titles(modrinthService, outcome.imported) if outcome.imported else {}
     response = render(request, "servers/_new_modpack_done.html", actor, server_id=server_id,
-                      bundle=outcome.bundle, outcome=outcome, titles=titles, bundles=await modpackService.bundle_find())
+                      bundle=outcome.bundle, outcome=outcome, titles=titles, bundles=await modpackService.bundle_find(actor=actor))
     if outcome.import_job is not None:
         response.headers["HX-Trigger"] = JOB_STARTED
     return response
@@ -299,13 +299,13 @@ async def server_new_modpack_draft(
     need an operator, and this route has no way to ask for either. The link selector comes redrawn
     out of band with the new bundle listed, for an operator to choose later."""
     name, version = _new_modpack_fields(name, version)
-    server: PterodactylServer = await pterodactylService.server_get(server_id)
+    server: PterodactylServer = await pterodactylService.server_get(server_id, actor=actor)
     if server.bundle_id is not None:
         raise HTTP_409_CONFLICT(ALREADY_LINKED_MESSAGE)
     created = await modpackService.bundle_create(
         ModpackBundle(name=name, description="", version=version, loader=loader), actor)
     return render(request, "servers/_new_modpack_done.html", actor, server_id=server_id, bundle=created,
-                  outcome=None, titles={}, bundles=await modpackService.bundle_find())
+                  outcome=None, titles={}, bundles=await modpackService.bundle_find(actor=actor))
 
 @router.post("/servers/{server_id}/import")
 @inject
@@ -408,7 +408,7 @@ async def server_update_run(
     so the page does not tell them anything about it."""
     if not actor.is_operator:
         raise HTTP_403_FORBIDDEN("This action requires the operator role")
-    server: PterodactylServer = await pterodactylService.server_get(server_id)
+    server: PterodactylServer = await pterodactylService.server_get(server_id, actor=actor)
     if not bundle_id or bundle_id != server.bundle_id:
         raise HTTP_409_CONFLICT(RELINKED_MESSAGE)
     if confirm.strip() != server.name:
@@ -442,7 +442,7 @@ async def server_rollback(
     if mode == "B" and state is not None and state.reverted_with_a is not None:
         if "confirm" not in await request.form():  # FastAPI reads an empty field as absent: ask the form
             raise HTTP_422_UNPROCESSABLE_ENTITY(STALE_B_MESSAGE)
-        server: PterodactylServer = await pterodactylService.server_get(server_id)
+        server: PterodactylServer = await pterodactylService.server_get(server_id, actor=actor)
         if confirm.strip() != server.name:
             raise HTTP_422_UNPROCESSABLE_ENTITY(CONFIRM_MESSAGE)
     job = await updateService.enqueue_rollback(server_id, update_id, mode, actor)
