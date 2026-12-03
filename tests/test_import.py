@@ -116,7 +116,7 @@ def test_a_confirmed_candidate_joins_the_bundle_and_claims_its_jar(mongo: MongoR
         bundle = await ModpackBundle.get(bundle_id)
         assert bundle is not None
         # Contra el build 1 (sin Lithium), el jar reclamado sobra en vez de ser desconocido.
-        result = await service.compare(server_id, build=1)
+        result = await service.compare(server_id, build=1, actor=None)
         return ({p.project_id: p.origin.value for p in bundle.projects}, [f.path for f in result.extra],
                 [f.path for f in result.unknown])
 
@@ -133,7 +133,7 @@ def test_a_candidate_the_admin_rejects_becomes_a_local_file(mongo: MongoRunner) 
         await service.import_local(server_id, "/mods/lithium-dev.jar", actor=OPERATOR)
         bundle = await ModpackBundle.get(bundle_id)
         assert bundle is not None
-        return [f.filename for f in bundle.local_files], (await service.compare(server_id, build=1)).in_sync
+        return [f.filename for f in bundle.local_files], (await service.compare(server_id, build=1, actor=None)).in_sync
 
     local, in_sync = mongo(scenario)
     # El build 1 no tiene el archivo local (se registró después): no coincide hasta otro build.
