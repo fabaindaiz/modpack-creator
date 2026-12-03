@@ -137,6 +137,16 @@ def detail_text(key: str, value: Any, names: Mapping[str, str]) -> str:
     return str(value)
 
 
+def actor_label(actor: Any) -> str:
+    """Who did it: the person's name and, when they did it with an API key, «con la clave «nombre»» (API keys
+    task 8; text not yet seen by the owner). The key by its id when the event has no name for it. `actor` is the
+    event's `ActorRef`."""
+    key_id, key_name = getattr(actor, "key_id", None), getattr(actor, "key_name", None)
+    if key_id is None and key_name is None:
+        return str(actor.name)
+    return f"{actor.name} con la clave «{key_name}»" if key_name else f"{actor.name} con la clave {key_id}"
+
+
 def target_label(kind: str, target_id: str, name: str | None) -> str:
     """What an event was done to: «Modpack «Survival»» by its name, or its kind and id without one."""
     if name:

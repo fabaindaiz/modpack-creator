@@ -246,3 +246,62 @@ def test_the_client_reads_the_remaining_header_and_a_bare_429_pauses_two_seconds
     after_header, after_429 = asyncio.run(scenario())
     assert after_header == pytest.approx(2.0)
     assert after_429 == pytest.approx(6.0)  # the header's 30 × 0.2 s; the bare 429 alone is 2 s
+
+
+# API keys plan, task 8: a key spends its own quota at Modrinth, never its owner's in the panel, and the keys together
+# never take more than half the app's minute, so the panel always keeps the other half.
+
+
+def test_a_key_spends_its_own_quota_not_its_owner_s_panel_quota() -> None:
+    from src.library.api.limiter import quota_user
+
+    async def scenario() -> tuple[float, int]:
+        limit, clock = limiter(per_minute=240, per_user=60)
+        script = quota_user("i", "ana", "k1")
+        taken = 0
+        with pytest.raises(RateLimited) as refused:
+            while True:
+                await limit.acquire(script)
+                taken += 1
+        await limit.acquire(quota_user("i", "ana", None))  # Ana in the panel still has her quota
+        await limit.acquire(quota_user("i", "ana", "k2"))  # and her other key its own
+        return refused.value.seconds, taken
+
+    seconds, taken = asyncio.run(scenario())
+    # With the app's minute nearly empty a person may go past their quota; a key never does.
+    assert taken == 60 and seconds == pytest.approx(60.0)
+
+
+def test_every_key_together_never_takes_more_than_half_the_minute() -> None:
+    from src.library.api.limiter import quota_user
+
+    async def scenario() -> tuple[int, int]:
+        limit, clock = limiter(per_minute=240, per_user=60)
+        taken = 0
+        for n in range(10):  # ten keys, ten owners
+            for _ in range(60):
+                try:
+                    await limit.acquire(quota_user("i", f"u{n}", f"k{n}"))
+                    taken += 1
+                except RateLimited:
+                    pass
+        panel = 0
+        try:
+            while True:
+                await limit.acquire(quota_user("i", f"p{panel}", None))
+                panel += 1
+        except RateLimited:
+            pass
+        return taken, panel
+
+    keys, panel = asyncio.run(scenario())
+    assert keys == 120 and panel == 120
+
+
+def test_a_background_job_and_the_panel_are_not_keys() -> None:
+    from src.library.api.limiter import is_key_user, quota_user
+
+    assert is_key_user(quota_user("i", "ana", "k1"))
+    assert not is_key_user(quota_user("i", "ana", None)) and not is_key_user(None)
+    # A sub that holds a key's mark is still a person: a person's quota starts with their issuer.
+    assert not is_key_user(quota_user("https://idp.test", "key:x", None))

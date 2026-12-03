@@ -36,6 +36,7 @@ from src.model.audit import AuditTarget
 from src.model.users import Actor
 from src.library.auth.scopes import Area, is_key, key_area, key_dangerous, key_packs, key_require
 from src.services.audit import AuditSink
+from src.services.api_keys import KEY_SPENT, ApiKeyService, job_actor
 from src.services.modrinth import FILL_DEADLINE, fill_catalog
 from src.library.utils import MODRINTH_ID, as_utc
 from src.services.pterodactyl import SCAN_DIRECTORY
@@ -518,8 +519,11 @@ class ModpackService():
             noteDB: Optional[NoteDatabase] = None,
             auditDB: Optional[AuditDatabase] = None,
             knowledgeDB: Optional[KnowledgeDatabase] = None,
+            keys: Optional[ApiKeyService] = None,
             ) -> None:
         self.clock = clock
+        # A build an API key queued runs as that key again (API keys task 8); without it, such a build fails.
+        self.keys = keys
         # The knowledge base, for its warnings (O8 tanda 3): read only, never in `lock.problems` (D8, K1).
         self.knowledgeDB = knowledgeDB or KnowledgeDatabase()
         # The notes, for what the builds' list says of each build (O8 tanda 2, T5).
@@ -2344,8 +2348,12 @@ class ModpackService():
         asked = job.requested_by
         if asked is None:
             raise JobFailed("Un build sin quién lo pidió no se crea: no quedaría en la auditoría")
-        # Who asked, for the audit: the identity is iss + sub; a build needs no operator role.
-        actor = Actor(iss=asked.iss, sub=asked.sub, name=asked.name, groups=frozenset(), is_operator=False)
+        # Who asked, for the audit: the identity is iss + sub; a build needs no operator role. Asked with an API key,
+        # the key again (task 8): spent since, the build is not made.
+        try:
+            actor = await job_actor(asked, self.keys)
+        except InvalidToken:
+            raise JobFailed(KEY_SPENT) from None
 
         async def run() -> dict[str, Any]:
             try:

@@ -38,6 +38,7 @@ class FakeKeys:
     def __init__(self) -> None:
         self.keys: dict[str, ApiKey] = {}
         self.lookups = 0
+        self.touches = 0
 
     async def key_insert(self, key: ApiKey) -> ApiKey:
         if any(k.hash == key.hash for k in self.keys.values()):
@@ -78,6 +79,16 @@ class FakeKeys:
         if found is None or (found.revoked_at is None and found.expires_at > now):
             return False
         del self.keys[key_id]
+        return True
+
+    async def key_touch(self, key_id: str, at: datetime, before: datetime) -> bool:
+        """`last_used_at` = `at` only when it is unset or not after `before`, as the base's conditional update.
+        `touches` counts the writes asked of the base, done or not: what the service must keep to one a minute."""
+        self.touches += 1
+        found = self.keys.get(key_id)
+        if found is None or (found.last_used_at is not None and found.last_used_at > before):
+            return False
+        found.last_used_at = at
         return True
 
 
@@ -367,8 +378,9 @@ def test_a_valid_key_resolves_to_its_owner_with_its_permissions_and_scope() -> N
     assert actor.key is not None and not actor.is_operator
     assert (actor.key.id, actor.key.name) == (str(created.key.id), "ci")
     assert actor.key.permissions == EDIT_NOTES and not actor.key.all_packs and actor.key.bundle_ids == frozenset({"b1"})
-    # The audit's reference is the owner's identity, as for a session.
-    assert actor.ref() == OPERATOR.ref()
+    # The audit's reference is the owner's identity, as for a session, and names the key (task 8).
+    assert actor.ref().model_copy(update={"key_id": None, "key_name": None}) == OPERATOR.ref()
+    assert (actor.ref().key_id, actor.ref().key_name) == (str(created.key.id), "ci")
 
 
 def _assert_generic_401(service: ApiKeyService, secret: str) -> dict[str, Any]:

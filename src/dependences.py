@@ -31,7 +31,7 @@ from src.services.notify import Notifier
 from src.services.update import UpdateService
 from src.services.modpack_import import ModpackImportService
 from src.library.api.client.curseforge import CurseForgeAPI
-from src.library.api.limiter import CURRENT_USER, RateLimiter
+from src.library.api.limiter import CURRENT_USER, RateLimiter, quota_user
 from src.services import (
     ApiKeyService,
     AuditService,
@@ -86,19 +86,20 @@ class Dependences(containers.DeclarativeContainer):
     modrinthService = providers.Singleton(ModrinthService, modrinthAPI, modrinthDatabase)
     targetNames = providers.Singleton(TargetNames, modpackDatabase, pterodactylDatabase, modrinthDatabase)
     auditService = providers.Singleton(AuditService, auditDatabase, targetNames)
+    # API keys (d-7985ee-36a9c9): created, listed, revoked and resolved; the switch is API_KEYS. Before the services
+    # whose jobs a key can queue: a build or an import runs as that key again (task 8).
+    apiKeyService = providers.Singleton(ApiKeyService, apiKeyDatabase, usersService, auditService)
     # O7: the file of usage and errors; the version is the one the image was built with.
     diagnosticsService = providers.Singleton(DiagnosticsService, diagnosticsDatabase, version=getenv("VERSION", "dev"), recorder=providers.Object(RECORDER), audit=auditService)
     pterodactylService = providers.Singleton(PterodactylService, pterodactylAPI, pterodactylDatabase, modrinthAPI, modrinthDatabase, modpackDatabase, auditService, jobDB=jobDatabase)
-    modpackService = providers.Singleton(ModpackService, modpackDatabase, modrinthDatabase, modrinthAPI, loaderAPI, auditService, notifier, pterodactylDatabase, jobDB=jobDatabase)
+    modpackService = providers.Singleton(ModpackService, modpackDatabase, modrinthDatabase, modrinthAPI, loaderAPI, auditService, notifier, pterodactylDatabase, jobDB=jobDatabase, keys=apiKeyService)
     jobService = providers.Singleton(JobService, jobDatabase, pterodactylService, pterodactylDatabase, auditService, notifier)
     updateService = providers.Singleton(UpdateService, pterodactylAPI, pterodactylService, pterodactylDatabase, modpackDatabase, downloader, jobDatabase, auditService, notifier)
-    modpackImportService = providers.Singleton(ModpackImportService, modpackService, modpackDatabase, modrinthDatabase, modrinthAPI, downloader, auditService, jobDB=jobDatabase, curseforge=curseforgeAPI)
+    modpackImportService = providers.Singleton(ModpackImportService, modpackService, modpackDatabase, modrinthDatabase, modrinthAPI, downloader, auditService, jobDB=jobDatabase, curseforge=curseforgeAPI, keys=apiKeyService)
     updateCheckService = providers.Singleton(UpdateCheckService, modpackDatabase, modrinthAPI, modrinthDatabase, updateCheckDatabase, jobDatabase, auditService, notifier)
     # O8 tanda 2: notes on builds and mods' versions.
     noteService = providers.Singleton(NoteService, noteDatabase, auditService, pterodactylDatabase, modpackDatabase)
     # O8 tanda 3: the knowledge base.
-    # API keys (d-7985ee-36a9c9): created, listed, revoked and resolved; the switch is API_KEYS.
-    apiKeyService = providers.Singleton(ApiKeyService, apiKeyDatabase, usersService, auditService)
     knowledgeService = providers.Singleton(KnowledgeService, knowledgeDatabase, modrinthDatabase, modrinthAPI, auditService, modpackDatabase, noteDatabase)
 
 async def close_clients(container: Dependences) -> None:
@@ -136,7 +137,8 @@ async def _key_actor(request: Request, credentials: Optional[HTTPAuthorizationCr
     if credentials is None:
         raise InvalidToken()
     actor = await keys.key_resolve(credentials.credentials)
-    CURRENT_USER.set(f"{actor.iss}|{actor.sub}")
+    # The key's own Modrinth quota, never its owner's in the panel (task 8).
+    CURRENT_USER.set(quota_user(actor.iss, actor.sub, actor.key.id if actor.key else None))
     return actor
 
 

@@ -39,7 +39,8 @@ from src.model.utils import MinecraftLoaders
 from src.services.audit import AuditSink
 from src.library.utils import MODRINTH_ID
 from src.services.modpack import ModpackService
-from src.exceptions import HTTP_404_NOT_FOUND, HTTP_409_CONFLICT, HTTP_422_UNPROCESSABLE_ENTITY
+from src.services.api_keys import KEY_SPENT, ApiKeyService, job_actor
+from src.exceptions import HTTP_404_NOT_FOUND, HTTP_409_CONFLICT, HTTP_422_UNPROCESSABLE_ENTITY, InvalidToken
 
 logger = logging.getLogger("modpack.import")
 LIMITS = MrpackLimits()
@@ -107,8 +108,11 @@ class ModpackImportService():
             jobDB: Optional[JobDatabase] = None,
             curseforge: Optional[CurseForgeAPI] = None,
             uploads: Optional[UploadStore] = None,
+            keys: Optional[ApiKeyService] = None,
             ) -> None:
         self.jobDB = jobDB or JobDatabase()
+        # An import an API key queued runs as that key again (API keys task 8); without it, such an import fails.
+        self.keys = keys
         # Uploaded files waiting for their import job (O6).
         self.uploads = uploads or UploadStore()
         # Off without the owner's key (C1): nothing calls CurseForge then.
@@ -241,7 +245,13 @@ class ModpackImportService():
         asked = job.requested_by
         if asked is None:
             raise JobFailed("Una importación sin quién la pidió no se hace: no quedaría en la auditoría")
-        actor = Actor(iss=asked.iss, sub=asked.sub, name=asked.name, groups=frozenset(), is_operator=False)
+        # Asked with an API key, the key again (task 8): spent since, nothing is imported; otherwise the import runs
+        # as that key, so what a key may not remove stays (`_pack_replace`, point 5 of d-7985ee-658aa9).
+        try:
+            actor = await job_actor(asked, self.keys)
+        except InvalidToken:
+            await self._drop_upload(job.payload.get("upload"))
+            raise JobFailed(KEY_SPENT) from None
         payload = job.payload
 
         async def run() -> dict[str, Any]:

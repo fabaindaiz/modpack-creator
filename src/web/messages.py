@@ -58,6 +58,12 @@ MESSAGES: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"An API key needs a name of 1 to (\d+) characters"),
      "La clave de API necesita un nombre de 1 a {0} caracteres."),
     (re.compile(r"Invalid API key"), "La clave de API no es válida."),
+    # API keys task 8 (not yet seen by the owner): an import a key queued fails on what a key may not do; the panel
+    # reads the job's error, and «Ver detalle» keeps the English with what it would have removed.
+    (re.compile(r"An API key cannot (.+): do it in the panel"),
+     "Una clave de API no puede hacer esto: hazlo desde el panel."),
+    (re.compile(r"Too many requests with this API key: at most (\d+) a minute; try again in (\d+) s"),
+     "Demasiadas peticiones con esta clave de API: como mucho {0} por minuto; intenta en {1} s."),
 
     # What is no longer there (src/database).
     (re.compile(r"Bundle '(.+)' not found"), "No se encontró el modpack."),

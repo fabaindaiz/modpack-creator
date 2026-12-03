@@ -93,7 +93,7 @@
 {% if part == "summary" %}
 <span class="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 @3xl:contents">
   <span class="text-xs text-muted">{{ ui.when(event.at, absolute=True, article=False) }}</span>
-  <span class="min-w-0 font-medium wrap-break-word">{{ event.actor.name }}</span>
+  <span class="min-w-0 font-medium wrap-break-word">{{ audit_actor(event.actor) }}</span>
 </span>
 <span class="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 @3xl:contents">
   <span class="min-w-0 wrap-break-word">{{ AUDIT_ACTIONS[event.action][0] if event.action in AUDIT_ACTIONS else event.action }}</span>

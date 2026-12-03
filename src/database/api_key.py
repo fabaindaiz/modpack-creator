@@ -56,6 +56,17 @@ class ApiKeyDatabase():
         document = await collection.find_one({"_id": object_id})
         return ApiKey.model_validate(document) if document else None
 
+    async def key_touch(self, key_id: str, at: datetime, before: datetime) -> bool:
+        """Stamp `last_used_at` = `at` only if it is unset or not after `before`, in one conditional write: requests
+        racing in the same interval stamp once (API keys task 8). Whether it was stamped."""
+        object_id = _object_id(key_id)
+        if object_id is None:
+            return False
+        result = await ApiKey.get_pymongo_collection().update_one(
+            {"_id": object_id, "$or": [{"last_used_at": None}, {"last_used_at": {"$lte": before}}]},
+            {"$set": {"last_used_at": at}})
+        return result.modified_count == 1
+
     async def key_delete_spent(self, key_id: str, now: datetime) -> bool:
         """Delete a key only if it is revoked or expired at `now`, in one conditional write, so an active key is
         never deleted (d-7985ee-170188). Whether it was deleted."""
