@@ -125,6 +125,12 @@ NEUTRAL_USES: dict[str, str] = {
     "modpacks/_mods.html:Solo en el cliente": "estado",  # SIDE["exclude"], beside ✓ «En el servidor»
     "modpacks/_changes.html:\"Cambio de rama\"": "dato",  # the kind of change
     "modpacks/updates.html:\"Fijado\"": "dato",
+    # «Vía X», «Fijado <versión>» and Modrinth's side left the info tone (d-7985ee-f07e3e).
+    "modpacks/_mods.html:\"Vía \" ~ bridge_label[0] ~ \" (\" ~ bridge_label[1] ~ \")\"": "dato",
+    "modpacks/_via_tab.html:\"Vía \" ~ label[0] ~ \" (\" ~ label[1] ~ \")\"": "dato",
+    "modpacks/_row_selects.html:\"Fijado \" ~ (pin_number or (in_use.version_number if in_use else none) or \"\")"
+    " ~ (\" · \" ~ short if short else \"\")": "dato",
+    "mods/_card.html:side": "dato",
     "modpacks/_search.html:PROJECT_TYPE.get(hit.project_type, hit.project_type | capitalize)": "dato",
     "modpacks/_search.html:hit.side | capitalize": "dato",
     "modpacks/detail.html:\"Sin estado especial\"": "estado",  # the server's state, beside «Suspendido»

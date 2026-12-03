@@ -98,7 +98,7 @@
                 {% if row.origin == "admin" %}{{ ui.badge("Agregado") }}{% elif row.origin == "pack" %}{{ ui.badge("Del modpack") }}{% endif %}
                 {% if side %}{{ ui.badge(side[0], side[1]) }}{% endif %}
                 {% set bridge_label = bridge_labels.get(row.via) if row.via else none %}
-                {% if bridge_label %}{{ ui.badge("Vía " ~ bridge_label[0] ~ " (" ~ bridge_label[1] ~ ")", "info") }}{% endif %}
+                {% if bridge_label %}{{ ui.badge("Vía " ~ bridge_label[0] ~ " (" ~ bridge_label[1] ~ ")", "neutral") }}{% endif %}
                 {% if row.native %}{{ ui.badge("No preferible", "warning", title="Hay una versión nativa de este mod") }}{% endif %}
                 {% if row.server_risky %}{{ ui.badge("Servidor: probar antes", "warning", title="Connector tiene fallos conocidos en servidor dedicado: simula antes de instalar") }}{% endif %}
                 {% if row.off_tags %}{{ ui.badge("Versión del modpack, fuera de las etiquetas de Modrinth", "warning", wrap=True, title="El modpack trae esta versión aunque Modrinth no la marca para esta versión de Minecraft o este loader: se usa igual") }}{% endif %}

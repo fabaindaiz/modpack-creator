@@ -18,7 +18,7 @@
     <div class="min-w-0 flex-1">
       <span class="font-medium break-words">{{ ui.mod_link(row.project_id, row.title, pack=bundle_id) }}</span>
       {% set label = bridge_labels.get(row.via) %}
-      {% if label %}{{ ui.badge("Vía " ~ label[0] ~ " (" ~ label[1] ~ ")", "info") }}{% endif %}
+      {% if label %}{{ ui.badge("Vía " ~ label[0] ~ " (" ~ label[1] ~ ")", "neutral") }}{% endif %}
       <span class="block text-xs text-muted">{{ STATE.get(row.native, "Sin versión nativa") }}</span>
     </div>
     {% if row.native == "alcanza" %}

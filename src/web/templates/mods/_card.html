@@ -29,7 +29,7 @@
       {% endif %}
       <div class="flex flex-wrap gap-1">
         {{ ui.badge(TYPES.get(project.project_type.value, project.project_type.value)) }}
-        {% if side %}{{ ui.badge(side, "info", title="El lado según Modrinth") }}{% endif %}
+        {% if side %}{{ ui.badge(side, "neutral", title="El lado según Modrinth") }}{% endif %}
       </div>
     </div>
   </header>
