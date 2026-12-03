@@ -43,7 +43,7 @@ CREATIVE = PydanticObjectId()
 
 
 class FakeModpacks:
-    async def bundle_find(self) -> list[ModpackBundle]:
+    async def bundle_find(self, actor: object = None) -> list[ModpackBundle]:
         return [ModpackBundle.model_construct(id=SURVIVAL, name="Survival", version="1.20.1",
                                               loader=MinecraftLoaders.fabric),
                 ModpackBundle.model_construct(id=CREATIVE, name="Creative", version="1.21.1",

@@ -75,7 +75,7 @@ async def _page(request: Request, actor: Actor, keys: ApiKeyService, modpacks: M
     """The page, or only its section for htmx (`#api-keys`, the target of every write)."""
     listed = await (keys.key_list_all(actor) if actor.is_operator else keys.key_list(actor))
     owners = await keys.key_owner_names(actor, listed) if actor.is_operator else {}
-    bundles = {str(bundle.id): bundle.name for bundle in await modpacks.bundle_find()}
+    bundles = {str(bundle.id): bundle.name for bundle in await modpacks.bundle_find(actor=actor)}
     now = keys.clock()
     rows = [{"key": key, "state": _state(key, now), "owner": owners.get((key.iss, key.sub)),
              "mine": (key.iss, key.sub) == (actor.iss, actor.sub),
