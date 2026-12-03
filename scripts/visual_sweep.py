@@ -508,7 +508,7 @@ def pages(ids: dict[str, str]) -> dict[str, str]:
 # F0 of the redesign round (spec 2026-11-30-rediseno-panel-design, «En el barrido»): what only a browser can
 # measure. D6: a target is 44 × 44 on touch and 28 × 28 with a desktop pointer (1024 since d-7985ee-9fb1d0).
 TARGET_MIN = {360: 44, 1024: 28, 1280: 28}
-PRIMARY_MAX = 2  # at most two primary buttons visible on a page
+PRIMARY_MAX = 2  # at most two prominent buttons (primary or tinted) visible on a page
 # Today's counts per "<context>:<page>:<measure>". A count above its entry is reported «nuevo» as a problem; one
 # below it, «bajó» (printed, not failed): the entry shrinks in the same commit.
 # Empty until the first run with MongoDB copies the report's counts here: until then everything is reported
@@ -964,7 +964,6 @@ TEXT_ZOOM_INIT = """(() => {
         .observe(document, {childList: true});
 })();"""
 DETAIL_LIMIT = 25  # items of each list kept in the report
-MACROS = Path(__file__).resolve().parent.parent / "src" / "web" / "templates" / "_macros.html"
 
 # Shared by MEASURE_JS and FOCUS_WALK_JS. Computed colours come in any notation (rgb, oklch, color(srgb …)):
 # a 1×1 canvas turns each into sRGB bytes, converted and clipped to the gamut as the browser paints it.
@@ -1033,8 +1032,9 @@ _COLOUR_HELPERS = """
 """
 
 # Measured once per page, after it settles: targets under the context's minimum, neighbours closer than 8 px,
-# the visible primary buttons, and text under 4.5:1 against the background it is really painted on.
-MEASURE_JS = """({min, primary}) => {""" + _COLOUR_HELPERS + """
+# the visible prominent buttons (primary and tinted: the `data-prominent` the button macros write, REQ-14,
+# d-7985ee-f52fe3), and text under 4.5:1 against the background it is really painted on.
+MEASURE_JS = """({min}) => {""" + _COLOUR_HELPERS + """
     const TARGETS = 'a, button, select, input:not([type=hidden]), summary, [role=button]';
     // D6: what takes a touch is the larger of a control's box and its `::after` (.touch-target grows the area to
     // 28 × 28 that way, and what is seen stays), centred on the box. A box that clips its overflow (hidden, clip,
@@ -1133,8 +1133,8 @@ MEASURE_JS = """({min, primary}) => {""" + _COLOUR_HELPERS + """
         }
     }
     // Each one by selector and text, so REQ-14's count is checked against what the page shows (the visual round).
-    const primaries = [...document.querySelectorAll('button, a')]
-        .filter((el) => el.classList.contains(primary) && visible(el))
+    const primaries = [...document.querySelectorAll('button[data-prominent], a[data-prominent]')]
+        .filter((el) => visible(el))
         .map((el) => ({selector: describe(el), text: (el.innerText || '').trim().replace(/\\s+/g, ' ').slice(0, 60)}));
     // Every element with text of its own, once. WCAG 1.4.3 exempts the text of an inactive component: a disabled
     // form control (`:disabled` matches too the controls a disabled fieldset disables, not its first <legend>'s) or
@@ -1351,14 +1351,6 @@ def layout_shift(page: Any) -> float:
     return float(page.evaluate("window.__sweepShift || 0"))
 
 
-def primary_class() -> str:
-    """The first class of the primary button (`BUTTON_KINDS["primary"]` in _macros.html): what MEASURE_JS counts."""
-    found = re.search(r'"primary":\s*"([^"]+)"', MACROS.read_text())
-    if not found:
-        raise RuntimeError(f"{MACROS} no define BUTTON_KINDS['primary']")
-    return found.group(1).split()[0]
-
-
 def _new_counts(where: str, counts: dict[str, int]) -> list[str]:
     """The counts above their known value, as «nuevo» problems. With SWEEP_KNOWN empty (no baseline yet),
     none: the counts are only reported."""
@@ -1410,7 +1402,6 @@ def check_redesign(browser: Any, base: str, out: Path, ids: dict[str, str], cook
     walk. On fixed data (measure_fixed: the app's worker off) and without refresh: every poll is held
     (HOLD_POLLS_INIT) and the browser's clock is `frozen_at`, the seed's time, so a relative date reads the same in
     every context and run (Playwright's `clock.set_fixed_time`: `Date` is fixed, the timers keep running)."""
-    primary = primary_class()
     report: dict[str, dict[str, Any]] = {}
     for context, scheme, width, options in REDESIGN_CONTEXTS:
         if only_context is not None and context != only_context:
@@ -1439,7 +1430,7 @@ def check_redesign(browser: Any, base: str, out: Path, ids: dict[str, str], cook
                 page.wait_for_timeout(300)
                 shift = layout_shift(page)
                 shifts = page.evaluate(SHIFT_DETAIL_JS)
-                found = page.evaluate(MEASURE_JS, {"min": TARGET_MIN[width], "primary": primary})
+                found = page.evaluate(MEASURE_JS, {"min": TARGET_MIN[width]})
                 overflow = _overflow(page)
                 key = f"redesign-{context}-{name}"
                 page.screenshot(path=str(out / f"{key}.png"), full_page=width != 1280 or name != "modpack")

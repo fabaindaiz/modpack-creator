@@ -5,12 +5,18 @@
   `attrs` are extra attributes (hx-post, name, value...), rendered escaped with xmlattr.
 #}
 
+{# Each button style, whole classes only (Tailwind sees nothing concatenated). Every style has a pressed
+   state, the step past its hover, and a press that shrinks only where motion is allowed. `tinted`
+   (d-7985ee-17848a) is a frequent action that is not the main one; it counts as prominent in REQ-14
+   like `primary`, so both write `data-prominent`, what the sweep counts (d-7985ee-f52fe3). #}
 {% set BUTTON_KINDS = {
-  "primary": "bg-primary text-on-primary hover:bg-primary-hover focus-visible:outline-focus",
-  "secondary": "bg-raised text-ink ring-1 ring-inset ring-control hover:bg-tint focus-visible:outline-focus",
-  "danger": "bg-danger-solid text-on-danger hover:bg-danger-solid-hover focus-visible:outline-focus",
-  "ghost": "text-ink-soft hover:bg-subtle focus-visible:outline-focus",
+  "primary": "bg-primary text-on-primary hover:bg-primary-hover active:bg-primary-active motion-safe:active:scale-[.98] focus-visible:outline-focus",
+  "tinted": "bg-accent-soft text-accent-ink hover:bg-accent-soft-hover active:bg-accent-soft-active motion-safe:active:scale-[.98] focus-visible:outline-focus",
+  "secondary": "bg-raised text-ink ring-1 ring-inset ring-control hover:bg-tint active:bg-subtle motion-safe:active:scale-[.98] focus-visible:outline-focus",
+  "danger": "bg-danger-solid text-on-danger hover:bg-danger-solid-hover active:bg-danger-solid-active motion-safe:active:scale-[.98] focus-visible:outline-focus",
+  "ghost": "text-ink-soft hover:bg-subtle active:bg-subtle-active motion-safe:active:scale-[.98] focus-visible:outline-focus",
 } %}
+{% set PROMINENT_KINDS = ("primary", "tinted") %}
 
 {# A badge's shape says its category (d-7985ee-d57c08): a **state** is a pill with its own icon (✓ ok,
    ⚠ warning, ✕ failure, ● in progress, ○ inactive, d-7985ee-377535), in every theme; a **datum**
@@ -103,6 +109,7 @@
 {% macro button(label, kind="primary", type="button", attrs={}, disabled_reason=None, small=False, icon_name=None) %}
 <button type="{{ type }}"
   class="touch-target inline-flex items-center justify-center gap-1.5 rounded-lg font-medium shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50 {{ 'px-2 py-1 text-xs' if small else 'px-3 py-1.5 text-sm' }} {{ BUTTON_KINDS[kind] }}"
+  {%- if kind in PROMINENT_KINDS %} data-prominent{% endif %}
   {%- if disabled_reason %} disabled title="{{ disabled_reason }}" aria-disabled="true"{% endif %}
   {{- attrs | xmlattr }}
   {%- if "hx-post" in attrs or "hx-put" in attrs or "hx-delete" in attrs %} hx-disabled-elt="this"{% endif %}>{% if icon_name %}{{ icon(icon_name) }}{% endif %}{{ label }}</button>
@@ -112,14 +119,14 @@
 {# A link styled as a button. #}
 {# `loading`: what the link says once clicked, for a page that waits for Modrinth (O6; app.js). #}
 {% macro link_button(label, href, kind="secondary", small=False, loading=None) %}
-<a href="{{ href }}"{% if loading %} data-loading="{{ loading }}"{% endif %}
+<a href="{{ href }}"{% if loading %} data-loading="{{ loading }}"{% endif %}{% if kind in PROMINENT_KINDS %} data-prominent{% endif %}
   class="touch-target inline-flex items-center justify-center gap-1.5 rounded-lg font-medium shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 {{ 'px-2 py-1 text-xs' if small else 'px-3 py-1.5 text-sm' }} {{ BUTTON_KINDS[kind] }}">{{ label }}</a>
 {% endmacro %}
 
 {# The prominent next action after a result: a primary link with an arrow. `kind` "secondary" for the
    alternatives of one next step (one primary among them: F2 sweep, `primaries_over`). #}
 {% macro next_step(label, href, kind="primary") %}
-<a href="{{ href }}"
+<a href="{{ href }}"{% if kind in PROMINENT_KINDS %} data-prominent{% endif %}
   class="touch-target inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 {{ BUTTON_KINDS[kind] }}">{{ label }} <span aria-hidden="true">→</span></a>
 {% endmacro %}
 
