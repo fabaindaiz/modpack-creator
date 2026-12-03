@@ -269,8 +269,8 @@ def test_pinning_a_mod_whose_record_an_import_stores_meanwhile_keeps_both(mongo:
         service = s.service.modpackService
         checked = service._pin_checked
 
-        async def racing(*args: Any) -> Any:
-            found = await checked(*args)
+        async def racing(*args: Any, **kwargs: Any) -> Any:
+            found = await checked(*args, **kwargs)
             pack = PinRecord(origins=[PinOrigin(source=PinSource.pack, version_id="sod-1", version_number="sod-1")],
                              selected=PinSource.pack)
             assert await s.modpackDB.bundle_pin_record_set(bundle_id, SODIUM[0], pack, "sod-1")
