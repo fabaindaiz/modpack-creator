@@ -41,14 +41,14 @@
         <span class="inline-block size-3 rounded-sm bg-accent" aria-hidden="true"></span>
         Modpack Creator
       </a>
-      <nav aria-label="Secciones" class="order-last -mx-1 w-full overflow-x-auto max-sm:hidden 2xl:order-none 2xl:mx-0 2xl:w-auto 2xl:flex-1">
-        <ul class="flex gap-2 text-sm whitespace-nowrap">
-          {# Below 1536 px this is a row of its own, as on a phone: beside the name it did not fit at 768 px (owner, 2026-10-22), nor at 1280 px with «Conocimiento» (owner, 2026-10-30). 8 px between its links (F2 sweep, `crowded`). #}
+      <nav aria-label="Secciones" class="order-last -mx-1 w-full max-sm:hidden">
+        <ul class="flex flex-wrap gap-2 text-sm">
+          {# A row of its own at every width (d-7985ee-dcc0da): beside the name it did not fit at 768 px (owner, 2026-10-22), nor at 1280 px with «Conocimiento» (owner, 2026-10-30), and it scrolled sideways. Compacted by steps: no icons under 1024 px, less padding under 768 px; if it still does not fit (large text, a new section) it wraps, never scrolls (REQ-22). Each label on one line. 8 px between its links, across and down (F2 sweep, `crowded`). #}
           {% for key, href, label, icon in NAV %}
           <li>
             <a href="{{ href }}"
               {%- if key == nav_active %} aria-current="page"{% endif %}
-              class="touch-target flex items-center gap-1.5 rounded-lg border-b-2 px-2.5 py-1.5 {{ 'border-accent bg-subtle font-semibold text-ink' if key == nav_active else 'border-transparent font-medium text-muted hover:bg-subtle hover:text-ink' }}">{{ ui.icon(icon) }}{{ label }}</a>
+              class="touch-target flex items-center gap-1.5 rounded-lg border-b-2 px-2.5 py-1.5 whitespace-nowrap max-md:px-1.5 {{ 'border-accent bg-subtle font-semibold text-ink' if key == nav_active else 'border-transparent font-medium text-muted hover:bg-subtle hover:text-ink' }}">{{ ui.icon(icon, "size-4 max-lg:hidden") }}{{ label }}</a>
           </li>
           {% endfor %}
         </ul>

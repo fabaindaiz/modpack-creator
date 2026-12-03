@@ -70,12 +70,12 @@ def test_sweep_known_keys_are_context_page_measure() -> None:
     """SWEEP_KNOWN is filled from the first run's report: each key «<context>:<page>:<measure>» names a redesign
     context, a page of `pages()` and a measure the sweep counts, and each value is a count."""
     measures = {"small_targets", "crowded", "primaries_over", "low_contrast", "focus", "layout_shift_milli",
-                "overflow_px", "truncated", "wrapped_labels"}
+                "overflow_px", "truncated", "wrapped_labels", "section_scroll"}
     for key, value in sweep.SWEEP_KNOWN.items():
         parts = key.split(":")
         assert len(parts) == 3, f"{key}: la clave es <contexto>:<página>:<medida>"
         context, page, measure = parts
-        assert re.fullmatch(r"(light|dark)-[a-z0-9-]+-(360|1280)", context), key
+        assert re.fullmatch(r"(light|dark)-[a-z0-9-]+-(360|1024|1280)", context), key
         assert page in sweep.pages(IDS), key
         assert measure in measures, key
         assert type(value) is int and value >= 0, key
@@ -133,8 +133,8 @@ def test_the_colours_are_measured_as_painted_with_opacity() -> None:
 
 
 def test_targets_use_the_minimum_of_their_context() -> None:
-    """D6: 44 × 44 on touch (360 px), 28 × 28 on a desktop pointer (1280 px)."""
-    assert sweep.TARGET_MIN == {360: 44, 1280: 28}
+    """D6: 44 × 44 on touch (360 px), 28 × 28 on a desktop pointer (1024 and 1280 px; d-7985ee-9fb1d0 adds 1024)."""
+    assert sweep.TARGET_MIN == {360: 44, 1024: 28, 1280: 28}
 
 
 def test_targets_count_the_after_box() -> None:
@@ -265,11 +265,11 @@ def test_sweep_known_holds_the_first_baseline() -> None:
     """F0's last step: SWEEP_KNOWN is filled, every key a context, a page and a measure the sweep counts."""
     assert sweep.SWEEP_KNOWN
     measures = {"small_targets", "crowded", "primaries_over", "low_contrast", "focus", "layout_shift_milli", "overflow_px",
-                "truncated", "wrapped_labels"}
+                "truncated", "wrapped_labels", "section_scroll"}
     for key, count in sweep.SWEEP_KNOWN.items():
         context, page, measure = key.split(":")
         assert measure in measures and count > 0 and page
-        assert context.endswith(("-360", "-1280"))
+        assert context.endswith(("-360", "-1024", "-1280"))
 
 
 def test_the_sweep_shoots_ajustes_and_the_green_accent() -> None:
@@ -324,7 +324,7 @@ def test_the_redesign_contexts_are_a_module_constant() -> None:
     """The contexts are REDESIGN_CONTEXTS, which check_redesign walks: the baseline's coverage can be checked."""
     import inspect
     names = [name for name, _, _, _ in sweep.REDESIGN_CONTEXTS]
-    assert names == ["light-touch-360", "light-desktop-1280", "dark-touch-360", "dark-desktop-1280",
+    assert names == ["light-touch-360", "light-desktop-1024", "light-desktop-1280", "dark-touch-360", "dark-desktop-1280",
                      "light-reduced-motion-1280", "light-forced-colors-1280", sweep.TEXT_ZOOM,
                      "light-green-desktop-1280", "dark-green-touch-360", "light-editor-touch-360"]
     assert "in REDESIGN_CONTEXTS:" in inspect.getsource(sweep.check_redesign)
@@ -399,7 +399,7 @@ def test_wrapped_labels_counts_short_labels_split_over_lines() -> None:
     assert "bottom - top > 1.6 * line" in wrapped
     for field in ("selector: describe(el)", "text,", "height: Math.round(bottom - top)"):
         assert field in wrapped, field
-    assert "return {small_targets, crowded, primaries, low_contrast, truncated, wrapped_labels};" in js
+    assert "return {small_targets, crowded, primaries, low_contrast, truncated, wrapped_labels, section_scroll};" in js
 
 
 def test_the_redesign_counts_and_details_carry_truncated_and_wrapped_labels() -> None:
@@ -448,6 +448,9 @@ def test_labels_may_wrap_with_text_at_200_percent() -> None:
 
 FROZEN = datetime(2026, 12, 2, 12, 0, tzinfo=timezone.utc)
 SHIFTS = [{"milli": 92, "at": 340, "sources": [{"node": "details", "from": [0, 380, 1180, 20], "to": [0, 1490, 1180, 20]}]}]
+PRIMARIES = [{"selector": "button.bg-accent «Crear build»", "text": "Crear build"},
+             {"selector": "a.bg-accent «Simular instalación»", "text": "Simular instalación"},
+             {"selector": "button.bg-accent «Escanear ahora»", "text": "Escanear ahora"}]
 TEMPLATES = Path(sweep.__file__).resolve().parent.parent / "src" / "web" / "templates"
 
 
@@ -493,8 +496,8 @@ class FakePage:
 
     def evaluate(self, script: str, arg: Any = None) -> Any:
         if script == sweep.MEASURE_JS:
-            return {"small_targets": [], "crowded": [], "primaries": 1, "low_contrast": [], "truncated": [],
-                    "wrapped_labels": []}
+            return {"small_targets": [], "crowded": [], "primaries": list(PRIMARIES), "low_contrast": [],
+                    "truncated": [], "wrapped_labels": [], "section_scroll": 37}
         if script == sweep.FOCUS_WALK_JS:
             return []
         if script == sweep.SHIFT_DETAIL_JS:
@@ -649,6 +652,48 @@ def test_every_redesign_context_holds_the_polls_and_fixes_the_clock(monkeypatch:
     assert entry["measures"]["layout_shift_milli"] == 92
     assert entry["details"]["layout_shift"] == {"first_paint": 120, "entries": SHIFTS}
     assert entry["details"]["polls_held"] == 3
+
+
+# The visual round's sweep (d-7985ee-9fb1d0, plan 2026-12-02-ronda-visual, task 1): the bar's sections scrolled
+# sideways and passed, because no measure looked at an inner scroll nor at a width between 768 and 1280 px.
+
+def test_the_redesign_measures_at_1024_on_a_desktop_pointer() -> None:
+    """A light context at 1024 px, with a mouse: the width where the sections first lose their icons."""
+    contexts = {name: (scheme, width, options) for name, scheme, width, options in sweep.REDESIGN_CONTEXTS}
+    assert contexts["light-desktop-1024"] == ("light", 1024, {})
+    assert sweep.TARGET_MIN[1024] == 28
+
+
+def test_section_scroll_measures_the_visible_sections_row_and_its_list() -> None:
+    """REQ-22: at no width does the sections row scroll sideways. MEASURE_JS returns the pixels the visible
+    `nav[aria-label="Secciones"]`, or its list, hides sideways (`scrollWidth - clientWidth`); the «Menú» twin under
+    `sm:` is hidden there and is not measured."""
+    section = _segment("let section_scroll = 0;", "return {small_targets")
+    assert "document.querySelectorAll('nav[aria-label=\"Secciones\"]')" in section
+    assert "if (!visible(nav)) continue;" in section
+    assert "nav.querySelector('ul')" in section
+    assert "box.scrollWidth - box.clientWidth" in section
+    assert ("return {small_targets, crowded, primaries, low_contrast, truncated, wrapped_labels, section_scroll};"
+            in sweep.MEASURE_JS)
+
+
+def test_the_primaries_detail_names_each_button(monkeypatch: Any, tmp_path: Path) -> None:
+    """REQ-14's table in the plan is checked with data: the report lists each primary counted, by selector and text,
+    and `primaries_over` is how many pass PRIMARY_MAX. `section_scroll` is a count of its own, in pixels."""
+    primaries = _segment("const primaries", "const inactive")
+    assert ".map((el) => ({selector: describe(el), text: (el.innerText || '').trim().replace(/\\s+/g, ' ').slice(0, 60)}))" in primaries
+    monkeypatch.setattr(sweep, "pages", lambda ids: {"home": "/"})
+    report = sweep.check_redesign(FakeBrowser(), "http://app", tmp_path, IDS, {"operator": "op", "editor": "ed"},
+                                  FROZEN, only_context="light-desktop-1024")
+    entry = report["redesign-light-desktop-1024-home"]
+    assert entry["details"]["primaries"] == PRIMARIES
+    assert entry["measures"]["primaries_over"] == 1
+    assert entry["measures"]["section_scroll"] == 37
+
+
+def test_the_old_sweep_shoots_1024_too() -> None:
+    """The bar's captures for the owner: light and dark at 360, 768, 1024 and 1280 px."""
+    assert sweep.WIDTHS == (360, 768, 1024, 1280)
 
 
 def test_the_sweep_s_own_checks_keep_their_polls_and_clock() -> None:

@@ -178,8 +178,10 @@ SMALL_PX = 13
 
 
 def badge_rem(text: str, tone: str) -> float:
-    """A badge: its text, `px-2` on each side, and the green accent's check (14 px + a 4 px gap)."""
-    return (len(text) * 0.6 * SMALL_PX + 16 + (18 if tone == "success" else 0)) / 16
+    """A badge: its text, `px-2` on each side, and a state's icon (14 px + a 4 px gap), which every state
+    carries in every theme (d-7985ee-d57c08): the macro's own table of state icons says which tones."""
+    icons = getattr(templates.env.get_template("_macros.html").module, "BADGE_ICONS")
+    return (len(text) * 0.6 * SMALL_PX + 16 + (18 if tone in icons else 0)) / 16
 
 
 def heading_rem(heading: str) -> float:

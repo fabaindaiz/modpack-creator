@@ -3560,7 +3560,9 @@ def test_the_list_shows_each_builds_verdict_and_links_its_page() -> None:
     text = client.get(f"/modpacks/{BUNDLE_ID}").text
     row = text[text.index('data-build="2"'):]
     row = row[:row.index("</tr>")]
-    assert "✔ 2" in row and f'href="/modpacks/{BUNDLE_ID}/builds/2"' in row
+    # The verdict's state icon (d-7985ee-d57c08), named for a screen reader, then its count.
+    assert '#circle-check"></use></svg><span class="sr-only">funcionó</span>2</span>' in row
+    assert f'href="/modpacks/{BUNDLE_ID}/builds/2"' in row
 
 
 # A mod's history (O8 tanda 2, T2 and T3 of d-7985ee-16be41; D12, P4).

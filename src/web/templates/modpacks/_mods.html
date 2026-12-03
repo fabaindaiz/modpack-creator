@@ -13,7 +13,7 @@
 {% import "_macros.html" as ui %}
 {% set SIDE = {
   "include": ("En el servidor", "success"),
-  "exclude": ("Solo en el cliente", "neutral"),
+  "exclude": ("Solo en el cliente", "inactive"),
   "admin": ("Por decidir", "warning"),
 } %}
 {% set loader_name = LOADERS.get(bundle.loader.value, bundle.loader.value | capitalize) %}
