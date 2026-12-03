@@ -1,6 +1,6 @@
 import re
 from dependency_injector.wiring import Provide, inject
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Body, Depends, Query, Request
 from starlette.datastructures import UploadFile
 from typing import Optional
 from pydantic import BaseModel, field_validator
@@ -8,6 +8,7 @@ from fastapi import Response
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from src.exceptions import HTTP_422_UNPROCESSABLE_ENTITY, CatalogPending
+from src.routers.v1.openapi import DANGEROUS_403, Examples, errors
 from src.routers.web.modpacks import _copy_room, _upload_room
 from src.web import BUNDLE_REF
 from src.model.jobs import Job
@@ -21,45 +22,96 @@ router = APIRouter(
     tags=["modpack"],
 )
 
-@router.get("/modpack")
+# Examples of the bodies (FastAPI's `openapi_examples`: shown by the docs page, and checked against the route's own
+# model by tests/test_openapi.py). Mod ids are real Modrinth ids: Sodium, Fabric API, Lithium.
+BUNDLE_CREATE_EXAMPLES: Examples = {
+    "minimal": {"summary": "A Fabric modpack, stable versions only",
+                "value": {"name": "Survival", "description": "Our survival server", "version": "1.21.1",
+                          "loader": "fabric"}},
+    "with_rules": {"summary": "With a pin, a replacement rule and betas allowed",
+                   "value": {"name": "Survival", "description": "Our survival server", "version": "1.21.1",
+                             "loader": "fabric", "loader_version": "0.16.9", "channels": ["release", "beta"],
+                             "pins": {"AANobbMI": "Yp8wLY1P"}, "replacements": {"P7dR8mSH": None},
+                             "server_decisions": {"AANobbMI": False}}},
+}
+BUNDLE_PATCH_EXAMPLES: Examples = {
+    "rename": {"summary": "Rename it; everything else stays", "value": {"name": "Survival 2"}},
+    "pins": {"summary": "Pin one mod and drop the pin of another (null removes the key)",
+             "value": {"pins": {"AANobbMI": "Yp8wLY1P", "gvQqBUqZ": None}}},
+    "client_only": {"summary": "Keep a mod off the server, allow betas",
+                    "value": {"server_decisions": {"AANobbMI": False}, "channels": ["release", "beta"]}},
+}
+REFS_EXAMPLES: Examples = {
+    "slugs_and_ids": {"summary": "By slug or by Modrinth project id", "value": ["sodium", "P7dR8mSH"]},
+}
+VIA_EXAMPLES: Examples = {
+    "to_native": {"summary": "Move a bridged mod to its native versions",
+                  "value": {"project_id": "AANobbMI", "native": True}},
+}
+BUILD_PATCH_EXAMPLES: Examples = {
+    "name_and_star": {"summary": "Name a build and star it", "value": {"name": "Before the 1.21 update", "starred": True}},
+    "stable": {"summary": "Mark it stable (Publish builds)", "value": {"stable": True}},
+    "unname": {"summary": "Take its name away", "value": {"name": None}},
+}
+
+
+@router.get("/modpack", response_model=list[ModpackBundle], responses=errors(403))
 @inject
 async def bundle_find(
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
         actor: Actor = Depends(get_current_actor)
         ):
+    """Every modpack, with its settings, its mods by Modrinth id, its pins and its build pointers. Needs a session, or
+    an API key with read in Modpacks. A key limited to some modpacks gets only those, and nothing is resolved or asked
+    of Modrinth: `modpack_resolve` resolves one."""
     response = await modpack.bundle_find(actor=actor)
     return response
 
-@router.post("/modpack")
+@router.post("/modpack", response_model=ModpackBundle, responses=errors(403, 422))
 @inject
 async def bundle_create(
-        bundle: ModpackBundleCreate,
+        bundle: ModpackBundleCreate = Body(openapi_examples=BUNDLE_CREATE_EXAMPLES),
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
         actor: Actor = Depends(get_current_actor)
         ):
+    """Create a modpack from its name, Minecraft version and loader, with its channels, pins and rules if sent. Needs
+    a session, or an API key with edit in Modpacks that reaches every modpack (a key limited to some gets 403). It
+    starts with no mods and no builds: add mods with `project_add` and build with `build_create`."""
     response = await modpack.bundle_create(bundle=bundle, actor=actor)
     return response
 
-@router.get("/modpack/{id}")
+@router.get("/modpack/{id}", response_model=ModpackBundle, responses=errors(403, 404, 422))
 @inject
 async def bundle_get(
         id: str,
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
         actor: Actor = Depends(get_current_actor)
         ):
+    """One modpack: its settings, its mods by Modrinth id, its pins with their origins, its replacement rules and its
+    build pointers. Needs a session, or an API key with read in Modpacks that reaches this modpack. It does not
+    resolve: `modpack_resolve` gives every mod with its dependencies and versions, `build_find` its builds."""
     response = await modpack.bundle_get(bundle_id=id, actor=actor)
     return response
 
-@router.patch("/modpack/{id}")
+@router.patch("/modpack/{id}", response_model=ModpackBundle, responses=errors(403, 404, 409, 422, described={
+    403: DANGEROUS_403,
+    409: "A pin older than its mod's floor sent without `confirm_downgrade=true` (`downgrade_refused`): the detail "
+         "names each step back, and nothing is written.",
+}))
 @inject
 async def bundle_update(
         id: str,
-        bundle: ModpackBundlePatch,
+        bundle: ModpackBundlePatch = Body(openapi_examples=BUNDLE_PATCH_EXAMPLES),
         confirm_downgrade: bool = Query(False, description="save a pin before its mod's floor (the build in force, "
                                                            "a linked server): without it, such a pin is a 409"),
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
         actor: Actor = Depends(get_current_actor)
         ):
+    """Change the fields sent and leave the rest; in `pins` and `server_decisions` a null removes the key, and in
+    `replacements` a null means «drop the mod». Needs a session, or an API key with edit in Modpacks that reaches this
+    modpack. A pin older than the mod's floor (the build in force, a linked server) is a 409 `downgrade_refused` unless
+    `confirm_downgrade=true`. No API key changes the loader, the Minecraft version, a loader version already set or the
+    bridges, confirms a step back, or makes client-only a mod that runs: each is a 403 `dangerous_action`."""
     response = await modpack.bundle_update(bundle_id=id, patch=bundle, actor=actor, confirm_downgrade=confirm_downgrade)
     return response
 
@@ -68,20 +120,27 @@ class ViaChange(BaseModel):
     # True: to its native versions; False: back through its bridge.
     native: bool
 
-@router.post("/modpack/{id}/via")
+@router.post("/modpack/{id}/via", response_model=ModpackBundle, responses=errors(403, 404, 409, 422, described={
+    403: DANGEROUS_403,
+    409: "Sent without `confirm_via=true` (`via_change_refused`): the detail describes the change and its risk, and "
+         "nothing is written.",
+}))
 @inject
 async def bundle_via(
         id: str,
-        change: ViaChange,
+        change: ViaChange = Body(openapi_examples=VIA_EXAMPLES),
         confirm_via: bool = Query(False, description="move the mod's way (native or through its bridge): without it, "
                                                      "a 409 that describes the change and its risk"),
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
         actor: Actor = Depends(get_current_actor)
         ):
-    """Move a mod between its native and bridged versions (batch C, d-7985ee-7e602f)."""
+    """Move a mod between its native versions and those it runs through its bridge (batch C, d-7985ee-7e602f). Needs
+    a session, or an API key with edit in Modpacks that reaches this modpack. Without `confirm_via=true` it is a 409
+    `via_change_refused` that describes the change, and nothing is written. No API key confirms it (403
+    `dangerous_action`): a mod's config or the world's data may not carry over."""
     return await modpack.via_set(id, change.project_id, change.native, actor, confirm=confirm_via)
 
-@router.delete("/modpack/{id}/replacement/{project_id}", response_model=ModpackBundle)
+@router.delete("/modpack/{id}/replacement/{project_id}", response_model=ModpackBundle, responses=errors(403, 404, 422))
 @inject
 async def bundle_replacement_delete(
         id: str,
@@ -89,43 +148,53 @@ async def bundle_replacement_delete(
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
         actor: Actor = Depends(get_current_actor)
         ):
-    """Remove the pack's own replacement rule for one mod; the global rule, if any, applies again.
-    In the PATCH, a null replacement means "drop the mod", not "remove the rule"."""
+    """Remove the modpack's own replacement rule for one mod, so the global rule, if any, applies again. Needs a
+    session, or an API key with edit in Modpacks that reaches this modpack. It does not touch the global rules; and in
+    `bundle_update`, a null replacement means «drop the mod», not «remove the rule»."""
     return await modpack.bundle_replacement_delete(bundle_id=id, project_id=project_id, actor=actor)
 
-@router.get("/modpack/{id}/project", response_model=list[PackProject])
+@router.get("/modpack/{id}/project", response_model=list[PackProject], responses=errors(403, 404, 422))
 @inject
 async def project_find(
         id: str,
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
         actor: Actor = Depends(get_current_actor)
         ):
+    """The mods of the modpack by Modrinth project id, each with where it came from (`pack`: what the modpack brings;
+    `admin`: added by hand). Needs a session, or an API key with read in Modpacks that reaches this modpack. It lists
+    only what was added, without dependencies or versions: `modpack_resolve` gives those."""
     return await modpack.project_find(bundle_id=id, actor=actor)
 
-@router.post("/modpack/{id}/project", response_model=list[PackProject])
+@router.post("/modpack/{id}/project", response_model=list[PackProject], responses=errors(403, 404, 422, 429, 502))
 @inject
 async def project_add(
         id: str,
-        refs: list[str],
+        refs: list[str] = Body(openapi_examples=REFS_EXAMPLES),
         origin: ProjectOrigin = Query(ProjectOrigin.admin, description="pack: what the pack brings; admin: added by hand"),
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
         actor: Actor = Depends(get_current_actor)
         ):
-    """Add Modrinth projects, by slug or id. All or nothing: an unknown one refuses the request."""
+    """Add Modrinth projects to the modpack, by slug or id, and answer its mods. All or nothing: a project Modrinth
+    does not know refuses the whole request. Needs a session, or an API key with edit in Modpacks that reaches this
+    modpack. It pins no version and builds nothing: the resolver picks the versions, `build_create` freezes them."""
     return await modpack.project_add(bundle_id=id, refs=refs, origin=origin, actor=actor)
 
-@router.put("/modpack/{id}/project", response_model=list[PackProject])
+@router.put("/modpack/{id}/project", response_model=list[PackProject], responses=errors(403, 404, 422, 429, 502,
+                                                                                      described={403: DANGEROUS_403}))
 @inject
 async def pack_replace(
         id: str,
-        refs: list[str],
+        refs: list[str] = Body(openapi_examples=REFS_EXAMPLES),
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
         actor: Actor = Depends(get_current_actor)
         ):
-    """Replace what the pack brings; what the admin added stays."""
+    """Replace what the modpack brings (origin `pack`) with these projects, by slug or id; what the admin added by
+    hand stays. Needs a session, or an API key with edit in Modpacks that reaches this modpack. No API key removes this
+    way a mod the build in force or a linked server runs, or one of an active bridge (403 `dangerous_action`)."""
     return await modpack.pack_replace(bundle_id=id, refs=refs, actor=actor)
 
-@router.delete("/modpack/{id}/project/{project_id}", response_model=list[PackProject])
+@router.delete("/modpack/{id}/project/{project_id}", response_model=list[PackProject],
+               responses=errors(403, 404, 422, described={403: DANGEROUS_403}))
 @inject
 async def project_remove(
         id: str,
@@ -133,9 +202,15 @@ async def project_remove(
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
         actor: Actor = Depends(get_current_actor)
         ):
+    """Remove one mod from the modpack and answer the mods that remain. Needs a session, or an API key with edit in
+    Modpacks that reaches this modpack. No API key removes a mod the build in force or a linked server runs, or one of
+    an active bridge (403 `dangerous_action`); a mod never built is open to a key."""
     return (await modpack.project_remove(bundle_id=id, project_id=project_id, actor=actor)).projects
 
-@router.post("/modpack/{id}/build", response_model=Job, status_code=202)
+@router.post("/modpack/{id}/build", response_model=Job, status_code=202, responses=errors(403, 404, 409, 422, described={
+    409: "The modpack, resolved from the catalog, has problems or undecided mods (`build_blocked`), or a build of the "
+         "other kind (normal or test) is running (`conflict`).",
+}))
 @inject
 async def build_create(
         id: str,
@@ -143,21 +218,26 @@ async def build_create(
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
         actor: Actor = Depends(get_current_actor)
         ):
-    """Queue the next build: 202 with its job, the panel's own (one per pack: asking again gives the
-    running one; poll /v1/job/{id}; the other kind, normal or test, is a 409). 409 now if the pack,
-    resolved from the catalog, has problems or undecided mods (owner's decision U5, 2026-10-09)."""
+    """Queue the modpack's next build: 202 with its job, the panel's own; poll `job_get`. Needs a session, or an API
+    key with edit in Publish builds that reaches this modpack. One build per modpack: asking again answers the running
+    one, the other kind (normal or test) is a 409, and a modpack with problems or undecided mods is a 409
+    `build_blocked` before anything is queued. A test build is never the latest nor the recommended until approved,
+    and no build is installed on a server."""
     return await modpack.build_request(bundle_id=id, actor=actor, test=test)
 
-@router.get("/modpack/{id}/build", response_model=list[ModpackBuild])
+@router.get("/modpack/{id}/build", response_model=list[ModpackBuild], responses=errors(403, 404, 422))
 @inject
 async def build_find(
         id: str,
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
         actor: Actor = Depends(get_current_actor)
         ):
+    """The modpack's builds, each frozen with the lock it resolved, its loader version and its marks (test, name, star,
+    stable). Needs a session, or an API key with read in Modpacks that reaches this modpack. Nothing is resolved again:
+    a build never changes what it froze."""
     return await modpack.build_find(bundle_id=id, actor=actor)
 
-@router.get("/modpack/{id}/build/{number}", response_model=ModpackBuild)
+@router.get("/modpack/{id}/build/{number}", response_model=ModpackBuild, responses=errors(403, 404, 422))
 @inject
 async def build_get(
         id: str,
@@ -165,9 +245,16 @@ async def build_get(
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
         actor: Actor = Depends(get_current_actor)
         ):
+    """One build of the modpack by its number: the request it resolved, the lock it froze, its loader version and its
+    marks. Needs a session, or an API key with read in Modpacks that reaches this modpack. It installs nothing:
+    updating a server with a build is the panel's."""
     return await modpack.build_get(bundle_id=id, number=number, actor=actor)
 
-@router.get("/modpack/{id}/build/{number}/mrpack")
+@router.get("/modpack/{id}/build/{number}/mrpack", response_class=Response, responses={
+    200: {"description": "The .mrpack, as an attachment named after the modpack and the build.",
+          "content": {"application/x-modrinth-modpack+zip": {"schema": {"type": "string", "format": "binary"}}}},
+    **errors(403, 404, 422),
+})
 @inject
 async def build_mrpack(
         id: str,
@@ -175,12 +262,14 @@ async def build_mrpack(
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
         actor: Actor = Depends(get_current_actor)
         ):
-    """The build as a .mrpack for players: the same files the server gets, by Modrinth URL."""
+    """The build as a .mrpack for players: the same files the server gets, by Modrinth URL. Needs a session, or an API
+    key with read in Modpacks that reaches this modpack. Local files (jars not on Modrinth) are never in it."""
     filename, data = await modpack.build_mrpack(bundle_id=id, number=number, actor=actor)
     return Response(content=data, media_type="application/x-modrinth-modpack+zip",
                     headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
-@router.post("/modpack/{id}/build/{number}/approve", response_model=ApproveResult)
+@router.post("/modpack/{id}/build/{number}/approve", response_model=ApproveResult,
+             responses=errors(403, 404, 422, described={403: DANGEROUS_403}))
 @inject
 async def build_approve(
         id: str,
@@ -189,9 +278,10 @@ async def build_approve(
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
         actor: Actor = Depends(get_current_actor)
         ):
-    """Approve a test build (O8 B1): latest moves to it if it is the newest; a second approval changes
-    nothing (`approved` false), `recommend` included: `recommended` says whether it is the recommended,
-    and PUT /recommended moves it."""
+    """Approve a test build (O8 B1): latest moves to it if it is the newest, and with `recommend=true` the recommended
+    too; `recommended` says whether it is the recommended after the call. Needs a session, or an API key with edit in
+    Publish builds that reaches this modpack. A second approval changes nothing (`approved` false), and no API key
+    recommends a build older than the one in force (403 `dangerous_action`)."""
     return await modpack.build_approve(bundle_id=id, number=number, actor=actor, recommend=recommend)
 
 class BuildPatch(BaseModel):
@@ -210,22 +300,28 @@ class BuildPatch(BaseModel):
         return value
 
 
-@router.patch("/modpack/{id}/build/{number}", response_model=ModpackBuild)
+@router.patch("/modpack/{id}/build/{number}", response_model=ModpackBuild, responses=errors(403, 404, 422))
 @inject
 async def build_patch(
         id: str,
         number: int,
-        patch: BuildPatch,
+        patch: BuildPatch = Body(openapi_examples=BUILD_PATCH_EXAMPLES),
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
         actor: Actor = Depends(get_current_actor)
         ):
-    """Name, star or mark a build stable; a field left out is left as it is. The service asks a key for every
-    area the fields need before it writes anything (and the build is read only by the writes)."""
+    """Name, star or mark a build stable; a field left out is left as it is, and an empty body is a 422. Needs a
+    session, or an API key with edit in Modpacks for `name` and `starred` and in Publish builds for `stable`, that
+    reaches this modpack. Every area the fields need is asked before anything is written, and nothing the build froze
+    ever changes."""
     if not patch.model_fields_set:
         raise HTTP_422_UNPROCESSABLE_ENTITY("Send `name`, `starred`, `stable` or several")
     return await modpack.build_patch(id, number, patch.model_dump(include=patch.model_fields_set), actor)
 
-@router.put("/modpack/{id}/recommended/{number}", response_model=ModpackBundle)
+@router.put("/modpack/{id}/recommended/{number}", response_model=ModpackBundle,
+            responses=errors(403, 404, 409, 422, described={
+                403: DANGEROUS_403,
+                409: "The build is a test build not yet approved (`conflict`): approve it first.",
+            }))
 @inject
 async def build_recommend(
         id: str,
@@ -233,20 +329,22 @@ async def build_recommend(
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
         actor: Actor = Depends(get_current_actor)
         ):
-    """Point recommended at a build; going back is pointing at an older one."""
+    """Point the modpack's recommended build at this one; going back is pointing at an older one. Needs a session, or
+    an API key with edit in Publish builds that reaches this modpack. No API key points it at a build older than the
+    one in force (403 `dangerous_action`), and nothing is installed on a server."""
     return await modpack.build_recommend(bundle_id=id, number=number, actor=actor)
 
-@router.post("/modpack/{id}/catalog", response_model=Job, status_code=202)
+@router.post("/modpack/{id}/catalog", response_model=Job, status_code=202, responses=errors(403, 404, 422))
 @inject
 async def modpack_catalog(
         id: str,
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
         actor: Actor = Depends(get_current_actor),
         ):
-    """
-    «Actualizar desde Modrinth»: the pack's catalog job, checking Modrinth now (key `catalog:<id>`,
-    the panel's). Once a minute per pack; while one is queued, that one. Poll /v1/job/{id}.
-    """
+    """Check the modpack's mods against Modrinth now (the panel's «Actualizar desde Modrinth», key `catalog:<id>`):
+    202 with the catalog job; poll `job_get`. Needs a session, or an API key with edit in Modpacks that reaches this
+    modpack. Once a minute per modpack, and while one is queued it answers that one; it changes none of the modpack's
+    mods, pins or builds."""
     return await modpack.catalog_refresh(id, actor)
 
 def _into(into: Optional[str]) -> Optional[str]:
@@ -254,7 +352,7 @@ def _into(into: Optional[str]) -> Optional[str]:
         raise HTTP_422_UNPROCESSABLE_ENTITY("Ese modpack no existe")
     return into or None
 
-@router.post("/modpack/import/modrinth", response_model=Job, status_code=202)
+@router.post("/modpack/import/modrinth", response_model=Job, status_code=202, responses=errors(403, 404, 422))
 @inject
 async def modpack_import_modrinth(
         ref: str = Query(..., min_length=1, max_length=500, description="A Modrinth modpack: URL, slug or id"),
@@ -262,11 +360,18 @@ async def modpack_import_modrinth(
         importer: ModpackImportService = Depends(Provide[Dependences.modpackImportService]),
         actor: Actor = Depends(get_current_actor),
         ):
-    """Import a modpack published on Modrinth, as the panel does: a job (`modpack_import`). Poll
-    /v1/job/{id}; its checkpoint holds the report."""
+    """Import a modpack published on Modrinth, as the panel does: 202 with the `modpack_import` job, whose checkpoint
+    holds the report; poll `job_get`. Needs a session, or an API key with edit in Import: a new modpack (no `into`)
+    needs a key for every modpack, and `into` must be within the key's. With `into` it replaces what that modpack
+    brings and keeps what the admin added; it never builds nor touches a server."""
     return await importer.import_modrinth(ref.strip(), actor, into=_into(into))
 
 @router.post("/modpack/import/mrpack", response_model=Job, status_code=202,
+             responses=errors(403, 404, 413, 422, 429, described={
+                 413: "The upload is past 1 GiB (`content_too_large`); nothing is written.",
+                 429: "The temporary disk the uploads in flight and the files kept for their jobs may take is full "
+                      "(`quota_exceeded`): try again in a moment.",
+             }),
              openapi_extra={"requestBody": {"content": {"multipart/form-data": {"schema": {
                  "type": "object", "required": ["archivo"],
                  "properties": {"archivo": {"type": "string", "format": "binary",
@@ -278,12 +383,13 @@ async def modpack_import_mrpack(
         importer: ModpackImportService = Depends(Provide[Dependences.modpackImportService]),
         actor: Actor = Depends(get_current_actor),
         ):
-    """Import an uploaded .mrpack, Prism instance zip or CurseForge zip (field `archivo`; the last
-    needs the owner's key), as the panel does: the file is kept and the `modpack_import` job reads
-    it (O6), so a file that is not a pack, a .mrpack past 50 MiB or a pack for another target than
-    `into` fails the job, naming why (poll /v1/job/{id}). Any upload past 1 GiB is a 413; past the
-    temporary disk the uploads in flight and the files kept for their jobs may take, 429 (the form
-    is read only after reserving it). A key without Import is refused before anything is reserved."""
+    """Import an uploaded .mrpack, Prism instance zip or CurseForge zip (multipart field `archivo`; the last needs the
+    owner's CurseForge key), as the panel does: 202 with the `modpack_import` job, which reads the kept file (O6), so a
+    file that is not a pack, a .mrpack past 50 MiB or a pack for another target than `into` fails the job, naming why.
+    Needs a session, or an API key with edit in Import (a new modpack needs a key for every modpack, and `into` must be
+    within the key's), checked before anything is reserved. Any upload past 1 GiB is a 413, and past the temporary
+    disk the uploads in flight and the kept files may take, a 429 (the form is read only after reserving it); nothing
+    is built nor sent to a server."""
     await importer.import_allowed(actor, into=_into(into))
     async with _upload_room(request):
         form = await request.form(max_files=1, max_fields=1)
@@ -293,7 +399,7 @@ async def modpack_import_mrpack(
         async with _copy_room(archivo):
             return await importer.import_upload(archivo.file, archivo.filename or "", actor, into=_into(into))
 
-@router.post("/modpack/import/curseforge", response_model=Job, status_code=202)
+@router.post("/modpack/import/curseforge", response_model=Job, status_code=202, responses=errors(403, 404, 422))
 @inject
 async def modpack_import_curseforge_code(
         code: str = Query(..., min_length=1, max_length=40, description="A CurseForge profile code (it lives 7 days)"),
@@ -301,11 +407,17 @@ async def modpack_import_curseforge_code(
         importer: ModpackImportService = Depends(Provide[Dependences.modpackImportService]),
         actor: Actor = Depends(get_current_actor),
         ):
-    """Import a CurseForge profile code, as the panel does: a job. Only with the owner's CurseForge
-    key (422 without it); it uses an undocumented CurseForge endpoint (C5)."""
+    """Import a CurseForge profile code, as the panel does: 202 with the `modpack_import` job; poll `job_get`. Needs a
+    session, or an API key with edit in Import: a new modpack (no `into`) needs a key for every modpack, and `into`
+    must be within the key's. Only with the owner's CurseForge key (422 without it); it uses an undocumented
+    CurseForge endpoint (C5), and nothing of CurseForge's is kept."""
     return await importer.import_curseforge_code(code, actor, into=_into(into))
 
-@router.post("/modpack/{id}/resolve", response_model=Lock, responses={202: {"model": Job}})
+@router.post("/modpack/{id}/resolve", response_model=Lock, responses={
+    202: {"model": Job, "description": "The catalog lacks something: the catalog job that brings it. Poll `job_get`, "
+                                        "then ask again."},
+    **errors(403, 404, 422, 429, 502),
+})
 @inject
 async def modpack_resolve(
         id: str,
@@ -313,25 +425,28 @@ async def modpack_resolve(
         actor: Actor = Depends(get_current_actor),
         ):
     """
-    Resolve the modpack from the catalog: every project with its dependencies, replacements applied,
-    and the problems found. When the catalog lacks something, 202 with the catalog job that brings
-    it (spec 2026-10-09-economia-de-requests); poll /v1/job/{id} and ask again. Nothing is installed.
+    Resolve the modpack from the catalog: every mod with its dependencies and versions, the replacement rules applied,
+    and the problems found. Needs a session, or an API key with edit in Modpacks that reaches this modpack (the result
+    is saved, to show it). When the catalog lacks something, 202 with the catalog job that brings it (spec
+    2026-10-09-economia-de-requests); poll `job_get` and ask again. Nothing is installed and no build is made.
     """
     try:
         return await modpack.resolve(bundle_id=id, actor=actor)
     except CatalogPending as pending:
         return JSONResponse(status_code=202, content=jsonable_encoder(pending.job))
 
-@router.get("/replacement", response_model=list[ModpackReplacement])
+@router.get("/replacement", response_model=list[ModpackReplacement], responses=errors(403))
 @inject
 async def replacement_find(
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
         actor: Actor = Depends(get_current_actor)
         ):
-    """The global replacement rules; each pack can add or override them."""
+    """The global replacement rules: wherever a dependency asks for `project_id`, its `replacement` instead, or
+    nothing if it is null. Needs a session, or an API key with read in Global replacements. Each modpack can add or
+    override them in its own `replacements`, which this does not list."""
     return await modpack.replacement_find(actor=actor)
 
-@router.put("/replacement/{project_id}", response_model=ModpackReplacement)
+@router.put("/replacement/{project_id}", response_model=ModpackReplacement, responses=errors(403, 422))
 @inject
 async def replacement_set(
         project_id: str,
@@ -339,13 +454,19 @@ async def replacement_set(
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
         actor: Actor = Depends(get_current_actor)
         ):
+    """Set the global rule for one project: its substitute, or none to drop that dependency in every modpack. Needs a
+    session, or an API key with edit in Global replacements that reaches every modpack (a key limited to some gets
+    403). It takes effect at each modpack's next resolution, and a modpack's own rule for the project wins over it."""
     return await modpack.replacement_set(project_id=project_id, replacement=replacement, actor=actor)
 
-@router.delete("/replacement/{project_id}")
+@router.delete("/replacement/{project_id}", response_model=bool, responses=errors(403, 404, 422))
 @inject
 async def replacement_delete(
         project_id: str,
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
         actor: Actor = Depends(get_current_actor)
         ):
+    """Remove the global rule for one project; it answers `true`, and a project without a rule is a 404. Needs a
+    session, or an API key with edit in Global replacements that reaches every modpack (a key limited to some gets
+    403). A modpack's own rule for that project stays."""
     return await modpack.replacement_delete(project_id=project_id, actor=actor)

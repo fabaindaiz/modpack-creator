@@ -33,25 +33,51 @@ def include_routers_v1(app: FastAPI) -> None:
     app.include_router(pterodactyl.router, prefix=ROUTE_PREFIX)
     app.include_router(users.router, prefix=ROUTE_PREFIX)
 
+# The tags of /v1, in the order the docs page shows them. A tag's name is part of each operation's deep link
+# (`/docs#/<tag>/<operationId>`, which `/llms.txt` uses), so it is not renamed; the description says which areas of an
+# API key its operations need (d-7985ee-949803, d-7985ee-8b8143). `tests/test_openapi.py` fails on a tag in use that
+# is not here, and on one here that no operation uses.
 tags_metadata = [
     {
         "name": "modpack",
-        "description": "Modpack endpoints. Query data and manage modpacks.",
+        "description": "Modpacks, their mods, builds, replacement rules and imports. Reading a modpack needs the "
+                       "**Modpacks** area at read and changing it at edit; making, approving and recommending builds "
+                       "needs **Publish builds**; importing needs **Import**; the global replacement rules need "
+                       "**Global replacements**. A key limited to some modpacks sees only those, and gets 404 for "
+                       "the rest. Dangerous changes (a loader, a Minecraft version, a bridge, a step back) answer "
+                       "403 `dangerous_action` to every key: they stay in the panel.",
+    },
+    {
+        "name": "notes",
+        "description": "Notes on a build or on a mod's version of a modpack: whether it works, with an error pasted. "
+                       "Reading needs the **Notes** area at read and writing at edit. Only its author edits a note; "
+                       "archiving is deleting.",
+    },
+    {
+        "name": "knowledge",
+        "description": "The knowledge base: mods that fail together, or one version alone, seen in some modpacks. "
+                       "Reading needs the **Knowledge** area at read and marking or editing at edit. Confirming or "
+                       "rejecting an entry is the operator's, so no API key does it.",
     },
     {
         "name": "modrinth",
-        "description": "Modrinth endpoints. Query data and manage Modrinth projects and versions.",
+        "description": "The catalog of Modrinth projects this installation keeps. Reading needs the **Modpacks** area "
+                       "at read; bringing projects from Modrinth into the catalog needs it at edit.",
     },
     {
         "name": "pterodactyl",
-        "description": "Pterodactyl endpoints. Query data and manage Pterodactyl servers.",
+        "description": "Servers: the Pterodactyl servers of the panel, their scans and how they compare with a build "
+                       "(the **Servers** area, read only). No API key writes to a server, lists its files, or queues "
+                       "a scan, an import, an update or a rollback, whatever its permissions: those are the "
+                       "panel's, and updating or rolling back is the operator's.",
     },
     {
         "name": "jobs",
-        "description": "Job endpoints. Follow the work the job worker runs.",
+        "description": "The jobs the worker runs: builds, catalog checks, imports, scans, updates. A job answers to a "
+                       "key that reads the area of its kind and reaches its modpack; otherwise it is a 404.",
     },
     {
         "name": "users",
-        "description": "User endpoints. Query user data.",
-    }
+        "description": "The caller's own user. Any session or API key reads it, whatever its permissions.",
+    },
 ]

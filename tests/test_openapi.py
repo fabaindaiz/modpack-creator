@@ -5,14 +5,26 @@ FastAPI's own `/docs`, `/redoc` and `/openapi.json` are public; here they are of
 serve the docs page, its OAuth2 redirect, ReDoc (when `REDOCS_PATH` is set), the schema and `/llms.txt` only to a
 session or an API key. Without a credential the JSON and the text answer 401 and a page goes to the login; with the
 `API_KEYS` switch off, a key opens none of them (risk 4 of the plan). The schema's `operationId`s are short and unique,
-it declares `HTTPBearer`, and every `operationId` that `/llms.txt` names exists in it."""
+it declares `HTTPBearer`, and every `operationId` that `/llms.txt` names exists in it.
+
+Every operation of `/v1` is documented for whoever writes a client (task 9, second half): a description of several
+sentences whose «Needs …» sentence names the area and level a key needs, read from `KEY_METHODS` and not from a list
+here; a success schema; each error it documents with the `{detail, code}` body (d-7985ee-ca8f3c); an example on every
+JSON body, which the route itself accepts; and every tag described. A `response_model` filters what it does not
+declare, so one route per area is sent through a double and must answer exactly what it answered without one."""
 import re
 from collections.abc import Iterator
+from datetime import datetime, timezone
 from typing import Any
 
 import pytest
+from beanie import PydanticObjectId
+from dependency_injector import providers
 from fastapi import FastAPI
+from fastapi.encoders import jsonable_encoder
+from fastapi.routing import APIRoute, RouteContext, iter_route_contexts
 from fastapi.testclient import TestClient
+from pydantic import BaseModel, TypeAdapter
 from starlette.middleware.sessions import SessionMiddleware
 
 from src.exceptions import add_error_handlers
@@ -22,6 +34,7 @@ from src.routers.v1 import docs
 from tests._actors import EDITOR, session_for
 from tests._session import session_cookie
 from tests.test_api_key_auth import INVALID, UNKNOWN_KEY, World, bearer, build_world
+from tests.test_routes_key_scopes import service_calls
 
 SECRET = "test-session-secret"
 DOCS, REDOCS = "/docs", "/redoc"
@@ -243,3 +256,241 @@ def test_llms_txt_links_follow_docs_path() -> None:
 def test_the_csp_exemption_names_exactly_the_docs_routes() -> None:
     assert docs.csp_exempt_paths("/docs", None) == ("/docs", "/docs/oauth2-redirect", "/openapi.json")
     assert docs.csp_exempt_paths("/docs", "/redoc") == ("/docs", "/docs/oauth2-redirect", "/openapi.json", "/redoc")
+
+
+# Each operation documented (task 9, second half).
+
+SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z`«(])")
+# The sentence of a description that says what a caller needs: a session, or a key with an area and a level.
+NEEDS = re.compile(r"\bNeeds\b[^.]*\.")
+
+
+def sentences(text: str) -> list[str]:
+    return [s for s in SENTENCE_END.split(" ".join(text.split())) if s.strip()]
+
+
+def by_operation_id() -> dict[str, dict[str, Any]]:
+    return {op["operationId"]: op for _, _, op in operations(schema())}
+
+
+def route_contexts() -> dict[str, RouteContext]:
+    """Each operation of the schema with its route, to read what its endpoint calls and what its body takes."""
+    ids = set(by_operation_id())
+    found = {}
+    for context in iter_route_contexts(build_app().routes):
+        route = context.original_route
+        if isinstance(route, APIRoute) and docs.operation_id(route) in ids:
+            found[docs.operation_id(route)] = context
+    assert set(found) == ids
+    return found
+
+
+def resolve(spec: dict[str, Any], node: dict[str, Any]) -> dict[str, Any]:
+    while "$ref" in node:
+        node = spec["components"]["schemas"][node["$ref"].rsplit("/", 1)[1]]
+    return node
+
+
+def test_every_operation_has_a_description_of_several_sentences() -> None:
+    ops = by_operation_id()
+    short = {i: op.get("description", "") for i, op in ops.items() if len(sentences(op.get("description", ""))) < 2}
+    assert short == {}, sorted(short)
+    assert len(ops) > 40
+
+
+def test_every_operation_declares_what_it_answers_on_success() -> None:
+    """A JSON success with a schema (a `response_model`), a non-JSON content declared with its own schema (the
+    .mrpack), or a 204 without a body: never FastAPI's empty `{}` of a route that returns whatever it returns."""
+    undeclared = []
+    for op_id, op in by_operation_id().items():
+        ok = False
+        for status, response in op["responses"].items():
+            if not status.startswith("2"):
+                continue
+            content = response.get("content", {})
+            ok |= status == "204" and not content
+            ok |= any(media.get("schema") not in (None, {}) for media in content.values())
+        if not ok:
+            undeclared.append(op_id)
+    assert undeclared == []
+
+
+def test_every_documented_error_answers_detail_and_code() -> None:
+    """d-7985ee-ca8f3c: also the 422 of a request FastAPI refuses (`invalid_request`), which FastAPI's default
+    `HTTPValidationError` would document without `code`. Every operation documents its 401."""
+    spec = schema()
+    wrong, without_401 = [], []
+    for _, _, op in operations(spec):
+        errors = {s: r for s, r in op["responses"].items() if s[0] in "45"}
+        if "401" not in errors:
+            without_401.append(op["operationId"])
+        for status, response in errors.items():
+            body = response.get("content", {}).get("application/json", {}).get("schema")
+            shape = resolve(spec, body) if body else {}
+            if not {"detail", "code"} <= set(shape.get("properties", {})) or \
+                    not {"detail", "code"} <= set(shape.get("required", [])):
+                wrong.append((op["operationId"], status))
+    assert wrong == []
+    assert without_401 == []
+
+
+def test_every_tag_in_use_is_described_and_none_is_stale() -> None:
+    import main
+    from src.routers.v1 import tags_metadata
+
+    names = [tag["name"] for tag in tags_metadata]
+    assert len(names) == len(set(names))
+    used = {tag for _, _, op in operations(schema()) for tag in op.get("tags", [])}
+    assert used == set(names)
+    assert all(len(sentences(tag["description"])) >= 2 for tag in tags_metadata), names
+    assert main.app.openapi_tags is tags_metadata
+
+
+def test_each_description_names_the_area_and_level_a_key_needs() -> None:
+    """The «Needs …» sentence names exactly the areas `KEY_METHODS` gives the methods the endpoint calls, with the
+    level; an operator's or a closed action says that no key reaches it; a route no method marks takes any key."""
+    from src.library.auth.roles import OPERATOR_METHODS
+    from src.library.auth.scopes import AREA_NAMES, KEY_METHODS
+
+    ops = by_operation_id()
+    wrong: dict[str, str] = {}
+    for op_id, context in route_contexts().items():
+        found = NEEDS.findall(" ".join(ops[op_id].get("description", "").split()))
+        if len(found) != 1:
+            wrong[op_id] = f"{len(found)} «Needs» sentences"
+            continue
+        needs = found[0]
+        named = {name for name in AREA_NAMES.values() if name in needs}
+        calls = service_calls(context.endpoint)
+        rules = [KEY_METHODS[c] for c in calls if c in KEY_METHODS]
+        if any(c in OPERATOR_METHODS for c in calls):
+            if "operator role" not in needs or "no API key" not in needs or named:
+                wrong[op_id] = needs
+        elif any(rule.level is None for rule in rules):
+            if "no API key" not in needs or named:
+                wrong[op_id] = needs
+        elif rules:
+            areas = {AREA_NAMES[a] for rule in rules for a in rule.areas}
+            levels = {rule.level for rule in rules if rule.level}
+            if named != areas or not all(re.search(rf"\b{level}\b", needs) for level in levels):
+                wrong[op_id] = f"{needs} (expected {sorted(areas)} at {sorted(levels)})"
+        elif "any API key" not in needs or named:
+            wrong[op_id] = needs
+    assert wrong == {}
+
+
+def test_every_json_body_has_an_example_the_route_accepts() -> None:
+    """An example is what a reader copies: it must validate against the body the route takes, and a model's example
+    names only fields the model has (an unknown one is ignored, so a typo in it would still validate)."""
+    ops = by_operation_id()
+    examined, wrong = 0, []
+    for op_id, context in route_contexts().items():
+        bodies = context.dependant.body_params
+        if not bodies:
+            continue
+        assert len(bodies) == 1, op_id
+        annotation = bodies[0].field_info.annotation
+        examined += 1
+        examples = ops[op_id]["requestBody"]["content"]["application/json"].get("examples", {})
+        if not examples:
+            wrong.append((op_id, "no example"))
+        for name, example in examples.items():
+            value = example["value"]
+            try:
+                TypeAdapter(annotation).validate_python(value)
+            except ValueError as error:
+                wrong.append((op_id, f"{name}: {error}"))
+            if isinstance(annotation, type) and issubclass(annotation, BaseModel):
+                known = {field.alias or field_name for field_name, field in annotation.model_fields.items()}
+                if set(value) - known:
+                    wrong.append((op_id, f"{name}: unknown fields {sorted(set(value) - known)}"))
+    assert wrong == []
+    assert examined >= 13
+
+
+# A response_model filters what it does not declare: the body of one route per area, through a double, is the one
+# FastAPI wrote without a model (`jsonable_encoder` of what the service returned).
+
+NOW = datetime(2026, 12, 3, 12, 0, tzinfo=timezone.utc)
+
+
+def _samples() -> list[tuple[str, str, str, str, Any]]:
+    """(area, provider, method, path, what the service returns), with every field the models have filled."""
+    from src.library.scan import LocalFile
+    from src.model.jobs import Job
+    from src.model.modpack import ModpackBundle, PackProject, ProjectOrigin
+    from src.model.modpack.known_issue import IssueSide, KnownIssue
+    from src.model.modpack.note import VersionNote
+    from src.model.pterodactyl import PterodactylServer
+    from src.model.users.internal import UsersInternal, UsersProviderAuthentik
+    from src.model.utils import MinecraftLoaders
+
+    bundle = ModpackBundle.model_construct(
+        id=PydanticObjectId("a" * 24), name="Survival", description="Our server", version="1.21.1",
+        loader=MinecraftLoaders.fabric, loader_version="0.16.9",
+        projects=[PackProject(project_id="AANobbMI", origin=ProjectOrigin.admin)],
+        local_files=[LocalFile(filename="private.jar", sha512="f" * 128, sha1="e" * 40, size=1024)],
+        pins={"AANobbMI": "Yp8wLY1P"}, replacements={"P7dR8mSH": None}, server_decisions={"AANobbMI": True},
+        channel_exceptions={"AANobbMI": "beta"}, secondary_loaders=["connector"], latest_build=3,
+        recommended_build=2, modrinth_checked_at=NOW)
+    job = Job.model_construct(id=PydanticObjectId("b" * 24), kind="build_create", key="build:" + "a" * 24,
+                              payload={"bundle_id": "a" * 24}, status="queued", created_at=NOW, updated_at=NOW)
+    note = VersionNote.model_construct(id=PydanticObjectId("c" * 24), bundle_id="a" * 24, build_number=2,
+                                       verdict="fails", text="Crashes on start", error="[masked]",
+                                       author=EDITOR.ref(), at=NOW, rev=1, key="n1", archived=False, previous=[])
+    issue = KnownIssue.model_construct(id=PydanticObjectId("d" * 24), a=IssueSide(project_id="AANobbMI", title="Sodium"),
+                                       b=None, status="suspected", summary="Black screen", note_ids=["c" * 24],
+                                       seen_in=["a" * 24], also_game_versions=[], author=EDITOR.ref(), at=NOW,
+                                       updated_at=NOW, rev=0, key="k1", game_version="1.21.1", loader="fabric")
+    server = PterodactylServer.model_construct(id=PydanticObjectId("e" * 24), identifier="1a2b3c4d", internal_id=7,
+                                               uuid="1a2b3c4d-0000", name="Survival", node="node-1", description="",
+                                               status=None, is_suspended=False, is_installing=False,
+                                               is_transferring=False, bundle_id="a" * 24)
+    user = UsersInternal.model_construct(id=PydanticObjectId("f" * 24), email="ed@idp.test", name="Eddie",
+                                         provider=UsersProviderAuthentik(iss=EDITOR.iss, sub=EDITOR.sub, name="Eddie",
+                                                                         email="ed@idp.test", email_verified=True),
+                                         groups=["modpack-admins"], last_login_at=NOW)
+    pack = "a" * 24
+    return [
+        ("Modpacks", "modpackService", "GET", f"/v1/modpack/{pack}", bundle),
+        ("Modpacks", "modpackService", "GET", "/v1/modpack", [bundle]),
+        ("Publish builds", "modpackService", "POST", f"/v1/modpack/{pack}/build", job),
+        ("Notes", "noteService", "GET", f"/v1/note/{'c' * 24}", note),
+        ("Knowledge", "knowledgeService", "GET", f"/v1/knowledge/{'d' * 24}", issue),
+        ("Global replacements", "modpackService", "DELETE", "/v1/replacement/P7dR8mSH", True),
+        ("Import", "modpackImportService", "POST", "/v1/modpack/import/modrinth?ref=fabulously-optimized", job),
+        ("Servers", "pterodactylService", "GET", f"/v1/server/{'e' * 24}", server),
+        ("Servers", "pterodactylService", "GET", "/v1/server", [server]),
+        ("any", "usersService", "GET", "/v1/users/me", user),
+    ]
+
+
+class Returns:
+    """A service whose every method answers `value`."""
+
+    def __init__(self, value: Any) -> None:
+        self.value = value
+
+    def __getattr__(self, name: str) -> Any:
+        async def method(*args: Any, **kwargs: Any) -> Any:
+            return self.value
+        return method
+
+
+@pytest.mark.parametrize("area,provider,method,path,value", _samples(), ids=lambda v: v if isinstance(v, str) else "")
+def test_a_response_model_leaves_the_body_unchanged(area: str, provider: str, method: str, path: str,
+                                                   value: Any) -> None:
+    import main
+    from src.dependences import get_current_actor, get_current_user
+
+    app = FastAPI()
+    include_routers_v1(app)
+    app.dependency_overrides[get_current_actor] = lambda: EDITOR
+    app.dependency_overrides[get_current_user] = lambda: value
+    getattr(main.container, provider).override(providers.Object(Returns(value)))
+    try:
+        answer = TestClient(app, base_url="https://testserver").request(method, path)
+    finally:
+        getattr(main.container, provider).reset_override()
+    assert answer.status_code < 300, answer.text
+    assert answer.json() == jsonable_encoder(value)
