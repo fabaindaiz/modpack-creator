@@ -210,6 +210,15 @@ def _rev(bundle: ModpackBundle, project_id: str) -> int:
 PIN_BUSY = "La versión fijada de ese mod cambió mientras tanto; vuelve a intentarlo"
 
 
+def _confirm_hint(actor: Optional[Actor], intent: str, flag: str, action: str) -> str:
+    """How a 409 that asks to confirm ends (T2 of d-7985ee-bba5b4): a session repeats with `flag`; a key never
+    confirms a dangerous action (d-7985ee-a6964a), so «repite con» would lead it into a 403 `dangerous_action`:
+    it is told that a person does it from the panel."""
+    if is_key(actor):
+        return f"Una clave de API no confirma {action}: {intent[0].lower() + intent[1:]}, que lo haga una persona desde el panel."
+    return f"{intent}, repite con {flag}=true."
+
+
 @dataclass(frozen=True)
 class PinDowngrade:
     """A pin before the mod's floor (F27, d-7985ee-c62c61): the floor's version, the pin's, and what
@@ -617,8 +626,9 @@ class ModpackService():
                               + ")")
             elif downgrades:
                 first = downgrades[sorted(downgrades)[0]]
-                raise DowngradeRefused(" ".join(d.text for _, d in sorted(downgrades.items())) +
-                                       " Para fijarlas igual, repite con confirm_downgrade=true.", first)
+                raise DowngradeRefused(" ".join(d.text for _, d in sorted(downgrades.items())) + " " +
+                                       _confirm_hint(actor, "Para fijarlas igual", "confirm_downgrade",
+                                                     "una baja de versión"), first)
         updated = await self.modpackDB.bundle_update(bundle_id=bundle_id, patch=patch)
         await self.audit.record(actor, "bundle.update", _bundle(bundle_id))
         return updated
@@ -723,7 +733,7 @@ class ModpackService():
             if not MODRINTH_ID.fullmatch(value):
                 raise HTTP_422_UNPROCESSABLE_ENTITY(f"'{value}' no es un id de Modrinth")
         bundle = await self.modpackDB.bundle_get(bundle_id)
-        found, downgrade = await self._pin_checked(bundle, project_id, version_id, confirm_downgrade)
+        found, downgrade = await self._pin_checked(bundle, project_id, version_id, confirm_downgrade, actor=actor)
         if downgrade is not None:
             # Confirmed going back: never a key's (d-7985ee-a6964a; N7 of the inventory).
             key_dangerous(actor, f"pin a mod below the version in use ({downgrade.title} {downgrade.floor_number} → "
@@ -791,7 +801,8 @@ class ModpackService():
                 chosen = view.by_key(f"{source.value}:{server_id}") if server_id is not None else view.origin(source)
                 if chosen is None:
                     raise HTTP_422_UNPROCESSABLE_ENTITY(f"Ese mod no tiene la versión de origen «{ORIGIN_LABEL[source]}»")
-                _, downgrade = await self._pin_checked(bundle, project_id, chosen.version_id, confirm_downgrade)
+                _, downgrade = await self._pin_checked(bundle, project_id, chosen.version_id, confirm_downgrade,
+                                                       actor=actor)
                 if downgrade is not None:
                     # No /v1 route reaches it (inventory §8): defence in depth, as pin_set.
                     key_dangerous(actor, f"pin a mod below the version in use ({downgrade.title} "
@@ -873,10 +884,11 @@ class ModpackService():
         return result
 
     async def _pin_checked(self, bundle: ModpackBundle, project_id: str, version_id: str,
-                           confirm_downgrade: bool, downgrade: bool = True
+                           confirm_downgrade: bool, downgrade: bool = True, actor: Optional[Actor] = None
                            ) -> tuple[ModrinthVersion, Optional[PinDowngrade]]:
         """pin_set's checks, for any way of pinning: the project is the pack's or its resolution's,
-        the version is that project's and keeps its way, and a step back needs `confirm_downgrade`.
+        the version is that project's and keeps its way, and a step back needs `confirm_downgrade`
+        (refused to a key with where it is done instead: T2 of d-7985ee-bba5b4).
         Without `downgrade`, the step back is left to the caller (the PATCH asks it of all its pins at once)."""
         if project_id not in {p.project_id for p in bundle.projects} and not await self._resolution_names(bundle, project_id):
             raise HTTP_422_UNPROCESSABLE_ENTITY("Ese proyecto no está en el modpack ni es una de sus dependencias")
@@ -899,7 +911,10 @@ class ModpackService():
             return found, None
         back = (await self.pin_downgrades(bundle, {project_id: version_id})).get(project_id)
         if back is not None and not confirm_downgrade:
-            raise DowngradeRefused(back.text, back)
+            # The panel asks with its dialog and /v1's description names the flag; a key is told where it is done.
+            hint = " " + _confirm_hint(actor, "Para fijarla igual", "confirm_downgrade", "una baja de versión") \
+                if is_key(actor) else ""
+            raise DowngradeRefused(back.text + hint, back)
         return found, back
 
     @key_area(Area.MODPACKS, "edit", pack="bundle_id")
@@ -926,7 +941,8 @@ class ModpackService():
             label = next((b.label for b in BRIDGES if b.host == loader and b.key in bundle.secondary_loaders), "el puente")
             way = (f"vía {label} → nativa ({loader})", f"nativa → vía {label}")[0 if native else 1]
             raise ViaChangeRefused(
-                f"{title}: {way}. {VIA_RISK} Para hacerlo igual, repite con confirm_via=true.", project_id=project_id,
+                f"{title}: {way}. {VIA_RISK} " + _confirm_hint(actor, "Para hacerlo igual", "confirm_via",
+                                                               "un cambio de vía"), project_id=project_id,
                 title=title, to_native=native, change=f"{title}: {way}")
         updated = await self.modpackDB.bundle_native_only_set(bundle_id, project_id, native)
         await self.audit.record(actor, "bundle.via", _bundle(bundle_id),
