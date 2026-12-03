@@ -95,6 +95,10 @@ app = FastAPI(title="Modpack Creator API",
               redoc_url=getenv_opt("REDOCS_PATH"),
               openapi_tags=tags_metadata,
               lifespan=lifespan)
+# Every error answers {detail, code} (d-7985ee-ca8f3c). At import: the handlers are fixed when the app first
+# starts, before the lifespan mounts /v1.
+from src.exceptions import add_error_handlers
+add_error_handlers(app)
 # Mounted at import: it needs nothing the lifespan sets up, and has no session (i-7985ee-90f944).
 app.include_router(health.router)
 # The panel, also at import: its pages need only the session, and its handler for requests without

@@ -31,7 +31,7 @@ class SameOriginMiddleware:
             allowed = True
         if allowed:
             return await self.app(scope, receive, send)
-        response = JSONResponse({"detail": "Cross-origin request refused"}, status_code=403)
+        response = JSONResponse({"detail": "Cross-origin request refused", "code": "cross_origin"}, status_code=403)
         await response(scope, receive, send)
 
 class SecurityHeadersMiddleware:

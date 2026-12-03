@@ -35,7 +35,8 @@ def _client() -> TestClient:
 def test_cross_site_post_is_refused():
     r = _client().post("/x", headers={"Sec-Fetch-Site": "cross-site"})
     assert r.status_code == 403
-    assert r.json() == {"detail": "Cross-origin request refused"}
+    # The API's error shape (d-7985ee-ca8f3c): the detail as before, and a code.
+    assert r.json() == {"detail": "Cross-origin request refused", "code": "cross_origin"}
 
 
 def test_same_site_post_is_refused():
@@ -126,7 +127,8 @@ def test_main_app_refuses_a_cross_site_write_to_v1() -> None:
 
     client = TestClient(main.app)
     refused = client.post("/v1/modpack", headers={"Sec-Fetch-Site": "cross-site"}, json={})
-    assert (refused.status_code, refused.json()) == (403, {"detail": "Cross-origin request refused"})
+    assert (refused.status_code, refused.json()) == (
+        403, {"detail": "Cross-origin request refused", "code": "cross_origin"})
     assert client.post("/v1/modpack", json={}).status_code != 403
 
 

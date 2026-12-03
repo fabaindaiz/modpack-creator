@@ -245,4 +245,4 @@ def test_v1_still_answers_in_english() -> None:
         app.router.routes[:] = routes
         app.dependency_overrides.pop(get_current_user, None)
     assert response.status_code == 409
-    assert response.json() == {"detail": "Bundle 'b1' has no build"}
+    assert response.json() == {"detail": "Bundle 'b1' has no build", "code": "conflict"}

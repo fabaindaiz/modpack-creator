@@ -9,6 +9,7 @@ from src.library.api.client import (
     PterodactylAPI,
 )
 from src.database import (
+    ApiKeyDatabase,
     AuditDatabase,
     DiagnosticsDatabase,
     HealthDatabase,
@@ -30,6 +31,7 @@ from src.services.modpack_import import ModpackImportService
 from src.library.api.client.curseforge import CurseForgeAPI
 from src.library.api.limiter import CURRENT_USER, RateLimiter
 from src.services import (
+    ApiKeyService,
     AuditService,
     DiagnosticsService,
     HealthService,
@@ -74,6 +76,7 @@ class Dependences(containers.DeclarativeContainer):
     updateCheckDatabase = providers.Singleton(UpdateCheckDatabase)
     noteDatabase = providers.Singleton(NoteDatabase)
     knowledgeDatabase = providers.Singleton(KnowledgeDatabase)
+    apiKeyDatabase = providers.Singleton(ApiKeyDatabase)
 
     workerBeat = providers.Singleton(WorkerBeat)
     healthService = providers.Singleton(HealthService, healthDatabase, workerBeat)
@@ -92,6 +95,8 @@ class Dependences(containers.DeclarativeContainer):
     # O8 tanda 2: notes on builds and mods' versions.
     noteService = providers.Singleton(NoteService, noteDatabase, auditService, pterodactylDatabase, modpackDatabase)
     # O8 tanda 3: the knowledge base.
+    # API keys (d-7985ee-36a9c9): created, listed, revoked and resolved; the switch is API_KEYS.
+    apiKeyService = providers.Singleton(ApiKeyService, apiKeyDatabase, usersService, auditService)
     knowledgeService = providers.Singleton(KnowledgeService, knowledgeDatabase, modrinthDatabase, modrinthAPI, auditService, modpackDatabase, noteDatabase)
 
 async def close_clients(container: Dependences) -> None:
