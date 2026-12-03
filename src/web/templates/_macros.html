@@ -108,7 +108,7 @@
 {# A button. `disabled_reason` disables it and says why (e.g. "Requiere operador"). #}
 {% macro button(label, kind="primary", type="button", attrs={}, disabled_reason=None, small=False, icon_name=None) %}
 <button type="{{ type }}"
-  class="touch-target inline-flex items-center justify-center gap-1.5 rounded-lg font-medium shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50 {{ 'px-2 py-1 text-xs' if small else 'px-3 py-1.5 text-sm' }} {{ BUTTON_KINDS[kind] }}"
+  class="touch-target inline-flex items-center justify-center gap-1.5 rounded-lg font-medium shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50 {{ 'px-2 py-1 text-xs' if small else 'px-3 py-1.5 text-sm' }} {{ 'whitespace-nowrap' if label | string | length <= 24 else '' }} {{ BUTTON_KINDS[kind] }}"
   {%- if kind in PROMINENT_KINDS %} data-prominent{% endif %}
   {%- if disabled_reason %} disabled title="{{ disabled_reason }}" aria-disabled="true"{% endif %}
   {{- attrs | xmlattr }}
@@ -120,14 +120,14 @@
 {# `loading`: what the link says once clicked, for a page that waits for Modrinth (O6; app.js). #}
 {% macro link_button(label, href, kind="secondary", small=False, loading=None) %}
 <a href="{{ href }}"{% if loading %} data-loading="{{ loading }}"{% endif %}{% if kind in PROMINENT_KINDS %} data-prominent{% endif %}
-  class="touch-target inline-flex items-center justify-center gap-1.5 rounded-lg font-medium shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 {{ 'px-2 py-1 text-xs' if small else 'px-3 py-1.5 text-sm' }} {{ BUTTON_KINDS[kind] }}">{{ label }}</a>
+  class="touch-target inline-flex items-center justify-center gap-1.5 rounded-lg font-medium shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 {{ 'px-2 py-1 text-xs' if small else 'px-3 py-1.5 text-sm' }} {{ 'whitespace-nowrap' if label | string | length <= 24 else '' }} {{ BUTTON_KINDS[kind] }}">{{ label }}</a>
 {% endmacro %}
 
 {# The prominent next action after a result: a primary link with an arrow. `kind` "secondary" for the
    alternatives of one next step (one primary among them: F2 sweep, `primaries_over`). #}
 {% macro next_step(label, href, kind="primary") %}
 <a href="{{ href }}"{% if kind in PROMINENT_KINDS %} data-prominent{% endif %}
-  class="touch-target inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 {{ BUTTON_KINDS[kind] }}">{{ label }} <span aria-hidden="true">→</span></a>
+  class="touch-target inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 {{ 'whitespace-nowrap' if label | string | length <= 24 else '' }} {{ BUTTON_KINDS[kind] }}">{{ label }} <span aria-hidden="true">→</span></a>
 {% endmacro %}
 
 {# A Lucide icon from the panel's sprite (d-7985ee-01ad81): decorative, so hidden from readers; the
@@ -277,7 +277,7 @@
 {% if project_id is modrinth_ref -%}
 {% set from_pack = 'pack=' ~ pack if pack is bundle_ref else '' -%}
 {% set panel_query = ['desde=' ~ desde if desde is modrinth_ref else '', from_pack] | select | join('&') -%}
-<a href="/mods/{{ project_id }}{{ '?' ~ from_pack if from_pack else '' }}" hx-get="/mods/{{ project_id }}/panel{{ '?' ~ panel_query if panel_query else '' }}" hx-target="#mod-drawer-body" hx-swap="innerHTML" data-mod-link class="font-medium underline-offset-2 hover:underline{{ " " ~ classes if classes else "" }}">{{ title }}</a>
+<a href="/mods/{{ project_id }}{{ '?' ~ from_pack if from_pack else '' }}" hx-get="/mods/{{ project_id }}/panel{{ '?' ~ panel_query if panel_query else '' }}" hx-target="#mod-drawer-body" hx-swap="innerHTML" data-mod-link class="font-medium underline-offset-2 hover:underline {{ 'whitespace-nowrap' if title | string | length <= 24 else '' }}{{ " " ~ classes if classes else "" }}">{{ title }}</a>
 {%- else -%}
 {{ title }}
 {%- endif %}
@@ -405,28 +405,35 @@
 <p>Marcados «En el servidor»: {{ on_server }} · Aceptan beta: {{ exceptions | length - alphas }}{% if alphas %} · Aceptan alpha: {{ alphas }}{% endif %}</p>
 {%- endmacro %}
 
-{# Where a card list's line turns into its columns (whole classes, so the build sees them):
-   - `sm`, the default: at the viewport's `sm:`; under it the line's parts wrap in two or so lines.
-   - `container`: at the list's own width, Tailwind's `@2xl` container size (42 rem), wherever the
-     list sits; under it the line is two lines of its own (the jobs, owner 2026-12-03: in a list about
-     700 px wide six columns split «Olga Operator» and cut «Operato/r»). Its `cols` carry the `@2xl:` prefix.
-     The line breaks no word: a part that can outgrow it says so itself (`wrap-break-word`). #}
+{# Where a card list's line turns into its columns (whole classes, so the build sees them): always at
+   the list's own width (a container query), wherever the list sits; under it the line is two lines of
+   its own, each a `flex flex-wrap` span that dissolves (`@…:contents`) into the columns. The jobs, owner
+   2026-12-03: in a list about 700 px wide six columns split «Olga Operator» and cut «Operato/r»; the
+   dashboard's and the audit's, at text 200 %, cut «Survival» and «Sin modpack» letter by letter.
+   - `container`, the default: from Tailwind's `@2xl` (42 rem); its `cols` carry the `@2xl:` prefix.
+   - `container-lg`: from `@lg` (32 rem), for three columns (the dashboard's builds, in its side column).
+   - `container-3xl`: from `@3xl` (48 rem), for four wide ones (the audit).
+   A list's columns, with their gaps and the line's ▸, fit the size it shows them from
+   (tests/test_web_tables.py). The line breaks no word: a part that can outgrow it says so itself
+   (`wrap-break-word`), and no column shrinks under the word it holds. #}
 {% set CARD_LAYOUTS = {
-  "sm": {"frame": "", "head": "hidden sm:flex",
-         "line": "flex-wrap items-center gap-x-3 gap-y-1 break-words sm:grid sm:items-start"},
   "container": {"frame": "@container", "head": "hidden @2xl:flex",
                 "line": "flex-col gap-1 @2xl:grid @2xl:items-start @2xl:gap-x-3"},
+  "container-lg": {"frame": "@container", "head": "hidden @lg:flex",
+                   "line": "flex-col gap-1 @lg:grid @lg:items-start @lg:gap-x-3"},
+  "container-3xl": {"frame": "@container", "head": "hidden @3xl:flex",
+                    "line": "flex-col gap-1 @3xl:grid @3xl:items-start @3xl:gap-x-3"},
 } %}
 
 {#
   A list of expandable cards (A8): what the audit log and the jobs show instead of a table.
-    {% call ui.card_list("Nada.", "Trabajos", headers=[...], cols="sm:grid-cols-[...]") %}...{% endcall %}
+    {% call ui.card_list("Nada.", "Trabajos", headers=[...], cols="@2xl:grid-cols-[...]") %}...{% endcall %}
   The cards come from the call block; `empty` is shown when it renders none, as `table`'s, with
   `empty_icon` and `action`. `headers` and `cols` (the same class the cards get) add a heading line
-  that aligns with the columns from `sm:` on, or from the list's own `@2xl` with `layout="container"`
-  (CARD_LAYOUTS; its cards take the same `layout`).
+  that aligns with the columns from the list's own width on: `@2xl` by default, or the size its
+  `layout` names (CARD_LAYOUTS; its cards take the same `layout`).
 #}
-{% macro card_list(empty="Nada que mostrar.", caption=None, headers=None, cols="", action=None, empty_icon="inbox", layout="sm") %}
+{% macro card_list(empty="Nada que mostrar.", caption=None, headers=None, cols="", action=None, empty_icon="inbox", layout="container") %}
 {% set items = caller() %}
 {% set shape = CARD_LAYOUTS[layout] %}
 {% if shape.frame %}<div class="{{ shape.frame }}">{% endif %}
@@ -451,14 +458,14 @@
 {% endmacro %}
 
 {#
-  The line of a card: the call block's parts, wrapped in two or so lines under `sm:` and in the
-  columns of `cols` (a Tailwind class written whole by the caller, e.g.
-  "sm:grid-cols-[8rem_10rem_1fr]") from `sm:` on. `attrs` go on the <summary> (a poll). A route can
+  The line of a card: the call block's parts, in two lines of their own under the list's width and in
+  the columns of `cols` (a Tailwind class written whole by the caller, e.g.
+  "@2xl:grid-cols-[9.25rem_minmax(10rem,1fr)]") from it on (CARD_LAYOUTS). `attrs` go on the <summary> (a poll). A route can
   answer it alone, to replace the line of an open card without closing it. Its links would sit under a
   `touch-target`'s `::after`, so the line takes its 28 px and 44 px (D6) as heights of its own.
   `layout` is its list's (CARD_LAYOUTS).
 #}
-{% macro card_summary(cols="", attrs={}, layout="sm") %}
+{% macro card_summary(cols="", attrs={}, layout="container") %}
 <summary class="flex min-h-7 pointer-coarse:min-h-11 cursor-pointer list-none items-start gap-2 px-3 py-2 text-sm hover:bg-tint [&::-webkit-details-marker]:hidden"
   {{- attrs | xmlattr }}>
   <span aria-hidden="true" class="mt-0.5 text-xs text-muted motion-safe:transition-transform group-open:rotate-90">▸</span>
@@ -472,7 +479,7 @@
   load on opening), `summary_attrs` on the <summary>. The body is indented under the line and
   breaks long words: nothing in it widens the page. `layout` is its list's (CARD_LAYOUTS).
 #}
-{% macro card(id, cols="", attrs={}, summary_attrs={}, layout="sm") %}
+{% macro card(id, cols="", attrs={}, summary_attrs={}, layout="container") %}
 {% set part_of = caller %}
 <li>
   <details{{ attrs | xmlattr }} id="{{ id }}" class="group">

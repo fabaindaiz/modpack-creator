@@ -194,9 +194,9 @@ def heading_rem(heading: str) -> float:
 
 
 def column_minimums(cols: str) -> list[float]:
-    """The minimum width, in rem, of each column of a `sm:grid-cols-[…]` class, or of the jobs'
-    `@2xl:` one (0 when it has none)."""
-    found = re.search(r"(?:sm|@2xl):grid-cols-\[([^\]]+)\]", cols)
+    """The minimum width, in rem, of each column of a `sm:grid-cols-[…]` class, or of a container
+    query's (`@2xl:`, `@lg:`…) one (0 when it has none)."""
+    found = re.search(r"(?:sm|@\w+):grid-cols-\[([^\]]+)\]", cols)
     assert found
     minimums = []
     for column in found.group(1).split("_"):
@@ -472,3 +472,97 @@ def test_a_tab_count_has_room_for_its_text() -> None:
     text = Path("src/web/templates/modpacks/_mods.html").read_text()
     pill = re.search(r'<span class="rounded-full[^"]*tabular-nums[^"]*"', text)
     assert pill and "py-0.5" in pill.group(0) and "leading-5" in pill.group(0) and "px-2" in pill.group(0)
+
+
+# --- The dashboard's servers and builds and the audit log, the jobs' way (owner, 2026-12-03). In `sm:` columns
+# of `minmax(0,1fr)` under `break-words`, text at 200 % cut «Survival», «Creativo», «Sin modpack», «node-1», the
+# headings «Servidor» and «Modpack» and every word of a long pack name letter by letter; the 8 rem date column
+# could not hold «2026-11-30 17:42 UTC». Each list is a container: its columns show from its own width on, with
+# a measured minimum each, and under it the line is two lines of its own.
+
+# A word of 20 characters, the longest a word may be and never be cut: «abcdefghijklmnopqrst», 9.67 rem at 15 px
+# in Inter (measure.mjs over the panel's own InterVariable.woff2, 2026-12-03); a name in `font-medium`, +3%.
+WORD_REM = 10.0
+# The widest audit action of up to 24 characters, «Confirmó una importación», 11.52 rem at 15 px.
+AUDIT_ACTION_REM = 11.52
+# Tailwind's container sizes (`--container-*`).
+CONTAINER_REM = {"@lg": 32.0, "@2xl": 42.0, "@3xl": 48.0}
+# (file, columns, the columns of free text, the date's column)
+CARD_LISTS = [
+    ("home.html", "SERVER_COLS", (0, 1), 3),
+    ("home.html", "BUILD_COLS", (0,), 1),
+    ("activity/audit.html", "AUDIT_COLS", (1, 2, 3), 0),
+]
+
+
+def macros_module() -> object:
+    return templates.env.get_template("_macros.html").module
+
+
+def test_no_card_line_breaks_a_word_and_every_list_is_a_container() -> None:
+    """`break-words` on the line let a column squeezed under a word cut it. A part that can outgrow the line
+    says so itself (`wrap-break-word`). The viewport's `sm:` layout is gone: a list's columns follow its own
+    width, as the jobs'."""
+    layouts = getattr(macros_module(), "CARD_LAYOUTS")
+    assert "sm" not in layouts
+    for name, shape in layouts.items():
+        tokens = set(shape["line"].split())
+        assert not {"break-words", "break-all", "wrap-anywhere", "wrap-break-word", "hyphens-auto"} & tokens, name
+        assert shape["frame"] == "@container", name
+
+
+def test_no_grid_line_breaks_words_over_a_column_that_shrinks_to_nothing() -> None:
+    """The ratchet: no template sets a list's columns with a 0 minimum, and no element puts `break-words` on a
+    grid with a `minmax(0,` column."""
+    for path in sorted(TEMPLATES.rglob("*.html")):
+        text = path.read_text()
+        for name, cols in re.findall(r'\{%\s*set (\w*COLS)\s*=\s*"([^"]+)"', text):
+            assert "minmax(0," not in cols, f"{path.name} {name}: a column may shrink to nothing"
+        for classes in re.findall(r'class="([^"]*)"', text):
+            if "grid-cols-[" in classes and "minmax(0," in classes:
+                assert not {"break-words", "break-all", "wrap-anywhere"} & set(classes.split()), f"{path.name}: {classes}"
+
+
+def test_every_card_list_column_holds_its_text_and_shows_only_where_they_all_fit() -> None:
+    layouts = getattr(macros_module(), "CARD_LAYOUTS")
+    for path, name, free, date in CARD_LISTS:
+        cols = jinja_set(path, name)
+        prefix = re.match(r"(@\w+):grid-cols-\[", cols)
+        assert prefix, f"{path} {name}: not set on its list's width"
+        minimums = column_minimums(cols)
+        for index in free:
+            assert minimums[index] >= WORD_REM, f"{path} {name}[{index}] {minimums[index]} rem cuts a word"
+        assert minimums[date] >= DATE_REM, f"{path} {name}[{date}] {minimums[date]} rem splits the date"
+        need = sum(minimums) + (len(minimums) - 1) * COLUMN_GAP_REM + LINE_CHROME_REM
+        size = CONTAINER_REM[prefix.group(1)]
+        assert need <= size, f"{path} {name} needs {need:.2f} rem, shown from {size}"
+        # The calls that draw it name the layout of that same width.
+        text = (TEMPLATES / path).read_text()
+        calls = re.findall(r"ui\.(?:card_list|card|card_summary)\((?:(?!%\}).)*\b" + name + r"\b(?:(?!%\}).)*%\}", text, re.S)
+        assert len(calls) == 2, f"{path} {name}: {calls}"
+        for call in calls:
+            layout = re.search(r'layout="([\w-]+)"', call)
+            shape = layouts[layout.group(1) if layout else "container"]
+            assert shape["head"] == f"hidden {prefix.group(1)}:flex", f"{path} {name}: {call}"
+    audit = column_minimums(jinja_set("activity/audit.html", "AUDIT_COLS"))
+    assert audit[2] >= AUDIT_ACTION_REM, f"«Acción» {audit[2]} rem splits «Confirmó una importación»"
+
+
+def test_the_dashboards_lines_stack_in_two_and_break_no_short_word() -> None:
+    from tests._actors import OPERATOR
+    from tests.test_web_base import client, default_fakes
+
+    page = client(OPERATOR, default_fakes()).get("/").text
+    for card, breakpoint in (("server-card-", "@2xl"), ("build-card-", "@lg")):
+        line = re.search(r'<details[^>]*id="' + card + r'[^"]*".*?</summary>', page, re.S)
+        assert line, card
+        grid = re.search(r'<summary\b.*?<div class="([^"]*)"', line.group(0), re.S)
+        assert grid and {"flex-col", f"{breakpoint}:grid"} <= set(grid.group(1).split()), grid
+        assert "sm:grid" not in grid.group(1)
+        rows = re.findall(r'<span class="([^"]*' + breakpoint + r':contents[^"]*)">', line.group(0))
+        assert len(rows) == 2 and all({"flex", "flex-wrap"} <= set(r.split()) for r in rows), rows
+        classes = [c.split() for c in re.findall(r'class="([^"]*)"', line.group(0))]
+        assert not [c for c in classes if {"break-words", "break-all", "wrap-anywhere", "hyphens-auto"} & set(c)], classes
+    # The server's node, a short token («node-1»), never breaks at its hyphen.
+    node = re.search(r'<span class="([^"]*)">n1</span>', page)
+    assert node and "whitespace-nowrap" in node.group(1).split(), node

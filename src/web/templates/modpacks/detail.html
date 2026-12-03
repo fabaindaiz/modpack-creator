@@ -63,8 +63,11 @@
     {% if servers %}
     <ul class="divide-y divide-line-soft rounded-xl border border-line bg-raised text-sm">
       {% for server in servers %}
+      {# The name starts from 12 rem, past a word of 20 characters (10 rem): the badge and the button go under it
+         before it shrinks, and only a word longer than its line breaks (a long name cut «exageradamente» at
+         1280 px, owner 2026-12-03). #}
       <li class="flex flex-wrap items-center gap-2 px-3 py-2">
-        <a href="/servers/{{ server.id }}" class="min-w-0 flex-1 font-medium break-words hover:text-link hover:underline">{{ server.name }}</a>
+        <a href="/servers/{{ server.id }}" class="min-w-0 flex-1 basis-48 font-medium wrap-break-word hover:text-link hover:underline">{{ server.name }}</a>
         {% if server.is_suspended %}{{ ui.badge("Suspendido", "danger") }}{% elif server.status %}{{ ui.badge(SERVER_STATUS.get(server.status, server.status | replace("_", " ") | capitalize), "warning") }}{% else %}{{ ui.badge("Sin estado especial", "inactive") }}{% endif %}
         {# Simulating is an operator's (O9 user-walk, A10): an editor reads the server, as on the dashboard. #}
         {% if actor.is_operator %}{{ ui.link_button("Simular instalación", "/servers/" ~ server.id ~ "#instalar", small=True) }}{% else %}{{ ui.link_button("Ver", "/servers/" ~ server.id, small=True) }}{% endif %}

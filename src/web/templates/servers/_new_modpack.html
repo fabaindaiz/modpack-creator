@@ -43,7 +43,7 @@
     </div>
     <label class="flex items-center gap-2">
       <input type="checkbox" name="import_mods" value="1"{% if scan and actor.is_operator %} checked{% else %} disabled{% endif %} class="rounded border-control">
-      Importar lo que tiene el servidor{% if not actor.is_operator %} <span class="text-xs text-muted">(requiere operador)</span>{% endif %}
+      Importar lo que tiene el servidor{% if not actor.is_operator %} <span class="text-xs whitespace-nowrap text-muted">(requiere operador)</span>{% endif %}
     </label>
     {% if not actor.is_operator %}
     <p class="text-xs text-muted">Vincular e importar requieren operador: se crea el modpack y un operador lo vincula a este servidor.</p>

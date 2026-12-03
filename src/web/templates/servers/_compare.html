@@ -3,7 +3,11 @@
    mod opens its card. #}
 {% import "_macros.html" as ui %}
 {% macro name(project_id) %}{{ ui.mod_link(project_id, titles.get(project_id, project_id)) if project_id else "Ninguno" }}{% endmacro %}
-{% macro version(version_id) %}{{ versions.get(version_id, version_id) if version_id else "una versión desconocida" }}{% endmacro %}
+{# A token of up to 20 characters («sod-2», «/mods/mod-11.jar») never breaks, not even at its hyphen; a longer
+   one (a path, an id) may, or it widens the page (text at 200 % cut them, owner 2026-12-03). A mod's name does
+   the same in `ui.mod_link`. #}
+{% macro version(version_id) %}{% set said = versions.get(version_id, version_id) if version_id else "una versión desconocida" %}{% if said | length <= 20 %}<span class="whitespace-nowrap">{{ said }}</span>{% else %}{{ said }}{% endif %}{% endmacro %}
+{% macro path_class(path) %}{{ "whitespace-nowrap" if path | length <= 20 else "break-all" }}{% endmacro %}
 <div id="compare" class="space-y-3">
   {% if comparison.in_sync %}
   {{ ui.notice("El servidor coincide con el build " ~ build_number ~ ".", "success") }}
@@ -13,24 +17,24 @@
   {% for file in comparison.different_version %}
   <tr data-category="different_version">
     <td data-label="Estado">{{ ui.badge("Otra versión", "warning") }}</td>
-    <td data-label="Mod" class="break-words">{{ name(file[1].project_id) }}</td>
-    <td data-label="Archivo" class="font-mono text-xs break-all">{{ file[0].path }}</td>
-    <td data-label="Detalle" class="text-xs break-words text-muted">tiene {{ version(file[0].version_id) }}; el build espera {{ version(file[1].version_id) }}</td>
+    <td data-label="Mod" class="wrap-break-word">{{ name(file[1].project_id) }}</td>
+    <td data-label="Archivo" class="font-mono text-xs {{ path_class(file[0].path) }}">{{ file[0].path }}</td>
+    <td data-label="Detalle" class="text-xs wrap-break-word text-muted">tiene {{ version(file[0].version_id) }}; el build espera {{ version(file[1].version_id) }}</td>
   </tr>
   {% endfor %}
   {% for entry in comparison.missing %}
   <tr data-category="missing">
     <td data-label="Estado">{{ ui.badge("Falta", "danger") }}</td>
-    <td data-label="Mod" class="break-words">{{ name(entry.project_id) }}</td>
+    <td data-label="Mod" class="wrap-break-word">{{ name(entry.project_id) }}</td>
     <td data-label="Archivo" class="text-muted">Ninguno</td>
-    <td data-label="Detalle" class="text-xs break-words text-muted">el build espera {{ version(entry.version_id) }}</td>
+    <td data-label="Detalle" class="text-xs wrap-break-word text-muted">el build espera {{ version(entry.version_id) }}</td>
   </tr>
   {% endfor %}
   {% for file in comparison.extra %}
   <tr data-category="extra">
     <td data-label="Estado">{{ ui.badge("Sobra", "warning") }}</td>
-    <td data-label="Mod" class="break-words">{{ name(file.project_id) }}</td>
-    <td data-label="Archivo" class="font-mono text-xs break-all">{{ file.path }}</td>
+    <td data-label="Mod" class="wrap-break-word">{{ name(file.project_id) }}</td>
+    <td data-label="Archivo" class="font-mono text-xs {{ path_class(file.path) }}">{{ file.path }}</td>
     <td data-label="Detalle" class="text-xs text-muted">{{ "Solo en el cliente: no va en el servidor" if file.project_id in comparison.client_only else "el build no lo incluye" }}</td>
   </tr>
   {% endfor %}
@@ -38,7 +42,7 @@
   <tr data-category="unknown">
     <td data-label="Estado">{{ ui.badge("Desconocido", "inactive") }}</td>
     <td data-label="Mod" class="text-muted">Ninguno</td>
-    <td data-label="Archivo" class="font-mono text-xs break-all">{{ file.path }}</td>
+    <td data-label="Archivo" class="font-mono text-xs {{ path_class(file.path) }}">{{ file.path }}</td>
     <td data-label="Detalle" class="text-xs text-muted">{{ "demasiado grande para leerlo" if file.status == "too_large" else "Modrinth no lo conoce" }}</td>
   </tr>
   {% endfor %}
@@ -50,8 +54,8 @@
   {% for file in comparison.matching %}
   <tr data-category="matching">
     <td data-label="Estado">{{ ui.badge("Coincide", "success") }}</td>
-    <td data-label="Mod" class="break-words">{{ name(file.project_id) }}</td>
-    <td data-label="Archivo" class="font-mono text-xs break-all">{{ file.path }}</td>
+    <td data-label="Mod" class="wrap-break-word">{{ name(file.project_id) }}</td>
+    <td data-label="Archivo" class="font-mono text-xs {{ path_class(file.path) }}">{{ file.path }}</td>
     <td data-label="Detalle"></td>
   </tr>
   {% endfor %}

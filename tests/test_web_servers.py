@@ -691,7 +691,9 @@ def test_comparison_uses_titles_and_version_numbers() -> None:
         extra=[], unknown=[])
     fakes.ptero.version_labels = {"EO4u1E2G": "19.51.0.418", "Ap9pLe5k": "21.1.0", "v": "jei-19.57.jar"}
     text = client.get(f"/servers/{SERVER_ID}").text
-    assert "el build espera 19.51.0.418" in text and "el build espera 21.1.0" in text
+    # Each version a token that never breaks (owner, 2026-12-03: text at 200 % cut «sod-2» at its hyphen).
+    for said in ("19.51.0.418", "21.1.0"):
+        assert f'el build espera <span class="whitespace-nowrap">{said}</span>' in text
     assert "EO4u1E2G" not in text and "Ap9pLe5k" not in text
     # The titles come from the catalog, filled from Modrinth for what it lacks.
     assert "JEI" in text and "AppleSkin" in text and set(fakes.modrinth.filled[-1]) == {"J1", "A1"}

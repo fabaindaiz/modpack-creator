@@ -15,22 +15,29 @@
   {% endif %}
     <ol class="space-y-2 px-4 py-3">
       {% for step in steps %}
-      <li class="flex items-start gap-3">
+      {# The step's text starts from 12 rem, wider than any short label («Modpack vinculado», about 9 rem): what
+         follows it (its action, its note) goes under it, aligned with the text, before the label wraps (at 360 px
+         «después de «Servidor vinculado»» left «Build creado» almost no room, owner 2026-12-03). #}
+      <li class="flex flex-wrap items-start gap-x-3 gap-y-1">
         {% if step.done %}{{ ui.icon("circle-check", "mt-0.5 size-4 text-success") }}
         {% else %}{{ ui.icon("circle", "mt-0.5 size-4 text-muted") }}{% endif %}
-        <div class="min-w-0 flex-1">
+        <div class="min-w-0 flex-1 basis-48">
           <p class="flex flex-wrap items-baseline gap-x-2">
             <span class="font-medium{% if step.done %} text-muted{% endif %}">{{ step.label }}</span>
             {% if step.detail %}<span class="text-xs text-muted break-words">{{ step.detail }}</span>{% endif %}
           </p>
           {% if not step.done %}<p class="text-xs text-muted">{{ step.why }}</p>{% endif %}
         </div>
-        {% if step.action %}
-        {{ ui.link_button(step.action[0], step.action[1], small=True) }}
-        {% elif step.note %}
-        <span class="shrink-0 text-xs text-muted">{{ step.note }}</span>
-        {% elif step.waits_for %}
-        <span class="shrink-0 text-xs text-muted">después de «{{ step.waits_for }}»</span>
+        {% if step.action or step.note or step.waits_for %}
+        <div class="ml-7 min-w-0">
+          {% if step.action %}
+          {{ ui.link_button(step.action[0], step.action[1], small=True) }}
+          {% elif step.note %}
+          <span class="text-xs text-muted">{{ step.note }}</span>
+          {% else %}
+          <span class="text-xs text-muted">después de «{{ step.waits_for }}»</span>
+          {% endif %}
+        </div>
         {% endif %}
       </li>
       {% endfor %}
