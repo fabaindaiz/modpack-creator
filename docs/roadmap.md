@@ -748,8 +748,8 @@ Decidido en la revisión del 2026-12-02:
 
 Sigue el plan con la plantilla (d-7985ee-9409ac). Corre en paralelo con la ronda visual.
 
-### Un endpoint MCP por HTTP dentro de la app — Planeada, por investigar · i-7985ee-44ab41
-El dueño (2026-12-02, A8) eligió el servidor MCP stdio y pidió investigar esta opción. Hay que averiguar:
+### Un endpoint MCP por HTTP dentro de la app — Descartada (2026-12-03) · i-7985ee-44ab41
+Descartada: el dueño no quiere un MCP (d-7985ee-2730aa, 2026-12-03); la API queda lista para que una IA la use por OpenAPI y `/llms.txt`. Lo que se iba a averiguar, como registro:
 - qué pide la revisión vigente del spec de MCP (2026-07-28) para el transporte HTTP: OAuth 2.1 y la metadata RFC 9728;
 - si una cabecera `Authorization` fija con una API key basta para Claude Code y para los conectores de claude.ai;
 - qué dependencia agrega y cómo convive con el chequeo de mismo origen y la CSP.
