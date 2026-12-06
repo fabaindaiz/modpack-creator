@@ -114,6 +114,10 @@ limpio de API y auth: tres bajos (uno arreglado, dos en el roadmap).
 Páginas de los planes (privadas del dueño, regeneradas con `bundle.py plan page`):
 https://claude.ai/artifact/88ez7U568ewg6uyfRLcSpQ (visual) y https://claude.ai/artifact/AWNnLPoE33XsMMn3Nef3Bt (API keys).
 
+**2026-12-04, limpieza:** solo queda `main`, aquí y en `origin`. Se borraron los 28 worktrees de agentes, 35 ramas
+locales y 13 remotas, todas ya contenidas en `main` (comprobado commit por commit). La propuesta p-42cb8476f9, una tabla
+de bloqueos y un chequeo de la configuración, está en `.agents/proposals/`, y se le pasó al bundle como paquete.
+
 **Para seguir, en orden:**
 1. Revisar con el dueño, tema por tema, `docs/research/2026-12-03-autonomia-y-verificaciones.md` (i-7985ee-6ecbad),
    empezando por el push automático (E1, E2, E4). Hasta que lo decida, el push lo corre él: el sandbox no lee la clave SSH.
@@ -1663,11 +1667,17 @@ siguen siendo sus decisiones.
 - **El push va a mano:** el sandbox niega SSH, así que el dueño corrió cada push del período (4). Costo:
   un mensaje por push; es el límite del sandbox, no del repositorio. El 2026-10-30, otra vez: con el host
   permitido tampoco sale, porque el sandbox no deja leer `~/.ssh/id_*`.
+  El 2026-12-03/04, otra vez: el dueño corrió tres pushes, tres borrados de ramas remotas y un listado del remoto,
+  todos preparados por el agente. Con este período ya son más de diez comandos devueltos. Lo trata la investigación
+  i-7985ee-6ecbad (E1) y la propuesta al bundle p-42cb8476f9, que pide una tabla de bloqueos intencionales y
+  accidentales.
 - **Git dentro del sandbox** (dos incidentes contados): el 2026-10-30, `git checkout` entre ramas que difieren en
   `.agents/` (el bundle) falla a mitad, porque el sandbox no deja escribir ahí, y deja la copia de trabajo a medias
   (91 archivos), también con `!` ese día. Se recupera con `git restore --staged --worktree .` (lo corre el dueño).
   El 2026-11-30, `git worktree remove`/`prune` y borrar el `[branch]` de `.git/config` fallan (no deja escribir
-  `.git/worktrees` ni `.git/config`); el dueño los corrió con `!`. Lo que sí sale dentro: un merge de avance rápido
+  `.git/worktrees` ni `.git/config`); el dueño los corrió con `!`. El 2026-12-04, tercer incidente: el dueño quitó los
+  28 worktrees de agentes y sus ramas, y borró las secciones `[branch]` sobrantes de las 7 ramas locales que borró el
+  agente. Lo que sí sale dentro: un merge de avance rápido
   sin checkout (`git fetch . <rama>:main`) y un commit sobre otra rama sin sacarla (un índice aparte, `git
   commit-tree` y `git update-ref`). Costo: unos mensajes del dueño por cierre; es la configuración del sandbox
   (decisión del dueño), no del repositorio.

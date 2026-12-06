@@ -31,6 +31,11 @@ está al final del archivo, para que nada entre este párrafo y la primera entra
   flujo para que cada verificación la haga cumplir su herramienta. `docs/research/2026-12-03-autonomia-y-verificaciones.md`
   numera 78 reglas (46 solo escritas), dice qué ofrece cada herramienta según su documentación primaria y propone E1 a
   E13 con su costo. Nada aplicado: el push sigue bloqueado por el sandbox hasta que el dueño decida E1.
+- **Limpieza y propuesta (2026-12-04):**
+  - Solo queda `main`, aquí y en GitHub: se borraron 28 worktrees, 35 ramas locales y 13 remotas, todas comprobadas
+    dentro de `main`.
+  - Propuesta p-42cb8476f9 al bundle: una tabla de bloqueos del sandbox, intencionales o accidentales, y un chequeo
+    de la configuración del agente contra las reglas declaradas. Se le pasó al bundle como paquete.
 - **Arreglos:** `/llms.txt` decía `insufficient_scope` para una acción peligrosa; un `auth_time` futuro contaba como
   reciente (hallazgo de la revisión).
 
@@ -58,6 +63,11 @@ el dueño pidió además:
   separa el cuerpo del `NoteTarget` guardado.
 
 **Qué salió mal en el camino.**
+- **Comandos devueltos al dueño (2026-12-03/04):** siete, todos por el sandbox: tres pushes, tres borrados de ramas
+  remotas y un listado del remoto. A eso se suma la limpieza de worktrees y de `.git/config`. Ido al roadmap
+  («El push va a mano», «Git dentro del sandbox») y a la propuesta p-42cb8476f9.
+- **Un bucle con `set -- $l` no partió las palabras:** la shell es zsh, que no separa una variable sin comillas como
+  bash. Se volvió a correr con `bash -c`.
 - **El barrido no arrancó una vez:** la tarea 12 importó `src.web` desde el barrido, y eso carga los servicios con la
   configuración obligatoria. Arreglado con su test (`test_the_sweep_imports_without_the_apps_configuration`).
 - **Firmas nuevas rompieron dobles de test tres veces:**
