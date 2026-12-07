@@ -199,6 +199,242 @@ MESSAGES: list[tuple[re.Pattern[str], str]] = [
     # Alias: the same error as main worded it before F2 (a stored job error outlives the deploy).
     (re.compile(r"Request has failed with unhandled: (.*)"),
      "Falló una consulta a un servicio externo."),
+
+    # T6 (docs/superpowers/plans/2026-12-07-api-ia-p2.md; d-7985ee-de70c6, texts not yet seen by the owner): the
+    # errors /v1 now answers in English, each with the Spanish the panel showed before. Order matters: a
+    # specific entry before the generic one that would also match it.
+    # c: src/exceptions.py
+    (re.compile(r"Preparing the Modrinth catalog for this modpack: it resolves by itself when it finishes"),
+     "Preparando el catálogo de Modrinth para este modpack: se resuelve solo al terminar."),
+    (re.compile(r"Looking up in Modrinth how this mod runs through the bridge: add it again when that finishes"),
+     "Buscando en Modrinth cómo corre este mod con el puente: agrégalo de nuevo cuando termine."),
+    # c: src/services/modpack.py
+    # A blocked build: its reasons are the lock's problems (Problem.detail, Spanish data) or these two; the last
+    # entry passes the problems as they are. Several undecided mods, or a mix, keep their English pieces.
+    (re.compile(r"This lock cannot be frozen: the resolution did not finish"),
+     "No se puede congelar este lock: la resolución no terminó"),
+    (re.compile(r"This lock cannot be frozen: (\S+): whether it goes on the server is not decided yet"),
+     "No se puede congelar este lock: {0}: falta decidir si va en el servidor"),
+    (re.compile(r"This lock cannot be frozen: (.+)"), "No se puede congelar este lock: {0}"),
+    (re.compile(r"A normal build is already in progress: wait for it to finish to build an unapproved one"),
+     "Ya hay un build normal en curso: espera a que termine para construir uno sin aprobar."),
+    (re.compile(r"An unapproved build is already in progress: wait for it to finish to build a normal one"),
+     "Ya hay un build sin aprobar en curso: espera a que termine para construir uno normal."),
+    (re.compile(r"The pinned version of that mod changed in the meantime; try again"),
+     "La versión fijada de ese mod cambió mientras tanto; vuelve a intentarlo"),
+    # A step back (PinDowngrade.text), as a session reads it without the hint; the panel itself asks with its dialog.
+    (re.compile(r"Downgrade: (.+) (\S+) → (\S+)\. Build (\S+) uses \2, published later\. "
+                r"Downgrading a mod can break worlds and configs"),
+     "Baja de versión: {0} {1} → {2}. El build {3} usa {1}, publicada después. "
+     "Bajar un mod puede romper mundos y configs."),
+    (re.compile(r"Downgrade: (.+) (\S+) → (\S+)\. Server (.+) uses \2, published later\. "
+                r"Downgrading a mod can break worlds and configs"),
+     "Baja de versión: {0} {1} → {2}. El servidor «{3}» usa {1}, publicada después. "
+     "Bajar un mod puede romper mundos y configs."),
+    (re.compile(r"Downgrade: (.+) (\S+) → (\S+)\. Build (\S+) and server (.+) use \2, published later\. "
+                r"Downgrading a mod can break worlds and configs"),
+     "Baja de versión: {0} {1} → {2}. El build {3} y el servidor «{4}» usan {1}, publicada después. "
+     "Bajar un mod puede romper mundos y configs."),
+    (re.compile(r"'(.+)' cannot be empty"), "'{0}' no puede quedar vacío"),
+    (re.compile(r"'(.+)' is not a Modrinth project id"), "'{0}' no es un id de proyecto de Modrinth"),
+    (re.compile(r"'(.+)' is not a bridge for (.+)"), "'{0}' no es un puente para {1}"),
+    (re.compile(r"There is no decision to save"), "No hay ninguna decisión que guardar"),
+    (re.compile(r"Too many decisions at once \(at most (\d+)\)"), "Demasiadas decisiones de una vez (máximo {0})"),
+    # The 422s quote the id; the 404s (a mod's page) do not, as the Spanish used «» there.
+    (re.compile(r"'(.+)' is not a Modrinth id"), "'{0}' no es un id de Modrinth"),
+    (re.compile(r"(.+) is not a Modrinth id"), "«{0}» no es un id de Modrinth"),
+    (re.compile(r"That mod has no pinned version with origins"), "Ese mod no tiene una versión fijada con orígenes"),
+    (re.compile(r"That mod has no pack origin version"), "Ese mod no tiene la versión de origen «versión del modpack»"),
+    (re.compile(r"That mod has no admin origin version"), "Ese mod no tiene la versión de origen «elegida a mano»"),
+    (re.compile(r"That mod has no server origin version"), "Ese mod no tiene la versión de origen «servidor»"),
+    (re.compile(r"That mod has no resolution origin version"), "Ese mod no tiene la versión de origen «resolución»"),
+    # A source the entries above do not name yet: the same sentence, with the source as the API names it.
+    (re.compile(r"That mod has no (.+) origin version"), "Ese mod no tiene la versión de origen «{0}»"),
+    (re.compile(r"That project is neither in the modpack nor one of its dependencies"),
+     "Ese proyecto no está en el modpack ni es una de sus dependencias"),
+    (re.compile(r"The version does not belong to that project"), "La versión no es de ese proyecto"),
+    (re.compile(r"That version changes the mod's way \(native or through the bridge\): that is done by moving the mod "
+                r"to native or back to the bridge, which asks to confirm"),
+     "Esa versión cambia la vía del mod (nativa o por el puente): eso se hace con «Pasar a nativa» "
+     "o «Volver al puente», que piden confirmación"),
+    (re.compile(r"That mod is already installed in its native version: it does not go back to the bridge "
+                r"\(that would be another change of way\)"),
+     "Ese mod ya está instalado en su versión nativa: no vuelve al puente (sería otro cambio de vía)"),
+    (re.compile(r"Only beta or alpha can be accepted for a mod"), "Solo se puede aceptar beta o alpha para un mod"),
+    (re.compile(r"With (.+), (.+) is replaced by (.+): add that one instead"),
+     "Con {0}, {1} se reemplaza por {2}: agrega ese en su lugar"),
+    (re.compile(r"Modrinth does not know the mod (.+)"), "Modrinth no conoce el mod «{0}»"),
+    (re.compile(r"You can refresh again in (\d+) s"), "Se puede volver a actualizar en {0} s"),
+    (re.compile(r"A build with no one who asked for it is not made: it would not appear in the audit"),
+     "Un build sin quién lo pidió no se crea: no quedaría en la auditoría"),
+    (re.compile(r"Build (.+) is not approved: approve it first"), "El build {0} está sin aprobar: apruébalo primero."),
+    (re.compile(r"Approve the build before marking it stable"), "Aprueba el build antes de marcarlo estable."),
+    (re.compile(r"Scan the server before comparing"), "Escanea el servidor antes de comparar"),
+    # A change of way (ViaChangeRefused), as a session reads it; the panel itself asks with its dialog.
+    (re.compile(r"(.+): through the bridge → native \((.+)\)\. Changing a mod's way does not always work: its config or "
+                r"the world's data may not carry over\. Simulate on a server before installing\. "
+                r"To do it anyway, repeat with confirm_via=true"),
+     "{0}: vía el puente → nativa ({1}). Cambiar de vía no siempre funciona: la configuración o los datos del mundo "
+     "pueden no pasar. Simula en un servidor antes de instalar. Para hacerlo igual, repite con confirm_via=true."),
+    (re.compile(r"(.+): native → through the bridge\. Changing a mod's way does not always work: its config or "
+                r"the world's data may not carry over\. Simulate on a server before installing\. "
+                r"To do it anyway, repeat with confirm_via=true"),
+     "{0}: nativa → vía el puente. Cambiar de vía no siempre funciona: la configuración o los datos del mundo "
+     "pueden no pasar. Simula en un servidor antes de instalar. Para hacerlo igual, repite con confirm_via=true."),
+    (re.compile(r"(.+): through (.+) → native \((.+)\)\. Changing a mod's way does not always work: its config or "
+                r"the world's data may not carry over\. Simulate on a server before installing\. "
+                r"To do it anyway, repeat with confirm_via=true"),
+     "{0}: vía {1} → nativa ({2}). Cambiar de vía no siempre funciona: la configuración o los datos del mundo "
+     "pueden no pasar. Simula en un servidor antes de instalar. Para hacerlo igual, repite con confirm_via=true."),
+    (re.compile(r"(.+): native → through (.+)\. Changing a mod's way does not always work: its config or "
+                r"the world's data may not carry over\. Simulate on a server before installing\. "
+                r"To do it anyway, repeat with confirm_via=true"),
+     "{0}: nativa → vía {1}. Cambiar de vía no siempre funciona: la configuración o los datos del mundo "
+     "pueden no pasar. Simula en un servidor antes de instalar. Para hacerlo igual, repite con confirm_via=true."),
+    # b: src/services/knowledge.py
+    (re.compile(r"The entry changed meanwhile; open it again"), "La entrada cambió mientras tanto; vuelve a abrirla"),
+    (re.compile(r"There is already an entry for these mods: (.+)"), "Ya hay una entrada para estos mods: {0}"),
+    (re.compile(r"One of the notes is not from this modpack"), "Una de las notas no es de este modpack"),
+    (re.compile(r"An incompatibility is between two different mods"), "Una incompatibilidad es entre dos mods distintos"),
+    (re.compile(r"Version (.+) is not from this mod"), "La versión {0} no es de este mod"),
+    (re.compile(r"fixed_in must come after broken_from"), "«Arreglado en» tiene que ser posterior a «Rota desde»"),
+    (re.compile(r"Write in one line what happens"), "Escribe en una línea qué pasa"),
+    (re.compile(r"Only the person who marked a suspicion, or an operator, widens it; a confirmed entry, only an operator"),
+     "Solo quien la marcó o un operador amplía una sospecha; una confirmada, un operador"),
+    (re.compile(r"Only an operator edits a confirmed entry or another person's"),
+     "Solo un operador edita una entrada confirmada o ajena"),
+    (re.compile(r"Only the person who marked a suspicion withdraws it"), "Solo quien la marcó retira una sospecha"),
+    (re.compile(r"It is no longer a suspicion: an operator decides it"), "Ya no es una sospecha: la decide un operador"),
+    # b: src/services/notes.py
+    (re.compile(r"The note changed meanwhile; open it again"), "La nota cambió mientras tanto; vuelve a abrirla"),
+    (re.compile(r"That key already belongs to another note: open the form again"),
+     "Esa clave ya es de otra nota: vuelve a abrir el formulario"),
+    (re.compile(r"A note is on a build or on a mod's version"), "Una nota es de un build o de la versión de un mod"),
+    (re.compile(r"Build (.+) is not from this modpack"), "El build {0} no es de este modpack"),
+    (re.compile(r"That server is not linked to this modpack"), "Ese servidor no está vinculado a este modpack"),
+    (re.compile(r"Only the note's author edits it"), "Solo quien escribió la nota la edita"),
+    (re.compile(r"Only an operator archives another person's note"), "Solo un operador archiva la nota de otra persona"),
+    # b: src/services/pterodactyl.py
+    (re.compile(r"The modpack was created and linked to this server, but importing its mods failed\. Try the import again"),
+     "El modpack quedó creado y vinculado a este servidor, pero la importación de sus mods falló. "
+     "Vuelve a intentarlo con «Importar»."),
+    (re.compile(r"Could not link: another operator linked a modpack to this server while this one was being created\. "
+                r"The modpack '(.+)' that was just created was deleted\. Reload the page"),
+     "No se pudo vincular: otro operador vinculó un modpack a este servidor mientras se creaba este. "
+     "El modpack «{0}» que se acababa de crear se borró. Vuelve a cargar la página."),
+    (re.compile(r"Could not link: another operator linked a modpack to this server while this one was being created\. "
+                r"The modpack '(.+)' that was just created could not be deleted: delete it by hand\. Reload the page"),
+     "No se pudo vincular: otro operador vinculó un modpack a este servidor mientras se creaba este. "
+     "El modpack «{0}» que se acababa de crear no se pudo borrar: bórralo a mano. Vuelve a cargar la página."),
+    (re.compile(r"The server was deleted while its modpack was being created: nothing created was left"),
+     "El servidor se borró mientras se creaba su modpack: no quedó nada creado"),
+    (re.compile(r"That server already has a modpack: change it from its page"),
+     "Ese servidor ya tiene un modpack: se cambia desde su página"),
+    (re.compile(r"An import that no one asked for does not run: it would not be in the audit"),
+     "Una importación sin quién la pidió no se hace: no quedaría en la auditoría"),
+    (re.compile(r"This server already has a modpack: reload the page"),
+     "Este servidor ya tiene modpack: vuelve a cargar la página"),
+    # b: src/services/update.py
+    (re.compile(r"The update was already undone by restoring the backup"),
+     "La instalación ya se deshizo restaurando el respaldo."),
+    (re.compile(r"It was already undone by going back to the previous build: only restoring the backup is left"),
+     "Ya se deshizo volviendo al build anterior: solo queda restaurar el respaldo."),
+    # The two reasons joined come first: the first one alone would match them both.
+    (re.compile(r"import the server: the modpack does not explain (.+); create a new build: the modpack already "
+                r"includes them and the build does not: (.+)"),
+     "importa el servidor: el modpack no explica {0}; crea un build nuevo: el modpack ya lo incluye y el build no: {1}"),
+    (re.compile(r"import the server: the modpack does not explain (.+)"),
+     "importa el servidor: el modpack no explica {0}"),
+    (re.compile(r"create a new build: the modpack already includes them and the build does not: (.+)"),
+     "crea un build nuevo: el modpack ya lo incluye y el build no: {0}"),
+    # b: src/services/diagnostics.py
+    (re.compile(r"The diagnostics days are (.+)"), "Los días del diagnóstico son {0}"),
+    # b: src/services/update_check.py
+    (re.compile(r"This modpack has no build yet: create one to search for updates"),
+     "Este modpack todavía no tiene build: crea uno para poder buscar actualizaciones."),
+    (re.compile(r"This modpack only has unapproved builds \((.+)\): approve one to search for updates"),
+     "Este modpack solo tiene builds sin aprobar ({0}): aprueba uno para poder buscar actualizaciones."),
+    (re.compile(r"There is already a check running for this modpack"), "Ya hay una revisión en curso para este modpack"),
+    # b: src/services/api_keys.py
+    (re.compile(r"The API key that asked for this job is no longer valid: it was revoked, expired or deleted, or API "
+                r"keys are turned off\. Nothing was done"),
+     "La clave de API que pidió este trabajo ya no vale: fue revocada, caducó o se borró, o las claves de API "
+     "están apagadas. No se hizo nada."),
+    # b: src/library/api/utils.py
+    (re.compile(r"Too many requests to (.+): try again in (.+) s"), "Demasiadas consultas a {0}: intenta en {1} s"),
+    # a: src/library/mrpack_import.py, src/library/cf_import.py, src/library/prism_import.py,
+    # src/library/import_uploads.py (the archives an import reads). ORDER MATTERS: "The unpacked file is too large"
+    # goes before "(.+) is too large", which would match it too.
+    (re.compile(r"The file is larger than (.+)"), "El archivo pesa más de {0}"),
+    (re.compile(r"The file has more than (.+) entries"), "El archivo tiene más de {0} entradas"),
+    (re.compile(r"'(.+)' is a symbolic link"), "«{0}» es un enlace simbólico"),
+    (re.compile(r"'(.+)' lies outside the pack"), "«{0}» queda fuera del pack"),
+    (re.compile(r"'(.+)' lies outside the instance"), "«{0}» queda fuera de la instancia"),
+    (re.compile(r"The unpacked file is too large"), "El archivo descomprimido es demasiado grande"),
+    (re.compile(r"(.+) is too large"), "{0} es demasiado grande"),
+    (re.compile(r"(.+) is not valid JSON"), "{0} no es JSON válido"),
+    (re.compile(r"(.+) is not a JSON object"), "{0} no es un objeto JSON"),
+    (re.compile(r"The file is not a CurseForge zip: it is not a zip"),
+     "El archivo no es un zip de CurseForge: no es un zip"),
+    (re.compile(r"The file is not a CurseForge zip: the zip is damaged"),
+     "El archivo no es un zip de CurseForge: el zip está dañado"),
+    (re.compile(r"The file is not a CurseForge zip: it is missing (.+)"),
+     "El archivo no es un zip de CurseForge: le falta {0}"),
+    (re.compile(r"The file is not a \.mrpack: it is not a zip"), "El archivo no es un .mrpack: no es un zip"),
+    (re.compile(r"The file is not a \.mrpack: the zip is damaged"), "El archivo no es un .mrpack: el zip está dañado"),
+    (re.compile(r"The file is not a \.mrpack: it is missing (.+)"), "El archivo no es un .mrpack: le falta {0}"),
+    (re.compile(r"The file is not a Prism zip: it is not a zip"), "El archivo no es un zip de Prism: no es un zip"),
+    (re.compile(r"The file is not a Prism zip: the zip is damaged"),
+     "El archivo no es un zip de Prism: el zip está dañado"),
+    (re.compile(r"The file is not a Prism zip: it is missing (.+)"), "El archivo no es un zip de Prism: le falta {0}"),
+    (re.compile(r"manifestType must be minecraftModpack"), "manifestType debe ser minecraftModpack"),
+    (re.compile(r"manifestVersion must be 1"), "manifestVersion debe ser 1"),
+    (re.compile(r"(.+) must give the Minecraft version and a primary loader"),
+     "{0} debe decir la versión de Minecraft y un loader primario"),
+    (re.compile(r"files must be a list of integer projectID and fileID"),
+     "files debe ser una lista de projectID y fileID enteros"),
+    (re.compile(r"The loader '(.+)' is not fabric, quilt, forge or neoforge"),
+     "El loader «{0}» no es fabric, quilt, forge ni neoforge"),
+    (re.compile(r"formatVersion must be 1"), "formatVersion debe ser 1"),
+    (re.compile(r"game must be minecraft"), "game debe ser minecraft"),
+    (re.compile(r"The dependencies do not give the minecraft version"),
+     "Las dependencias no dicen la versión de minecraft"),
+    (re.compile(r"The modpack must ask for exactly one loader: fabric, quilt, forge or neoforge"),
+     "El modpack debe pedir exactamente un loader: fabric, quilt, forge o neoforge"),
+    (re.compile(r"files must be a list"), "files debe ser una lista"),
+    (re.compile(r"Each entry of files must be an object"), "Cada entrada de files debe ser un objeto"),
+    (re.compile(r"(.+): sha1 and sha512 are missing"), "{0}: faltan sha1 y sha512"),
+    (re.compile(r"mmc-pack\.json has no components"), "mmc-pack.json no tiene componentes"),
+    (re.compile(r"mmc-pack\.json must give the Minecraft version and a single loader"),
+     "mmc-pack.json debe decir la versión de Minecraft y un solo loader"),
+
+    # a: src/services/modpack_import.py (importing a modpack, from a file, Modrinth or a CurseForge code).
+    (re.compile(r"This installation has no CurseForge key: export the modpack as a \.mrpack from Prism"),
+     "Esta instalación no tiene clave de CurseForge: exporta el modpack como .mrpack desde Prism."),
+    (re.compile(r"CurseForge did not answer for the code; export it as a \.zip"),
+     "CurseForge no respondió al código; expórtalo como .zip"),
+    (re.compile(r"The uploaded file is no longer on the server \(it restarted before reading it\): upload it again"),
+     "El archivo subido ya no está en el servidor (se reinició antes de leerlo): súbelo de nuevo"),
+    (re.compile(r"Enter the CurseForge profile code"), "Escribe el código de perfil de CurseForge"),
+    (re.compile(r"An import no one asked for is not run: it would be missing from the audit log"),
+     "Una importación sin quién la pidió no se hace: no quedaría en la auditoría"),
+    (re.compile(r"(.+) has no version (.+)"), "{0} no tiene la versión «{1}»"),
+    (re.compile(r"(.+) has no published version"), "{0} no tiene ninguna versión publicada"),
+    (re.compile(r"Modrinth does not know (.+)"), "Modrinth no conoce «{0}»"),
+    (re.compile(r"(.+) is not a modpack"), "{0} no es un modpack"),
+    (re.compile(r"That version has no \.mrpack"), "Esa versión no tiene un .mrpack"),
+    (re.compile(r"The file is not on (.+): it is not downloaded"), "El archivo no está en {0}: no se descarga"),
+    (re.compile(r"The downloaded file does not match the one Modrinth publishes"),
+     "El archivo descargado no coincide con el que publica Modrinth"),
+    (re.compile(r"The file is for (.+) with (.+); this modpack is (.+) with (.+)\. Nothing was changed"),
+     "El archivo es para {0} con {1}; este modpack es {2} con {3}. No se cambió nada."),
+    (re.compile(r"That address is not from Modrinth: use the address of a modpack on modrinth\.com"),
+     "Esa dirección no es de Modrinth: usa la de un modpack de modrinth.com"),
+    (re.compile(r"Enter the URL, slug or id of a Modrinth modpack"),
+     "Escribe la URL, el slug o el id de un modpack de Modrinth"),
+
+    # a: src/routers/v1/modpack.py (the upload route's form).
+    (re.compile(r"The file is missing \(field 'archivo'\)"), "Falta el archivo (campo «archivo»)"),
 ]
 
 # The words that tell English from Spanish; «no» and «a» are both, so they count for neither.
@@ -270,7 +506,8 @@ def job_error_text(error: str) -> tuple[str, str]:
     bare = stored[prefix.end():] if prefix else stored
     if not bare:
         return GENERIC, stored
-    if (spanish := _lookup(bare)) is not None:
+    # The whole error first: a message may itself begin like a type ("Downgrade: JEI …", "FabricMod: through …").
+    if (spanish := _lookup(stored) or _lookup(bare)) is not None:
         text = spanish
     elif bare != stored:
         text = bare if looks_spanish(bare) else GENERIC

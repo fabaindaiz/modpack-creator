@@ -30,8 +30,8 @@ WARNINGS_READ = 500
 READ_AT_ONCE = 10
 # How many of a mod's catalog versions «Arreglado en» offers.
 RANGE_CHOICES = 200
-ISSUE_BUSY = "La entrada cambió mientras tanto; vuelve a abrirla"
-ISSUE_EXISTS = "Ya hay una entrada para estos mods"
+ISSUE_BUSY = "The entry changed meanwhile; open it again"
+ISSUE_EXISTS = "There is already an entry for these mods"
 
 
 async def warnings_for(knowledgeDB: KnowledgeDatabase, modrinthDB: ModrinthDatabase, versions: Mapping[str, str],
@@ -183,7 +183,7 @@ class KnowledgeService:
             own |= {str(n.id) for n in await self.noteDB.find_by_ids(repeated, archived_too=True)
                     if n.bundle_id == bundle_id}
         if any(n not in own for n in wanted):
-            raise HTTP_422_UNPROCESSABLE_ENTITY("Una de las notas no es de este modpack")
+            raise HTTP_422_UNPROCESSABLE_ENTITY("One of the notes is not from this modpack")
         return wanted
 
     async def _versions(self, ids: list[str]) -> dict[str, ModrinthVersion]:
@@ -206,7 +206,7 @@ class KnowledgeService:
         the pair in a fixed order (K10), the ends kept whole (K5)."""
         given = [a] + ([b] if b is not None else [])
         if b is not None and a.project_id == b.project_id:
-            raise HTTP_422_UNPROCESSABLE_ENTITY("Una incompatibilidad es entre dos mods distintos")
+            raise HTTP_422_UNPROCESSABLE_ENTITY("An incompatibility is between two different mods")
         ids = sorted({v for s in given for v in (s.broken_from, s.fixed_in) if v})
         versions, titles = await asyncio.gather(self._versions(ids), self._titles([s.project_id for s in given]))
 
@@ -215,7 +215,7 @@ class KnowledgeService:
                 return None
             found = versions.get(version_id)
             if found is None or found.project_id != side.project_id:
-                raise HTTP_422_UNPROCESSABLE_ENTITY(f"La versión {version_id} no es de este mod")
+                raise HTTP_422_UNPROCESSABLE_ENTITY(f"Version {version_id} is not from this mod")
             return IssueVersion(version_id=found.version_id, version_number=found.version_number,
                                 published=found.date_published, game_versions=found.game_versions,
                                 loaders=found.loaders)
@@ -224,7 +224,7 @@ class KnowledgeService:
         for side in given:
             start, stop = end(side, side.broken_from), end(side, side.fixed_in)
             if start is not None and stop is not None and as_utc(stop.published) <= as_utc(start.published):
-                raise HTTP_422_UNPROCESSABLE_ENTITY("«Arreglado en» tiene que ser posterior a «Rota desde»")
+                raise HTTP_422_UNPROCESSABLE_ENTITY("fixed_in must come after broken_from")
             sides.append(IssueSide(project_id=side.project_id, title=titles.get(side.project_id, side.project_id),
                                    broken_from=start, fixed_in=stop))
         sides.sort(key=lambda s: s.project_id)
@@ -252,7 +252,7 @@ class KnowledgeService:
         """Mark two mods, or one version alone (`b` None, K-Q4), as a suspicion seen in this pack (editor).
         The same `key` is the same entry; a pair already in the base, not rejected, is a 409 that names it."""
         if not summary.strip():
-            raise HTTP_422_UNPROCESSABLE_ENTITY("Escribe en una línea qué pasa")
+            raise HTTP_422_UNPROCESSABLE_ENTITY("Write in one line what happens")
         repeat = await self.knowledgeDB.find_by_key(key)
         note_ids = await self._of_pack(bundle_id, note_ids, repeat.note_ids if repeat is not None else ())
         first, second = await self._sides(a, b)
@@ -298,7 +298,7 @@ class KnowledgeService:
         widen = also_game_version or None
         if widen is not None and issue.game_version is not None and widen not in _game_versions(issue):
             if not _can_edit(issue, actor):
-                raise HTTP_403_FORBIDDEN("Solo quien la marcó o un operador amplía una sospecha; una confirmada, un operador")
+                raise HTTP_403_FORBIDDEN("Only the person who marked a suspicion, or an operator, widens it; a confirmed entry, only an operator")
             add["also_game_versions"] = [widen]
             # The rights were read with the entry: they hold only while it is the same kind of entry.
             where = {"status": issue.status, "game_version": issue.game_version}
@@ -317,7 +317,7 @@ class KnowledgeService:
         issue = await self.knowledgeDB.get(issue_id)
         # Not `operator_only`: an editor edits their own suspicion.
         if not _can_edit(issue, actor):
-            raise HTTP_403_FORBIDDEN("Solo un operador edita una entrada confirmada o ajena")
+            raise HTTP_403_FORBIDDEN("Only an operator edits a confirmed entry or another person's")
         first, second = await self._sides(a, b)
         if issue.status != "rejected":
             await self._check_pair(first, second, issue_id)
@@ -360,9 +360,9 @@ class KnowledgeService:
         403; an entry no longer suspected is 409."""
         issue = await self.knowledgeDB.get(issue_id)
         if not _mine(issue, actor):
-            raise HTTP_403_FORBIDDEN("Solo quien la marcó retira una sospecha")
+            raise HTTP_403_FORBIDDEN("Only the person who marked a suspicion withdraws it")
         if issue.status != "suspected":
-            raise HTTP_409_CONFLICT("Ya no es una sospecha: la decide un operador")
+            raise HTTP_409_CONFLICT("It is no longer a suspicion: an operator decides it")
         if not await self.knowledgeDB.update(issue_id, issue.rev, {"status": "rejected", "updated_at": self.clock()}):
             raise HTTP_409_CONFLICT(ISSUE_BUSY)
         await self.audit.record(actor, "knowledge.withdraw", _target(issue_id), {})

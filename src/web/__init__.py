@@ -386,7 +386,7 @@ class WebRoute(APIRoute):
                 actor = getattr(request.state, "actor", None)
                 job = pending.job
                 response = templates.TemplateResponse(request, "_notice_oob.html", {
-                    "actor": actor, "message": str(pending.detail), "tone": "info", "banner_jobs": [job],
+                    "actor": actor, "message": translate(str(pending.detail))[0], "tone": "info", "banner_jobs": [job],
                     "bundle_id": job.payload.get("bundle_id")})
                 response.headers["HX-Trigger"] = JOB_STARTED
                 response.headers["HX-Reswap"] = "none"

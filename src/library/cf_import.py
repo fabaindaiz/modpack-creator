@@ -57,31 +57,31 @@ def is_curseforge(file: IO[bytes]) -> bool:
 def read_cf_zip(data: bytes, limits: MrpackLimits = MrpackLimits()) -> CfContent:
     """The pack's target, its files by CurseForge id and its overrides; MrpackError naming why."""
     if len(data) > limits.max_bytes:
-        raise MrpackError(f"El archivo pesa más de {limits.max_bytes_label}")
+        raise MrpackError(f"The file is larger than {limits.max_bytes_label}")
     try:
         archive = zipfile.ZipFile(io.BytesIO(data))
     except (zipfile.BadZipFile, OSError, EOFError) as error:
-        raise MrpackError("El archivo no es un zip de CurseForge: no es un zip") from error
+        raise MrpackError("The file is not a CurseForge zip: it is not a zip") from error
     with archive:
         members = archive.infolist()
         if len(members) > limits.max_entries:
-            raise MrpackError(f"El archivo tiene más de {limits.max_entries} entradas")
+            raise MrpackError(f"The file has more than {limits.max_entries} entries")
         for member in members:
             if _unsafe_path(member.filename):
-                raise MrpackError(f"«{member.filename}» queda fuera del pack")
+                raise MrpackError(f"'{member.filename}' lies outside the pack")
             if stat.S_ISLNK(member.external_attr >> 16):
-                raise MrpackError(f"«{member.filename}» es un enlace simbólico")
+                raise MrpackError(f"'{member.filename}' is a symbolic link")
         budget = _Budget(limits.max_inflated)
         try:
             if MANIFEST not in archive.namelist():
-                raise MrpackError(f"El archivo no es un zip de CurseForge: le falta {MANIFEST}")
+                raise MrpackError(f"The file is not a CurseForge zip: it is missing {MANIFEST}")
             raw = budget.read(archive, MANIFEST, cap=limits.max_index)
             if raw is None:
-                raise MrpackError(f"{MANIFEST} es demasiado grande")
+                raise MrpackError(f"{MANIFEST} is too large")
             content, root = _content(raw)
             _overrides(archive, members, root, budget, content)
         except (zipfile.BadZipFile, OSError, EOFError, NotImplementedError, RuntimeError) as error:
-            raise MrpackError("El archivo no es un zip de CurseForge: el zip está dañado") from error
+            raise MrpackError("The file is not a CurseForge zip: the zip is damaged") from error
     return content
 
 
@@ -89,25 +89,25 @@ def _content(raw: bytes) -> tuple[CfContent, str]:
     try:
         data = json.loads(raw)
     except (UnicodeDecodeError, ValueError) as error:
-        raise MrpackError(f"{MANIFEST} no es JSON válido") from error
+        raise MrpackError(f"{MANIFEST} is not valid JSON") from error
     if not isinstance(data, dict) or data.get("manifestType") != "minecraftModpack":
-        raise MrpackError("manifestType debe ser minecraftModpack")
+        raise MrpackError("manifestType must be minecraftModpack")
     if data.get("manifestVersion") != 1:
-        raise MrpackError("manifestVersion debe ser 1")
+        raise MrpackError("manifestVersion must be 1")
     minecraft = data.get("minecraft")
     game = minecraft.get("version") if isinstance(minecraft, dict) else None
     loaders = minecraft.get("modLoaders") if isinstance(minecraft, dict) else None
     primary = [l for l in loaders if isinstance(l, dict) and l.get("primary")] if isinstance(loaders, list) else []
     if not isinstance(game, str) or len(primary) != 1 or not isinstance(primary[0].get("id"), str):
-        raise MrpackError(f"{MANIFEST} debe decir la versión de Minecraft y un loader primario")
+        raise MrpackError(f"{MANIFEST} must give the Minecraft version and a primary loader")
     loader, loader_version = _loader(primary[0]["id"], game)
     files = data.get("files")
     if not isinstance(files, list) or not all(
             isinstance(f, dict) and type(f.get("projectID")) is int and type(f.get("fileID")) is int for f in files):
-        raise MrpackError("files debe ser una lista de projectID y fileID enteros")
+        raise MrpackError("files must be a list of integer projectID and fileID")
     root = data.get("overrides", "overrides")
     if not isinstance(root, str) or not root or _unsafe_path(root) or "/" in root.strip("/"):
-        raise MrpackError(f"«{root}» queda fuera del pack")
+        raise MrpackError(f"'{root}' lies outside the pack")
     raw_name, raw_version = data.get("name"), data.get("version")
     name = raw_name if isinstance(raw_name, str) and raw_name.strip() else "Modpack de CurseForge"
     version = raw_version if isinstance(raw_version, str) else ""
@@ -126,7 +126,7 @@ def _loader(loader_id: str, game: str) -> tuple[str, str]:
                 version = version[len(game) + 1:]
             if version:
                 return prefix, version
-    raise MrpackError(f"El loader «{loader_id}» no es fabric, quilt, forge ni neoforge")
+    raise MrpackError(f"The loader '{loader_id}' is not fabric, quilt, forge or neoforge")
 
 
 def _overrides(archive: zipfile.ZipFile, members: list[zipfile.ZipInfo], root: str, budget: _Budget,

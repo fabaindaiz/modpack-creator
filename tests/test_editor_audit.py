@@ -300,4 +300,4 @@ def test_bulk_decisions_capped_at_500() -> None:
 
     import asyncio
     code, detail = asyncio.run(scenario())
-    assert code == 422 and "Demasiadas decisiones de una vez (máximo 500)" in detail
+    assert code == 422 and "Too many decisions at once (at most 500)" in detail

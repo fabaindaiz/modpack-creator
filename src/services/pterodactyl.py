@@ -60,14 +60,14 @@ ACTIVITY_SLACK = timedelta(minutes=2)
 ACTIVITY_KEPT = timedelta(days=90)
 PANEL_LIST_TTL = timedelta(minutes=5)
 PANEL_LIST_REFRESH_EVERY = timedelta(minutes=1)
-IMPORT_FAILED = ("El modpack quedó creado y vinculado a este servidor, pero la importación de sus mods falló. "
-                 "Vuelve a intentarlo con «Importar».")
+IMPORT_FAILED = ("The modpack was created and linked to this server, but importing its mods failed. "
+                 "Try the import again.")
 # A pack created for a server that another operator linked meanwhile (d-7985ee-b8e927).
-RACE_LOST = "No se pudo vincular: otro operador vinculó un modpack a este servidor mientras se creaba este."
-RACE_UNDONE = "El modpack «{name}» que se acababa de crear se borró. Vuelve a cargar la página."
-RACE_KEPT = "El modpack «{name}» que se acababa de crear no se pudo borrar: bórralo a mano. Vuelve a cargar la página."
+RACE_LOST = "Could not link: another operator linked a modpack to this server while this one was being created."
+RACE_UNDONE = "The modpack '{name}' that was just created was deleted. Reload the page."
+RACE_KEPT = "The modpack '{name}' that was just created could not be deleted: delete it by hand. Reload the page."
 # The server deleted while its pack was being created (owner, 2026-10-21): the pack, still empty, is deleted.
-SERVER_GONE = "El servidor se borró mientras se creaba su modpack: no quedó nada creado"
+SERVER_GONE = "The server was deleted while its modpack was being created: nothing created was left"
 
 def _utc(value: datetime) -> datetime:
     return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
@@ -142,7 +142,7 @@ class PterodactylService():
         if kept is not None:
             left = PANEL_LIST_REFRESH_EVERY - (self.clock() - _utc(kept.fetched_at))
             if left > timedelta(0):
-                raise QuotaExceeded(f"Se puede volver a actualizar en {math.ceil(left.total_seconds())} s",
+                raise QuotaExceeded(f"You can refresh again in {math.ceil(left.total_seconds())} s",
                                     left.total_seconds())
         return await self.panel_servers(force=True)
 
@@ -226,7 +226,7 @@ class PterodactylService():
             await self.modpackDB.bundle_get(bundle_id)
         before = await self.pterodactylDB.server_get(server_id)
         if only_unlinked and before.bundle_id is not None:
-            raise HTTP_409_CONFLICT("Ese servidor ya tiene un modpack: se cambia desde su página")
+            raise HTTP_409_CONFLICT("That server already has a modpack: change it from its page")
         server = await self.pterodactylDB.server_set_bundle(server_id, bundle_id)
         await self.audit.record(actor, "server.bundle", _target(server_id), {"bundle_id": bundle_id})
         if before.bundle_id is not None and str(before.bundle_id) != str(bundle_id):
@@ -587,7 +587,7 @@ class PterodactylService():
 
         asked = job.requested_by
         if asked is None:
-            raise JobFailed("Una importación sin quién la pidió no se hace: no quedaría en la auditoría")
+            raise JobFailed("An import that no one asked for does not run: it would not be in the audit")
         # Asked by an operator: import_request is operators only, and so is importing.
         actor = Actor(iss=asked.iss, sub=asked.sub, name=asked.name, groups=frozenset(), is_operator=True)
 
@@ -778,7 +778,7 @@ class PterodactylService():
         """
         server = await self.pterodactylDB.server_get(server_id)
         if server.bundle_id is not None:
-            raise HTTP_409_CONFLICT("Este servidor ya tiene modpack: vuelve a cargar la página")
+            raise HTTP_409_CONFLICT("This server already has a modpack: reload the page")
         bundle = await self.modpackDB.bundle_insert(ModpackBundle(name=name, description="", version=version, loader=loader))
         bundle_target = AuditTarget(kind="bundle", id=str(bundle.id), name=bundle.name)  # it may be deleted below
         await self.audit.record(actor, "bundle.create", bundle_target)

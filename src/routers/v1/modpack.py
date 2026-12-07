@@ -543,7 +543,7 @@ async def modpack_import_mrpack(
         form = await request.form(max_files=1, max_fields=1)
         archivo = form.get("archivo")
         if not isinstance(archivo, UploadFile):
-            raise HTTP_422_UNPROCESSABLE_ENTITY("Falta el archivo (campo «archivo»)")
+            raise HTTP_422_UNPROCESSABLE_ENTITY("The file is missing (field 'archivo')")
         async with _copy_room(archivo):
             job = await importer.import_upload(archivo.file, archivo.filename or "", actor, into=_into(into))
             return accepted(job, response)

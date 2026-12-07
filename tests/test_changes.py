@@ -261,7 +261,7 @@ def test_a_server_preview_without_a_scan_is_a_conflict(mongo: MongoRunner) -> No
         return error.value
 
     error = mongo(scenario)
-    assert getattr(error, "status_code", None) == 409 and "Escanea el servidor antes de comparar" in str(error.detail)
+    assert getattr(error, "status_code", None) == 409 and "Scan the server before comparing" in str(error.detail)
 
 
 @pytest.mark.network

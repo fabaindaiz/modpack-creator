@@ -243,7 +243,7 @@ def test_a_key_spent_between_queueing_and_running_fails_the_build_before_it_star
     spend(world)
     with pytest.raises(JobFailed) as failed:
         run_build(service, world.actor.ref())
-    assert seen == [] and "clave de API" in str(failed.value)
+    assert seen == [] and "API key" in str(failed.value)
 
 
 @pytest.mark.parametrize("spend", SPENT, ids=lambda f: f.__name__.strip("_"))

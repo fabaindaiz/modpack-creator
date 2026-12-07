@@ -116,7 +116,7 @@ def test_a_429_from_modrinth_pauses_the_limiter_and_the_next_panel_call_never_le
     limit, _ = limiter(per_minute=100, per_user=100)
     error, hits = asyncio.run(_client_against(429, "30", limit, "ana"))
     assert hits == 1  # the second call was refused here, not sent
-    assert "Demasiadas consultas a Modrinth: intenta en 30 s" in str(error.detail)
+    assert "Too many requests to Modrinth: try again in 30 s" in str(error.detail)
 
 
 @pytest.mark.network

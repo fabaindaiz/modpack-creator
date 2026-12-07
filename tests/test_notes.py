@@ -145,8 +145,8 @@ def test_a_note_names_only_a_build_and_a_server_of_its_pack(mongo: MongoRunner) 
         return refused, kept.server_name, len(await notes.find(bundle_id, actor=None))
 
     refused, server_name, stored = mongo(scenario)
-    assert refused == [(422, "El build 7 no es de este modpack"), (422, "Ese servidor no está vinculado a este modpack"),
-                       (422, "Ese servidor no está vinculado a este modpack")]
+    assert refused == [(422, "Build 7 is not from this modpack"), (422, "That server is not linked to this modpack"),
+                       (422, "That server is not linked to this modpack")]
     assert server_name == "ours" and stored == 1
 
 

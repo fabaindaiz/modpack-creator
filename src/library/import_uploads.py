@@ -105,7 +105,7 @@ def _capped(file: IO[bytes], limits: MrpackLimits) -> bytes:
     """Up to one byte past the limit: enough for the reader to refuse it naming the limit."""
     data = file.read(limits.max_bytes + 1)
     if len(data) > limits.max_bytes:
-        raise MrpackError(f"El archivo pesa más de {limits.max_bytes_label}")
+        raise MrpackError(f"The file is larger than {limits.max_bytes_label}")
     return data
 
 

@@ -41,7 +41,7 @@ class DiagnosticsService():
         here, before anything is read; a read that fails midway ends the file with `complete:
         false` instead of cutting it (the response has already started)."""
         if days not in EXPORT_DAYS:
-            raise HTTP_422_UNPROCESSABLE_ENTITY(f"Los días del diagnóstico son {', '.join(map(str, EXPORT_DAYS))}")
+            raise HTTP_422_UNPROCESSABLE_ENTITY(f"The diagnostics days are {', '.join(map(str, EXPORT_DAYS))}")
         now = self.clock()
         since = now - timedelta(days=days)
         if self.audit is not None:

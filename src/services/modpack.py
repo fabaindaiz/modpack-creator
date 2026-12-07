@@ -25,7 +25,7 @@ from src.database.audit import AuditDatabase
 from src.database.knowledge import KnowledgeDatabase
 from src.database.note import NoteDatabase
 from src.model.jobs import Job
-from src.library.bridges import BRIDGES, REPLACES, VIA_RISK, bridge as find_bridge, companions, guest_of
+from src.library.bridges import BRIDGES, REPLACES, VIA_RISK_EN, bridge as find_bridge, companions, guest_of
 from src.library.resolution import CHANNEL_RANK, EXCEPTION_CHANNELS, Candidate, Catalog, Lock, LockEntry, ResolveRequest, Target, free_request, merge_replacements, request_digest, resolve
 from src.model.modpack import BUNDLE_KEYED_FIELDS, AvailableUpdate, LoaderVersion, UpdateCheck, ModpackBuild, ModpackBundle, ModpackBundleCreate, ModpackBundlePatch, ModpackReplacement, ModpackResolution, PackProject, PinOrigin, PinRecord, PinSource, ProjectOrigin
 from src.library.pins import ORIGIN_LABEL, PIN_WRITE_TRIES, PinView, import_is_safe, import_selects, pack_target, pin_view, resolution_inputs, version_problem
@@ -72,10 +72,10 @@ def _refuse_blocked(lock: Lock) -> None:
     waits for the admin: a build is something that can be deployed as it is."""
     if not lock.complete or lock.problems or lock.undecided:
         reasons = [p.detail for p in lock.problems]
-        reasons += [f"{e.project_id}: falta decidir si va en el servidor" for e in lock.undecided]
+        reasons += [f"{e.project_id}: whether it goes on the server is not decided yet" for e in lock.undecided]
         if not lock.complete:
-            reasons.append("la resolución no terminó")
-        raise BuildBlocked("No se puede congelar este lock: " + "; ".join(reasons), lock,
+            reasons.append("the resolution did not finish")
+        raise BuildBlocked("This lock cannot be frozen: " + "; ".join(reasons), lock,
                            only_undecided=lock.complete and not lock.problems and bool(lock.undecided))
 
 
@@ -121,8 +121,8 @@ HISTORY_PAGE = 20
 
 
 # A build of the other kind is queued or running (O8 B1, user-walk W6): by whether that one is a test.
-BUILD_OTHER_KIND = {False: "Ya hay un build normal en curso: espera a que termine para construir uno sin aprobar.",
-                    True: "Ya hay un build sin aprobar en curso: espera a que termine para construir uno normal."}
+BUILD_OTHER_KIND = {False: "A normal build is already in progress: wait for it to finish to build an unapproved one.",
+                    True: "An unapproved build is already in progress: wait for it to finish to build a normal one."}
 
 
 class ChangePreview(BaseModel):
@@ -207,16 +207,29 @@ def _rev(bundle: ModpackBundle, project_id: str) -> int:
 
 
 # After PIN_WRITE_TRIES writes, each meeting another write of the same mod's pin in between.
-PIN_BUSY = "La versión fijada de ese mod cambió mientras tanto; vuelve a intentarlo"
+PIN_BUSY = "The pinned version of that mod changed in the meantime; try again"
 
 
 def _confirm_hint(actor: Optional[Actor], intent: str, flag: str, action: str) -> str:
     """How a 409 that asks to confirm ends (T2 of d-7985ee-bba5b4): a session repeats with `flag`; a key never
-    confirms a dangerous action (d-7985ee-a6964a), so «repite con» would lead it into a 403 `dangerous_action`:
-    it is told that a person does it from the panel."""
+    confirms a dangerous action (d-7985ee-a6964a), so «repeat with» would lead it into a 403 `dangerous_action`:
+    it is told that a person does it in the panel."""
     if is_key(actor):
-        return f"Una clave de API no confirma {action}: {intent[0].lower() + intent[1:]}, que lo haga una persona desde el panel."
-    return f"{intent}, repite con {flag}=true."
+        return f"An API key cannot confirm {action}: {intent[0].lower() + intent[1:]}, a person does it in the panel."
+    return f"{intent}, repeat with {flag}=true."
+
+
+# Who runs a floor, as `_floor_sources_of` names it for the panel's dialog, and as /v1's detail says it.
+_USER_BUILD = re.compile(r"el build (.+)")
+_USER_SERVER = re.compile(r"el servidor «(.+)»")
+
+
+def _user_in_english(user: str) -> str:
+    if (match := _USER_BUILD.fullmatch(user)) is not None:
+        return f"build {match.group(1)}"
+    if (match := _USER_SERVER.fullmatch(user)) is not None:
+        return f"server {match.group(1)}"
+    return user
 
 
 @dataclass(frozen=True)
@@ -233,10 +246,11 @@ class PinDowngrade:
 
     @property
     def text(self) -> str:
-        users = " y ".join(self.used_by)
-        return (f"Baja de versión: {self.title} {self.floor_number} → {self.pin_number}. "
-                f"{users[:1].upper() + users[1:]} {'usan' if len(self.used_by) > 1 else 'usa'} {self.floor_number}, "
-                "publicada después. Bajar un mod puede romper mundos y configs.")
+        """The step back as /v1 says it, in English (d-7985ee-de70c6); `used_by` stays the panel's dialog's Spanish."""
+        users = " and ".join(_user_in_english(user) for user in self.used_by)
+        return (f"Downgrade: {self.title} {self.floor_number} → {self.pin_number}. "
+                f"{users[:1].upper() + users[1:]} {'use' if len(self.used_by) > 1 else 'uses'} {self.floor_number}, "
+                "published later. Downgrading a mod can break worlds and configs.")
 
 
 @dataclass(frozen=True)
@@ -595,11 +609,11 @@ class ModpackService():
         sent = patch.model_dump(exclude_unset=True)
         for name in BUNDLE_NOT_NULL:
             if name in sent and sent[name] is None:
-                raise HTTP_422_UNPROCESSABLE_ENTITY(f"'{name}' no puede quedar vacío")
+                raise HTTP_422_UNPROCESSABLE_ENTITY(f"'{name}' cannot be empty")
         for name in BUNDLE_KEYED_FIELDS:
             for key in sent.get(name) or {}:
                 if not MODRINTH_ID.fullmatch(key):
-                    raise HTTP_422_UNPROCESSABLE_ENTITY(f"'{key}' no es un id de proyecto de Modrinth")
+                    raise HTTP_422_UNPROCESSABLE_ENTITY(f"'{key}' is not a Modrinth project id")
         new_pins = {p: v for p, v in (sent.get("pins") or {}).items() if v is not None}
         current = await self.modpackDB.bundle_get(bundle_id) \
             if is_key(actor) or sent.get("secondary_loaders") or new_pins else None
@@ -613,7 +627,7 @@ class ModpackService():
             known = {b.key for b in BRIDGES if b.host == loader}
             unknown = [k for k in sent["secondary_loaders"] if k not in known]
             if unknown:
-                raise HTTP_422_UNPROCESSABLE_ENTITY(f"'{unknown[0]}' no es un puente para {loader}")
+                raise HTTP_422_UNPROCESSABLE_ENTITY(f"'{unknown[0]}' is not a bridge for {loader}")
         if new_pins:
             assert current is not None
             for project_id, version_id in sorted(new_pins.items()):
@@ -627,8 +641,8 @@ class ModpackService():
             elif downgrades:
                 first = downgrades[sorted(downgrades)[0]]
                 raise DowngradeRefused(" ".join(d.text for _, d in sorted(downgrades.items())) + " " +
-                                       _confirm_hint(actor, "Para fijarlas igual", "confirm_downgrade",
-                                                     "una baja de versión"), first)
+                                       _confirm_hint(actor, "To pin them anyway", "confirm_downgrade",
+                                                     "a downgrade"), first)
         updated = await self.modpackDB.bundle_update(bundle_id=bundle_id, patch=patch)
         await self.audit.record(actor, "bundle.update", _bundle(bundle_id))
         return updated
@@ -680,7 +694,7 @@ class ModpackService():
         """Remove the pack's own replacement rule for one mod; the global rule, if any, applies
         again. 422 for an id that is not a Modrinth id, 404 if the pack has no rule for it."""
         if not MODRINTH_ID.fullmatch(project_id):
-            raise HTTP_422_UNPROCESSABLE_ENTITY(f"'{project_id}' no es un id de proyecto de Modrinth")
+            raise HTTP_422_UNPROCESSABLE_ENTITY(f"'{project_id}' is not a Modrinth project id")
         updated = await self.modpackDB.bundle_replacement_unset(bundle_id, project_id)
         await self.audit.record(actor, "bundle.replacement.delete", _bundle(bundle_id), {"project_id": project_id})
         return updated
@@ -689,7 +703,7 @@ class ModpackService():
         """Decide whether one mod goes on the server; only that decision changes, atomically.
         422 for an id that is not a Modrinth project id: it would become a nested key."""
         if not MODRINTH_ID.fullmatch(project_id):
-            raise HTTP_422_UNPROCESSABLE_ENTITY(f"'{project_id}' no es un id de proyecto de Modrinth")
+            raise HTTP_422_UNPROCESSABLE_ENTITY(f"'{project_id}' is not a Modrinth project id")
         if is_key(actor) and not server:
             await self._refuse_client_only(await self.modpackDB.bundle_get(bundle_id), {project_id: server}, actor)
         updated = await self.modpackDB.bundle_decision_set(bundle_id, project_id, server)
@@ -701,12 +715,12 @@ class ModpackService():
         """Decide several mods at once, in one atomic write. 422 if there is none or any id is not a
         Modrinth project id: every id is checked first, so nothing is written for a bad batch."""
         if not decisions:
-            raise HTTP_422_UNPROCESSABLE_ENTITY("No hay ninguna decisión que guardar")
+            raise HTTP_422_UNPROCESSABLE_ENTITY("There is no decision to save")
         if len(decisions) > MAX_DECISIONS:
-            raise HTTP_422_UNPROCESSABLE_ENTITY(f"Demasiadas decisiones de una vez (máximo {MAX_DECISIONS})")
+            raise HTTP_422_UNPROCESSABLE_ENTITY(f"Too many decisions at once (at most {MAX_DECISIONS})")
         for project_id in decisions:
             if not MODRINTH_ID.fullmatch(project_id):
-                raise HTTP_422_UNPROCESSABLE_ENTITY(f"'{project_id}' no es un id de proyecto de Modrinth")
+                raise HTTP_422_UNPROCESSABLE_ENTITY(f"'{project_id}' is not a Modrinth project id")
         if is_key(actor) and not all(decisions.values()):
             await self._refuse_client_only(await self.modpackDB.bundle_get(bundle_id), decisions, actor)
         updated = await self.modpackDB.bundle_decisions_set(bundle_id, decisions)
@@ -731,7 +745,7 @@ class ModpackService():
         """
         for value in (project_id, version_id):
             if not MODRINTH_ID.fullmatch(value):
-                raise HTTP_422_UNPROCESSABLE_ENTITY(f"'{value}' no es un id de Modrinth")
+                raise HTTP_422_UNPROCESSABLE_ENTITY(f"'{value}' is not a Modrinth id")
         bundle = await self.modpackDB.bundle_get(bundle_id)
         found, downgrade = await self._pin_checked(bundle, project_id, version_id, confirm_downgrade, actor=actor)
         if downgrade is not None:
@@ -783,12 +797,12 @@ class ModpackService():
         named by `server_id` too, one per linked server (2026-10-22); without it, the first.
         """
         if not MODRINTH_ID.fullmatch(project_id):
-            raise HTTP_422_UNPROCESSABLE_ENTITY(f"'{project_id}' no es un id de Modrinth")
+            raise HTTP_422_UNPROCESSABLE_ENTITY(f"'{project_id}' is not a Modrinth id")
         for _ in range(PIN_WRITE_TRIES):
             bundle = await self.modpackDB.bundle_get(bundle_id)
             view = pin_view(bundle, project_id)
             if view is None:
-                raise HTTP_422_UNPROCESSABLE_ENTITY("Ese mod no tiene una versión fijada con orígenes")
+                raise HTTP_422_UNPROCESSABLE_ENTITY("That mod has no pinned version with origins")
             stored = [o for o in view.origins if o.source != PinSource.resolution]
             details: dict[str, Any] = {"project_id": project_id, "origin": source.value,
                                        "from_version_id": bundle.pins.get(project_id)}
@@ -800,7 +814,7 @@ class ModpackService():
             else:
                 chosen = view.by_key(f"{source.value}:{server_id}") if server_id is not None else view.origin(source)
                 if chosen is None:
-                    raise HTTP_422_UNPROCESSABLE_ENTITY(f"Ese mod no tiene la versión de origen «{ORIGIN_LABEL[source]}»")
+                    raise HTTP_422_UNPROCESSABLE_ENTITY(f"That mod has no {source.value} origin version")
                 _, downgrade = await self._pin_checked(bundle, project_id, chosen.version_id, confirm_downgrade,
                                                        actor=actor)
                 if downgrade is not None:
@@ -891,10 +905,10 @@ class ModpackService():
         (refused to a key with where it is done instead: T2 of d-7985ee-bba5b4).
         Without `downgrade`, the step back is left to the caller (the PATCH asks it of all its pins at once)."""
         if project_id not in {p.project_id for p in bundle.projects} and not await self._resolution_names(bundle, project_id):
-            raise HTTP_422_UNPROCESSABLE_ENTITY("Ese proyecto no está en el modpack ni es una de sus dependencias")
+            raise HTTP_422_UNPROCESSABLE_ENTITY("That project is neither in the modpack nor one of its dependencies")
         found = await self._version(version_id)
         if found is None or found.project_id != project_id:
-            raise HTTP_422_UNPROCESSABLE_ENTITY("La versión no es de ese proyecto")
+            raise HTTP_422_UNPROCESSABLE_ENTITY("The version does not belong to that project")
         saved = await self.modpackDB.resolution_get(bundle.id) if bundle.id is not None else None
         installed = next((e for e in saved.lock.entries if e.project_id == project_id), None) if saved else None
         if installed is not None:
@@ -905,14 +919,14 @@ class ModpackService():
             if (installed.via is not None and native) or (installed.via is None and bridged):
                 # A pin never changes a mod's way (final review, d-7985ee-7e602f): that asks first.
                 raise HTTP_422_UNPROCESSABLE_ENTITY(
-                    "Esa versión cambia la vía del mod (nativa o por el puente): eso se hace con «Pasar a nativa» "
-                    "o «Volver al puente», que piden confirmación")
+                    "That version changes the mod's way (native or through the bridge): that is done by moving the mod to "
+                    "native or back to the bridge, which asks to confirm")
         if not downgrade:
             return found, None
         back = (await self.pin_downgrades(bundle, {project_id: version_id})).get(project_id)
         if back is not None and not confirm_downgrade:
             # The panel asks with its dialog and /v1's description names the flag; a key is told where it is done.
-            hint = " " + _confirm_hint(actor, "Para fijarla igual", "confirm_downgrade", "una baja de versión") \
+            hint = " " + _confirm_hint(actor, "To pin it anyway", "confirm_downgrade", "a downgrade") \
                 if is_key(actor) else ""
             raise DowngradeRefused(back.text + hint, back)
         return found, back
@@ -927,22 +941,27 @@ class ModpackService():
         force or a server runs its native version (review of batch C). Audited as `bundle.via`.
         An API key never confirms it (d-7985ee-a6964a): a 403 `dangerous_action`; unconfirmed, the same 409."""
         if not MODRINTH_ID.fullmatch(project_id):
-            raise HTTP_422_UNPROCESSABLE_ENTITY(f"'{project_id}' no es un id de Modrinth")
+            raise HTTP_422_UNPROCESSABLE_ENTITY(f"'{project_id}' is not a Modrinth id")
         if confirm:
             key_dangerous(actor, f"change the way of {project_id} ({'to native' if native else 'back to the bridge'})")
         bundle = await self.modpackDB.bundle_get(bundle_id)
         if not native and await self._installed_native(bundle, [project_id]):
             raise HTTP_422_UNPROCESSABLE_ENTITY(
-                "Ese mod ya está instalado en su versión nativa: no vuelve al puente (sería otro cambio de vía)")
+                "That mod is already installed in its native version: it does not go back to the bridge "
+                "(that would be another change of way)")
         if not confirm:
             stored = await self.modrinthDB.project_find_by_modrinth_id([project_id])
             title = stored[0].title if stored else project_id
             loader = str(bundle.loader.value)
-            label = next((b.label for b in BRIDGES if b.host == loader and b.key in bundle.secondary_loaders), "el puente")
+            active = next((b.label for b in BRIDGES if b.host == loader and b.key in bundle.secondary_loaders), None)
+            # The change as the panel's dialog says it (`change`, Spanish) and as /v1's detail says it (English).
+            label = active or "el puente"
             way = (f"vía {label} → nativa ({loader})", f"nativa → vía {label}")[0 if native else 1]
+            through = f"through {active}" if active else "through the bridge"
+            way_en = (f"{through} → native ({loader})", f"native → {through}")[0 if native else 1]
             raise ViaChangeRefused(
-                f"{title}: {way}. {VIA_RISK} " + _confirm_hint(actor, "Para hacerlo igual", "confirm_via",
-                                                               "un cambio de vía"), project_id=project_id,
+                f"{title}: {way_en}. {VIA_RISK_EN} " + _confirm_hint(actor, "To do it anyway", "confirm_via",
+                                                                     "a change of way"), project_id=project_id,
                 title=title, to_native=native, change=f"{title}: {way}")
         updated = await self.modpackDB.bundle_native_only_set(bundle_id, project_id, native)
         await self.audit.record(actor, "bundle.via", _bundle(bundle_id),
@@ -957,12 +976,12 @@ class ModpackService():
         bundle's nor one its last resolution names, as pin_set. Nothing is written for a refusal.
         """
         if not MODRINTH_ID.fullmatch(project_id):
-            raise HTTP_422_UNPROCESSABLE_ENTITY(f"'{project_id}' no es un id de Modrinth")
+            raise HTTP_422_UNPROCESSABLE_ENTITY(f"'{project_id}' is not a Modrinth id")
         if channel not in EXCEPTION_CHANNELS:
-            raise HTTP_422_UNPROCESSABLE_ENTITY("Solo se puede aceptar beta o alpha para un mod")
+            raise HTTP_422_UNPROCESSABLE_ENTITY("Only beta or alpha can be accepted for a mod")
         bundle = await self.modpackDB.bundle_get(bundle_id)
         if project_id not in {p.project_id for p in bundle.projects} and not await self._resolution_names(bundle, project_id):
-            raise HTTP_422_UNPROCESSABLE_ENTITY("Ese proyecto no está en el modpack ni es una de sus dependencias")
+            raise HTTP_422_UNPROCESSABLE_ENTITY("That project is neither in the modpack nor one of its dependencies")
         updated = await self.modpackDB.bundle_channel_exception_set(bundle_id, project_id, channel)
         await self.audit.record(actor, "bundle.channel_exception", _bundle(bundle_id),
                                 {"project_id": project_id, "channel": channel})
@@ -971,7 +990,7 @@ class ModpackService():
     async def channel_exception_unset(self, bundle_id: str, project_id: str, actor: Actor) -> ModpackBundle:
         """Remove one project's channel exception. 422 for an id that is not a Modrinth id."""
         if not MODRINTH_ID.fullmatch(project_id):
-            raise HTTP_422_UNPROCESSABLE_ENTITY(f"'{project_id}' no es un id de Modrinth")
+            raise HTTP_422_UNPROCESSABLE_ENTITY(f"'{project_id}' is not a Modrinth id")
         updated = await self.modpackDB.bundle_channel_exception_unset(bundle_id, project_id)
         await self.audit.record(actor, "bundle.channel_exception.delete", _bundle(bundle_id), {"project_id": project_id})
         return updated
@@ -988,7 +1007,7 @@ class ModpackService():
     async def pin_unset(self, bundle_id: str, project_id: str, actor: Actor) -> ModpackBundle:
         """Remove the pin of one mod; only that pin changes. 422 for an id that is not a Modrinth id."""
         if not MODRINTH_ID.fullmatch(project_id):
-            raise HTTP_422_UNPROCESSABLE_ENTITY(f"'{project_id}' no es un id de Modrinth")
+            raise HTTP_422_UNPROCESSABLE_ENTITY(f"'{project_id}' is not a Modrinth id")
         for _ in range(PIN_WRITE_TRIES):
             bundle = await self.modpackDB.bundle_get(bundle_id)
             previous = bundle.pins.get(project_id)
@@ -1085,7 +1104,7 @@ class ModpackService():
                 named = await self.modrinthDB.project_find_by_modrinth_id([replacement])
                 title = named[0].title if named else (await self._modrinth_projects([replacement]))[0].title
                 raise HTTP_422_UNPROCESSABLE_ENTITY(
-                    f"Con {active.label}, {found.title} se reemplaza por {title}: agrega ese en su lugar")
+                    f"With {active.label}, {found.title} is replaced by {title}: add that one instead")
 
     async def bridge_companions_missing(self, bundle_id: str, project_id: str) -> list[tuple[str, str]]:
         """For a project that only fits through an active bridge, the bridge's mods (the bridge and
@@ -1430,7 +1449,7 @@ class ModpackService():
         list (spec 2026-10-09-economia-de-requests, F6). 422 for an id that is not a Modrinth id.
         """
         if not MODRINTH_ID.fullmatch(project_id):
-            raise HTTP_422_UNPROCESSABLE_ENTITY(f"'{project_id}' no es un id de Modrinth")
+            raise HTTP_422_UNPROCESSABLE_ENTITY(f"'{project_id}' is not a Modrinth id")
         bundle = await self.modpackDB.bundle_get(bundle_id)
         stored = await self.modrinthDB.project_find_by_modrinth_id([project_id])
         kind = stored[0].project_type.value if stored else "mod"
@@ -1470,7 +1489,7 @@ class ModpackService():
         :return: The page; 404 if the id is not a Modrinth id or Modrinth does not know the project.
         """
         if not MODRINTH_ID.fullmatch(project_id):
-            raise HTTP_404_NOT_FOUND(f"«{project_id}» no es un id de Modrinth")
+            raise HTTP_404_NOT_FOUND(f"{project_id} is not a Modrinth id")
         bundle = await self._pack(pack)
         stored = await self.modrinthDB.project_find_by_ref(project_id)
         key = stored.project_id if stored is not None else project_id
@@ -1488,7 +1507,7 @@ class ModpackService():
                                                   self.icon_deadline))
             found = next((p for p in fetched if key in (p.project_id, p.slug)), None)
             if found is None:
-                raise HTTP_404_NOT_FOUND(f"Modrinth no conoce el mod «{key}»")
+                raise HTTP_404_NOT_FOUND(f"Modrinth does not know the mod {key}")
             catalog = {**known, **{p.project_id: p for p in await self.modrinthDB.project_upsert_many(fetched)}}
             project = catalog[found.project_id]
             if found.project_id != key:
@@ -1595,7 +1614,7 @@ class ModpackService():
         (UpstreamError, TimeoutError). 404 for an id that is not a Modrinth id. Writes the catalog.
         """
         if not MODRINTH_ID.fullmatch(project_id):
-            raise HTTP_404_NOT_FOUND(f"«{project_id}» no es un id de Modrinth")
+            raise HTTP_404_NOT_FOUND(f"{project_id} is not a Modrinth id")
         found = list(await asyncio.wait_for(self.modrinthAPI.project_versions(project_id), self.icon_deadline))
         if found:
             await self.modrinthDB.version_upsert_many(found)
@@ -1677,7 +1696,7 @@ class ModpackService():
             last = as_utc(last)
             left = MANUAL_REFRESH_EVERY - (self.clock() - last)
             if left > timedelta(0):
-                raise QuotaExceeded(f"Se puede volver a actualizar en {math.ceil(left.total_seconds())} s",
+                raise QuotaExceeded(f"You can refresh again in {math.ceil(left.total_seconds())} s",
                                     left.total_seconds())
         await self.modpackDB.bundle_manual_refreshed_at_set(bundle_id, self.clock())
         job = await self._catalog_job(bundle_id, actor, force=True)
@@ -2372,7 +2391,7 @@ class ModpackService():
         bundle_id = job.payload["bundle_id"]
         asked = job.requested_by
         if asked is None:
-            raise JobFailed("Un build sin quién lo pidió no se crea: no quedaría en la auditoría")
+            raise JobFailed("A build with no one who asked for it is not made: it would not appear in the audit")
         # Who asked, for the audit: the identity is iss + sub; a build needs no operator role. Asked with an API key,
         # the key again (task 8): spent since, the build is not made.
         try:
@@ -2494,7 +2513,7 @@ class ModpackService():
         A key never moves it back (`_refuse_older`)."""
         await self._refuse_older(bundle_id, number, actor)
         if (await self.modpackDB.build_get(bundle_id, number)).test:
-            raise HTTP_409_CONFLICT(f"El build {number} está sin aprobar: apruébalo primero.")
+            raise HTTP_409_CONFLICT(f"Build {number} is not approved: approve it first.")
         bundle = await self.modpackDB.bundle_recommend_build(bundle_id, number)
         await self.audit.record(actor, "build.recommend", _bundle(bundle_id), {"number": number})
         return bundle
@@ -2542,7 +2561,7 @@ class ModpackService():
         """Mark a build «estable», or take the mark away (O8 tanda 2, T3b of d-7985ee-16be41). A test is
         approved first, as for recommending it (409)."""
         if stable and (await self.modpackDB.build_get(bundle_id, number)).test:
-            raise HTTP_409_CONFLICT("Aprueba el build antes de marcarlo estable.")
+            raise HTTP_409_CONFLICT("Approve the build before marking it stable.")
         build = await self.modpackDB.build_set(bundle_id, number, {"stable": stable})
         await self.audit.record(actor, "build.stable", _bundle(bundle_id), {"number": number, "stable": stable})
         return build
@@ -2706,7 +2725,7 @@ class ModpackService():
         build = await self.modpackDB.build_get(server.bundle_id, build_number)
         scan = await self.pterodactylDB.scan_latest(server_id, SCAN_DIRECTORY)
         if scan is None:
-            raise HTTP_409_CONFLICT("Escanea el servidor antes de comparar")
+            raise HTTP_409_CONFLICT("Scan the server before comparing")
         before = {f.project_id: f.version_id for f in scan.files
                   if f.status == "identified" and f.project_id and f.version_id}
         after = {e.project_id: e.version_id for e in build.lock.entries if e.server == "include"}

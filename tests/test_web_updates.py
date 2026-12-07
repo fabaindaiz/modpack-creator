@@ -111,7 +111,7 @@ class FakeChecks:
     async def enqueue(self, bundle_id: str, actor: Optional[Actor]) -> Job:
         self.calls.append(("enqueue", bundle_id, actor))
         if self.busy:
-            raise HTTP_409_CONFLICT("Ya hay una revisión en curso para este modpack")
+            raise HTTP_409_CONFLICT("There is already a check running for this modpack")
         return Job.model_construct(id=PydanticObjectId(), kind="update_check", key=f"bundle:{bundle_id}", status="queued",
                                    active=True, step=None, created_at=T0, attempts=0, max_attempts=3, error=None,
                                    requested_by=actor.ref() if actor else None, payload={"bundle_id": bundle_id})

@@ -38,7 +38,7 @@ DEFAULTS: dict[int, tuple[str, dict[str, str]]] = {
     409: ("It conflicts with the current state (`conflict`, or the error's own code).",
           {"detail": "There is already an active job for server:1a2b3c4d", "code": "conflict"}),
     413: ("The upload is larger than the route accepts (`content_too_large`).",
-          {"detail": "El archivo pesa más de 1 GiB", "code": "content_too_large"}),
+          {"detail": "The file is larger than 1 GiB", "code": "content_too_large"}),
     422: ("The request does not validate (`invalid_request`, with FastAPI's list of errors as `detail`), or a value "
           "is well formed but not acceptable (`unprocessable`).",
           {"detail": "Send `name`, `starred`, `stable` or several", "code": "unprocessable"}),

@@ -61,7 +61,7 @@ def test_the_primary_loader_is_read_from_its_id(loader_id: str, expected: tuple[
     (manifest(manifestVersion=2), "manifestVersion"),
     (manifest(minecraft={"version": "1.20.1", "modLoaders": []}), "loader"),
     (manifest(files=[{"projectID": "x", "fileID": 1}]), "files"),
-    (manifest(overrides="../fuera"), "fuera de"),
+    (manifest(overrides="../fuera"), "outside the pack"),
 ])
 def test_a_bad_manifest_says_why(data: dict[str, Any], reason: str) -> None:
     with pytest.raises(MrpackError, match=reason):

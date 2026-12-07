@@ -371,7 +371,7 @@ def test_a_second_check_of_the_same_modpack_gives_a_readable_409(mongo: MongoRun
 
     first, (detail, events) = mongo(scenario)
     assert first.key.startswith("bundle:") and first.requested_by.sub == EDITOR.sub
-    assert "Ya hay una revisión en curso" in str(detail)
+    assert "There is already a check running" in str(detail)
     assert [e[0] for e in events] == ["bundle.update_check"]
 
 
@@ -387,7 +387,7 @@ def test_a_modpack_without_a_build_is_refused_in_words_before_queueing(mongo: Mo
         return error.value.detail, audit.events, await JobDatabase().recent(10)
 
     detail, events, jobs = mongo(scenario)
-    assert detail == "Este modpack todavía no tiene build: crea uno para poder buscar actualizaciones."
+    assert detail == "This modpack has no build yet: create one to search for updates."
     assert events == [] and jobs == []
 
 
@@ -579,5 +579,5 @@ def test_a_modpack_with_only_test_builds_is_told_to_approve_one(mongo: MongoRunn
             await make(FakeModrinth({})).enqueue(bundle_id, EDITOR)
         return error.value.detail
 
-    assert mongo(scenario) == "Este modpack solo tiene builds sin aprobar (1): aprueba uno para poder buscar actualizaciones."
+    assert mongo(scenario) == "This modpack only has unapproved builds (1): approve one to search for updates."
 

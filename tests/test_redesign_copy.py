@@ -41,12 +41,16 @@ GLOSSARY: dict[str, re.Pattern[str]] = {
 
 # On 2026-11-30: 195 in 70 keys. F2 empties it.
 # Review C (Important 9) emptied the last keys, `_macros.html`'s: it stays empty.
-GLOSSARY_BASELINE: dict[str, int] = {}
+# T6 (2026-12-07): the Spanish of /v1's errors moved, word for word, from src/services and src/library into the
+# panel's catalog, where this rule reads it. The words are the ones the panel already showed; changing them is the
+# owner's (docs/guia-de-textos.md §6).
+GLOSSARY_BASELINE: dict[str, int] = {"src/web/messages.py::pack": 3, "src/web/messages.py::revisión": 1}
 
 ENGLISH = {"slug", "changelog", "lock", "worker", "hash", "sha512", "overrides", "issues", "rollback", "backup"}
 ENGLISH_WORD = re.compile(r"\b(?:" + "|".join(sorted(ENGLISH)) + r")\b", re.I)
 # On 2026-11-30: 49 in 23 files. F2 empties it.
-ENGLISH_BASELINE: dict[str, int] = {}
+# T6: the Spanish moved into the catalog names files and fields as they are («sha1», «lock»...).
+ENGLISH_BASELINE: dict[str, int] = {"src/web/messages.py": 5}
 
 # Function words of an English sentence. "no" and "a" are Spanish too, so a message needs one of the
 # others to count: «No se puede volver a …» is not English.
@@ -61,6 +65,8 @@ ENGLISH_ERRORS_BASELINE: dict[str, int] = {}
 DASH_BASELINE: dict[str, int] = {}
 # On 2026-11-30: 38 in 8 files. F2 empties it.
 QUOTE_BASELINE: dict[str, int] = {
+    # T6: the Spanish moved from src/services into the catalog, word for word.
+    "src/web/messages.py": 4,
     "src/services/audit.py": 1,
     "src/services/modpack.py": 15,
     "src/services/modpack_import.py": 1,
@@ -458,8 +464,9 @@ SPANISH_TEXT_TERMS: dict[str, re.Pattern[str]] = {
     "de prueba": GLOSSARY["de prueba"],
     "una prueba": re.compile(r"\b(?:una|la) prueba\b", re.I),
 }
-# «"«x» queda fuera del pack"»: the archive being imported, not the modpack (left for the owner).
-SPANISH_TEXT_KEPT: dict[str, int] = {"src/library/cf_import.py::pack": 2}
+# «"«x» queda fuera del pack"»: the archive being imported, not the modpack (left for the owner). Since T6 the
+# Spanish lives in the panel's catalog; src/library/cf_import.py raises it in English.
+SPANISH_TEXT_KEPT: dict[str, int] = {"src/web/messages.py::pack": 1}
 # A file name is not the word: «mmc-pack.json» (Prism).
 FILE_NAME = re.compile(r"[\w.]*-packs?\.\w+")
 

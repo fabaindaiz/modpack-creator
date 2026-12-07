@@ -85,5 +85,5 @@ def test_a_stored_upload_that_is_not_a_pack_says_why(tmp_path: Path) -> None:
     with zipfile.ZipFile(buffer, "w") as archive:
         archive.writestr("modrinth.index.json", "{}")
     big = buffer.getvalue() + b"\0" * 64
-    with pytest.raises(MrpackError, match="pesa más de"):
+    with pytest.raises(MrpackError, match="larger than"):
         read_upload(store.path_of(stored(store, big)), limits=MrpackLimits(max_bytes=32, max_bytes_label="32 B"))

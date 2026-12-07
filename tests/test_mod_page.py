@@ -324,7 +324,7 @@ def test_unknown_to_modrinth_is_a_404(mongo: MongoRunner) -> None:
 
     error = mongo(scenario)
     assert error.status_code == 404 and not isinstance(error, UpstreamError)
-    assert "Modrinth no conoce" in error.detail
+    assert "Modrinth does not know" in error.detail
 
 
 def test_a_missing_project_with_modrinth_down_raises_the_upstream_error(mongo: MongoRunner) -> None:

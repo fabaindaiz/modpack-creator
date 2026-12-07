@@ -171,24 +171,24 @@ def conflict_detail(coroutine: Any, code: str) -> str:
 
 
 def test_a_key_s_downgrade_409_sends_it_to_the_panel_not_to_a_confirmation_it_may_not_send() -> None:
-    """T2 of d-7985ee-bba5b4: «repite con confirm_downgrade=true» leads a key straight into a 403 `dangerous_action`.
+    """T2 of d-7985ee-bba5b4: «repeat with confirm_downgrade=true» leads a key straight into a 403 `dangerous_action`.
     The PATCH and `PUT …/pins` alike; a session keeps the hint to confirm."""
     svc, base = service()
     for coroutine in (svc.bundle_update(A, patch(pins={J: OLD}), EDIT_ALL), svc.pin_set(A, J, OLD, EDIT_ALL)):
         detail = conflict_detail(coroutine, "downgrade_refused")
         assert "JEI 19.57 → 19.51" in detail
-        assert "confirm_downgrade" not in detail and "desde el panel" in detail, detail
-    assert "repite con confirm_downgrade=true" in conflict_detail(
+        assert "confirm_downgrade" not in detail and "in the panel" in detail, detail
+    assert "repeat with confirm_downgrade=true" in conflict_detail(
         svc.bundle_update(A, patch(pins={J: OLD}), EDITOR), "downgrade_refused")
     assert base.writes == []
 
 
 def test_a_key_s_change_of_way_409_sends_it_to_the_panel_not_to_a_confirmation_it_may_not_send() -> None:
-    """T2 of d-7985ee-bba5b4, for «repite con confirm_via=true»; a session keeps the hint."""
+    """T2 of d-7985ee-bba5b4, for «repeat with confirm_via=true»; a session keeps the hint."""
     svc, base = service()
     detail = conflict_detail(svc.via_set(A, J, True, EDIT_ALL), "via_change_refused")
-    assert "confirm_via" not in detail and "desde el panel" in detail, detail
-    assert "repite con confirm_via=true" in conflict_detail(svc.via_set(A, J, True, EDITOR), "via_change_refused")
+    assert "confirm_via" not in detail and "in the panel" in detail, detail
+    assert "repeat with confirm_via=true" in conflict_detail(svc.via_set(A, J, True, EDITOR), "via_change_refused")
     assert base.writes == []
 
 

@@ -1784,7 +1784,7 @@ def test_pin_with_bad_id_or_foreign_version_writes_nothing(mongo: MongoRunner) -
 
     refused, wrote, events, calls, pins = mongo(scenario)
     assert [status for _, status in refused] == [422] * 7
-    assert "La versión no es de ese proyecto" in refused[5][0]
+    assert "The version does not belong to that project" in refused[5][0]
     assert wrote == {} and events == 0
     assert calls == []
     assert pins == {"AANobbMI": "v4PSXean"}

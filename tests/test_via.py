@@ -122,7 +122,7 @@ def test_a_pin_that_changes_a_mod_s_way_is_refused_and_points_to_the_way_change(
         return refused, before, dict((await s.modpackDB.bundle_get(bundle_id)).pins)
 
     refused, before, after = mongo(scenario)
-    assert refused is not None and refused[0] == 422 and "Pasar a nativa" in refused[1]
+    assert refused is not None and refused[0] == 422 and "moving the mod to native" in refused[1]
     assert before == {} and after == {"F": "f-2"}
 
 
@@ -167,7 +167,7 @@ def test_a_mod_already_installed_native_cannot_go_back_to_the_bridge(mongo: Mong
 
     before, after, refused, kept = mongo(scenario)
     assert before == {"F"} and after == set()
-    assert refused is not None and refused[0] == 422 and "nativa" in refused[1] and kept == ["F"]
+    assert refused is not None and refused[0] == 422 and "native" in refused[1] and kept == ["F"]
 
 
 def test_an_installed_version_the_catalog_does_not_know_does_not_offer_going_back(mongo: MongoRunner) -> None:

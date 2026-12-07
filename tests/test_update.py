@@ -234,8 +234,8 @@ def test_an_unexplained_jar_says_to_import_first(mongo: MongoRunner) -> None:
         return job.status, job.error or ""
 
     status, error = mongo(scenario)
-    assert status == "failed" and "importa el servidor" in error and "/mods/hecho-a-mano.jar" in error
-    assert "crea un build nuevo" not in error
+    assert status == "failed" and "import the server" in error and "/mods/hecho-a-mano.jar" in error
+    assert "create a new build" not in error
 
 
 def test_unexplained_jar_message_points_to_a_new_build_when_the_pack_has_it(mongo: MongoRunner) -> None:
@@ -252,8 +252,8 @@ def test_unexplained_jar_message_points_to_a_new_build_when_the_pack_has_it(mong
         return job.status, job.error or ""
 
     status, error = mongo(scenario)
-    assert status == "failed" and "crea un build nuevo: el modpack ya lo incluye" in error
-    assert "/mods/hecho-a-mano.jar" in error and "importa el servidor" not in error
+    assert status == "failed" and "create a new build: the modpack already includes them" in error
+    assert "/mods/hecho-a-mano.jar" in error and "import the server" not in error
 
 
 def test_both_fixes_are_said_when_both_kinds_of_jar_are_there(mongo: MongoRunner) -> None:
@@ -266,8 +266,8 @@ def test_both_fixes_are_said_when_both_kinds_of_jar_are_there(mongo: MongoRunner
             filename="hecho-a-mano.jar", sha512=sha512(jar), sha1=sha1(jar), size=len(jar)))
         return (await s.run(dry_run=True)).error or ""
 
-    assert mongo(scenario) == ("importa el servidor: el modpack no explica /mods/ajeno.jar; crea un build nuevo: "
-                               "el modpack ya lo incluye y el build no: /mods/hecho-a-mano.jar")
+    assert mongo(scenario) == ("import the server: the modpack does not explain /mods/ajeno.jar; create a new build: "
+                               "the modpack already includes them and the build does not: /mods/hecho-a-mano.jar")
 
 
 def test_a_real_update_ends_with_a_scan_compared_with_the_new_build(mongo: MongoRunner) -> None:

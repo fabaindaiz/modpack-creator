@@ -151,9 +151,9 @@ class UpdateService():
                                     "a later real update superseded it")
         rollbacks = await self.jobDB.rollbacks_of(str(update.id))
         if done_rollback(rollbacks, "B") is not None:
-            raise HTTP_409_CONFLICT("La instalación ya se deshizo restaurando el respaldo.")
+            raise HTTP_409_CONFLICT("The update was already undone by restoring the backup.")
         if mode == "A" and done_rollback(rollbacks, "A") is not None:
-            raise HTTP_409_CONFLICT("Ya se deshizo volviendo al build anterior: solo queda restaurar el respaldo.")
+            raise HTTP_409_CONFLICT("It was already undone by going back to the previous build: only restoring the backup is left.")
         needed = "swap" if mode == "A" else "backup"
         if needed not in update.checkpoint:
             raise HTTP_409_CONFLICT(f"The update never reached its {needed} step: nothing to roll back with {mode}")
@@ -515,9 +515,9 @@ def _unexplained_reason(jars: Unexplained) -> str:
     """Why jars the build does not explain stop the update, pointing at the fix (F26)."""
     reasons = []
     if jars.foreign:
-        reasons.append(f"importa el servidor: el modpack no explica {', '.join(jars.foreign)}")
+        reasons.append(f"import the server: the modpack does not explain {', '.join(jars.foreign)}")
     if jars.in_pack:
-        reasons.append(f"crea un build nuevo: el modpack ya lo incluye y el build no: {', '.join(jars.in_pack)}")
+        reasons.append(f"create a new build: the modpack already includes them and the build does not: {', '.join(jars.in_pack)}")
     return "; ".join(reasons)
 
 

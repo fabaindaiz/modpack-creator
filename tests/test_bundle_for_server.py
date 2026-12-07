@@ -146,7 +146,7 @@ def test_import_failure_leaves_the_pack_linked_and_says_so(mongo: MongoRunner) -
     result, linked, events = mongo(scenario)
     assert linked == str(result.bundle.id)
     assert result.imported is None
-    assert result.import_error is not None and "importación" in result.import_error
+    assert result.import_error is not None and "importing its mods failed" in result.import_error
     assert "panel down" not in result.import_error
     assert events == ["bundle.create", "server.bundle"]
 
@@ -181,7 +181,7 @@ def test_a_lost_race_deletes_the_new_pack_and_keeps_the_other_link(mongo: MongoR
 
     error, kept, names, events, deleted = mongo(scenario)
     assert error.status_code == 409
-    assert "otro operador" in error.detail and "«Creativo»" in error.detail and "se borró" in error.detail
+    assert "another operator" in error.detail and "Creativo" in error.detail and "was deleted" in error.detail
     assert kept and names == ["Del otro"]
     assert events == ["bundle.create", "bundle.delete"]
     # The pack is gone by the time it is recorded: the event carries the name itself (A10).
@@ -204,7 +204,7 @@ def test_a_lost_race_whose_delete_fails_still_says_what_happened(mongo: MongoRun
         return caught.value, names, [e[0] for e in audit.events]
 
     error, names, events = mongo(scenario)
-    assert error.status_code == 409 and "otro operador" in error.detail and "no se pudo borrar" in error.detail
+    assert error.status_code == 409 and "another operator" in error.detail and "could not be deleted" in error.detail
     assert names == ["Creativo", "Del otro"]
     assert events == ["bundle.create"]
 

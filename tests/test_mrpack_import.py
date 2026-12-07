@@ -73,7 +73,7 @@ def refused(data: bytes, limits: MrpackLimits = MrpackLimits()) -> str:
 
 
 def test_not_a_zip_is_refused() -> None:
-    assert "no es un .mrpack" in refused(b"not a zip at all")
+    assert "not a .mrpack" in refused(b"not a zip at all")
 
 
 def test_a_zip_without_an_index_is_refused() -> None:
@@ -105,7 +105,7 @@ def test_an_index_against_the_specification_is_refused_with_its_reason(changes: 
 
 @pytest.mark.parametrize("name", ["overrides/../../etc/passwd", "/etc/passwd", "C:/evil.jar", "overrides\\..\\x"])
 def test_a_member_outside_the_instance_is_refused(name: str) -> None:
-    assert "fuera" in refused(mrpack(members={name: b"x"}))
+    assert "outside" in refused(mrpack(members={name: b"x"}))
 
 
 def test_a_symlink_member_is_refused() -> None:
@@ -115,7 +115,7 @@ def test_a_symlink_member_is_refused() -> None:
         link = zipfile.ZipInfo("overrides/config/link")
         link.external_attr = (stat.S_IFLNK | 0o777) << 16
         archive.writestr(link, "/etc/passwd")
-    assert "enlace" in refused(buffer.getvalue())
+    assert "symbolic link" in refused(buffer.getvalue())
 
 
 def test_too_large_is_refused_before_opening_it() -> None:
@@ -124,13 +124,13 @@ def test_too_large_is_refused_before_opening_it() -> None:
 
 def test_too_many_entries_is_refused() -> None:
     data = mrpack(members={f"overrides/config/{i}.txt": b"" for i in range(5)})
-    assert "entradas" in refused(data, MrpackLimits(max_entries=5))
+    assert "entries" in refused(data, MrpackLimits(max_entries=5))
 
 
 def test_a_bomb_is_refused_by_what_it_inflates_to_not_what_it_says() -> None:
     # Only the index and the override jars are inflated (the rest is only counted): a bomb in a jar.
     data = mrpack(members={"overrides/mods/big.jar": b"\0" * 10_000})
-    assert "descomprimido" in refused(data, MrpackLimits(max_inflated=5_000))
+    assert "unpacked" in refused(data, MrpackLimits(max_inflated=5_000))
 
 
 def test_a_bomb_among_the_other_overrides_is_never_inflated() -> None:

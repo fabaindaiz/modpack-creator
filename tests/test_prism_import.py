@@ -71,8 +71,8 @@ def test_a_pw_toml_without_its_jar_is_a_hint_of_its_modrinth_version() -> None:
 
 
 @pytest.mark.parametrize("files,links,reason", [
-    ({"minecraft/mods/../../evil.jar": b"x"}, (), "fuera de la instancia"),
-    ({}, ("minecraft/mods/link.jar",), "enlace simbólico"),
+    ({"minecraft/mods/../../evil.jar": b"x"}, (), "outside the instance"),
+    ({}, ("minecraft/mods/link.jar",), "symbolic link"),
 ])
 def test_an_unsafe_member_refuses_the_whole_zip(files: dict[str, bytes], links: tuple[str, ...], reason: str) -> None:
     with pytest.raises(MrpackError, match=reason):

@@ -226,7 +226,7 @@ def test_a_broken_mrpack_is_a_422_with_its_reason_and_nothing_is_created(mongo: 
         return refused.value.status_code, str(refused.value.detail), await ModpackBundle.find().count()
 
     status, detail, bundles = mongo(scenario)
-    assert status == 422 and "no es un .mrpack" in detail and bundles == 0
+    assert status == 422 and "not a .mrpack" in detail and bundles == 0
 
 
 # Desde Modrinth: un modpack publicado, por URL, slug o id de versión.
@@ -279,12 +279,12 @@ def test_a_version_id_alone_imports_that_version(mongo: MongoRunner) -> None:
 
 
 @pytest.mark.parametrize("setup, reason", [
-    ("not_a_modpack", "no es un modpack"),
+    ("not_a_modpack", "is not a modpack"),
     ("other_host", "cdn.modrinth.com"),
-    ("altered", "no coincide"),
-    ("unknown", "no conoce"),
+    ("altered", "does not match"),
+    ("unknown", "does not know"),
     ("too_large", "50 MiB"),
-    ("bad_url", "no es de Modrinth"),
+    ("bad_url", "not from Modrinth"),
 ])
 def test_a_published_modpack_is_refused_with_its_reason(mongo: MongoRunner, setup: str, reason: str) -> None:
     async def scenario() -> tuple[int, str, int]:
@@ -342,8 +342,8 @@ def test_an_upload_is_read_and_identified_in_a_job_with_its_report(mongo: MongoR
     assert report.unknown == ["mods/private.jar", "overrides/mods/own.jar"] and len(report.projects) == 3
 
 
-@pytest.mark.parametrize("data, into_other, reason", [(b"not a zip", False, "no es un zip"),
-                                                      (None, True, "No se cambió nada")])
+@pytest.mark.parametrize("data, into_other, reason", [(b"not a zip", False, "it is not a zip"),
+                                                      (None, True, "Nothing was changed")])
 def test_a_refusal_known_without_modrinth_fails_the_job_naming_why_and_asks_modrinth_nothing(
         mongo: MongoRunner, data: Optional[bytes], into_other: bool, reason: str) -> None:
     async def scenario() -> tuple[Any, ...]:
@@ -382,7 +382,7 @@ def test_a_job_that_modrinth_refuses_ends_failed_with_the_reason(mongo: MongoRun
         return await s.service.import_status(str(job.id))
 
     done, report = mongo(scenario)
-    assert done.status == "failed" and "no conoce" in (done.error or "") and report is None
+    assert done.status == "failed" and "does not know" in (done.error or "") and report is None
 
 
 def prism_zip() -> io.BytesIO:
@@ -497,7 +497,7 @@ def test_without_a_key_a_curseforge_zip_says_to_export_it_as_mrpack(mongo: Mongo
 
     done = mongo(scenario)
     assert done.status == "failed"
-    assert done.error == "Esta instalación no tiene clave de CurseForge: exporta el modpack como .mrpack desde Prism."
+    assert done.error == "This installation has no CurseForge key: export the modpack as a .mrpack from Prism."
 
 
 def test_a_profile_code_is_downloaded_by_the_job_and_one_that_fails_says_so(mongo: MongoRunner) -> None:
@@ -520,8 +520,8 @@ def test_a_profile_code_is_downloaded_by_the_job_and_one_that_fails_says_so(mong
         return good_done, report, bad_done, malformed.value.status_code, broken_done
 
     good, report, bad, malformed, broken = mongo(scenario)
-    # A zip CurseForge did send but that is not valid says what is wrong with it, not "no respondió".
-    assert broken.status == "failed" and broken.error == "El archivo no es un zip de CurseForge: no es un zip"
+    # A zip CurseForge did send but that is not valid says what is wrong with it, not "did not answer".
+    assert broken.status == "failed" and broken.error == "The file is not a CurseForge zip: it is not a zip"
     assert good.status == "done" and report is not None and len(report.projects) == 2
-    assert bad.status == "failed" and bad.error == "CurseForge no respondió al código; expórtalo como .zip"
+    assert bad.status == "failed" and bad.error == "CurseForge did not answer for the code; export it as a .zip"
     assert malformed == 422

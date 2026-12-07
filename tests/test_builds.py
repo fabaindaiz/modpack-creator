@@ -215,7 +215,7 @@ def test_undecided_build_raises_build_blocked_still_a_409(mongo: MongoRunner) ->
 
     status, only_undecided, undecided, detail, _ = mongo(scenario)
     assert status == 409 and only_undecided and undecided == [IRIS]
-    assert detail == f"No se puede congelar este lock: {IRIS}: falta decidir si va en el servidor"
+    assert detail == f"This lock cannot be frozen: {IRIS}: whether it goes on the server is not decided yet"
 
 
 def test_a_lock_with_problems_is_blocked_but_not_only_undecided(mongo: MongoRunner) -> None:
@@ -471,8 +471,8 @@ def test_recommending_a_test_is_refused(mongo: MongoRunner) -> None:
             await service.build_recommend(bundle_id, 2, EDITOR)
         return refused.value.status_code, refused.value.detail, (await service.bundle_get(bundle_id, actor=None)).recommended_build
 
-    # In Spanish: the panel shows it as it is (final review).
-    assert mongo(scenario) == (409, "El build 2 está sin aprobar: apruébalo primero.", None)
+    # In English (d-7985ee-de70c6): the panel shows its Spanish through src/web/messages.py.
+    assert mongo(scenario) == (409, "Build 2 is not approved: approve it first.", None)
 
 
 def test_an_approved_build_is_announced(mongo: MongoRunner) -> None:
@@ -543,7 +543,7 @@ def test_a_test_is_approved_before_stable(mongo: MongoRunner) -> None:
             await service.build_stable(bundle_id, 2, True, EDITOR)
         return refused.value.status_code, refused.value.detail, (await service.build_get(bundle_id, 2, actor=None)).stable
 
-    assert mongo(scenario) == (409, "Aprueba el build antes de marcarlo estable.", False)
+    assert mongo(scenario) == (409, "Approve the build before marking it stable.", False)
 
 
 def test_a_stable_build_suggests_its_version_of_a_mod_unless_pinned_to_it(mongo: MongoRunner) -> None:

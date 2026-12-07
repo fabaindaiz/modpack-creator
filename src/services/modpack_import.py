@@ -44,12 +44,12 @@ from src.exceptions import HTTP_404_NOT_FOUND, HTTP_409_CONFLICT, HTTP_422_UNPRO
 
 logger = logging.getLogger("modpack.import")
 LIMITS = MrpackLimits()
-NO_CURSEFORGE_KEY = "Esta instalación no tiene clave de CurseForge: exporta el modpack como .mrpack desde Prism."
-CF_CODE_FAILED = "CurseForge no respondió al código; expórtalo como .zip"
+NO_CURSEFORGE_KEY = "This installation has no CurseForge key: export the modpack as a .mrpack from Prism."
+CF_CODE_FAILED = "CurseForge did not answer for the code; export it as a .zip"
 # A CurseForge profile code: letters and digits (8 in the ones seen; the format is not documented).
 CF_CODE = re.compile(r"[A-Za-z0-9]{4,32}")
 PRISM_LIMITS = PrismLimits()
-UPLOAD_GONE = "El archivo subido ya no está en el servidor (se reinició antes de leerlo): súbelo de nuevo"
+UPLOAD_GONE = "The uploaded file is no longer on the server (it restarted before reading it): upload it again"
 # A stored upload no active job holds is removed once untouched this long: a request between storing
 # its file and queuing its job is never caught.
 UPLOAD_GRACE = timedelta(minutes=30)
@@ -187,7 +187,7 @@ class ModpackImportService():
         self._need_curseforge()
         code = code.strip()
         if not CF_CODE.fullmatch(code):
-            raise HTTP_422_UNPROCESSABLE_ENTITY("Escribe el código de perfil de CurseForge")
+            raise HTTP_422_UNPROCESSABLE_ENTITY("Enter the CurseForge profile code")
         job, new = await self._job(actor, {"cf_code": code, "into": into})
         if new:
             await self.audit.record(actor, "bundle.import.request", _target(into),
@@ -244,7 +244,7 @@ class ModpackImportService():
     async def _run(self, job: Job, context: JobContext) -> None:
         asked = job.requested_by
         if asked is None:
-            raise JobFailed("Una importación sin quién la pidió no se hace: no quedaría en la auditoría")
+            raise JobFailed("An import no one asked for is not run: it would be missing from the audit log")
         # Asked with an API key, the key again (task 8): spent since, nothing is imported; otherwise the import runs
         # as that key, so what a key may not remove stays (`_pack_replace`, point 5 of d-7985ee-658aa9).
         try:
@@ -375,11 +375,11 @@ class ModpackImportService():
         if wanted is not None:
             chosen = next((v for v in versions if wanted in (v.version_id, v.version_number)), None)
             if chosen is None:
-                raise HTTP_422_UNPROCESSABLE_ENTITY(f"{project.title} no tiene la versión «{wanted}»")
+                raise HTTP_422_UNPROCESSABLE_ENTITY(f"{project.title} has no version {wanted}")
         else:
             listed = [v for v in versions if v.status.value == "listed" and _primary(v) is not None]
             if not listed:
-                raise HTTP_422_UNPROCESSABLE_ENTITY(f"{project.title} no tiene ninguna versión publicada")
+                raise HTTP_422_UNPROCESSABLE_ENTITY(f"{project.title} has no published version")
             chosen = max(listed, key=lambda v: v.date_published)
         data = await self._download(chosen)
         content = _read(data)
@@ -396,7 +396,7 @@ class ModpackImportService():
                 version = await self.modrinthAPI.version_get(slug)
             except HTTPException as missing:
                 if missing.status_code == 404:
-                    raise HTTP_422_UNPROCESSABLE_ENTITY(f"Modrinth no conoce «{slug}»") from missing
+                    raise HTTP_422_UNPROCESSABLE_ENTITY(f"Modrinth does not know {slug}") from missing
                 raise
             project = await self.modrinthAPI.project_get(version.project_id)
             self._check_modpack(project)
@@ -407,20 +407,20 @@ class ModpackImportService():
     @staticmethod
     def _check_modpack(project: ModrinthProject) -> None:
         if project.project_type.value != "modpack":
-            raise HTTP_422_UNPROCESSABLE_ENTITY(f"{project.title} no es un modpack")
+            raise HTTP_422_UNPROCESSABLE_ENTITY(f"{project.title} is not a modpack")
 
     async def _download(self, version: ModrinthVersion) -> bytes:
         primary = _primary(version)
         if primary is None:
-            raise HTTP_422_UNPROCESSABLE_ENTITY("Esa versión no tiene un .mrpack")
+            raise HTTP_422_UNPROCESSABLE_ENTITY("That version has no .mrpack")
         if urlparse(primary.url).scheme != "https" or urlparse(primary.url).hostname != DOWNLOAD_HOST:
-            raise HTTP_422_UNPROCESSABLE_ENTITY(f"El archivo no está en {DOWNLOAD_HOST}: no se descarga")
+            raise HTTP_422_UNPROCESSABLE_ENTITY(f"The file is not on {DOWNLOAD_HOST}: it is not downloaded")
         try:
             data = await self.downloader.download_capped(primary.url, LIMITS.max_bytes)
         except TooLarge as error:
-            raise HTTP_422_UNPROCESSABLE_ENTITY(f"El archivo pesa más de {LIMITS.max_bytes_label}") from error
+            raise HTTP_422_UNPROCESSABLE_ENTITY(f"The file is larger than {LIMITS.max_bytes_label}") from error
         if hashlib.sha512(data).hexdigest() != primary.hashes.sha512.lower():
-            raise HTTP_422_UNPROCESSABLE_ENTITY("El archivo descargado no coincide con el que publica Modrinth")
+            raise HTTP_422_UNPROCESSABLE_ENTITY("The downloaded file does not match the one Modrinth publishes")
         return data
 
     async def _import(self, content: MrpackContent, actor: Actor, into: Optional[str], source: str,
@@ -517,8 +517,8 @@ def _same_target(target: ModpackBundle, content: MrpackContent | CfContent) -> N
     """409, with nothing changed, if the pack is for another Minecraft version or loader."""
     if (target.version, target.loader) != (content.game_version, MinecraftLoaders(content.loader)):
         raise HTTP_409_CONFLICT(
-            f"El archivo es para {content.game_version} con {content.loader}; este modpack es "
-            f"{target.version} con {target.loader.value}. No se cambió nada.")
+            f"The file is for {content.game_version} with {content.loader}; this modpack is "
+            f"{target.version} with {target.loader.value}. Nothing was changed.")
 
 
 def _content(data: dict[str, Any]) -> MrpackContent:
@@ -561,8 +561,8 @@ def _parse_ref(ref: str) -> tuple[str, Optional[str]]:
         parsed = urlparse(ref if "://" in ref else f"https://{ref}")
         found = MODRINTH_URL.fullmatch(parsed.path or "")
         if parsed.hostname not in ("modrinth.com", "www.modrinth.com") or found is None:
-            raise HTTP_422_UNPROCESSABLE_ENTITY("Esa dirección no es de Modrinth: usa la de un modpack de modrinth.com")
+            raise HTTP_422_UNPROCESSABLE_ENTITY("That address is not from Modrinth: use the address of a modpack on modrinth.com")
         return found.group(1), found.group(2)
     if not ref or not re.fullmatch(r"[A-Za-z0-9_.-]+", ref):
-        raise HTTP_422_UNPROCESSABLE_ENTITY("Escribe la URL, el slug o el id de un modpack de Modrinth")
+        raise HTTP_422_UNPROCESSABLE_ENTITY("Enter the URL, slug or id of a Modrinth modpack")
     return ref, None

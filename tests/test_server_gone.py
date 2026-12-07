@@ -81,7 +81,7 @@ def test_a_server_deleted_before_the_link_deletes_the_empty_pack_and_says_so() -
         asyncio.run(service(servers, packs, audit).bundle_for_server(
             SERVER_ID, "Creativo", "26.3", MinecraftLoaders.fabric, False, OPERATOR))
     assert caught.value.status_code == 404
-    assert caught.value.detail == "El servidor se borró mientras se creaba su modpack: no quedó nada creado"
+    assert caught.value.detail == "The server was deleted while its modpack was being created: nothing created was left"
     assert packs.deleted == [str(BUNDLE_ID)]
     assert [e[0] for e in audit.events] == ["bundle.create", "bundle.delete"]
     assert audit.events[-1][2] == {"reason": "server deleted meanwhile"}
@@ -126,7 +126,7 @@ def test_the_import_job_of_a_pack_made_for_a_server_now_gone_deletes_it_if_empty
     servers.gone = True
     with pytest.raises(JobFailed) as caught:
         run_import(servers, packs, audit, str(BUNDLE_ID))
-    assert str(caught.value) == "El servidor se borró mientras se creaba su modpack: no quedó nada creado"
+    assert str(caught.value) == "The server was deleted while its modpack was being created: nothing created was left"
     assert packs.deleted == [str(BUNDLE_ID)]
     assert [e[0] for e in audit.events] == ["bundle.delete"]
 

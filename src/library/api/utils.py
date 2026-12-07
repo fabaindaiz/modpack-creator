@@ -78,7 +78,7 @@ def handle_errors(func: WRAP) -> WRAP:
         except RateLimited as e:
             # Refused here, before sending: the panel's user has no room left (E5).
             raise QuotaExceeded(
-                f"Demasiadas consultas a {service}: intenta en {math.ceil(e.seconds)} s", e.seconds) from e
+                f"Too many requests to {service}: try again in {math.ceil(e.seconds)} s", e.seconds) from e
         except ClientResponseError as e:
             if e.status == 429:
                 retry_after = retry_after_seconds(e.headers.get("Retry-After") if e.headers else None)

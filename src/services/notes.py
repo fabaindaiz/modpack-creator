@@ -16,9 +16,9 @@ from src.services.audit import AuditSink
 
 # A comment's length; the error has its own cut (`cut_error`).
 TEXT_MAX = 4000
-NOTE_BUSY = "La nota cambió mientras tanto; vuelve a abrirla"
+NOTE_BUSY = "The note changed meanwhile; open it again"
 # A key already used by another person, or in another pack (review of tanda 2): never their note.
-KEY_TAKEN = "Esa clave ya es de otra nota: vuelve a abrir el formulario"
+KEY_TAKEN = "That key already belongs to another note: open the form again"
 
 
 def _bundle(bundle_id: str) -> AuditTarget:
@@ -50,19 +50,19 @@ class NoteService:
         (review of tanda 2). The build and the server are the pack's (422); the server's name is kept as
         it is now (N22)."""
         if target.build_number is None and not (target.project_id and target.version_id):
-            raise HTTP_422_UNPROCESSABLE_ENTITY("Una nota es de un build o de la versión de un mod")
+            raise HTTP_422_UNPROCESSABLE_ENTITY("A note is on a build or on a mod's version")
         if target.build_number is not None and self.modpackDB is not None:
             try:
                 await self.modpackDB.build_get(bundle_id, target.build_number)
             except HTTPException as missing:
                 if missing.status_code != 404:
                     raise
-                raise HTTP_422_UNPROCESSABLE_ENTITY(f"El build {target.build_number} no es de este modpack") from None
+                raise HTTP_422_UNPROCESSABLE_ENTITY(f"Build {target.build_number} is not from this modpack") from None
         server_name = None
         if server_id and self.pterodactylDB is not None:
             server = await self.pterodactylDB.server_get(server_id)
             if server.bundle_id != bundle_id:
-                raise HTTP_422_UNPROCESSABLE_ENTITY("Ese servidor no está vinculado a este modpack")
+                raise HTTP_422_UNPROCESSABLE_ENTITY("That server is not linked to this modpack")
             server_name = server.name
         note = await self.noteDB.insert(VersionNote(
             bundle_id=bundle_id, **target.model_dump(), server_id=server_id or None, server_name=server_name,
@@ -91,7 +91,7 @@ class NoteService:
         it said before is kept (D11)."""
         note = await self._note(note_id, actor)
         if (note.author.iss, note.author.sub) != (actor.iss, actor.sub):
-            raise HTTP_403_FORBIDDEN("Solo quien escribió la nota la edita")
+            raise HTTP_403_FORBIDDEN("Only the note's author edits it")
         before = NoteVersion(verdict=note.verdict, text=note.text, error=note.error, at=note.edited_at or note.at)
         kept = note.error if (error or None) == note.error else _error(error)
         if not await self.noteDB.update(note_id, rev, {"verdict": verdict, "text": text.strip()[:TEXT_MAX],
@@ -106,7 +106,7 @@ class NoteService:
         note = await self._note(note_id, actor)
         # Not `operator_only`: an editor archives their own note; only another's is an operator's.
         if (note.author.iss, note.author.sub) != (actor.iss, actor.sub) and not actor.is_operator:
-            raise HTTP_403_FORBIDDEN("Solo un operador archiva la nota de otra persona")
+            raise HTTP_403_FORBIDDEN("Only an operator archives another person's note")
         if not await self.noteDB.update(str(note.id), note.rev, {"archived": archived}):
             raise HTTP_409_CONFLICT(NOTE_BUSY)
         await self.audit.record(actor, "note.archive" if archived else "note.unarchive", _bundle(note.bundle_id),

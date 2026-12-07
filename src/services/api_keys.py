@@ -56,10 +56,10 @@ LAST_USED_EVERY = timedelta(minutes=1)
 
 logger = logging.getLogger("modpack.api_keys")
 
-# Why a job an API key queued did not run (task 8): the key no longer holds. A job's error is read in the panel, in
-# Spanish like the others (text not yet seen by the owner).
-KEY_SPENT = ("La clave de API que pidió este trabajo ya no vale: fue revocada, caducó o se borró, o las claves de API "
-             "están apagadas. No se hizo nada.")
+# Why a job an API key queued did not run (task 8): the key no longer holds. English like every error; the panel reads
+# its Spanish through src/web/messages.py (text not yet seen by the owner).
+KEY_SPENT = ("The API key that asked for this job is no longer valid: it was revoked, expired or deleted, or API "
+             "keys are turned off. Nothing was done.")
 
 
 

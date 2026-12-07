@@ -71,26 +71,26 @@ def read_mrpack(data: bytes, limits: MrpackLimits = MrpackLimits()) -> MrpackCon
     """The pack's target, its indexed files and its overrides; MrpackError naming why if it breaks a
     limit or the .mrpack specification."""
     if len(data) > limits.max_bytes:
-        raise MrpackError(f"El archivo pesa más de {limits.max_bytes_label}")
+        raise MrpackError(f"The file is larger than {limits.max_bytes_label}")
     try:
         archive = zipfile.ZipFile(io.BytesIO(data))
     except (zipfile.BadZipFile, OSError, EOFError) as error:
-        raise MrpackError("El archivo no es un .mrpack: no es un zip") from error
+        raise MrpackError("The file is not a .mrpack: it is not a zip") from error
     with archive:
         members = archive.infolist()
         if len(members) > limits.max_entries:
-            raise MrpackError(f"El archivo tiene más de {limits.max_entries} entradas")
+            raise MrpackError(f"The file has more than {limits.max_entries} entries")
         for member in members:
             if _unsafe_path(member.filename):
-                raise MrpackError(f"«{member.filename}» queda fuera de la instancia")
+                raise MrpackError(f"'{member.filename}' lies outside the instance")
             if stat.S_ISLNK(member.external_attr >> 16):
-                raise MrpackError(f"«{member.filename}» es un enlace simbólico")
+                raise MrpackError(f"'{member.filename}' is a symbolic link")
         budget = _Budget(limits.max_inflated)
         try:
             content = _content(_index(archive, limits, budget))
             _overrides(archive, members, budget, content)
         except (zipfile.BadZipFile, OSError, EOFError, NotImplementedError, RuntimeError) as error:
-            raise MrpackError("El archivo no es un .mrpack: el zip está dañado") from error
+            raise MrpackError("The file is not a .mrpack: the zip is damaged") from error
     return content
 
 
@@ -109,7 +109,7 @@ class _Budget:
                 size += len(chunk)
                 self.left -= len(chunk)
                 if self.left < 0:
-                    raise MrpackError("El archivo descomprimido es demasiado grande")
+                    raise MrpackError("The unpacked file is too large")
                 if cap is not None and size > cap:
                     return None
                 chunks.append(chunk)
@@ -118,33 +118,33 @@ class _Budget:
 
 def _index(archive: zipfile.ZipFile, limits: MrpackLimits, budget: _Budget) -> dict[str, Any]:
     if INDEX not in archive.namelist():
-        raise MrpackError(f"El archivo no es un .mrpack: le falta {INDEX}")
+        raise MrpackError(f"The file is not a .mrpack: it is missing {INDEX}")
     raw = budget.read(archive, INDEX, cap=limits.max_index)
     if raw is None:
-        raise MrpackError(f"{INDEX} es demasiado grande")
+        raise MrpackError(f"{INDEX} is too large")
     try:
         data = json.loads(raw)
     except (UnicodeDecodeError, ValueError) as error:
-        raise MrpackError(f"{INDEX} no es JSON válido") from error
+        raise MrpackError(f"{INDEX} is not valid JSON") from error
     if not isinstance(data, dict):
-        raise MrpackError(f"{INDEX} no es un objeto JSON")
+        raise MrpackError(f"{INDEX} is not a JSON object")
     return data
 
 
 def _content(index: dict[str, Any]) -> MrpackContent:
     if index.get("formatVersion") != 1:
-        raise MrpackError("formatVersion debe ser 1")
+        raise MrpackError("formatVersion must be 1")
     if index.get("game") != "minecraft":
-        raise MrpackError("game debe ser minecraft")
+        raise MrpackError("game must be minecraft")
     dependencies = index.get("dependencies")
     if not isinstance(dependencies, dict) or not isinstance(dependencies.get("minecraft"), str):
-        raise MrpackError("Las dependencias no dicen la versión de minecraft")
+        raise MrpackError("The dependencies do not give the minecraft version")
     loaders = [(LOADERS[key], value) for key, value in dependencies.items() if key in LOADERS]
     if len(loaders) != 1 or not isinstance(loaders[0][1], str):
-        raise MrpackError("El modpack debe pedir exactamente un loader: fabric, quilt, forge o neoforge")
+        raise MrpackError("The modpack must ask for exactly one loader: fabric, quilt, forge or neoforge")
     files = index.get("files")
     if not isinstance(files, list):
-        raise MrpackError("files debe ser una lista")
+        raise MrpackError("files must be a list")
     return MrpackContent(
         name=_text(index.get("name")) or "Modpack importado", version_id=_text(index.get("versionId")) or "",
         game_version=dependencies["minecraft"], loader=loaders[0][0], loader_version=loaders[0][1],
@@ -153,15 +153,15 @@ def _content(index: dict[str, Any]) -> MrpackContent:
 
 def _file(file: Any) -> IndexFile:
     if not isinstance(file, dict):
-        raise MrpackError("Cada entrada de files debe ser un objeto")
+        raise MrpackError("Each entry of files must be an object")
     path = file.get("path")
     if not isinstance(path, str) or _unsafe_path(path):
-        raise MrpackError(f"«{path}» queda fuera de la instancia")
+        raise MrpackError(f"'{path}' lies outside the instance")
     hashes = file.get("hashes")
     sha1 = hashes.get("sha1") if isinstance(hashes, dict) else None
     sha512 = hashes.get("sha512") if isinstance(hashes, dict) else None
     if not isinstance(sha1, str) or not isinstance(sha512, str) or not sha1 or not sha512:
-        raise MrpackError(f"{path}: faltan sha1 y sha512")
+        raise MrpackError(f"{path}: sha1 and sha512 are missing")
     env = file.get("env")
     server = env.get("server") if isinstance(env, dict) else None
     return IndexFile(path=path, sha1=sha1.lower(), sha512=sha512.lower(),
@@ -194,7 +194,7 @@ def _hash_jar(archive: zipfile.ZipFile, name: str, budget: _Budget) -> tuple[str
         while chunk := stream.read(CHUNK):
             budget.left -= len(chunk)
             if budget.left < 0:
-                raise MrpackError("El archivo descomprimido es demasiado grande")
+                raise MrpackError("The unpacked file is too large")
             sha1.update(chunk)
             sha512.update(chunk)
     return sha1.hexdigest(), sha512.hexdigest()

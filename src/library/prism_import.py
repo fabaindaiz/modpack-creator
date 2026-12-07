@@ -53,24 +53,24 @@ def read_prism(file: IO[bytes], limits: PrismLimits = PrismLimits()) -> MrpackCo
     try:
         archive = zipfile.ZipFile(file)
     except (zipfile.BadZipFile, OSError, EOFError) as error:
-        raise MrpackError("El archivo no es un zip de Prism: no es un zip") from error
+        raise MrpackError("The file is not a Prism zip: it is not a zip") from error
     with archive:
         members = archive.infolist()
         if len(members) > limits.max_entries:
-            raise MrpackError(f"El archivo tiene más de {limits.max_entries} entradas")
+            raise MrpackError(f"The file has more than {limits.max_entries} entries")
         for member in members:
             if _unsafe_path(member.filename):
-                raise MrpackError(f"«{member.filename}» queda fuera de la instancia")
+                raise MrpackError(f"'{member.filename}' lies outside the instance")
             if stat.S_ISLNK(member.external_attr >> 16):
-                raise MrpackError(f"«{member.filename}» es un enlace simbólico")
+                raise MrpackError(f"'{member.filename}' is a symbolic link")
         root = _root([m.filename for m in members])
         if root is None:
-            raise MrpackError("El archivo no es un zip de Prism: le falta instance.cfg")
+            raise MrpackError("The file is not a Prism zip: it is missing instance.cfg")
         budget = _Budget(limits.max_inflated)
         try:
             return _content(archive, members, root, budget, limits)
         except (zipfile.BadZipFile, OSError, EOFError, NotImplementedError, RuntimeError) as error:
-            raise MrpackError("El archivo no es un zip de Prism: el zip está dañado") from error
+            raise MrpackError("The file is not a Prism zip: the zip is damaged") from error
 
 
 def _root(names: list[str]) -> Optional[str]:
@@ -84,7 +84,7 @@ def _root(names: list[str]) -> Optional[str]:
 def _small(archive: zipfile.ZipFile, name: str, budget: _Budget, limits: PrismLimits) -> bytes:
     data = budget.read(archive, name, cap=limits.max_small)
     if data is None:
-        raise MrpackError(f"{name} es demasiado grande")
+        raise MrpackError(f"{name} is too large")
     return data
 
 
@@ -92,19 +92,19 @@ def _content(archive: zipfile.ZipFile, members: list[zipfile.ZipInfo], root: str
              limits: PrismLimits) -> MrpackContent:
     names = {m.filename for m in members}
     if f"{root}mmc-pack.json" not in names:
-        raise MrpackError("El archivo no es un zip de Prism: le falta mmc-pack.json")
+        raise MrpackError("The file is not a Prism zip: it is missing mmc-pack.json")
     try:
         pack = json.loads(_small(archive, f"{root}mmc-pack.json", budget, limits))
     except (UnicodeDecodeError, ValueError) as error:
-        raise MrpackError("mmc-pack.json no es JSON válido") from error
+        raise MrpackError("mmc-pack.json is not valid JSON") from error
     components = pack.get("components") if isinstance(pack, dict) else None
     if not isinstance(components, list):
-        raise MrpackError("mmc-pack.json no tiene componentes")
+        raise MrpackError("mmc-pack.json has no components")
     versions = {c.get("uid"): c.get("version") for c in components if isinstance(c, dict)}
     game = versions.get("net.minecraft")
     loaders = [(LOADER_UIDS[uid], version) for uid, version in versions.items() if uid in LOADER_UIDS]
     if not isinstance(game, str) or len(loaders) != 1 or not isinstance(loaders[0][1], str):
-        raise MrpackError("mmc-pack.json debe decir la versión de Minecraft y un solo loader")
+        raise MrpackError("mmc-pack.json must give the Minecraft version and a single loader")
     name = _instance_name(_small(archive, f"{root}instance.cfg", budget, limits)) if f"{root}instance.cfg" in names else None
     content = MrpackContent(name=name or "Instancia de Prism", version_id="", game_version=game, loader=loaders[0][0],
                             loader_version=loaders[0][1], files=[])

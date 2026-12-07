@@ -93,7 +93,7 @@ def test_the_manual_refresh_checks_now_once_a_minute_and_shows_the_running_one(m
 
     first, again, later, detail, calls, events = mongo(scenario)
     assert first.id == again.id != later.id and first.payload["force"] is True
-    assert "Se puede volver a actualizar en 30 s" in str(detail)
+    assert "You can refresh again in 30 s" in str(detail)
     assert ("project_get_many", ("AAAA", "BBBB", "LIBB")) in calls  # inside the window, it checked
     assert events.count("bundle.catalog_refresh") == 2
 

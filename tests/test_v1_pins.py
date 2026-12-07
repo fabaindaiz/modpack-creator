@@ -110,7 +110,7 @@ def test_a_version_of_the_other_way_is_422_and_nothing_is_written(world: tuple[A
     _, base = world
     status, body = put(EDITOR, J, FABRIC)
     assert (status, body["code"]) == (422, "unprocessable")
-    assert "vía" in body["detail"]
+    assert "way" in body["detail"]
     assert base.writes == []
 
 
@@ -119,7 +119,7 @@ def test_below_the_floor_without_confirming_is_the_409_with_the_risk(world: tupl
     for actor in (EDIT_ALL, EDITOR):
         status, body = put(actor, J, OLD)
         assert (status, body["code"]) == (409, "downgrade_refused")
-        assert "19.57 → 19.51" in body["detail"] and "romper mundos" in body["detail"]
+        assert "19.57 → 19.51" in body["detail"] and "break worlds" in body["detail"]
     assert base.writes == []
 
 

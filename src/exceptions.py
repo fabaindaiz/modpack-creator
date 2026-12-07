@@ -165,12 +165,12 @@ class CatalogPending(HTTP_409_CONFLICT):
     2026-10-09-economia-de-requests, E6) and the pack resolves when it ends. `job` is that job."""
     code = "catalog_pending"
 
-    def __init__(self, job: Any, detail: str = "Preparando el catálogo de Modrinth para este modpack: se resuelve solo al terminar."):
+    def __init__(self, job: Any, detail: str = "Preparing the Modrinth catalog for this modpack: it resolves by itself when it finishes."):
         super().__init__(detail)
         self.job = job
 
 # Adding a mod through a bridge the catalog cannot place yet (O6): the catalog job looks it up.
-BRIDGE_PENDING = "Buscando en Modrinth cómo corre este mod con el puente: agrégalo de nuevo cuando termine."
+BRIDGE_PENDING = "Looking up in Modrinth how this mod runs through the bridge: add it again when that finishes."
 
 class HTTP_413_CONTENT_TOO_LARGE(ApiError):
     """Used when a request body is larger than the route accepts"""

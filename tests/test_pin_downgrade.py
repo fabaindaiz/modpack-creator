@@ -73,7 +73,7 @@ def test_a_pin_before_the_build_in_force_is_refused_and_described(mongo: MongoRu
 
     error, pins, events = mongo(scenario)
     assert error is not None and error.status_code == 409
-    assert "JEI 19.57 → 19.51" in str(error.detail) and "El build 1 usa 19.57" in str(error.detail)
+    assert "JEI 19.57 → 19.51" in str(error.detail) and "Build 1 uses 19.57" in str(error.detail)
     assert getattr(error, "downgrade").floor_number == "19.57"
     assert pins == {} and events == []
 
@@ -130,7 +130,7 @@ def test_what_a_linked_server_runs_is_a_floor_and_named(mongo: MongoRunner) -> N
 
     error, pins, _ = mongo(scenario)
     assert error is not None and error.status_code == 409
-    assert "JEI 19.60 → 19.57" in str(error.detail) and "El servidor «Survival» usa 19.60" in str(error.detail)
+    assert "JEI 19.60 → 19.57" in str(error.detail) and "Server Survival uses 19.60" in str(error.detail)
     assert pins == {}
 
 

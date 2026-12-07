@@ -156,8 +156,8 @@ def test_adding_a_bridged_mod_the_catalog_lacks_queues_the_catalog_job_and_says_
     assert response.headers.get("HX-Trigger") == "job-started"
     assert call(modpack, "bridge_companions_now")[1:] == (str(BUNDLE_ID), "FM", EDITOR)
     assert not [c for c in modpack.calls if c[0] == "project_add"]
-    assert BRIDGE_PENDING in said(response.text)
-    assert BRIDGE_PENDING == "Buscando en Modrinth cómo corre este mod con el puente: agrégalo de nuevo cuando termine."
+    # /v1 says it in English (d-7985ee-de70c6); the panel shows the Spanish it always showed.
+    assert "Buscando en Modrinth cómo corre este mod con el puente: agrégalo de nuevo cuando termine." in said(response.text)
     assert 'id="job-banner" hx-swap-oob="innerHTML"' in response.text and "Catálogo de Modrinth" in response.text
 
 

@@ -39,9 +39,9 @@ from src.services.jobs import Handler, JobContext, JobFailed, NotificationSink
 DISCORD_LIMIT = 2000
 # How the notice marks an update whose channel matters (M2; owner, 2026-10-12).
 KIND_NOTE = {"beta": " (beta)", "alpha": " (alpha)", "leaves_beta": " (estable: deja la beta)"}
-NO_BUILD = "Este modpack todavía no tiene build: crea uno para poder buscar actualizaciones."
-ONLY_TESTS = "Este modpack solo tiene builds sin aprobar ({numbers}): aprueba uno para poder buscar actualizaciones."
-CHECK_RUNNING = "Ya hay una revisión en curso para este modpack"
+NO_BUILD = "This modpack has no build yet: create one to search for updates."
+ONLY_TESTS = "This modpack only has unapproved builds ({numbers}): approve one to search for updates."
+CHECK_RUNNING = "There is already a check running for this modpack"
 DEFAULT_TZ = "America/Santiago"
 CHECK_AT = re.compile(r"([01]\d|2[0-3]):([0-5]\d)")
 logger = logging.getLogger("modpack.update_check")

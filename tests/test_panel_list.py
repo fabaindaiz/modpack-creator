@@ -95,4 +95,4 @@ def test_the_refresh_asks_now_once_a_minute(mongo: MongoRunner) -> None:
         return early.value.detail, panel.asked
 
     detail, asked = mongo(scenario)
-    assert "Se puede volver a actualizar en 40 s" in str(detail) and asked == 2
+    assert "You can refresh again in 40 s" in str(detail) and asked == 2
