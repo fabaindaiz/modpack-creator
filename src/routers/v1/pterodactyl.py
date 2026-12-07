@@ -8,6 +8,7 @@ from src.model.pterodactyl import PterodactylServer, ServerScan
 from src.model.pterodactyl.server import PterodactylFile
 from src.routers.v1.jobs import accepted
 from src.routers.v1.openapi import CLOSED_403, OPERATOR_403, accepted as accepted_202, errors
+from src.routers.v1.params import ServerId
 from src.dependences import *
 
 router = APIRouter(
@@ -47,7 +48,7 @@ async def server_find(
 }))
 @inject
 async def server_create(
-        uuid: str,
+        uuid: str = Query(..., description="The server's uuid in the Pterodactyl panel, as `server_external` lists it."),
         pterodactylService: PterodactylService = Depends(Provide[Dependences.pterodactylService]),
         actor: Actor = Depends(get_current_actor)
         ):
@@ -64,7 +65,8 @@ async def server_create(
 }))
 @inject
 async def server_update(
-        server_id: str,
+        server_id: str = Query(..., description="The registered server's id here, its `_id` as `server_find` "
+                                                "lists it."),
         pterodactylService: PterodactylService = Depends(Provide[Dependences.pterodactylService]),
         actor: Actor = Depends(get_current_actor)
         ):
@@ -79,7 +81,7 @@ async def server_update(
 @router.get("/server/{id}", response_model=PterodactylServer, responses=errors(403, 404, 422))
 @inject
 async def server_get_id(
-        id: str,
+        id: ServerId,
         pterodactylService: PterodactylService = Depends(Provide[Dependences.pterodactylService]),
         actor: Actor = Depends(get_current_actor)
         ):
@@ -93,8 +95,8 @@ async def server_get_id(
                                                                                          described={403: CLOSED_403}))
 @inject
 async def server_files_get_id(
-        id: str,
-        directory: str = Query("/"),
+        id: ServerId,
+        directory: str = Query("/", description="The server directory to list, from its root."),
         pterodactylService: PterodactylService = Depends(Provide[Dependences.pterodactylService]),
         actor: Actor = Depends(get_current_actor)
         ):
@@ -109,7 +111,7 @@ async def server_files_get_id(
 }))
 @inject
 async def server_link_bundle(
-        id: str,
+        id: ServerId,
         bundle_id: Optional[str] = Query(None, description="The bundle this server runs; empty unlinks it"),
         pterodactylService: PterodactylService = Depends(Provide[Dependences.pterodactylService]),
         actor: Actor = Depends(get_current_actor)
@@ -126,7 +128,7 @@ async def server_link_bundle(
 })})
 @inject
 async def server_import(
-        id: str,
+        id: ServerId,
         response: Response,
         pterodactylService: PterodactylService = Depends(Provide[Dependences.pterodactylService]),
         actor: Actor = Depends(get_current_actor)
@@ -143,9 +145,10 @@ async def server_import(
              responses=errors(403, 404, 422, described={403: OPERATOR_403}))
 @inject
 async def server_import_confirm(
-        id: str,
-        path: str,
-        project_id: str,
+        id: ServerId,
+        path: str = Query(..., description="The jar's path on the server, as the latest scan lists it."),
+        project_id: str = Query(..., description="The Modrinth project id the jar is, not its slug: the claim keeps "
+                                                 "it as sent."),
         pterodactylService: PterodactylService = Depends(Provide[Dependences.pterodactylService]),
         actor: Actor = Depends(get_current_actor)
         ):
@@ -158,8 +161,8 @@ async def server_import_confirm(
              responses=errors(403, 404, 422, described={403: OPERATOR_403}))
 @inject
 async def server_import_local(
-        id: str,
-        path: str,
+        id: ServerId,
+        path: str = Query(..., description="The jar's path on the server, as the latest scan lists it."),
         pterodactylService: PterodactylService = Depends(Provide[Dependences.pterodactylService]),
         actor: Actor = Depends(get_current_actor)
         ):
@@ -175,7 +178,7 @@ async def server_import_local(
 })})
 @inject
 async def server_update_build(
-        id: str,
+        id: ServerId,
         response: Response,
         build: Optional[int] = Query(None, description="Build number; by default the recommended, else the latest"),
         dry_run: bool = Query(True, description="Read and verify everything, write nothing; false to really update"),
@@ -197,7 +200,7 @@ async def server_update_build(
 })})
 @inject
 async def server_rollback(
-        id: str,
+        id: ServerId,
         response: Response,
         update: str = Query(..., description="The id of the failed update job"),
         mode: str = Query(..., description="A: bring the old jars back. B: restore the pre-update backup (loses what was played since)"),
@@ -216,9 +219,9 @@ async def server_rollback(
 })})
 @inject
 async def server_scan(
-        id: str,
+        id: ServerId,
         response: Response,
-        directory: str = Query("/mods"),
+        directory: str = Query("/mods", description="The server directory to scan, from its root."),
         full: bool = Query(False, description="Hash every jar again, trusting no cached hash"),
         jobs: JobService = Depends(Provide[Dependences.jobService]),
         actor: Actor = Depends(get_current_actor)
@@ -238,7 +241,7 @@ async def server_scan(
 })})
 @inject
 async def server_scan_job(
-        id: str,
+        id: ServerId,
         response: Response,
         full: bool = Query(False, description="Hash every jar again, trusting no cached hash"),
         jobs: JobService = Depends(Provide[Dependences.jobService]),
@@ -253,8 +256,8 @@ async def server_scan_job(
 @router.get("/server/{id}/scan", response_model=ServerScan, responses=errors(403, 404, 422))
 @inject
 async def server_scan_latest(
-        id: str,
-        directory: str = Query("/mods"),
+        id: ServerId,
+        directory: str = Query("/mods", description="The directory whose latest scan is read."),
         pterodactylService: PterodactylService = Depends(Provide[Dependences.pterodactylService]),
         actor: Actor = Depends(get_current_actor)
         ):
@@ -266,10 +269,10 @@ async def server_scan_latest(
 @router.get("/server/{id}/compare", response_model=Comparison, responses=errors(403, 404, 422))
 @inject
 async def server_compare(
-        id: str,
+        id: ServerId,
         bundle_id: Optional[str] = Query(None, description="By default, the bundle the server is linked to"),
         build: Optional[int] = Query(None, description="Build number; by default the recommended, else the latest"),
-        directory: str = Query("/mods"),
+        directory: str = Query("/mods", description="The directory whose latest scan is compared."),
         pterodactylService: PterodactylService = Depends(Provide[Dependences.pterodactylService]),
         actor: Actor = Depends(get_current_actor)
         ):

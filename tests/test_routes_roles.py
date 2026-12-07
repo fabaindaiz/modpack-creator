@@ -50,6 +50,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from tests._actors import EDITOR, session_for
 from tests._session import session_cookie
+from tests.test_routes_key_scopes import DOCUMENT_ID, is_document_id
 
 SECRET = "test-session-secret"
 ROLES = ("operador", "editor")
@@ -239,7 +240,10 @@ def operator_routes(application: FastAPI, methods: set[str]) -> list[OperatorRou
             continue
         dependants = list(flat(context.dependant))
         for param in (p for d in dependants for p in d.path_params):
-            path = path.replace("{" + param.alias + "}", placeholder(param.alias, param.field_info.annotation))
+            # Un id de documento mal formado es un 422 antes del servicio (T10): va uno bien formado.
+            value = DOCUMENT_ID if is_document_id(param.field_info) else placeholder(param.alias,
+                                                                                     param.field_info.annotation)
+            path = path.replace("{" + param.alias + "}", value)
         query = {p.alias: placeholder(p.alias, p.field_info.annotation)
                  for d in dependants for p in d.query_params if p.field_info.is_required()}
         form = {p.alias: placeholder(p.alias, p.field_info.annotation)

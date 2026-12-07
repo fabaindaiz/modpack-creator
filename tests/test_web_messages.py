@@ -240,7 +240,7 @@ def test_v1_still_answers_in_english() -> None:
     include_routers_v1(app)
     app.dependency_overrides[get_current_actor] = lambda: EDITOR
     try:
-        response = TestClient(app, base_url="https://testserver").get("/v1/modpack/b1/build/2")
+        response = TestClient(app, base_url="https://testserver").get("/v1/modpack/65f0c0ffee0000000000abcd/build/2")
     finally:
         main.container.modpackService.reset_override()
         app.router.routes[:] = routes

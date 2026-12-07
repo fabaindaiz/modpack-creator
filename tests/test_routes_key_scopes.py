@@ -45,6 +45,8 @@ from src.model.users.api_key import ApiKeyPermissions
 
 PACK_A = "a" * 24
 PACK_B = "b" * 24
+# A note, an entry, a job that does not exist: well formed, since a malformed id is a 422 before the service (T10).
+DOCUMENT_ID = "c" * 24
 UNSAFE = {"POST", "PUT", "PATCH", "DELETE"}
 # Routes of /v1 that reach no marked method, each with its reason. A new one has to justify itself here.
 UNMARKED_ROUTES: dict[tuple[str, str], str] = {
@@ -86,6 +88,13 @@ def marked() -> set[str]:
     from src.library.auth.scopes import KEY_METHODS
 
     return set(KEY_METHODS) | set(OPERATOR_METHODS)
+
+
+def is_document_id(info: Any) -> bool:
+    """Whether a parameter declares the ObjectId pattern of `src/routers/v1/params.py`."""
+    from src.routers.v1.params import OBJECT_ID
+
+    return any(getattr(m, "pattern", None) == OBJECT_ID for m in info.metadata)
 
 
 def flat(dependant: Dependant) -> Iterator[Dependant]:
@@ -147,7 +156,8 @@ def routes(application: FastAPI) -> list[Route]:
         names_pack = False
         for param in (p for d in dependants for p in d.path_params):
             value = sample(param.field_info.annotation, param.alias) if param.alias == "id" and \
-                path.startswith("/v1/modpack/") else sample(param.field_info.annotation)
+                path.startswith("/v1/modpack/") else DOCUMENT_ID if is_document_id(param.field_info) \
+                else sample(param.field_info.annotation)
             names_pack |= value == PACK_B
             path = path.replace("{" + param.alias + "}", str(value))
         params = {p.alias: sample(p.field_info.annotation, p.alias)

@@ -35,7 +35,7 @@ def patch(body: dict[str, Any]) -> tuple[int, list[tuple[Any, ...]]]:
 
     async def send() -> int:
         async with AsyncClient(transport=ASGITransport(app=app), base_url="https://testserver") as client:
-            return (await client.patch("/v1/modpack/b1/build/2", json=body)).status_code
+            return (await client.patch("/v1/modpack/65f0c0ffee0000000000abcd/build/2", json=body)).status_code
     try:
         return asyncio.run(send()), modpack.calls
     finally:

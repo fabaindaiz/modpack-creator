@@ -1,6 +1,6 @@
 import re
 from dependency_injector.wiring import Provide, inject
-from fastapi import APIRouter, Body, Depends, Query, Request
+from fastapi import APIRouter, Body, Depends, Path, Query, Request
 from starlette.datastructures import UploadFile
 from typing import Optional
 from pydantic import BaseModel, ConfigDict, field_validator
@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 from src.exceptions import HTTP_422_UNPROCESSABLE_ENTITY, CatalogPending
 from src.routers.v1.jobs import accepted
 from src.routers.v1.openapi import DANGEROUS_403, Examples, accepted as accepted_202, errors
+from src.routers.v1.params import BuildNumber, ModpackId, ModProjectId
 from src.routers.web.modpacks import _copy_room, _upload_room
 from src.web import BUNDLE_REF
 from src.model.jobs import Job
@@ -88,7 +89,7 @@ async def bundle_create(
 @router.get("/modpack/{id}", response_model=ModpackBundle, responses=errors(403, 404, 422))
 @inject
 async def bundle_get(
-        id: str,
+        id: ModpackId,
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
         actor: Actor = Depends(get_current_actor)
         ):
@@ -105,7 +106,7 @@ async def bundle_get(
 }))
 @inject
 async def bundle_update(
-        id: str,
+        id: ModpackId,
         bundle: ModpackBundlePatch = Body(openapi_examples=BUNDLE_PATCH_EXAMPLES),
         confirm_downgrade: bool = Query(False, description="save a pin before its mod's floor (the build in force, "
                                                            "a linked server): without it, such a pin is a 409"),
@@ -133,7 +134,7 @@ class ViaChange(BaseModel):
 }))
 @inject
 async def bundle_via(
-        id: str,
+        id: ModpackId,
         change: ViaChange = Body(openapi_examples=VIA_EXAMPLES),
         confirm_via: bool = Query(False, description="move the mod's way (native or through its bridge): without it, "
                                                      "a 409 that describes the change and its risk"),
@@ -149,8 +150,9 @@ async def bundle_via(
 @router.delete("/modpack/{id}/replacement/{project_id}", response_model=ModpackBundle, responses=errors(403, 404, 422))
 @inject
 async def bundle_replacement_delete(
-        id: str,
-        project_id: str,
+        id: ModpackId,
+        project_id: str = Path(description="The Modrinth project id whose rule is removed, as the modpack's "
+                                           "`replacements` keys it; a slug is not looked up."),
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
         actor: Actor = Depends(get_current_actor)
         ):
@@ -162,7 +164,7 @@ async def bundle_replacement_delete(
 @router.get("/modpack/{id}/project", response_model=list[PackProject], responses=errors(403, 404, 422))
 @inject
 async def project_find(
-        id: str,
+        id: ModpackId,
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
         actor: Actor = Depends(get_current_actor)
         ):
@@ -174,7 +176,7 @@ async def project_find(
 @router.post("/modpack/{id}/project", response_model=list[PackProject], responses=errors(403, 404, 422, 429, 502))
 @inject
 async def project_add(
-        id: str,
+        id: ModpackId,
         refs: list[str] = Body(openapi_examples=REFS_EXAMPLES),
         origin: ProjectOrigin = Query(ProjectOrigin.admin, description="pack: what the pack brings; admin: added by hand"),
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
@@ -189,7 +191,7 @@ async def project_add(
                                                                                       described={403: DANGEROUS_403}))
 @inject
 async def pack_replace(
-        id: str,
+        id: ModpackId,
         refs: list[str] = Body(openapi_examples=REFS_EXAMPLES),
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
         actor: Actor = Depends(get_current_actor)
@@ -203,8 +205,8 @@ async def pack_replace(
                responses=errors(403, 404, 422, described={403: DANGEROUS_403}))
 @inject
 async def project_remove(
-        id: str,
-        project_id: str,
+        id: ModpackId,
+        project_id: ModProjectId,
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
         actor: Actor = Depends(get_current_actor)
         ):
@@ -229,7 +231,7 @@ class PinChoice(BaseModel):
 @router.get("/modpack/{id}/mods", response_model=ModList, responses=errors(403, 404, 422))
 @inject
 async def mod_list(
-        id: str,
+        id: ModpackId,
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
         checks: UpdateCheckService = Depends(Provide[Dependences.updateCheckService]),
         actor: Actor = Depends(get_current_actor)
@@ -247,8 +249,8 @@ async def mod_list(
             responses=errors(403, 404, 422, 429, 502))
 @inject
 async def project_versions(
-        id: str,
-        project_id: str,
+        id: ModpackId,
+        project_id: ModProjectId,
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
         actor: Actor = Depends(get_current_actor)
         ):
@@ -261,7 +263,7 @@ async def project_versions(
 @router.get("/modpack/{id}/resolution", response_model=Optional[SavedResolution], responses=errors(403, 404, 422))
 @inject
 async def resolution_get(
-        id: str,
+        id: ModpackId,
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
         actor: Actor = Depends(get_current_actor)
         ):
@@ -275,7 +277,7 @@ async def resolution_get(
 @router.get("/modpack/{id}/updates", response_model=Optional[UpdateCheck], responses=errors(403, 404, 422))
 @inject
 async def update_check_latest(
-        id: str,
+        id: ModpackId,
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
         checks: UpdateCheckService = Depends(Provide[Dependences.updateCheckService]),
         actor: Actor = Depends(get_current_actor)
@@ -290,7 +292,7 @@ async def update_check_latest(
 @router.get("/modpack/{id}/audit", response_model=AuditPage, responses=errors(403, 404, 422))
 @inject
 async def bundle_audit(
-        id: str,
+        id: ModpackId,
         before: Optional[str] = Query(None, description="the id of the last event of the previous page"),
         limit: int = Query(50, ge=1, le=200, description="how many events, 1 to 200"),
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
@@ -315,8 +317,8 @@ async def bundle_audit(
             }))
 @inject
 async def pin_set(
-        id: str,
-        project_id: str,
+        id: ModpackId,
+        project_id: ModProjectId,
         pin: PinChoice = Body(openapi_examples=PIN_EXAMPLES),
         confirm_downgrade: bool = Query(False, description="pin a version before the mod's floor (the build in force, "
                                                            "a linked server): without it, such a pin is a 409"),
@@ -336,8 +338,8 @@ async def pin_set(
                }))
 @inject
 async def pin_unset(
-        id: str,
-        project_id: str,
+        id: ModpackId,
+        project_id: ModProjectId,
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
         actor: Actor = Depends(get_current_actor)
         ):
@@ -354,7 +356,7 @@ async def pin_unset(
 })})
 @inject
 async def build_create(
-        id: str,
+        id: ModpackId,
         response: Response,
         test: bool = Query(False, description="a test build (O8 B1): never the latest nor the recommended until approved"),
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
@@ -370,7 +372,7 @@ async def build_create(
 @router.get("/modpack/{id}/build", response_model=list[ModpackBuild], responses=errors(403, 404, 422))
 @inject
 async def build_find(
-        id: str,
+        id: ModpackId,
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
         actor: Actor = Depends(get_current_actor)
         ):
@@ -382,8 +384,8 @@ async def build_find(
 @router.get("/modpack/{id}/build/{number}", response_model=ModpackBuild, responses=errors(403, 404, 422))
 @inject
 async def build_get(
-        id: str,
-        number: int,
+        id: ModpackId,
+        number: BuildNumber,
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
         actor: Actor = Depends(get_current_actor)
         ):
@@ -399,8 +401,8 @@ async def build_get(
 })
 @inject
 async def build_mrpack(
-        id: str,
-        number: int,
+        id: ModpackId,
+        number: BuildNumber,
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
         actor: Actor = Depends(get_current_actor)
         ):
@@ -414,8 +416,8 @@ async def build_mrpack(
              responses=errors(403, 404, 422, described={403: DANGEROUS_403}))
 @inject
 async def build_approve(
-        id: str,
-        number: int,
+        id: ModpackId,
+        number: BuildNumber,
         recommend: bool = Query(False, description="recommend it too (H2: a test is never recommended unapproved)"),
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
         actor: Actor = Depends(get_current_actor)
@@ -446,8 +448,8 @@ class BuildPatch(BaseModel):
 @router.patch("/modpack/{id}/build/{number}", response_model=ModpackBuild, responses=errors(403, 404, 422))
 @inject
 async def build_patch(
-        id: str,
-        number: int,
+        id: ModpackId,
+        number: BuildNumber,
         patch: BuildPatch = Body(openapi_examples=BUILD_PATCH_EXAMPLES),
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
         actor: Actor = Depends(get_current_actor)
@@ -467,8 +469,8 @@ async def build_patch(
             }))
 @inject
 async def build_recommend(
-        id: str,
-        number: int,
+        id: ModpackId,
+        number: BuildNumber,
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
         actor: Actor = Depends(get_current_actor)
         ):
@@ -481,7 +483,7 @@ async def build_recommend(
              responses={**accepted_202(), **errors(403, 404, 422)})
 @inject
 async def modpack_catalog(
-        id: str,
+        id: ModpackId,
         response: Response,
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
         actor: Actor = Depends(get_current_actor),
@@ -571,7 +573,7 @@ async def modpack_import_curseforge_code(
 })
 @inject
 async def modpack_resolve(
-        id: str,
+        id: ModpackId,
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
         actor: Actor = Depends(get_current_actor),
         ):
@@ -602,7 +604,8 @@ async def replacement_find(
 @router.put("/replacement/{project_id}", response_model=ModpackReplacement, responses=errors(403, 422))
 @inject
 async def replacement_set(
-        project_id: str,
+        project_id: str = Path(description="The Modrinth project id a dependency asks for, not its slug: a rule "
+                                           "keyed by a slug is saved but never applies."),
         replacement: Optional[str] = Query(None, description="The substitute project id; empty drops the dependency"),
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
         actor: Actor = Depends(get_current_actor)
@@ -615,7 +618,8 @@ async def replacement_set(
 @router.delete("/replacement/{project_id}", response_model=bool, responses=errors(403, 404, 422))
 @inject
 async def replacement_delete(
-        project_id: str,
+        project_id: str = Path(description="The Modrinth project id whose global rule is removed, as "
+                                           "`replacement_find` lists it; a slug is not looked up."),
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
         actor: Actor = Depends(get_current_actor)
         ):

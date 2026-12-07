@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Response
 from src.model.jobs import Job
 from src.routers.v1.openapi import errors
+from src.routers.v1.params import JobId
 from src.dependences import *
 
 router = APIRouter(
@@ -21,7 +22,7 @@ def accepted(job: Job, response: Response) -> Job:
 }))
 @inject
 async def job_get(
-        id: str,
+        id: JobId,
         jobs: JobService = Depends(Provide[Dependences.jobService]),
         actor: Actor = Depends(get_current_actor)
         ):

@@ -1,5 +1,5 @@
 from dependency_injector.wiring import Provide, inject
-from fastapi import APIRouter, Body, Depends, Query
+from fastapi import APIRouter, Body, Depends, Path, Query
 from typing import Optional
 from src.model.modrinth import ModrinthProject
 from src.model.utils import MinecraftLoaders
@@ -74,7 +74,7 @@ async def project_update_many(
 )
 @inject
 async def project_get(
-        id: str,
+        id: str = Path(description="The catalog's own id for the project, its `_id`, not the Modrinth project id."),
         modrinth: ModrinthService = Depends(Provide[Dependences.modrinthService]),
         actor: Actor = Depends(get_current_actor)
         ):

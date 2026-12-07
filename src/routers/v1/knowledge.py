@@ -9,6 +9,7 @@ from src.dependences import Dependences, KnowledgeService, get_current_actor
 from src.model.modpack.known_issue import KnownIssue
 from src.model.users import Actor
 from src.routers.v1.openapi import OPERATOR_403, Examples, errors
+from src.routers.v1.params import KnownIssueId
 from src.services.knowledge import SideInput
 
 router = APIRouter(
@@ -102,7 +103,8 @@ async def knowledge_mark(
 @inject
 async def knowledge_find(
         project: Optional[str] = Query(None, description="the entries of this mod, on either side"),
-        status: Optional[Literal["suspected", "confirmed", "rejected"]] = Query(None),
+        status: Optional[Literal["suspected", "confirmed", "rejected"]] = Query(None, description="only the entries "
+                                                                                             "in this status, or in any"),
         game_version: Optional[str] = Query(None, description="seen on this Minecraft version, or on any"),
         before: Optional[datetime] = Query(None, description="updated before this, for the next page"),
         before_id: Optional[str] = Query(None, description="with `before`, the id of the last entry read: one of "
@@ -120,7 +122,7 @@ async def knowledge_find(
 @router.get("/knowledge/{issue_id}", response_model=KnownIssue, responses=errors(403, 404, 422))
 @inject
 async def knowledge_get(
-        issue_id: str,
+        issue_id: KnownIssueId,
         knowledge: KnowledgeService = Depends(Provide[Dependences.knowledgeService]),
         actor: Actor = Depends(get_current_actor)
         ):
@@ -134,7 +136,7 @@ async def knowledge_get(
              responses=errors(403, 404, 409, 422, described={403: AUTHOR_403, 409: BUSY_409}))
 @inject
 async def knowledge_join(
-        issue_id: str,
+        issue_id: KnownIssueId,
         join: IssueJoin = Body(openapi_examples=JOIN_EXAMPLES),
         knowledge: KnowledgeService = Depends(Provide[Dependences.knowledgeService]),
         actor: Actor = Depends(get_current_actor)
@@ -149,7 +151,7 @@ async def knowledge_join(
               responses=errors(403, 404, 409, 422, described={403: AUTHOR_403, 409: BUSY_409}))
 @inject
 async def knowledge_edit(
-        issue_id: str,
+        issue_id: KnownIssueId,
         edit: IssueEdit = Body(openapi_examples=EDIT_EXAMPLES),
         knowledge: KnowledgeService = Depends(Provide[Dependences.knowledgeService]),
         actor: Actor = Depends(get_current_actor)
@@ -165,8 +167,9 @@ async def knowledge_edit(
              responses=errors(403, 404, 409, 422, described={403: OPERATOR_403, 409: BUSY_409}))
 @inject
 async def knowledge_status(
-        issue_id: str,
-        status: Literal["suspected", "confirmed", "rejected"] = Query(...),
+        issue_id: KnownIssueId,
+        status: Literal["suspected", "confirmed", "rejected"] = Query(..., description="the entry's new status; "
+                                                                                       "`suspected` sends it back"),
         rev: int = Query(..., description="the revision read: an older one is a 409"),
         knowledge: KnowledgeService = Depends(Provide[Dependences.knowledgeService]),
         actor: Actor = Depends(get_current_actor)
@@ -184,7 +187,7 @@ async def knowledge_status(
              }))
 @inject
 async def knowledge_withdraw(
-        issue_id: str,
+        issue_id: KnownIssueId,
         knowledge: KnowledgeService = Depends(Provide[Dependences.knowledgeService]),
         actor: Actor = Depends(get_current_actor)
         ):

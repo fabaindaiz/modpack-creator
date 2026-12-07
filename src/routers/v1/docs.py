@@ -14,13 +14,15 @@ from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from fastapi.routing import APIRoute
 
 from src.dependences import get_current_actor
+from src.exceptions import HTTP_404_NOT_FOUND
+from src.routers.v1.llm_docs import operation_page, tag_schema
 from src.routers.v1.marks import install_marks
 from src.web import LoginRequired, get_web_actor, login_required_handler
 
 OPENAPI_PATH = "/openapi.json"
 LLMS_PATH = "/llms.txt"
 LLMS_SOURCE = Path(__file__).resolve().parents[2] / "web" / "llms.md"
-# The docs path `llms.md` is written against; served, its links follow DOCS_PATH.
+# The docs path `llms.md` is written against; served, its links (`/docs/op/<operationId>.md`) follow DOCS_PATH.
 LLMS_DOCS_PATH = "/docs"
 
 # An operation's id is its function's name (d-7985ee-e4db22: short, for code and AI tools). A name two routes share
@@ -52,7 +54,7 @@ READER = [Depends(get_current_actor)]
 
 
 def _llms_text(docs_path: str) -> str:
-    return LLMS_SOURCE.read_text(encoding="utf-8").replace(f"]({LLMS_DOCS_PATH}#", f"]({docs_path}#")
+    return LLMS_SOURCE.read_text(encoding="utf-8").replace(f"]({LLMS_DOCS_PATH}/", f"]({docs_path}/")
 
 
 def docs_router(docs_path: str, redocs_path: Optional[str]) -> APIRouter:
@@ -61,8 +63,25 @@ def docs_router(docs_path: str, redocs_path: Optional[str]) -> APIRouter:
     llms = _llms_text(docs_path)
 
     @router.get(OPENAPI_PATH, dependencies=READER)
-    async def openapi_schema(request: Request) -> JSONResponse:
-        return JSONResponse(request.app.openapi())
+    async def openapi_schema(request: Request, tag: Optional[str] = None,
+                             operation: Optional[str] = None) -> JSONResponse:
+        """The whole schema; with `?tag=` only that tag's operations, with `?operation=` only that one, each with the
+        components it uses (T11, d-7985ee-20ac69)."""
+        whole = request.app.openapi()
+        if tag is None and operation is None:
+            return JSONResponse(whole)
+        part = tag_schema(whole, tag, operation)
+        if part is None:
+            raise HTTP_404_NOT_FOUND(f"No operation for tag '{tag}' and operation '{operation}'")
+        return JSONResponse(part)
+
+    @router.get(f"{docs_path}/op/{{operation_id}}.md", dependencies=READER)
+    async def operation_markdown(request: Request, operation_id: str) -> PlainTextResponse:
+        """One operation as markdown, where each link of `/llms.txt` points (T11, d-7985ee-20ac69)."""
+        page = operation_page(request.app.openapi(), operation_id, request.scope.get("root_path", "") + OPENAPI_PATH)
+        if page is None:
+            raise HTTP_404_NOT_FOUND(f"Operation '{operation_id}' not found")
+        return PlainTextResponse(page, media_type="text/markdown; charset=utf-8")
 
     @router.get(docs_path, dependencies=PAGE)
     async def swagger_ui(request: Request) -> HTMLResponse:

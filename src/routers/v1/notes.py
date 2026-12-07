@@ -8,6 +8,7 @@ from src.dependences import Dependences, NoteService, get_current_actor
 from src.model.modpack.note import NoteTarget, Verdict, VersionNote
 from src.model.users import Actor
 from src.routers.v1.openapi import Examples, errors
+from src.routers.v1.params import ModpackId, NoteId
 
 router = APIRouter(
     tags=["notes"],
@@ -62,7 +63,7 @@ CONFLICT_409 = "The note was edited since the revision sent (`conflict`): read i
 }))
 @inject
 async def note_create(
-        id: str,
+        id: ModpackId,
         note: NoteCreate = Body(openapi_examples=NOTE_CREATE_EXAMPLES),
         notes: NoteService = Depends(Provide[Dependences.noteService]),
         actor: Actor = Depends(get_current_actor)
@@ -79,10 +80,10 @@ async def note_create(
             responses=errors(403, 404, 422))
 @inject
 async def note_find(
-        id: str,
+        id: ModpackId,
         build: Optional[int] = Query(None, description="the notes of this build"),
         project: Optional[str] = Query(None, description="the notes of this mod's versions"),
-        archived: bool = Query(False),
+        archived: bool = Query(False, description="true lists the archived notes instead of the current ones"),
         notes: NoteService = Depends(Provide[Dependences.noteService]),
         actor: Actor = Depends(get_current_actor)
         ):
@@ -94,7 +95,7 @@ async def note_find(
 @router.get("/note/{note_id}", response_model=VersionNote, responses=errors(403, 404, 422))
 @inject
 async def note_get(
-        note_id: str,
+        note_id: NoteId,
         notes: NoteService = Depends(Provide[Dependences.noteService]),
         actor: Actor = Depends(get_current_actor)
         ):
@@ -110,7 +111,7 @@ async def note_get(
 }))
 @inject
 async def note_edit(
-        note_id: str,
+        note_id: NoteId,
         edit: NoteEdit = Body(openapi_examples=NOTE_EDIT_EXAMPLES),
         notes: NoteService = Depends(Provide[Dependences.noteService]),
         actor: Actor = Depends(get_current_actor)
@@ -128,7 +129,7 @@ async def note_edit(
 }))
 @inject
 async def note_archive(
-        note_id: str,
+        note_id: NoteId,
         notes: NoteService = Depends(Provide[Dependences.noteService]),
         actor: Actor = Depends(get_current_actor)
         ):

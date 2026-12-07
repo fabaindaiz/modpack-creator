@@ -3,7 +3,8 @@
 > Modpack Creator builds and manages Minecraft modpacks from Modrinth projects and installs them on game servers. This
 > API lets code and AI tools read and edit modpacks, resolve them, publish builds and follow the jobs that do the work.
 > Every request needs `Authorization: Bearer <key>` with a personal API key (`mpc_…`), created in the panel; the full
-> schema is at `/openapi.json` and the interactive docs at the docs page, both behind the same key.
+> schema is at `/openapi.json` (about 260 KB; `?tag=notes` gives one tag's operations, `?operation=pin_set` one
+> operation) and the interactive docs at the docs page, all behind the same key.
 
 Every error answers JSON with two fields: `{"detail": "...", "code": "..."}`. `detail` is for people and may change;
 `code` is stable and is what code should branch on: see [Errors](#errors). Every document answers its id as `_id`.
@@ -29,19 +30,19 @@ Each operation in the schema carries hints for choosing it; the server still dec
 
 ## Workflow
 
-The usual path, in order. Links point to each operation in the docs page; the name is its `operationId`.
+The usual path, in order. Each link is the operation as markdown; the name is its `operationId`.
 
-- [bundle_find](/docs#/modpack/bundle_find): list the modpacks the key reaches; pick one by its `_id`.
-- [bundle_get](/docs#/modpack/bundle_get): read the modpack: loader, Minecraft version, channels, pins, replacements.
-- [project_find](/docs#/modpack/project_find): the projects the modpack brings.
-- [modpack_resolve](/docs#/modpack/modpack_resolve): resolve the modpack from the catalog, with dependencies and the problems found. A 202 returns a catalog job: follow it, then resolve again. Nothing is installed.
-- [project_add](/docs#/modpack/project_add): add Modrinth projects by slug or id; all or nothing. Resolve again to see the result.
-- [build_create](/docs#/modpack/build_create): queue the next build (area Publish builds). It answers 202 with the job, and refuses while the modpack has problems or undecided mods.
-- [job_get](/docs#/jobs/job_get): follow any job: status, attempts, finished steps and error.
+- [bundle_find](/docs/op/bundle_find.md): list the modpacks the key reaches; pick one by its `_id`.
+- [bundle_get](/docs/op/bundle_get.md): read the modpack: loader, Minecraft version, channels, pins, replacements.
+- [project_find](/docs/op/project_find.md): the projects the modpack brings.
+- [modpack_resolve](/docs/op/modpack_resolve.md): resolve the modpack from the catalog, with dependencies and the problems found. A 202 returns a catalog job: follow it, then resolve again. Nothing is installed.
+- [project_add](/docs/op/project_add.md): add Modrinth projects by slug or id; all or nothing. Resolve again to see the result.
+- [build_create](/docs/op/build_create.md): queue the next build (area Publish builds). It answers 202 with the job, and refuses while the modpack has problems or undecided mods.
+- [job_get](/docs/op/job_get.md): follow any job: status, attempts, finished steps and error.
 
 ## Jobs
 
-A 202 carries the job in its body and `Location: /v1/job/{_id}`, its [job_get](/docs#/jobs/job_get). Poll it every 2
+A 202 carries the job in its body and `Location: /v1/job/{_id}`, its [job_get](/docs/op/job_get.md). Poll it every 2
 to 5 seconds. `status` goes `queued`, `running`, then `done` or `failed`; only those two are final. A failed attempt
 with attempts left goes back to `queued`, and `waiting_until` says when a job waits its turn at an external API. A
 `failed` job says why in `error`; asking for the same work again queues a new job. Asking while one is active answers
@@ -90,9 +91,9 @@ that reach Modrinth have their own limit per user (`quota_exceeded`, also with `
 
 Most lists answer whole, without pages. Two page, newest first:
 
-- [bundle_audit](/docs#/modpack/bundle_audit): `limit` events (1 to 200, 50 by default); for the next page, pass the
+- [bundle_audit](/docs/op/bundle_audit.md): `limit` events (1 to 200, 50 by default); for the next page, pass the
   `_id` of the last event as `before`.
-- [knowledge_find](/docs#/knowledge/knowledge_find): 20 entries at a time; for the next page, pass the last entry's
+- [knowledge_find](/docs/op/knowledge_find.md): 20 entries at a time; for the next page, pass the last entry's
   `updated_at` as `before` and its `_id` as `before_id`.
 
 A page shorter than asked is the last one.
@@ -106,93 +107,93 @@ renamed, and no field changes its type.
 ## Areas
 
 What each area of a key reaches. Reading needs "read"; every other operation needs "edit". Two operations need no
-area: [job_get](/docs#/jobs/job_get) and [users_me](/docs#/users/users_me).
+area: [job_get](/docs/op/job_get.md) and [users_me](/docs/op/users_me.md).
 
 ### Modpacks
 
 Modpacks, their projects and the Modrinth catalog. Creating a modpack needs a key for all modpacks.
 
-- [bundle_find](/docs#/modpack/bundle_find): list modpacks.
-- [bundle_get](/docs#/modpack/bundle_get): read one modpack.
-- [bundle_create](/docs#/modpack/bundle_create): create a modpack.
-- [bundle_update](/docs#/modpack/bundle_update): change name, description, channels, pins, replacements or server decisions; the dangerous fields answer 403.
-- [bundle_via](/docs#/modpack/bundle_via): ask to move a mod between native and bridged; without confirmation it only describes the change (409).
-- [bundle_replacement_delete](/docs#/modpack/bundle_replacement_delete): remove the modpack's own replacement rule for a mod.
-- [project_find](/docs#/modpack/project_find): the modpack's projects.
-- [project_add](/docs#/modpack/project_add): add projects.
-- [pack_replace](/docs#/modpack/pack_replace): replace what the modpack brings.
-- [project_remove](/docs#/modpack/project_remove): remove a project.
-- [modpack_resolve](/docs#/modpack/modpack_resolve): resolve the modpack.
-- [resolution_get](/docs#/modpack/resolution_get): the last saved resolution, without resolving again; `stale` says the modpack changed since.
-- [mod_list](/docs#/modpack/mod_list): the mods as the panel lists them, with their versions, pins, problems and newer versions.
-- [project_versions](/docs#/modpack/project_versions): the versions a mod can be pinned to.
-- [pin_set](/docs#/modpack/pin_set): pin a mod to a version; one older than the version in use answers 409, and confirming it answers 403.
-- [pin_unset](/docs#/modpack/pin_unset): unpin a mod; the resolver never takes it back below the version in use.
-- [update_check_latest](/docs#/modpack/update_check_latest): the latest check for newer versions.
-- [bundle_audit](/docs#/modpack/bundle_audit): who did what to the modpack.
-- [modpack_catalog](/docs#/modpack/modpack_catalog): refresh the modpack's catalog from Modrinth (a job).
-- [build_find](/docs#/modpack/build_find): list builds.
-- [build_get](/docs#/modpack/build_get): read a build.
-- [build_mrpack](/docs#/modpack/build_mrpack): download a build as a `.mrpack`.
-- [build_patch](/docs#/modpack/build_patch): name or star a build.
-- [modrinth_project_find](/docs#/modrinth/modrinth_project_find): search the stored Modrinth catalog.
-- [project_get](/docs#/modrinth/project_get): read one Modrinth project from the catalog.
+- [bundle_find](/docs/op/bundle_find.md): list modpacks.
+- [bundle_get](/docs/op/bundle_get.md): read one modpack.
+- [bundle_create](/docs/op/bundle_create.md): create a modpack.
+- [bundle_update](/docs/op/bundle_update.md): change name, description, channels, pins, replacements or server decisions; the dangerous fields answer 403.
+- [bundle_via](/docs/op/bundle_via.md): ask to move a mod between native and bridged; without confirmation it only describes the change (409).
+- [bundle_replacement_delete](/docs/op/bundle_replacement_delete.md): remove the modpack's own replacement rule for a mod.
+- [project_find](/docs/op/project_find.md): the modpack's projects.
+- [project_add](/docs/op/project_add.md): add projects.
+- [pack_replace](/docs/op/pack_replace.md): replace what the modpack brings.
+- [project_remove](/docs/op/project_remove.md): remove a project.
+- [modpack_resolve](/docs/op/modpack_resolve.md): resolve the modpack.
+- [resolution_get](/docs/op/resolution_get.md): the last saved resolution, without resolving again; `stale` says the modpack changed since.
+- [mod_list](/docs/op/mod_list.md): the mods as the panel lists them, with their versions, pins, problems and newer versions.
+- [project_versions](/docs/op/project_versions.md): the versions a mod can be pinned to.
+- [pin_set](/docs/op/pin_set.md): pin a mod to a version; one older than the version in use answers 409, and confirming it answers 403.
+- [pin_unset](/docs/op/pin_unset.md): unpin a mod; the resolver never takes it back below the version in use.
+- [update_check_latest](/docs/op/update_check_latest.md): the latest check for newer versions.
+- [bundle_audit](/docs/op/bundle_audit.md): who did what to the modpack.
+- [modpack_catalog](/docs/op/modpack_catalog.md): refresh the modpack's catalog from Modrinth (a job).
+- [build_find](/docs/op/build_find.md): list builds.
+- [build_get](/docs/op/build_get.md): read a build.
+- [build_mrpack](/docs/op/build_mrpack.md): download a build as a `.mrpack`.
+- [build_patch](/docs/op/build_patch.md): name or star a build.
+- [modrinth_project_find](/docs/op/modrinth_project_find.md): search the stored Modrinth catalog.
+- [project_get](/docs/op/project_get.md): read one Modrinth project from the catalog.
 
 ### Publish builds
 
 Any build at all, approving a test build and moving the recommended build forward.
 
-- [build_create](/docs#/modpack/build_create): queue the next build (a job).
-- [build_approve](/docs#/modpack/build_approve): approve a test build.
-- [build_recommend](/docs#/modpack/build_recommend): point the recommended build at a newer build; an older one answers 403.
+- [build_create](/docs/op/build_create.md): queue the next build (a job).
+- [build_approve](/docs/op/build_approve.md): approve a test build.
+- [build_recommend](/docs/op/build_recommend.md): point the recommended build at a newer build; an older one answers 403.
 
 ### Notes
 
 Notes on modpacks, builds and mod versions.
 
-- [note_find](/docs#/notes/note_find): a modpack's notes.
-- [note_get](/docs#/notes/note_get): read a note.
-- [note_create](/docs#/notes/note_create): write a note.
-- [note_edit](/docs#/notes/note_edit): edit a note.
-- [note_archive](/docs#/notes/note_archive): archive a note.
+- [note_find](/docs/op/note_find.md): a modpack's notes.
+- [note_get](/docs/op/note_get.md): read a note.
+- [note_create](/docs/op/note_create.md): write a note.
+- [note_edit](/docs/op/note_edit.md): edit a note.
+- [note_archive](/docs/op/note_archive.md): archive a note.
 
 ### Knowledge
 
 The shared knowledge base: mods suspected of failing, alone or together. A key limited to some modpacks writes only about its own.
 
-- [knowledge_find](/docs#/knowledge/knowledge_find): search entries.
-- [knowledge_get](/docs#/knowledge/knowledge_get): read an entry.
-- [knowledge_mark](/docs#/knowledge/knowledge_mark): mark a suspicion; one already in the base is a 409 that names it.
-- [knowledge_edit](/docs#/knowledge/knowledge_edit): edit an entry.
-- [knowledge_join](/docs#/knowledge/knowledge_join): add a modpack and its notes to an entry.
-- [knowledge_status](/docs#/knowledge/knowledge_status): confirm or reject an entry (operators only: 403 to a key).
-- [knowledge_withdraw](/docs#/knowledge/knowledge_withdraw): take back your own suspicion.
+- [knowledge_find](/docs/op/knowledge_find.md): search entries.
+- [knowledge_get](/docs/op/knowledge_get.md): read an entry.
+- [knowledge_mark](/docs/op/knowledge_mark.md): mark a suspicion; one already in the base is a 409 that names it.
+- [knowledge_edit](/docs/op/knowledge_edit.md): edit an entry.
+- [knowledge_join](/docs/op/knowledge_join.md): add a modpack and its notes to an entry.
+- [knowledge_status](/docs/op/knowledge_status.md): confirm or reject an entry (operators only: 403 to a key).
+- [knowledge_withdraw](/docs/op/knowledge_withdraw.md): take back your own suspicion.
 
 ### Global replacements
 
 Replacement rules that apply to every modpack. They need a key for all modpacks.
 
-- [replacement_find](/docs#/modpack/replacement_find): list the global rules.
-- [replacement_set](/docs#/modpack/replacement_set): set a global rule.
-- [replacement_delete](/docs#/modpack/replacement_delete): remove a global rule.
+- [replacement_find](/docs/op/replacement_find.md): list the global rules.
+- [replacement_set](/docs/op/replacement_set.md): set a global rule.
+- [replacement_delete](/docs/op/replacement_delete.md): remove a global rule.
 
 ### Import
 
 Import a modpack; each import is a job whose checkpoint holds the report.
 
-- [modpack_import_modrinth](/docs#/modpack/modpack_import_modrinth): import a modpack published on Modrinth.
-- [modpack_import_mrpack](/docs#/modpack/modpack_import_mrpack): import an uploaded `.mrpack`, Prism instance zip or CurseForge zip.
-- [modpack_import_curseforge_code](/docs#/modpack/modpack_import_curseforge_code): import a CurseForge profile code, when the server has a CurseForge key.
+- [modpack_import_modrinth](/docs/op/modpack_import_modrinth.md): import a modpack published on Modrinth.
+- [modpack_import_mrpack](/docs/op/modpack_import_mrpack.md): import an uploaded `.mrpack`, Prism instance zip or CurseForge zip.
+- [modpack_import_curseforge_code](/docs/op/modpack_import_curseforge_code.md): import a CurseForge profile code, when the server has a CurseForge key.
 
 ### Servers
 
 Read only: no key ever writes to a game server. Listing a server's files answers 403 to a key.
 
-- [server_find](/docs#/pterodactyl/server_find): list the registered servers.
-- [server_get_id](/docs#/pterodactyl/server_get_id): read a registered server.
-- [server_scan_latest](/docs#/pterodactyl/server_scan_latest): the latest scan of a server.
-- [server_compare](/docs#/pterodactyl/server_compare): compare the latest scan with a build.
-- [server_external](/docs#/pterodactyl/server_external): the servers in the game panel, asked now.
+- [server_find](/docs/op/server_find.md): list the registered servers.
+- [server_get_id](/docs/op/server_get_id.md): read a registered server.
+- [server_scan_latest](/docs/op/server_scan_latest.md): the latest scan of a server.
+- [server_compare](/docs/op/server_compare.md): compare the latest scan with a build.
+- [server_external](/docs/op/server_external.md): the servers in the game panel, asked now.
 
 ## Only in the panel
 

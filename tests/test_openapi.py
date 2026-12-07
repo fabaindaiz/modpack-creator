@@ -45,8 +45,8 @@ ALL = (*PAGES, *TEXTS)
 NOT_AUTHENTICATED = {"detail": "Not authenticated", "code": "not_authenticated"}
 # The seven areas of a key (d-7985ee-949803, d-7985ee-8b8143), as `/llms.txt` names them.
 AREAS = ("Modpacks", "Publish builds", "Notes", "Knowledge", "Global replacements", "Import", "Servers")
-# A link to one operation in the docs page: Swagger UI's deep link, `#/<tag>/<operationId>`.
-OPERATION_LINK = re.compile(r"\[([a-z0-9_]+)\]\(/docs#/([a-z]+)/([a-z0-9_]+)\)")
+# A link to one operation: its markdown page, `/docs/op/<operationId>.md` (T11, d-7985ee-20ac69).
+OPERATION_LINK = re.compile(r"\[([a-z0-9_]+)\]\(/docs/op/([a-z0-9_]+)\.md\)")
 
 
 def build_app(redocs: str | None = REDOCS) -> FastAPI:
@@ -241,14 +241,14 @@ def test_llms_txt_names_the_reads_and_pins_of_task_11_under_modpacks() -> None:
     modpacks = llms_text().split("### Modpacks", 1)[1].split("\n### ", 1)[0]
     for op in ("mod_list", "project_versions", "resolution_get", "update_check_latest", "bundle_audit", "pin_set",
                "pin_unset"):
-        assert f"[{op}](/docs#/modpack/{op})" in modpacks, op
+        assert f"[{op}](/docs/op/{op}.md)" in modpacks, op
 
 
 def test_every_operation_llms_txt_names_exists_with_its_tag() -> None:
     by_id = {op["operationId"]: op["tags"][0] for _, _, op in operations(schema())}
     links = OPERATION_LINK.findall(llms_text())
     assert links
-    wrong = [(name, tag, op) for name, tag, op in links if name != op or by_id.get(op) != tag]
+    wrong = [(name, op) for name, op in links if name != op or op not in by_id]
     assert wrong == []
 
 
@@ -259,7 +259,7 @@ def test_llms_txt_links_follow_docs_path() -> None:
     app.add_middleware(SessionMiddleware, secret_key=SECRET)
     docs.include_docs(app, "/api-docs", None)
     text = with_session(client(app)).get("/llms.txt").text
-    assert "](/api-docs#/modpack/bundle_find)" in text and "](/docs#" not in text
+    assert "](/api-docs/op/bundle_find.md)" in text and "](/docs/" not in text
 
 
 def test_the_csp_exemption_names_exactly_the_docs_routes() -> None:
