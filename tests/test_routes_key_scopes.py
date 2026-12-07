@@ -40,6 +40,7 @@ from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
 from src.model.users.actor import Actor, ActorKey
+from src.routers.v1.marks import service_calls  # noqa: F401  (also imported from here by other tests)
 from src.model.users.api_key import ApiKeyPermissions
 
 PACK_A = "a" * 24
@@ -85,20 +86,6 @@ def marked() -> set[str]:
     from src.library.auth.scopes import KEY_METHODS
 
     return set(KEY_METHODS) | set(OPERATOR_METHODS)
-
-
-def service_calls(endpoint: Any) -> set[str]:
-    """`Class.method` of every call `<param>.<method>(...)` in the endpoint's body whose receiver is a parameter
-    annotated with a class of `src.services`."""
-    function = inspect.unwrap(endpoint)
-    classes = {name: p.annotation for name, p in inspect.signature(function).parameters.items()
-               if inspect.isclass(p.annotation) and p.annotation.__module__.startswith("src.services")}
-    found = set()
-    for node in ast.walk(ast.parse(textwrap.dedent(inspect.getsource(function)))):
-        if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
-                and isinstance(node.func.value, ast.Name) and node.func.value.id in classes):
-            found.add(f"{classes[node.func.value.id].__name__}.{node.func.attr}")
-    return found
 
 
 def flat(dependant: Dependant) -> Iterator[Dependant]:

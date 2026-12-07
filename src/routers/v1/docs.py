@@ -14,6 +14,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from fastapi.routing import APIRoute
 
 from src.dependences import get_current_actor
+from src.routers.v1.marks import install_marks
 from src.web import LoginRequired, get_web_actor, login_required_handler
 
 OPENAPI_PATH = "/openapi.json"
@@ -90,3 +91,5 @@ def include_docs(app: FastAPI, docs_path: str, redocs_path: Optional[str]) -> No
     """Mount the docs routes, and the panel's handler that sends a page without a session to the login."""
     app.add_exception_handler(LoginRequired, login_required_handler)
     app.include_router(docs_router(docs_path, redocs_path))
+    # The marks of each operation (T7), on whatever schema the app builds.
+    install_marks(app, operation_id)
