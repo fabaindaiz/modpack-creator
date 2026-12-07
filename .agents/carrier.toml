@@ -30,6 +30,8 @@ lineage = [
   "0.0.34 r-5ed7e8 2026-11-25",
   "0.0.35 r-5ed7e8 2026-11-25",
   "0.0.40 r-5ed7e8 2026-12-01",
+  "0.0.42 r-5ed7e8 2026-12-07",
+
 ]
 [skills]
 verification = "verify"
@@ -37,3 +39,6 @@ verification = "verify"
 # The owner's ceiling on parallel agents (2026-12-01, F2): up to three, each owning its files.
 [delegates]
 at_once = "3"
+
+[language]
+documentation = "es"
