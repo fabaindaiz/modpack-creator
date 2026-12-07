@@ -5,7 +5,7 @@ from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping
 import math
 from datetime import datetime, timedelta, timezone
 from dataclasses import dataclass, field
-from typing import Any, Optional, Sequence
+from typing import Any, Literal, Optional, Sequence
 from beanie import PydanticObjectId
 from pydantic import BaseModel
 from src.library.knowledge import KnownWarning
@@ -232,6 +232,9 @@ def _user_in_english(user: str) -> str:
     return user
 
 
+NativeState = Literal["alcanza", "detrás", "otro canal"]
+
+
 @dataclass(frozen=True)
 class PinDowngrade:
     """A pin before the mod's floor (F27, d-7985ee-c62c61): the floor's version, the pin's, and what
@@ -296,8 +299,9 @@ class ModRow:
     # The bridge it runs through (batch C), None when native.
     via: Optional[str] = None
     # For a bridged mod, its native version: "alcanza" (caught up with the installed one: offered),
-    # "detrás" (older), "otro canal" (only outside the pack's channels); None when there is none.
-    native: Optional[str] = None
+    # "detrás" (older), "otro canal" (only outside the pack's channels); None when there is none. The values are
+    # data, in Spanish (d-7985ee-de70c6); the schema gives them as an enum (T9).
+    native: Optional[NativeState] = None
     # A bridged mod that goes on the server: «servidor: probar antes» (d-7985ee-98c52a).
     server_risky: bool = False
     # Where the pinned version came from (O2): each origin, the one in use first marked. Empty for a
@@ -1386,7 +1390,7 @@ class ModpackService():
                                              published=stored.date_published if stored else _UNKNOWN_DATE))
             return options
 
-        def native_state(project_id: str, entry: Optional[LockEntry]) -> Optional[str]:
+        def native_state(project_id: str, entry: Optional[LockEntry]) -> Optional[NativeState]:
             """For a bridged mod: whether a native version caught up, is behind, or exists only outside
             the pack's channels (batch C)."""
             if entry is None or entry.via is None:

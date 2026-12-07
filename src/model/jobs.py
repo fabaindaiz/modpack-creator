@@ -15,12 +15,17 @@ class JobProgress(BaseModel):
 # while a worker holds its lease, done or failed when it ends. The last two are final.
 JobStatus = Literal["queued", "running", "done", "failed"]
 JOB_FINAL_STATES: tuple[JobStatus, ...] = ("done", "failed")
+# Every kind of job the code queues (T9; tests/test_response_enums.py keeps it equal to the `enqueue` calls). No kind
+# was ever retired. The schema gives it as the enum of `kind`; the field stays a string, as the queue's own tests
+# queue kinds of their own.
+JOB_KINDS: tuple[str, ...] = ("build_create", "catalog_refresh", "modpack_import", "notify", "server_import",
+                              "server_rollback", "server_scan", "server_update", "update_check")
 
 class Job(Document):
     """A durable job (i-7985ee-0ec295): claimed atomically by one worker at a time under a lease,
     with a checkpoint per step. Delivery is at least once: a step that already ran is in
     `checkpoint`, and a retry sees it."""
-    kind: str
+    kind: str = Field(description="What the job does; one of the enum.", json_schema_extra={"enum": list(JOB_KINDS)})
     # At most one active job per key (a server, say): enforced by a unique partial index, not a
     # lock in memory, so it holds across processes (in-process-guarantees).
     key: Optional[str] = None

@@ -2,7 +2,11 @@ from beanie import Document, PydanticObjectId
 from datetime import datetime
 from pydantic import BaseModel, Field, model_validator
 from pymongo import ASCENDING, DESCENDING, IndexModel
-from typing import Optional
+from typing import Literal, Optional
+
+# Why the channel matters for an update (T9: an enum in the schema).
+UpdateKind = Literal["", "beta", "alpha", "leaves_beta"]
+
 
 class AvailableUpdate(BaseModel):
     """A newer version Modrinth has for a file of the build (version numbers, for people to read).
@@ -22,7 +26,7 @@ class AvailableUpdate(BaseModel):
     # Why the channel matters (M2): "" a plain update; "beta" or "alpha", a newer one in the channel
     # of the mod's exception; "leaves_beta", a stable that ends the exception of a mod on a beta or
     # alpha. Empty in checks stored before this field.
-    kind: str = ""
+    kind: UpdateKind = ""
 
     @model_validator(mode="after")
     def _title_falls_back_to_the_id(self) -> "AvailableUpdate":

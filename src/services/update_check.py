@@ -31,6 +31,7 @@ from src.library.utils import getenv, getenv_opt, utcnow
 from src.model.audit import AuditTarget
 from src.model.jobs import Job
 from src.model.modpack import AvailableUpdate, UpdateCheck
+from src.model.modpack.update_check import UpdateKind
 from src.model.users import Actor
 from src.library.auth.scopes import Area, key_area
 from src.services.audit import AuditSink
@@ -178,7 +179,8 @@ class UpdateCheckService():
 
             assert entry.file is not None  # `entries` keeps only the ones with a file
             hash = entry.file.sha512
-            kind, latest = "", None
+            kind: UpdateKind = ""
+            latest = None
             on_beta = current.version_type not in bundle.channels
             if entry.project_id in exceptions and not on_beta:
                 # Already on a stable: the resolver keeps it on stables (the floor fits the pack's
@@ -189,7 +191,9 @@ class UpdateCheckService():
                 kind, latest = "leaves_beta", stable[hash]
             elif newer(found.get(hash)):
                 latest = found[hash]
-                kind = latest.version_type if latest.version_type not in bundle.channels else ""
+                # A newer version in the channel of the mod's exception: "beta" or "alpha" (T9: an enum).
+                kind = "beta" if latest.version_type == "beta" and "beta" not in bundle.channels else (
+                    "alpha" if latest.version_type == "alpha" and "alpha" not in bundle.channels else "")
             if latest is not None:
                 updates.append(AvailableUpdate(
                     project_id=entry.project_id, from_version=entry.version_number,
