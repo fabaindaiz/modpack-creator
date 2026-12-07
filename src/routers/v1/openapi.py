@@ -10,6 +10,8 @@ from typing import Any, Optional, Union
 from fastapi.openapi.models import Example
 from pydantic import BaseModel, Field
 
+from src.exceptions import ERROR_CODES
+
 # The `openapi_examples` of a body: FastAPI puts them in the request body's `examples`, by name.
 Examples = dict[str, Example]
 
@@ -20,8 +22,27 @@ class ErrorResponse(BaseModel):
         description="What went wrong, in words. For `invalid_request`, FastAPI's list of validation errors.")
     code: str = Field(
         description="A short word a script can branch on: the error's own (`insufficient_scope`, "
-                    "`dangerous_action`, `downgrade_refused`...) or its status's (`not_found`, `conflict`...).",
-        examples=["insufficient_scope"])
+                    "`dangerous_action`, `downgrade_refused`...) or its status's (`not_found`, `conflict`...). "
+                    "`/llms.txt` says what to do for each.",
+        examples=["insufficient_scope"], json_schema_extra={"enum": list(ERROR_CODES)})
+    # The data of some errors (RFC 9457 §3.2), next to `detail` and `code` (T8).
+    problems: Optional[list[dict[str, Any]]] = Field(
+        None, description="`build_blocked`: the lock's problems, as `modpack_resolve` gives them; branch on their "
+                          "`kind`.")
+    undecided: Optional[list[str]] = Field(
+        None, description="`build_blocked`: the mods waiting for a person to decide if they go on the server.")
+    complete: Optional[bool] = Field(
+        None, description="`build_blocked`: false when the resolution did not finish; resolve again.")
+    downgrades: Optional[list[dict[str, str]]] = Field(
+        None, description="`downgrade_refused`: each step back, as `project_id`, `from_version_id`, "
+                          "`from_version`, `to_version_id` and `to_version`.")
+    project_id: Optional[str] = Field(None, description="`via_change_refused`: the mod whose way would change.")
+    to_native: Optional[bool] = Field(
+        None, description="`via_change_refused`: true to move to the native version, false back to the bridge.")
+    job_id: Optional[str] = Field(
+        None, description="`catalog_pending`: the job bringing what is missing; follow it with `job_get`.")
+    retry_after: Optional[int] = Field(
+        None, description="Every 429: the seconds to wait, as the `Retry-After` header says.", ge=1)
 
 
 # Each status: what it means anywhere in /v1, and an example body.

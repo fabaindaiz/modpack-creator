@@ -1254,7 +1254,9 @@ def test_v1_still_answers_a_blocked_build_with_the_same_409() -> None:
     include_routers_v1(app)
     app.dependency_overrides[get_current_actor] = lambda: EDITOR
     response = TestClient(app, base_url="https://testserver").post(f"/v1/modpack/{BUNDLE_ID}/build")
-    assert response.status_code == 409 and response.json() == {"detail": OPAQUE, "code": "build_blocked"}
+    assert response.status_code == 409 and response.json() == {
+        "detail": OPAQUE, "code": "build_blocked", "problems": [modpack.blocked.lock.problems[0].model_dump(mode="json")],
+        "undecided": [e.project_id for e in modpack.blocked.lock.undecided], "complete": modpack.blocked.lock.complete}
     # The same request as the panel's (build_request, its job and key): no race with it (A2, U5).
     assert "HX-Retarget" not in response.headers and [c[0] for c in modpack.calls] == ["build_request"]
 

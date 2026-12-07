@@ -5,6 +5,7 @@ import re
 from typing import Any
 
 import pytest
+from fastapi.encoders import jsonable_encoder
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -21,9 +22,15 @@ from src.exceptions import (
 )
 
 CODE = re.compile(r"[a-z][a-z_]*[a-z]")
+from src.library.resolution import Lock  # noqa: E402
+from src.services.modpack import PinDowngrade  # noqa: E402
+
 ARGS: dict[str, tuple[Any, ...]] = {
-    "BuildBlocked": ("blocked", None, False),
-    "DowngradeRefused": ("down", None),
+    # T8: these carry data, so they get a real lock and a real step back (tests/test_error_data.py).
+    "BuildBlocked": ("blocked", Lock(entries=[], problems=[], suggestions=[], needs_projects=set(), needs_types=set(),
+                                     needs_versions=set()), False),
+    "DowngradeRefused": ("down", PinDowngrade(project_id="P1", title="Mod", floor_version="new", floor_number="2",
+                                               pin_version="old", pin_number="1", used_by=["el build 7"])),
     "ViaChangeRefused": ("via", "P1", "Mod", True),
     "CatalogPending": (None,),
     "UpstreamError": ("Modrinth", 502, "Modrinth answered 502"),
@@ -61,7 +68,11 @@ def test_every_error_keeps_its_detail_and_adds_a_code(cls: type[HTTPException]) 
     response = raising_app(error).get("/boom")
     body = response.json()
     assert response.status_code == error.status_code
-    assert body == {"detail": error.detail, "code": error_code(error)}
+    # T8: an error with data adds its members (and every 429 its `retry_after`); the rest is detail and code.
+    data = dict(error.extra()) if hasattr(error, "extra") else {}
+    if error.status_code == 429:
+        data["retry_after"] = int(response.headers["Retry-After"])
+    assert body == {"detail": error.detail, "code": error_code(error), **jsonable_encoder(data)}
     assert CODE.fullmatch(body["code"]), body
 
 

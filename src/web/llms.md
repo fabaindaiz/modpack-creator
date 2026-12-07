@@ -62,7 +62,17 @@ Branch on `code`. What to do for each:
 - `rate_limited`, `too_many_requests`, `quota_exceeded` (429): wait the seconds in `Retry-After`, then ask again.
 - `upstream_error`, `bad_gateway`, `gateway_timeout`, `unavailable`, `request_timeout`: Modrinth, the game panel or
   CurseForge failed. Retry a read after a pause; before retrying a write, read the state, since it may have happened.
-- `internal_error`, `not_implemented`, `method_not_allowed`: a bug or a wrong route; do not retry in a loop.
+- `internal_error`, `not_implemented`, `method_not_allowed`, `error`: a bug or a wrong route; do not retry in a loop.
+- `api_keys_disabled`, `key_active`, `key_limit_reached`, `recent_login_required`: the routes that manage API keys,
+  which no key calls; a person handles them in the panel.
+
+Some errors carry their data next to `detail`, so nothing parses the text:
+- `build_blocked`: `problems` (as `modpack_resolve` gives them), `undecided` (mods waiting for a person) and
+  `complete`;
+- `downgrade_refused`: `downgrades`, each with `project_id` and the versions it goes from and to;
+- `via_change_refused`: `project_id` and `to_native`;
+- `catalog_pending`: `job_id`, to follow with `job_get`;
+- every 429: `retry_after`, the same seconds as `Retry-After`.
 
 ## Limits
 

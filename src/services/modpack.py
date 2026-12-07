@@ -642,7 +642,8 @@ class ModpackService():
                 first = downgrades[sorted(downgrades)[0]]
                 raise DowngradeRefused(" ".join(d.text for _, d in sorted(downgrades.items())) + " " +
                                        _confirm_hint(actor, "To pin them anyway", "confirm_downgrade",
-                                                     "a downgrade"), first)
+                                                     "a downgrade"), first,
+                                       [d for _, d in sorted(downgrades.items())])
         updated = await self.modpackDB.bundle_update(bundle_id=bundle_id, patch=patch)
         await self.audit.record(actor, "bundle.update", _bundle(bundle_id))
         return updated

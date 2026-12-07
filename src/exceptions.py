@@ -37,6 +37,16 @@ STATUS_CODES: dict[int, str] = {
 }
 # A request that fails FastAPI's validation (its detail is FastAPI's list of errors).
 INVALID_REQUEST = "invalid_request"
+# Every `code` the API answers (T8; tests/test_error_data.py reads the source and keeps this equal): the schema gives
+# it as the enum of `code`, and `/llms.txt` says what to do for each.
+ERROR_CODES: tuple[str, ...] = (
+    "api_keys_disabled", "bad_gateway", "bad_request", "build_blocked", "catalog_pending", "conflict",
+    "content_too_large", "cross_origin", "dangerous_action", "downgrade_refused", "error", "forbidden",
+    "gateway_timeout", "insufficient_scope", "internal_error", "invalid_request", "invalid_token", "key_active",
+    "key_limit_reached", "method_not_allowed", "not_authenticated", "not_found", "not_implemented",
+    "quota_exceeded", "rate_limited", "recent_login_required", "request_timeout", "too_many_requests",
+    "unavailable", "unprocessable", "upstream_error", "via_change_refused",
+)
 # The `Retry-After` of a 429 that does not know the wait: the Modrinth limiter's pause for a bare 429
 # (`BARE_429_PAUSE`, which this module cannot import without a cycle; tests/test_api_key_rate.py keeps them equal).
 RETRY_AFTER_UNKNOWN = 2
@@ -52,6 +62,11 @@ class ApiError(HTTPException):
         super().__init__(self.STATUS, detail, headers)
         if code is not None:
             self.code = code
+
+    def extra(self) -> dict[str, Any]:
+        """The data of this error, as members of the body next to `detail` and `code` (RFC 9457 §3.2): what a
+        client acts on, so it never parses the `detail`. None by default."""
+        return {}
 
 
 def error_code(error: _StarletteHTTPException) -> str:
@@ -75,8 +90,12 @@ async def http_error_handler(request: _Request, exc: Exception) -> _Response:
         headers = {**(headers or {}), "Retry-After": str(wait)}
     if not _is_body_allowed_for_status_code(exc.status_code):
         return _Response(status_code=exc.status_code, headers=headers)
-    return _JSONResponse({"detail": exc.detail, "code": error_code(exc)}, status_code=exc.status_code,
-                        headers=headers)
+    extra = exc.extra() if isinstance(exc, ApiError) else {}
+    if exc.status_code == 429 and headers and "Retry-After" in headers:
+        # The same wait in the body, for a client that reads only the body (T8).
+        extra = {**extra, "retry_after": int(headers["Retry-After"])}
+    return _JSONResponse({"detail": exc.detail, "code": error_code(exc), **_jsonable_encoder(extra)},
+                        status_code=exc.status_code, headers=headers)
 
 
 async def validation_error_handler(request: _Request, exc: Exception) -> _Response:
@@ -137,14 +156,27 @@ class BuildBlocked(HTTP_409_CONFLICT):
         self.lock = lock
         self.only_undecided = only_undecided
 
+    def extra(self) -> dict[str, Any]:
+        """The lock's problems (their `kind` is the code; their `detail` is data, in Spanish), the mods that wait
+        for the admin's decision, and whether the resolution finished."""
+        return {"problems": [p.model_dump(mode="json") for p in self.lock.problems],
+                "undecided": [e.project_id for e in self.lock.undecided], "complete": self.lock.complete}
+
 class DowngradeRefused(HTTP_409_CONFLICT):
     """A pin before the floor sent without confirming it (F27, d-7985ee-c62c61): the detail says the
-    step back; `downgrade` (a PinDowngrade) carries it, so the panel can ask to confirm."""
+    step back; `downgrade` (a PinDowngrade) carries it, so the panel can ask to confirm. `downgrades` is every one
+    the request asked for, the first included."""
     code = "downgrade_refused"
 
-    def __init__(self, detail: str, downgrade: Any):
+    def __init__(self, detail: str, downgrade: Any, downgrades: Optional[list[Any]] = None):
         super().__init__(detail)
         self.downgrade = downgrade
+        self.downgrades = downgrades if downgrades is not None else [downgrade]
+
+    def extra(self) -> dict[str, Any]:
+        return {"downgrades": [{"project_id": d.project_id, "from_version_id": d.floor_version,
+                                "from_version": d.floor_number, "to_version_id": d.pin_version,
+                                "to_version": d.pin_number} for d in self.downgrades]}
 
 class ViaChangeRefused(HTTP_409_CONFLICT):
     """Moving a mod between its native and bridged versions without confirming it (batch C,
@@ -160,6 +192,9 @@ class ViaChangeRefused(HTTP_409_CONFLICT):
         # The change alone ("FabricMod: vía Connector → nativa (neoforge)"): the dialog adds the risk.
         self.change = change or detail
 
+    def extra(self) -> dict[str, Any]:
+        return {"project_id": self.project_id, "to_native": self.to_native}
+
 class CatalogPending(HTTP_409_CONFLICT):
     """The pack needs information from Modrinth the catalog lacks: a job brings it (spec
     2026-10-09-economia-de-requests, E6) and the pack resolves when it ends. `job` is that job."""
@@ -168,6 +203,9 @@ class CatalogPending(HTTP_409_CONFLICT):
     def __init__(self, job: Any, detail: str = "Preparing the Modrinth catalog for this modpack: it resolves by itself when it finishes."):
         super().__init__(detail)
         self.job = job
+
+    def extra(self) -> dict[str, Any]:
+        return {"job_id": str(self.job.id)} if getattr(self.job, "id", None) is not None else {}
 
 # Adding a mod through a bridge the catalog cannot place yet (O6): the catalog job looks it up.
 BRIDGE_PENDING = "Looking up in Modrinth how this mod runs through the bridge: add it again when that finishes."

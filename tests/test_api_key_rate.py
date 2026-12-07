@@ -131,7 +131,7 @@ def test_a_429_of_the_api_says_when_to_try_again() -> None:
 
     answer = TestClient(app).get("/busy")
     assert answer.status_code == 429 and answer.headers["Retry-After"] == str(math.ceil(12.2))
-    assert answer.json() == {"detail": "Modrinth is busy", "code": "quota_exceeded"}
+    assert answer.json() == {"detail": "Modrinth is busy", "code": "quota_exceeded", "retry_after": 13}
 
 
 def test_a_429_that_does_not_know_the_wait_still_says_when_to_try_again() -> None:
@@ -151,7 +151,8 @@ def test_a_429_that_does_not_know_the_wait_still_says_when_to_try_again() -> Non
     answer = TestClient(app).get("/busy")
     assert answer.status_code == 429 and answer.headers["Retry-After"] == str(RETRY_AFTER_UNKNOWN)
     assert RETRY_AFTER_UNKNOWN == math.ceil(BARE_429_PAUSE)
-    assert answer.json() == {"detail": "Rate limited: Too Many Requests", "code": "too_many_requests"}
+    assert answer.json() == {"detail": "Rate limited: Too Many Requests", "code": "too_many_requests",
+                             "retry_after": RETRY_AFTER_UNKNOWN}
 
 
 # ── Last used ───────────────────────────────────────────────────────────────────────────────────────────────
