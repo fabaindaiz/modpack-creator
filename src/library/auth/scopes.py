@@ -31,6 +31,7 @@ from fastapi import HTTPException
 
 from src.exceptions import HTTP_404_NOT_FOUND, DangerousForKey, InsufficientScope
 from src.model.users.actor import Actor, ActorKey
+from src.model.users.api_key import ApiKeyPermissions
 
 
 class Area(str, Enum):
@@ -89,10 +90,19 @@ def key_allows(actor: Optional[Actor], area: Area, level: Level) -> bool:
     return _RANK[level_of(actor.key, area)] >= _RANK[level]
 
 
+def scope_name(area: Area, level: Level) -> str:
+    """The permission `level` in `area` as the 403's `WWW-Authenticate` names it (T16): the key's permission as its
+    owner sets it (`import`, not the field `import_`), a colon and the level, as `modpacks:edit`. RFC 6749 §3.3's
+    scope-token allows the colon; a space would split it in two."""
+    field = ApiKeyPermissions.model_fields[area.value]
+    return f"{field.alias or area.value}:{level}"
+
+
 def key_require(actor: Optional[Actor], area: Area, level: Level) -> None:
-    """403 `insufficient_scope` for a key without `level` in `area`."""
+    """403 `insufficient_scope` for a key without `level` in `area`, naming that scope."""
     if not key_allows(actor, area, level):
-        raise InsufficientScope(f"This API key cannot {_verb(level)} in the area {AREA_NAMES[area]}")
+        raise InsufficientScope(f"This API key cannot {_verb(level)} in the area {AREA_NAMES[area]}",
+                                scope=scope_name(area, level))
 
 
 def key_packs(actor: Optional[Actor]) -> Optional[frozenset[str]]:

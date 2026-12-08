@@ -198,7 +198,14 @@ def test_an_operation_id_is_its_function_name_unless_renamed_to_tell_two_apart()
 
 def test_the_schema_declares_http_bearer_on_every_operation() -> None:
     spec = schema()
-    assert spec["components"]["securitySchemes"] == {"HTTPBearer": {"type": "http", "scheme": "bearer"}}
+    schemes = spec["components"]["securitySchemes"]
+    assert set(schemes) == {"HTTPBearer"}
+    assert {k: v for k, v in schemes["HTTPBearer"].items() if k != "description"} == {"type": "http",
+                                                                                      "scheme": "bearer"}
+    # T16: the scheme says what the key is, and how a 403 names what it lacks.
+    described = " ".join(schemes["HTTPBearer"].get("description", "").split())
+    for said in ("Authorization: Bearer", "insufficient_scope", "WWW-Authenticate", 'scope="modpacks:edit"'):
+        assert said in described, said
     unsecured = [(m, p) for m, p, op in operations(spec) if {"HTTPBearer": []} not in op.get("security", [])]
     assert unsecured == []
 
@@ -302,7 +309,8 @@ def resolve(spec: dict[str, Any], node: dict[str, Any]) -> dict[str, Any]:
 
 def test_every_operation_has_a_description_of_several_sentences() -> None:
     ops = by_operation_id()
-    short = {i: op.get("description", "") for i, op in ops.items() if len(sentences(op.get("description", ""))) < 2}
+    # T18: three sentences at least (what it does, what a key needs, what it does not change or how to repeat it).
+    short = {i: op.get("description", "") for i, op in ops.items() if len(sentences(op.get("description", ""))) < 3}
     assert short == {}, sorted(short)
     assert len(ops) > 40
 
@@ -814,3 +822,95 @@ def test_llms_txt_states_the_versioning_policy() -> None:
     for may in ("new fields", "new codes", "new operations"):
         assert may in versions, may
     assert "operationId" in versions and "renam" in versions
+
+
+# T14–T18 (plan 2026-12-08-api-ia-p3, lane C): what each operation says of itself. The versioning policy (T17), which
+# POST may be sent again (T15), a success example on the workflow's operations (T14). Elsewhere: the 403's missing
+# scope (T16) in tests/test_routes_key_scopes.py and `test_the_schema_declares_http_bearer_on_every_operation`, and
+# descriptions of three sentences (T18) in `test_every_operation_has_a_description_of_several_sentences`.
+
+def test_llms_txt_says_what_breaks_a_client_and_how_a_removal_is_announced() -> None:
+    """T17: besides what may appear, what never happens inside `/v1`, and how a removal is announced first: the
+    schema's `deprecated: true` and the `Deprecation` header of RFC 9745."""
+    versions = llms_section("Versioning")
+    for said in ("new optional parameters", "removed", "type", "`deprecated: true`", "`Deprecation`", "RFC 9745"):
+        assert said in versions, said
+
+
+# T15: the description of every POST says whether sending it again has a second effect; `x-safety` marks `idempotent`
+# exactly the POST operations that say it is safe.
+REPEATABLE = re.compile(r"\bSafe to repeat\b")
+NOT_REPEATABLE = re.compile(r"\bNot safe to repeat\b")
+
+
+def test_every_post_says_whether_repeating_it_has_a_second_effect() -> None:
+    posts = {op["operationId"]: op for method, _, op in operations(schema()) if method == "post"}
+    wrong = {}
+    for op_id, op in posts.items():
+        text = " ".join(op.get("description", "").split())
+        idempotent = "idempotent" in op["x-safety"]
+        says = (bool(REPEATABLE.search(text)), bool(NOT_REPEATABLE.search(text)))
+        if says != (idempotent, not idempotent):
+            wrong[op_id] = (op["x-safety"], says)
+    assert wrong == {}
+    assert len(posts) >= 24
+    # The plan's three, by their natural `key` or their single active job; creating a modpack is the counterexample.
+    repeatable = {op_id for op_id, op in posts.items() if "idempotent" in op["x-safety"]}
+    assert {"note_create", "knowledge_mark", "build_create"} <= repeatable
+    assert "bundle_create" not in repeatable
+
+
+def test_llms_txt_says_which_post_may_be_repeated() -> None:
+    section = llms_section("Idempotency")
+    for said in ("`x-safety`", "`idempotent`", "Safe to repeat", "Not safe to repeat", "`key`", "[note_create]",
+                 "[knowledge_mark]", "[build_create]", "Idempotency-Key"):
+        assert said in section, said
+
+
+# T14: a success example on the operations of the workflow, which their own model accepts and gives back unchanged.
+EXAMPLED = ("bundle_find", "bundle_get", "modpack_resolve", "build_create", "job_get", "mod_list")
+
+
+def _beyond(example: Any, dumped: Any, where: str = "") -> list[str]:
+    """Where `example` says what its model's dump does not: a field the model lacks, or a value it changes."""
+    if isinstance(example, dict):
+        if not isinstance(dumped, dict):
+            return [where]
+        return [w for k, v in example.items()
+                for w in ([f"{where}.{k}"] if k not in dumped else _beyond(v, dumped[k], f"{where}.{k}"))]
+    if isinstance(example, list):
+        if not isinstance(dumped, list) or len(example) != len(dumped):
+            return [where]
+        return [w for i, (a, b) in enumerate(zip(example, dumped)) for w in _beyond(a, b, f"{where}[{i}]")]
+    return [] if example == dumped else [where]
+
+
+def test_the_workflow_operations_show_a_success_example_their_model_accepts(monkeypatch: pytest.MonkeyPatch) -> None:
+    from beanie import Document
+
+    # A Beanie Document asks for its collection as it is built; here the examples are only validated.
+    monkeypatch.setattr(Document, "get_pymongo_collection", classmethod(lambda cls: None))
+    ops, contexts = by_operation_id(), route_contexts()
+    examined, wrong = 0, []
+    for op_id in EXAMPLED:
+        route = contexts[op_id].original_route
+        assert isinstance(route, APIRoute)
+        found = 0
+        for status, response in ops[op_id]["responses"].items():
+            example = response.get("content", {}).get("application/json", {}).get("example")
+            if not status.startswith("2") or example is None:
+                continue
+            found += 1
+            model = route.responses.get(int(status), {}).get("model") or route.response_model
+            adapter: TypeAdapter[Any] = TypeAdapter(model)
+            try:
+                dumped = adapter.dump_python(adapter.validate_python(example), mode="json", by_alias=True)
+            except ValueError as error:
+                wrong.append((op_id, status, str(error)))
+                continue
+            wrong += [(op_id, status, w) for w in _beyond(example, dumped)]
+        examined += found
+        if not found:
+            wrong.append((op_id, "no 2xx example", ""))
+    assert wrong == []
+    assert examined >= len(EXAMPLED)

@@ -9,7 +9,8 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from src.exceptions import HTTP_422_UNPROCESSABLE_ENTITY, CatalogPending
 from src.routers.v1.jobs import accepted
-from src.routers.v1.openapi import DANGEROUS_403, Examples, accepted as accepted_202, errors
+from src.routers.v1 import examples
+from src.routers.v1.openapi import DANGEROUS_403, Examples, accepted as accepted_202, errors, succeeds
 from src.routers.v1.pagination import next_link
 from src.routers.v1.params import BuildNumber, ModpackId, ModProjectId, PageBefore, PageLimit
 from src.library.paging import DEFAULT_LIMIT
@@ -63,7 +64,7 @@ BUILD_PATCH_EXAMPLES: Examples = {
 }
 
 
-@router.get("/modpack", response_model=list[ModpackBundle], responses=errors(403, 422))
+@router.get("/modpack", response_model=list[ModpackBundle], responses={**succeeds([examples.BUNDLE]), **errors(403, 422)})
 @inject
 async def bundle_find(
         request: Request,
@@ -88,11 +89,13 @@ async def bundle_create(
         ):
     """Create a modpack from its name, Minecraft version and loader, with its channels, pins and rules if sent. Needs
     a session, or an API key with edit in Modpacks that reaches every modpack (a key limited to some gets 403). It
-    starts with no mods and no builds: add mods with `project_add` and build with `build_create`."""
+    starts with no mods and no builds: add mods with `project_add` and build with `build_create`. Not safe to repeat:
+    each request creates another modpack, so after a lost answer look for it with `bundle_find` first."""
     response = await modpack.bundle_create(bundle=bundle, actor=actor)
     return response
 
-@router.get("/modpack/{id}", response_model=ModpackBundle, responses=errors(403, 404, 422))
+@router.get("/modpack/{id}", response_model=ModpackBundle,
+            responses={**succeeds(examples.BUNDLE), **errors(403, 404, 422)})
 @inject
 async def bundle_get(
         id: ModpackId,
@@ -150,7 +153,8 @@ async def bundle_via(
     """Move a mod between its native versions and those it runs through its bridge (batch C, d-7985ee-7e602f). Needs
     a session, or an API key with edit in Modpacks that reaches this modpack. Without `confirm_via=true` it is a 409
     `via_change_refused` that describes the change, and nothing is written. No API key confirms it (403
-    `dangerous_action`): a mod's config or the world's data may not carry over."""
+    `dangerous_action`): a mod's config or the world's data may not carry over. Safe to repeat: it sets the mod's
+    way, and setting the same way again changes nothing."""
     return await modpack.via_set(id, change.project_id, change.native, actor, confirm=confirm_via)
 
 @router.delete("/modpack/{id}/replacement/{project_id}", response_model=ModpackBundle, responses=errors(403, 404, 422))
@@ -190,7 +194,8 @@ async def project_add(
         ):
     """Add Modrinth projects to the modpack, by slug or id, and answer its mods. All or nothing: a project Modrinth
     does not know refuses the whole request. Needs a session, or an API key with edit in Modpacks that reaches this
-    modpack. It pins no version and builds nothing: the resolver picks the versions, `build_create` freezes them."""
+    modpack. It pins no version and builds nothing: the resolver picks the versions, `build_create` freezes them.
+    Safe to repeat: a project the modpack already has is not added twice."""
     return await modpack.project_add(bundle_id=id, refs=refs, origin=origin, actor=actor)
 
 @router.put("/modpack/{id}/project", response_model=list[PackProject], responses=errors(403, 404, 422, 429, 502,
@@ -234,7 +239,8 @@ class PinChoice(BaseModel):
     model_config = ConfigDict(extra="forbid")
     version_id: str
 
-@router.get("/modpack/{id}/mods", response_model=ModList, responses=errors(403, 404, 422))
+@router.get("/modpack/{id}/mods", response_model=ModList,
+            responses={**succeeds(examples.MOD_LIST), **errors(403, 404, 422)})
 @inject
 async def mod_list(
         id: ModpackId,
@@ -355,7 +361,8 @@ async def pin_unset(
     pin is left as it is."""
     return await modpack.pin_unset(id, project_id, actor)
 
-@router.post("/modpack/{id}/build", response_model=Job, status_code=202, responses={**accepted_202(), **errors(
+@router.post("/modpack/{id}/build", response_model=Job, status_code=202, responses={
+    **accepted_202(example=examples.JOB_QUEUED), **errors(
     403, 404, 409, 422, described={
     409: "The modpack, resolved from the catalog, has problems or undecided mods (`build_blocked`), or a build of the "
          "other kind (normal or test) is running (`conflict`).",
@@ -369,10 +376,11 @@ async def build_create(
         actor: Actor = Depends(get_current_actor)
         ):
     """Queue the modpack's next build: 202 with its job, the panel's own; poll `job_get`. Needs a session, or an API
-    key with edit in Publish builds that reaches this modpack. One build per modpack: asking again answers the running
-    one, the other kind (normal or test) is a 409, and a modpack with problems or undecided mods is a 409
+    key with edit in Publish builds that reaches this modpack. A modpack with problems or undecided mods is a 409
     `build_blocked` before anything is queued. A test build is never the latest nor the recommended until approved,
-    and no build is installed on a server."""
+    and no build is installed on a server. Safe to repeat while its job is active: one build at a time per modpack, so
+    asking again answers that job (the other kind, normal or test, is a 409); once it ended, asking again queues the
+    next build."""
     return accepted(await modpack.build_request(bundle_id=id, actor=actor, test=test), response)
 
 @router.get("/modpack/{id}/build", response_model=list[ModpackBuild], responses=errors(403, 404, 422))
@@ -435,8 +443,8 @@ async def build_approve(
         ):
     """Approve a test build (O8 B1): latest moves to it if it is the newest, and with `recommend=true` the recommended
     too; `recommended` says whether it is the recommended after the call. Needs a session, or an API key with edit in
-    Publish builds that reaches this modpack. A second approval changes nothing (`approved` false), and no API key
-    recommends a build older than the one in force (403 `dangerous_action`)."""
+    Publish builds that reaches this modpack. No API key recommends a build older than the one in force (403
+    `dangerous_action`). Safe to repeat: a second approval changes nothing and answers `approved` false."""
     return await modpack.build_approve(bundle_id=id, number=number, actor=actor, recommend=recommend)
 
 class BuildPatch(BaseModel):
@@ -501,8 +509,8 @@ async def modpack_catalog(
         ):
     """Check the modpack's mods against Modrinth now (the panel's «Actualizar desde Modrinth», key `catalog:<id>`):
     202 with the catalog job; poll `job_get`. Needs a session, or an API key with edit in Modpacks that reaches this
-    modpack. Once a minute per modpack, and while one is queued it answers that one; it changes none of the modpack's
-    mods, pins or builds."""
+    modpack. Once a minute per modpack; it changes none of the modpack's mods, pins or builds. Safe to repeat while
+    its job is active: asking again answers that job, and within the minute it is a 429 `quota_exceeded`."""
     return accepted(await modpack.catalog_refresh(id, actor), response)
 
 def _into(into: Optional[str]) -> Optional[str]:
@@ -523,7 +531,8 @@ async def modpack_import_modrinth(
     """Import a modpack published on Modrinth, as the panel does: 202 with the `modpack_import` job, whose checkpoint
     holds the report; poll `job_get`. Needs a session, or an API key with edit in Import: a new modpack (no `into`)
     needs a key for every modpack, and `into` must be within the key's. With `into` it replaces what that modpack
-    brings and keeps what the admin added; it never builds nor touches a server."""
+    brings and keeps what the admin added; it never builds nor touches a server. Not safe to repeat: each request
+    queues another import, and without `into` each makes another modpack."""
     return accepted(await importer.import_modrinth(ref.strip(), actor, into=_into(into)), response)
 
 @router.post("/modpack/import/mrpack", response_model=Job, status_code=202,
@@ -550,7 +559,8 @@ async def modpack_import_mrpack(
     Needs a session, or an API key with edit in Import (a new modpack needs a key for every modpack, and `into` must be
     within the key's), checked before anything is reserved. Any upload past 1 GiB is a 413, and past the temporary
     disk the uploads in flight and the kept files may take, a 429 (the form is read only after reserving it); nothing
-    is built nor sent to a server."""
+    is built nor sent to a server. Not safe to repeat: each upload queues another import, and without `into` each
+    makes another modpack."""
     await importer.import_allowed(actor, into=_into(into))
     async with _upload_room(request):
         form = await request.form(max_files=1, max_fields=1)
@@ -574,12 +584,14 @@ async def modpack_import_curseforge_code(
     """Import a CurseForge profile code, as the panel does: 202 with the `modpack_import` job; poll `job_get`. Needs a
     session, or an API key with edit in Import: a new modpack (no `into`) needs a key for every modpack, and `into`
     must be within the key's. Only with the owner's CurseForge key (422 without it); it uses an undocumented
-    CurseForge endpoint (C5), and nothing of CurseForge's is kept."""
+    CurseForge endpoint (C5), and nothing of CurseForge's is kept. Not safe to repeat: each request queues another
+    import, and without `into` each makes another modpack."""
     return accepted(await importer.import_curseforge_code(code, actor, into=_into(into)), response)
 
 @router.post("/modpack/{id}/resolve", response_model=Lock, responses={
+    **succeeds(examples.LOCK),
     **accepted_202("The catalog lacks something: the catalog job that brings it. Poll `job_get` at `Location`, "
-                   "then ask again.", model=Job),
+                   "then ask again.", model=Job, example=examples.CATALOG_JOB),
     **errors(403, 404, 422, 429, 502),
 })
 @inject
@@ -592,7 +604,8 @@ async def modpack_resolve(
     Resolve the modpack from the catalog: every mod with its dependencies and versions, the replacement rules applied,
     and the problems found. Needs a session, or an API key with edit in Modpacks that reaches this modpack (the result
     is saved, to show it). When the catalog lacks something, 202 with the catalog job that brings it (spec
-    2026-10-09-economia-de-requests); poll `job_get` and ask again. Nothing is installed and no build is made.
+    2026-10-09-economia-de-requests); poll `job_get` and ask again. Nothing is installed and no build is made. Safe
+    to repeat: it resolves again and saves the result in place of the last one.
     """
     try:
         return await modpack.resolve(bundle_id=id, actor=actor)

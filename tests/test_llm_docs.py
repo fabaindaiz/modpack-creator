@@ -15,9 +15,11 @@ from tests.test_openapi import client, operations, schema, with_session
 # over it, by the error answers each operation repeats; its own limit only goes down (in the roadmap: the errors as
 # shared `components/responses` would halve it). Raised once, from 145_000, by T12's pages (d-7985ee-3560bf): `limit`
 # and `before` on `bundle_find` and `build_find`, and the 422 `bundle_find` now answers, about 1.6 KB the existing
-# answers had no room for.
+# answers had no room for. Raised again by T14 and T15 (153_000): the six response examples (about 5 KB, kept to
+# the fields that say something) and the repeat sentence of each POST; the per-403 `WWW-Authenticate` header was left
+# out of the schema to save 11 KB.
 LIMIT = 80_000
-LIMITS = {"modpack": 146_500}
+LIMITS = {"modpack": 153_000}
 OPERATION_LIMIT = 20_000
 REF = re.compile(r'"\$ref":\s*"#/components/schemas/([^"]+)"')
 PAGE_LINK = re.compile(r"\]\((/docs/op/([a-z0-9_]+)\.md)\)")

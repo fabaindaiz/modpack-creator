@@ -55,7 +55,8 @@ async def server_create(
     """
     Register a server of the Pterodactyl panel here, by its uuid, as the panel describes it now. Needs a session: no
     API key does it, whatever its permissions (403 `insufficient_scope`). It reads the panel and writes nothing to the
-    server; linking it to a modpack is `server_link_bundle`.
+    server; linking it to a modpack is `server_link_bundle`. Not safe to repeat: each request registers the server
+    again, so after a lost answer look for it with `server_find` first.
     """
     response = await pterodactylService.server_create(uuid=uuid, actor=actor)
     return response
@@ -136,8 +137,8 @@ async def server_import(
     """
     Queue the server's import (T1, U5/S7): it scans, then brings into its modpack the jars the modpack does not
     explain, by hash as the admin's, by metadata as candidates to confirm, the rest as local files. Needs a session
-    with the operator role; no API key reaches it, since a key is never an operator. One per server: asking again
-    answers the running job, and nothing is written to the server.
+    with the operator role; no API key reaches it, since a key is never an operator. Nothing is written to the
+    server. Safe to repeat while its job is active: one import per server, so asking again answers that job.
     """
     return accepted(await pterodactylService.import_request(id, actor=actor), response)
 
@@ -154,7 +155,7 @@ async def server_import_confirm(
         ):
     """Confirm that a jar of the server, found by an import, is this Modrinth project, and answer the modpack's mods.
     Needs a session with the operator role; no API key reaches it, since a key is never an operator. It changes the
-    modpack, never the server."""
+    modpack, never the server. Safe to repeat: a project or jar the modpack already has is not added twice."""
     return await pterodactylService.import_confirm(id, path, project_id, actor=actor)
 
 @router.post("/server/{id}/import/local", response_model=list[LocalFile],
@@ -168,7 +169,8 @@ async def server_import_local(
         ):
     """Keep a jar of the server as a local file of its modpack (a jar not on Modrinth, known by its hash), and answer
     the modpack's local files. Needs a session with the operator role; no API key reaches it, since a key is never an
-    operator. A local file stays on the server and never goes into a .mrpack."""
+    operator. A local file stays on the server and never goes into a .mrpack. Safe to repeat: a jar the modpack
+    already keeps, by its hash, is not added twice."""
     return await pterodactylService.import_local(id, path, actor=actor)
 
 @router.post("/server/{id}/update", response_model=Job, status_code=202, responses={**accepted_202(), **errors(
@@ -188,7 +190,9 @@ async def server_update_build(
     """
     Queue an update of the server to a build of its modpack; follow it with `job_get`. Needs a session with the
     operator role; no API key reaches it, since a key is never an operator. It is a dry run unless `dry_run=false`,
-    and even then nothing is written unless the installation enables Pterodactyl writes (`PTERODACTYL_WRITES`).
+    and even then nothing is written unless the installation enables Pterodactyl writes (`PTERODACTYL_WRITES`). Not
+    safe to repeat: while the server has an active job asking again is a 409, but once it ended each request runs
+    another update, so follow the first with `job_get`.
     """
     return accepted(await updates.enqueue_update(id, actor=actor, build=build, dry_run=dry_run), response)
 
@@ -209,7 +213,9 @@ async def server_rollback(
         ):
     """Queue undoing a failed update: `A` brings the old jars back, `B` restores the backup taken before it (losing
     what was played since). Needs a session with the operator role; no API key reaches it, since a key is never an
-    operator. It is never automatic, and it writes only if Pterodactyl writes are enabled."""
+    operator. It is never automatic, and it writes only if Pterodactyl writes are enabled. Not safe to repeat: while
+    the server has an active job asking again is a 409, but once it ended each request rolls back again, so follow
+    the first with `job_get`."""
     return accepted(await updates.enqueue_rollback(id, update, mode, actor=actor), response)
 
 @router.post("/server/{id}/scan", response_model=Job, status_code=202, responses={**accepted_202(), **errors(
@@ -230,7 +236,8 @@ async def server_scan(
     Queue a scan of a directory of the server (which jars it has, and which Modrinth version each is), as
     `server_scan_job` does: 202 with the `server_scan` job; poll `job_get`, then `server_scan_latest` for the result.
     Needs a session: no API key queues a scan, whatever its permissions (403 `insufficient_scope`). It only reads the
-    server; until 0.3.2 this answered the scan itself, made inside the request (O6).
+    server; until 0.3.2 this answered the scan itself, made inside the request (O6). Safe to repeat: while the
+    server has an active job asking again is a 409, and a later scan only reads the server again.
     """
     return accepted(await jobs.enqueue_scan(id, actor=actor, full=full, directory=directory), response)
 
@@ -250,6 +257,8 @@ async def server_scan_job(
     """
     Queue a scan of the server's mods, run by the job worker: 202 with the `server_scan` job; poll `job_get`. Needs a
     session: no API key queues a scan, whatever its permissions (403 `insufficient_scope`). It only reads the server.
+    Safe to repeat: while the server has an active job asking again is a 409, and a later scan only reads the server
+    again.
     """
     return accepted(await jobs.enqueue_scan(id, actor=actor, full=full), response)
 

@@ -55,7 +55,8 @@ async def project_create_many(
         actor: Actor = Depends(get_current_actor)
         ):
     """Bring these projects from Modrinth into the catalog, by slug or id, refreshing those already in it. Needs a
-    session, or an API key with edit in Modpacks. It adds nothing to any modpack: `project_add` does that."""
+    session, or an API key with edit in Modpacks. It adds nothing to any modpack: `project_add` does that. Safe to
+    repeat: a project already in the catalog is refreshed, never added twice."""
     response = await modrinth.project_create_many(slugs=slugs, actor=actor)
     return response
 

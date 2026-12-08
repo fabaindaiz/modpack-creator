@@ -92,7 +92,6 @@ RETRY_429 = "Wait the seconds `Retry-After` gives, then try again."
 RETRY_AFTER_HEADER = {"Retry-After": {"description": "Seconds to wait before trying again.",
                                       "schema": {"type": "integer", "minimum": 1}}}
 
-
 def errors(*statuses: int, described: Optional[Mapping[int, str]] = None) -> dict[Union[int, str], dict[str, Any]]:
     """The `responses=` of a route: 401 and 429 always, and each status given, with `ErrorResponse` as its body.
     `described` replaces the default description of a status, to say what it means on that route; for a 429 it says
@@ -118,9 +117,18 @@ LOCATION_HEADER = {"Location": {"description": "Where to follow the job: `/v1/jo
 
 
 def accepted(description: str = "The job, queued; follow it with `job_get` at `Location`.",
-             model: Optional[type[BaseModel]] = None) -> dict[Union[int, str], dict[str, Any]]:
-    """The `responses=` entry of a 202 that answers a job: its description and the `Location` header."""
+             model: Optional[type[BaseModel]] = None, example: Any = None) -> dict[Union[int, str], dict[str, Any]]:
+    """The `responses=` entry of a 202 that answers a job: its description, the `Location` header and, if given, an
+    example of the job (`src/routers/v1/examples.py`)."""
     found: dict[str, Any] = {"description": description, "headers": LOCATION_HEADER}
     if model is not None:
         found["model"] = model
+    if example is not None:
+        found["content"] = {"application/json": {"example": example}}
     return {202: found}
+
+
+def succeeds(example: Any, status: int = 200) -> dict[Union[int, str], dict[str, Any]]:
+    """The `responses=` entry that shows an example of a success (T14): FastAPI merges it with the route's
+    `response_model`, which tests/test_openapi.py builds from the example."""
+    return {status: {"content": {"application/json": {"example": example}}}}

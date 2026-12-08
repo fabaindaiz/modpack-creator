@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Response
 from src.model.jobs import Job
-from src.routers.v1.openapi import errors
+from src.routers.v1.examples import JOB_DONE
+from src.routers.v1.openapi import errors, succeeds
 from src.routers.v1.params import JobId
 from src.dependences import *
 
@@ -16,10 +17,10 @@ def accepted(job: Job, response: Response) -> Job:
     response.headers["Location"] = f"/v1/job/{job.id}"
     return job
 
-@router.get("/job/{id}", response_model=Job, responses=errors(403, 404, 422, described={
+@router.get("/job/{id}", response_model=Job, responses={**succeeds(JOB_DONE), **errors(403, 404, 422, described={
     404: "No such job (`not_found`), or a job an API key may not see: one of an area it does not read, or of a "
          "modpack or server outside its modpacks. The two answers are the same.",
-}))
+})})
 @inject
 async def job_get(
         id: JobId,

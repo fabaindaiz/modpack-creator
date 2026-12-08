@@ -4,7 +4,8 @@ does to the state (`x-safety`) and what of it no API key may ask (`x-dangerous-f
 
 They are hints, in the vocabulary of MCP's `ToolAnnotations`: the services still decide every request. Access is
 derived from what decides it, `KEY_METHODS` and `OPERATOR_METHODS`, through the service methods each endpoint calls;
-safety from the method, the body (a PUT of an array replaces a collection) and the answers. The dangerous parts are written here, and tests/test_operation_marks.py keeps
+safety from the method, the body (a PUT of an array replaces a collection) and the answers, and for a POST from
+`REPEATABLE_POSTS`, which its description's «Safe to repeat» sentence explains (T15). The dangerous parts are written here, and tests/test_operation_marks.py keeps
 them equal to the inventory's requests, run against the routes."""
 import ast
 import inspect
@@ -32,6 +33,19 @@ DANGEROUS_FOR_KEY: dict[str, list[str]] = {
     "build_approve": ["`recommend` for a build older than the one in force"],
     "build_recommend": ["a build older than the one in force"],
 }
+
+
+# The POST operations a second identical request leaves as the first did (T15), each for the reason its description's
+# «Safe to repeat» sentence gives; every other POST says «Not safe to repeat» (tests/test_openapi.py keeps the two
+# equal). Read from the services: a natural `key`, the one active job per key of `JobDatabase.enqueue`, an add that
+# skips what is there, a state set or checked against `rev`.
+REPEATABLE_POSTS: frozenset[str] = frozenset({
+    "note_create", "knowledge_mark",
+    "build_create", "modpack_catalog", "server_import",
+    "project_add", "knowledge_join", "server_import_confirm", "server_import_local",
+    "build_approve", "bundle_via", "knowledge_status", "knowledge_withdraw",
+    "modpack_resolve", "project_create_many", "server_scan", "server_scan_job",
+})
 
 
 def service_calls(endpoint: Optional[Callable[..., Any]]) -> set[str]:
@@ -89,7 +103,7 @@ def safety(method: str, op: dict[str, Any]) -> list[str]:
         found.append("creates")
     if method == "delete" or replaces_collection(method, op):
         found.append("destructive")
-    if method in ("put", "patch", "delete"):
+    if method in ("put", "patch", "delete") or (method == "post" and operation_id in REPEATABLE_POSTS):
         found.append("idempotent")
     return found or ["writes"]
 

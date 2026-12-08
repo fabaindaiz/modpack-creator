@@ -210,6 +210,9 @@ def test_the_dependencies_ask_the_key_service_never_a_database() -> None:
     for name in ("get_current_user", "get_current_actor"):
         source = ast.unparse(functions[name])
         assert "Database" not in source, name
-    assert "HTTPBearer(auto_error=False)" in DEPENDENCES.read_text()
+    # The scheme itself, not its spelling: it carries a description for the schema since T16.
+    from fastapi.security import HTTPBearer
+    from src.dependences import bearer_scheme
+    assert isinstance(bearer_scheme, HTTPBearer) and bearer_scheme.auto_error is False
     resolving = {name for name, fn in functions.items() if "key_resolve" in ast.unparse(fn)}
     assert resolving, "no dependency resolves a key"

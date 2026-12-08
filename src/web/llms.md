@@ -112,7 +112,26 @@ end. The other lists are small and answer whole.
 
 Inside `/v1`, these may appear without notice: new fields in answers, new codes, new optional parameters and new
 operations. Ignore what you do not know. What does not change inside `/v1`: no `operationId`, path or field is
-renamed, and no field changes its type.
+renamed, nothing is removed, no field changes its type, and no optional parameter becomes required. A change like
+that waits for a new version beside `/v1`.
+
+Before an operation, parameter or field leaves, it is announced: the schema marks it `deprecated: true`, and the
+operation answers a `Deprecation` header (RFC 9745) with the date it was deprecated, as `Deprecation: @1767225600`.
+When it carries a `Sunset` header too, that is the date it stops answering. Move to what its description names
+before then.
+
+## Idempotency
+
+Every POST says in its description whether you may send it again, for example after an answer that never arrived,
+and `x-safety` marks those `idempotent`. "Safe to repeat" means a second identical request has no second effect:
+- [note_create](/docs/op/note_create.md) and [knowledge_mark](/docs/op/knowledge_mark.md) take a `key` you choose:
+  the same `key` is the same note or entry;
+- [build_create](/docs/op/build_create.md) answers the job already active for the modpack; once that job ended,
+  asking again queues the next build. Follow the job before asking again.
+
+"Not safe to repeat" means a second request does the work twice, as [bundle_create](/docs/op/bundle_create.md)
+creating a second modpack: read the state first (the list, or the job) and ask again only if nothing happened.
+There is no `Idempotency-Key` header. PUT, PATCH and DELETE set a state, so repeating them is safe; GET only reads.
 
 ## Areas
 

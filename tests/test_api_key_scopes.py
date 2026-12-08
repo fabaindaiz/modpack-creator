@@ -103,7 +103,27 @@ def test_the_refusal_names_the_area_and_answers_the_bearer_header() -> None:
     with pytest.raises(HTTPException) as error:
         run(Dummy().write(B, key(notes="read")))
     assert error.value.detail == "This API key cannot edit in the area Notes"
-    assert error.value.headers == {"WWW-Authenticate": 'Bearer error="insufficient_scope"'}
+    # RFC 6750 §3.1: the scope necessary, as the key's permission names it (T16).
+    assert error.value.headers == {"WWW-Authenticate": 'Bearer error="insufficient_scope", scope="notes:edit"'}
+
+
+def test_a_refusal_no_single_permission_cures_names_no_scope() -> None:
+    """T16: `scope` is the permission that would let the request through. A choice between areas, a key limited to
+    some modpacks and a method closed to every key have none, so the header carries only the error."""
+    bare = {"WWW-Authenticate": 'Bearer error="insufficient_scope"'}
+    for coroutine in (Dummy().either(key(modpacks="read", builds="read")),
+                      Dummy().create(key(modpacks="edit", all_packs=False, packs=frozenset({A}))),
+                      Dummy().closed(key(modpacks="edit"))):
+        with pytest.raises(HTTPException) as error:
+            run(coroutine)
+        assert error.value.headers == bare
+
+
+def test_the_scope_of_the_import_area_is_its_permission_name() -> None:
+    """`import` is a Python keyword: the field is `import_`, and the key's permissions say `import`."""
+    with pytest.raises(HTTPException) as error:
+        run(Dummy().import_(key(modpacks="edit")))
+    assert error.value.headers == {"WWW-Authenticate": 'Bearer error="insufficient_scope", scope="import:edit"'}
 
 
 def test_a_pack_out_of_a_limited_key_is_404_as_one_that_does_not_exist() -> None:

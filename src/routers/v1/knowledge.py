@@ -95,7 +95,8 @@ async def knowledge_mark(
         ):
     """Mark a suspicion: two mods that fail together, or one version alone, seen in a modpack, with its notes. Needs a
     session, or an API key with edit in Knowledge that reaches that modpack. It is always a suspicion (an operator
-    confirms it), a pair already in the base is a 409 that names it, and it only warns: no resolution changes."""
+    confirms it), a pair already in the base is a 409 that names it, and it only warns: no resolution changes. Safe to
+    repeat: the same `key` is the same entry, answered again."""
     return await knowledge.issue_mark(issue.bundle_id, issue.a, issue.b, issue.game_version, issue.loader,
                                       issue.summary, issue.note_ids, issue.key, actor)
 
@@ -146,7 +147,8 @@ async def knowledge_join(
         ):
     """Add a modpack it was seen in, with that modpack's notes, to an entry; `also_game_version` widens it to another
     Minecraft version too. Needs a session, or an API key with edit in Knowledge that reaches that modpack. Widening
-    takes the rights of an edit, and a note of another modpack is a 422."""
+    takes the rights of an edit, and a note of another modpack is a 422. Safe to repeat: a modpack or note the entry
+    already has is not added twice."""
     return await knowledge.issue_join(issue_id, join.bundle_id, join.note_ids, actor, also_game_version=join.also_game_version)
 
 
@@ -179,7 +181,8 @@ async def knowledge_status(
         ):
     """Confirm or reject an entry, or send it back to suspicion, from the revision read (`rev`). Needs a session with
     the operator role; no API key reaches it, since a key is never an operator. It only changes how the entry warns:
-    no modpack or resolution changes."""
+    no modpack or resolution changes. Safe to repeat: the first request changes the revision, so a second with the
+    same `rev` is a 409 that writes nothing."""
     return await knowledge.issue_status(issue_id, rev, status, actor)
 
 
@@ -195,5 +198,6 @@ async def knowledge_withdraw(
         actor: Actor = Depends(get_current_actor)
         ):
     """Take back one's own suspicion. Needs a session, or an API key with edit in Knowledge, and only the suspicion's
-    author does it. A confirmed or rejected entry is an operator's and is a 409 here."""
+    author does it. A confirmed or rejected entry is an operator's and is a 409 here. Safe to repeat: once withdrawn,
+    the entry is rejected, and asking again is that 409, which writes nothing."""
     return await knowledge.issue_withdraw(issue_id, actor)

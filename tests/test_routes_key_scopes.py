@@ -24,6 +24,7 @@ Known limits:
 """
 import ast
 import inspect
+import re
 import textwrap
 from collections.abc import Iterator
 from dataclasses import dataclass, field
@@ -338,3 +339,46 @@ def test_no_key_does_a_dangerous_action_by_any_route_or_field() -> None:
     assert len(result) == len(DANGEROUS_REQUESTS)
     assert {row: answer for row, answer in result.items() if answer != (403, "dangerous_action")} == {}
     assert base.writes == []
+
+
+# T16: the 403 `insufficient_scope` names the missing permission in `WWW-Authenticate` (RFC 6750 §3.1).
+SCOPE_ATTRIBUTE = re.compile(r'^Bearer error="insufficient_scope"(, scope="[a-z]+:(read|edit)( [a-z]+:(read|edit))*")?$')
+
+
+def test_the_403_insufficient_scope_names_the_missing_scope() -> None:
+    """A key that reads Modpacks and asks to change one gets `scope="modpacks:edit"`; one without Import asking to
+    import gets `scope="import:edit"`, the permission's own name."""
+    from src.dependences import get_current_actor
+
+    application = app()
+    application.dependency_overrides[get_current_actor] = lambda: key_actor(READ_ALL)
+    client = TestClient(application, raise_server_exceptions=False)
+    changed = client.patch(f"/v1/modpack/{PACK_A}", json={"name": "renamed"})
+    assert (changed.status_code, changed.json()["code"]) == (403, "insufficient_scope")
+    assert changed.headers["WWW-Authenticate"] == 'Bearer error="insufficient_scope", scope="modpacks:edit"'
+    imported = client.post("/v1/modpack/import/modrinth", params={"ref": "fabulously-optimized"})
+    assert (imported.status_code, imported.json()["code"]) == (403, "insufficient_scope")
+    assert imported.headers["WWW-Authenticate"] == 'Bearer error="insufficient_scope", scope="import:edit"'
+
+
+def test_every_403_insufficient_scope_answers_the_bearer_header() -> None:
+    """Swept over every route with a key without permissions: each `insufficient_scope` carries the header, with a
+    well-formed `scope` when one permission would let it through."""
+    from src.dependences import get_current_actor
+
+    application = app()
+    application.dependency_overrides[get_current_actor] = lambda: key_actor(NOTHING)
+    client = TestClient(application, raise_server_exceptions=False)
+    examined, scoped, wrong = 0, 0, []
+    for route in swept(application):
+        response = client.request(route.method, route.path, params=route.params,
+                                  json=route.body if route.body is not None else None)
+        if response.status_code != 403 or response.json().get("code") != "insufficient_scope":
+            continue
+        examined += 1
+        header = response.headers.get("WWW-Authenticate", "")
+        if not SCOPE_ATTRIBUTE.match(header):
+            wrong.append((route.method, route.path, header))
+        scoped += "scope=" in header
+    assert wrong == []
+    assert examined >= 40 and scoped >= 30, (examined, scoped)

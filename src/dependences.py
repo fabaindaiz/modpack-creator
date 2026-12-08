@@ -122,7 +122,13 @@ def configure_oauth2(
 
 # API keys travel only in `Authorization: Bearer` (API keys plan, task 4): never a cookie or the query, which end up
 # in logs and in a browser's hands. auto_error=False: no header falls through to the session, and the 401s are ours.
-bearer_scheme = HTTPBearer(auto_error=False)
+bearer_scheme = HTTPBearer(auto_error=False, description=(
+    # The schema's `securityScheme` (T16): what the key is, and how a 403 names what it lacks.
+    "A personal API key (`mpc_…`), created in the panel and sent as `Authorization: Bearer <key>`. It does only what "
+    "its owner gave it, area by area (`modpacks`, `builds`, `notes`, `knowledge`, `replacements`, `import`, "
+    "`servers`, each none, read or edit), and may be limited to some modpacks. A 403 `insufficient_scope` names the "
+    "permission it lacks in `WWW-Authenticate`, as `Bearer error=\"insufficient_scope\", scope=\"modpacks:edit\"`; "
+    "without a `scope`, no single permission would let the request through."))
 
 # RFC 6750 §3: a 401 without credentials names the scheme, with no error code.
 BEARER_CHALLENGE = {"WWW-Authenticate": "Bearer"}
