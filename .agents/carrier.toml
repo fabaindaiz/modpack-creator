@@ -2,7 +2,7 @@
 carrier = "r-7985ee"
 adopted = "2026-10-01"
 upstream = "r-5ed7e8"
-harvested_through = "2026-12-02"
+harvested_through = "2026-12-08"
 adapted = [
   "AGENTS.md is the canonical root file and CLAUDE.md only imports it, so every assistant reads one source",
   "the gate is `hatch run gate` (pyproject.toml), run by CI and by scripts/check.sh; bundle.py runs inside that Python 3.12 environment; the hooks call the machine's python3 (3.15 since 2026-12-08)",

@@ -5,6 +5,65 @@ introducción. Los commits de este repositorio fueron `wip` sin cuerpo: el *por 
 no quedaba en ninguna parte, y una sesión no ve lo que otra aprendió. La referencia del formato
 está al final del archivo, para que nada entre este párrafo y la primera entrada capture texto.
 
+## 2026-12-08 · s-7985ee-930f59 — harvest through 2026-12-08
+
+**Qué.** La cosecha del 2026-12-02 al 2026-12-08. Leí el registro, los commits y los turnos del dueño (`bundle.py turns`),
+incluidos los mensajes a mitad de turno y las respuestas a preguntas. Quedaron 14 propuestas, que el dueño eligió de la
+lista entera:
+- **El flujo de «continúa»**, con las seis indicaciones del dueño explícitas, las observaciones y cinco sugerencias de
+  mecanismo para la release (p-2787bdee2a). Extiende p-0363438ef1.
+- **Método:**
+  - el disparador `stop` avisa y no detiene (p-96c486f136);
+  - el tope de delegados se controla al lanzar (p-d335dc3d59);
+  - los tiempos reales del plan necesitan una medición que una corrida desatendida pueda pedir (p-6d39a534e2);
+  - el paralelismo concedido se usa por defecto (p-63978ba363);
+  - la lectura en contexto limpio del plan antes de construir (p-dd0609dd41).
+- **Conocimiento:**
+  - un test que pasa con el código de salida del framework (p-e0214c7611);
+  - dobles sin el permiso o con la firma vieja (p-c31b7452db);
+  - la mezcla cortada por el sandbox deja restos (p-85d333811e);
+  - un enum sobre un campo guardado (p-a682aca4ed, delgada).
+- **Una guía de textos destilada de lo aprobado** (p-5139c9e508, delgada).
+- **Tres rechazos:**
+  - preguntas en lote, que repite el archivo global (p-d45e623149);
+  - zsh, que ya cubre `shell-check` (p-e583ef60da);
+  - la caché de hatch y uv, que ya resolvió la 0.0.43 (p-6787c10fa1).
+
+`harvested_through` pasa a 2026-12-08.
+
+**Áreas.** `.agents/proposals/`, `.agents/carrier.toml`, este registro.
+
+**Por qué.** El dueño pidió una cosecha que incluyera explícitamente sus indicaciones sobre cómo debe funcionar el flujo
+de trabajo nuevo, con observaciones y sugerencias para la release de agents-knowledge.
+
+**Arquitectura.** ✅ Cumple: la cosecha solo escribe propuestas, la frontera y esta entrada.
+
+**Qué salió mal en el camino.** La privacidad, en la copia de prueba del bundle, marcó dos citas textuales: una
+columna de la plantilla escrita entre comillas y la frase del dueño sobre los agentes en paralelo. Las generalicé antes
+de escribir en el portador, así que ninguna propuesta se tuvo que borrar.
+
+**Qué quedó sin hacer.** No corrió ningún experimento de `OPEN.md`, porque ninguno de los baratos aplica a lo hecho en
+el período. Otros portadores del dueño no estaban abiertos y no se cosecharon.
+
+**No verificado.** Si el host deja que un hook previo intercepte la herramienta que lanza agentes: p-d335dc3d59 lo pide
+como condición de admisión.
+
+**Medido.** 70 turnos del dueño leídos y 14 propuestas escritas. `bundle.py privacy .agents`: 0 FAIL, 0 WARN.
+
+**Tarjetas y chequeos.** `knowledge/OPEN.md` y el índice, para extender en vez de duplicar:
+- `a-check-must-be-seen-to-fail`;
+- `a-double-cannot-show-what-it-does-not-model`;
+- `a-write-deny-on-tracked-paths-breaks-tree-changing-git`;
+- `a-granted-parallelism-is-kept-filled`;
+- `fresh-context-review-before-a-cut`;
+- `continuous-review-beats-unattended-autonomy`.
+
+También corrieron `bundle.py privacy`, `verify` y `check-local`.
+
+**Revisión.** Ninguna en contexto limpio: son propuestas al bundle, y las revisa la home al recibirlas.
+
+**Aprendido.** General: todo va en las propuestas. Local: nada nuevo. Captured: p-2787bdee2a y las 13 siguientes.
+
 ## 2026-12-08 · s-7985ee-6b92a7 — El CLI modpack, tareas 4 a 11, y continuar un plan solo
 
 **Qué.**
