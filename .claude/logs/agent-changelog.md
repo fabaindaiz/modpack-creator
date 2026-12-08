@@ -5,6 +5,116 @@ introducción. Los commits de este repositorio fueron `wip` sin cuerpo: el *por 
 no quedaba en ninguna parte, y una sesión no ve lo que otra aprendió. La referencia del formato
 está al final del archivo, para que nada entre este párrafo y la primera entrada capture texto.
 
+## 2026-12-07 · s-7985ee-5d569c — AI-ready API priority 2 done, CLI researched, designed, planned and started (tasks 1 to 3), both branches reviewed and merged
+
+**Qué.**
+- **«Lista para IA», prioridad 2, hecha** (plan `docs/superpowers/plans/2026-12-07-api-ia-p2.md`), una tarea por
+  commit:
+  - T6: 118 mensajes de error de `/v1` pasan al inglés, y el catálogo del panel (`src/web/messages.py`) devuelve el
+    castellano de antes, mensaje por mensaje (`PANEL_SAME`);
+  - T8: los errores con datos (`problems`, `undecided`, `downgrades`, `project_id`, `to_native`, `job_id`,
+    `retry_after`) y `code` como enum (`ERROR_CODES`);
+  - T9: enums de `Job.kind`, `AuditEvent.action`, `AvailableUpdate.kind` y `ModRow.native`;
+  - T7: `x-access`, `x-areas`, `x-safety` y `x-dangerous-for-key` en cada operación, derivadas de `KEY_METHODS` y
+    `OPERATOR_METHODS` (`src/routers/v1/marks.py`);
+  - T10: una descripción por parámetro y el patrón de ObjectId en los ids de documento (`src/routers/v1/params.py`);
+  - T11: `/openapi.json?tag=` y `?operation=`, y una página markdown por operación (`/docs/op/<id>.md`), a la que
+    apuntan los enlaces de `/llms.txt` (d-7985ee-20ac69).
+- **El CLI `modpack`:** investigado (`docs/research/2026-12-07-cli-para-ia.md`: no hay un estándar formal), diseñado
+  y aprobado (`docs/superpowers/specs/2026-12-07-cli-design.md`; d-7985ee-490507, 75ef8a, 59220e, d9648d), planeado
+  (`docs/superpowers/plans/2026-12-07-cli.md`) y empezado: tareas 1 a 3 (el paquete `clients/modpack/` con Typer y
+  httpx, la configuración, el transporte, los códigos de salida y el arnés de tests) y la 2 en el servidor
+  (`pack_replace` destructivo).
+- **La revisión en contexto limpio** de las dos ramas, y sus arreglos (abajo).
+
+**Áreas.** `src/web/messages.py`, `src/exceptions.py`, `src/services/*`, `src/library/*_import.py`,
+`src/routers/v1/` (`marks.py`, `llm_docs.py`, `params.py`, `docs.py`, los routers), `src/model/`, `src/web/llms.md`,
+`clients/modpack/`, `pyproject.toml`, `.mypy.ini`, `scripts/audit.py`, `tests/`, `docs/`.
+
+**Por qué.** El dueño pidió seguir con la prioridad 2 («continua con las prioridad 2»). Después, un CLI «pensado
+sobre todo para que una IA interactúe con la aplicación de forma más fácil pero también utilizable por humanos»,
+investigado en línea («la idea es generar una forma estándar de cli para interactuar con la ia»). Eligió el
+enfoque C, el nombre `modpack`, Typer + httpx y `--yes` también en los reemplazos. Luego pidió empezar todas las
+tareas con hasta tres agentes («recuerda que un modpack puede estar asociado a más de un servidor»). Al cerrar pidió
+revisar las dos ramas, mezclarlas en `main` y subirlas, con los textos «sin ver» para después.
+
+**Arquitectura.** ✅ Cumple. Los routers siguen inyectando solo servicios. Lo que lee un cliente de `/v1` sale del
+esquema, no se escribe a mano (marcas, páginas `.md`, esquema por tag u operación). El CLI vive fuera de la imagen y
+de `src/`, y lee el mismo esquema. ⚠️ Desvío menor: el esquema del tag `modpack` queda en unos 145 KB, sobre la meta
+de 80 KB (d-7985ee-dad04d, i-7985ee-661163).
+
+**Qué salió mal en el camino.**
+- **El gate dentro del sandbox, otra vez** (i-7985ee-68d947, segundo incidente): el paquete del CLI hizo que hatch
+  quisiera reinstalar el entorno, y el sandbox no deja escribir en `~/.cache/uv`. Desde ahí no hubo gate ni commit
+  dentro del sandbox: los commits de las tareas 1 a 3, los arreglos de la revisión y este cierre los corrió el dueño.
+  El agente de la tarea 1 había corrido el gate en un entorno de hatch aparte, en la carpeta temporal; no se usó para
+  hacer commits.
+- **El investigador no pudo escribir su documento**: el sandbox le negó la carpeta temporal y no bajó ninguna
+  fuente entera. Lo escribió el orquestador desde el reporte, y el documento dice que las citas son resúmenes.
+- **Un `python -` perdido** en un comando: el hook lo rechazó y el comando se repitió sin él.
+- **Un real escrito a mano** en el plan (T6: 150 min): AGENTS.md pide `bundle.py usage measure`, que necesita la
+  aprobación del dueño. Se borró.
+- **La revisión encontró dos regresiones** que el gate no veía: un `AvailableUpdate` guardado con `kind: "release"`
+  dejaba de leerse (T9), y el panel traducía mal un error guardado con su tipo delante (T6, el orden de búsqueda de
+  `job_error_text`). Arregladas con su test.
+- **Los dobles del arnés del CLI se saltaban los permisos de la clave**: un test futuro de un 403 habría pasado contra
+  algo que el servidor rechaza. Arreglado (`KeyGuard`).
+- **Cuatro agentes a la vez**, uno más que los tres de `carrier.toml` `[delegates]` y que el pedido del dueño: `bundle.py
+  close` lo encontró. El cierre no lo deshace; queda dicho.
+- **Los tests de los carriles de T6 y de T10 chocaron**: T11 no pudo correr sus tests mientras el agente de T10 tenía
+  un nombre a medio definir. Se esperó.
+
+**Qué quedó sin hacer.**
+- El CLI, tareas 4 a 11 (i-7985ee-55a133).
+- Los textos «sin ver»: los errores de T6, las descripciones de T10 y los del CLI
+  (`docs/superpowers/plans/2026-12-07-api-ia-p2-textos.md`).
+- La etiqueta de `note.unarchive` (i-7985ee-d44366), los errores como respuestas compartidas (i-7985ee-661163),
+  `replacement_set` con slug (i-7985ee-f6cfa7) y las traducciones a medias del panel (i-7985ee-c1bdea).
+- El real de cada tarea de los dos planes: `bundle.py usage measure` pide la aprobación del dueño.
+
+**Desvío del plan.**
+- T11 sumó `?operation=` (d-7985ee-dad04d): el tag `modpack` no cabe en 80 KB.
+- T9 dejó `Job.kind` y `AuditEvent.action` como texto, con el enum solo en el esquema (d-7985ee-70dd46).
+- El diseño del CLI sumó el atajo `servers --modpack` (un modpack en varios servidores, el dueño).
+
+**No verificado.**
+- Un agente real usando `/v1`, `/llms.txt` o el CLI contra el servidor real.
+- Los tests del CLI dentro del sandbox: Typer no está en el entorno de hatch hasta que el dueño lo sincronice; los
+  corre el gate del dueño.
+- Que hatch 1.18.1, el que fija CI, entienda el `workspace` del `pyproject.toml` (ASUNCIÓN; se probó con 1.18.2).
+
+docs-unchanged: `docs/runbooks/desplegar-panel.md` no cambia. Los cambios de `src/model/` no tocan datos guardados: los
+enums de `Job.kind` y `AuditEvent.action` viven solo en el esquema, y `AvailableUpdate.kind` lee el valor viejo
+`release` como una actualización simple (`tests/test_response_enums.py`). Las dos memorias locales que `memory-diff`
+marca, «mostrar todas las opciones» e «investigar antes de cambiar», ya están en AGENTS.md con otras palabras.
+
+**Medido.**
+- El gate: 2853 pasados antes del CLI; `test-mongo.sh`, 3401 pasados con T9.
+- El esquema: 262 402 bytes entero; el tag `modpack`, unos 144 500.
+- Los planes no tienen real todavía: ninguna tarea anotó su tiempo, y la calibración sigue sin datos.
+
+**Tarjetas y chequeos.** El revisor de conocimiento abrió refusal-must-not-read-like-an-answer,
+merge-by-shared-fact-not-shared-shape, absent-constraint-widens, a-check-must-be-seen-to-fail y
+test-double-fidelity (esta no se cumplía: el arnés). El gate en cada commit hasta que el sandbox lo bloqueó, y
+`test-mongo.sh` en T6, T8, T9 y T10.
+
+**Revisión.** Dos revisores en contexto limpio, en paralelo, sobre `git diff main`:
+- el de conocimiento: un importante (el arnés sin permisos, arreglado) y dos menores (`int(Retry-After)`, arreglado;
+  `x-access` comparado consigo mismo, diferido a i-7985ee-c1bdea);
+- el de corrección: dos importantes, arreglados (el `kind` guardado, el orden de `job_error_text`). De sus seis
+  menores, cuatro se arreglaron (`trust_env=False`, el orden de `detail` y `code`, una ruta sin fuente, los ids en
+  mayúsculas) y dos se difirieron (las traducciones a medias, i-7985ee-c1bdea).
+
+**Aprendido.**
+- General: un enum nuevo sobre un campo guardado necesita un test que lea un documento viejo; el valor que el código
+  ya no escribe sigue en la base. Y un doble de un servicio que el permiso decora por fuera tiene que llevar ese
+  permiso, o el test de un 403 prueba al doble.
+- Local: el sandbox no deja sincronizar hatch cuando cambia una dependencia del entorno (i-7985ee-68d947, en el
+  roadmap, con su arreglo para el dueño).
+
+Captured: el enum sobre un campo guardado, y el doble sin el permiso, en esta entrada para la cosecha; el bloqueo de
+hatch, en el roadmap.
+
 ## 2026-12-03 · s-7985ee-2c38ba — F3 visual round closed, owner decisions walked, texts approved, API made ready for AI (priority 1)
 
 **Qué.**

@@ -1,4 +1,4 @@
-# Textos «sin ver» de la prioridad 2 (T6)
+# Textos «sin ver» de la prioridad 2 (T6, T10) y del CLI (tareas 1 a 3)
 
 Los errores que `/v1` responde ahora en inglés (d-7985ee-de70c6), cada uno con el castellano que el panel mostraba
 antes. **El panel no cambia:** el catálogo `src/web/messages.py` devuelve las mismas palabras, y
@@ -126,3 +126,61 @@ motivos de jars sin explicar de `src/services/update.py`). Ya pasaba con los dem
 | {}: vía {} → nativa ({}). Cambiar de vía no siempre funciona… | {}: through {} → native ({}). Changing a mod's way does not always work: its config or the world's data may not carry over. Simulate on a server before installing. |
 | Preparando el catálogo de Modrinth para este modpack: se resuelve solo al terminar. | Preparing the Modrinth catalog for this modpack: it resolves by itself when it finishes. |
 | Buscando en Modrinth cómo corre este mod con el puente: agrégalo de nuevo cuando termine. | Looking up in Modrinth how this mod runs through the bridge: add it again when that finishes. |
+
+## Descripciones de parámetros (T10)
+
+Una frase por parámetro, en inglés, que solo lee un cliente de `/v1` (las repetidas, juntas).
+
+| Parámetro | Descripción |
+|---|---|
+| `{id}` de un modpack (35 operaciones) | The modpack's id, its `_id`; a malformed one is a 422. |
+| `note_id` | The note's id, its `_id`; a malformed one is a 422. |
+| `issue_id` | The knowledge entry's id, its `_id`; a malformed one is a 422. |
+| `id` de `job_get` | The job's id, as the `Location` of the 202 that queued it names it; a malformed one is a 422. |
+| `{id}` de un servidor (12 operaciones) | The registered server's id here, its `_id` as `server_find` lists it, not its Pterodactyl uuid. |
+| `number` de un build | The build's number within the modpack. |
+| `project_id` de `project_remove`, `project_versions`, `pin_set`, `pin_unset` | The mod's Modrinth project id, as `mod_list` names it; not its slug. |
+| `project_id` de `bundle_replacement_delete` | The Modrinth project id whose rule is removed, as the modpack's `replacements` keys it; a slug is not looked up. |
+| `project_id` de `replacement_set` | The Modrinth project id a dependency asks for, not its slug: a rule keyed by a slug is saved but never applies. |
+| `project_id` de `replacement_delete` | The Modrinth project id whose global rule is removed, as `replacement_find` lists it; a slug is not looked up. |
+| `id` de `project_get` | The catalog's own id for the project, its `_id`, not the Modrinth project id. |
+| `archived` de `note_find` | true lists the archived notes instead of the current ones |
+| `status` de `knowledge_find` | only the entries in this status, or in any |
+| `status` de `knowledge_status` | the entry's new status; `suspected` sends it back |
+| `uuid` de `server_create` | The server's uuid in the Pterodactyl panel, as `server_external` lists it. |
+| `server_id` de `server_update` | The registered server's id here, its `_id` as `server_find` lists it. |
+| `directory` de `server_files_get_id` | The server directory to list, from its root. |
+| `path` de `server_import_confirm` y `server_import_local` | The jar's path on the server, as the latest scan lists it. |
+| `project_id` de `server_import_confirm` | The Modrinth project id the jar is, not its slug: the claim keeps it as sent. |
+| `directory` de `server_scan` | The server directory to scan, from its root. |
+| `directory` de `server_scan_latest` | The directory whose latest scan is read. |
+| `directory` de `server_compare` | The directory whose latest scan is compared. |
+
+## El CLI `modpack`, tareas 1 a 3
+
+**La ayuda:** «The modpack-creator API from a terminal, for AI agents and people. Set MODPACK_URL, and
+MODPACK_API_KEY_FILE (or MODPACK_API_KEY) with an API key. Output is JSON when stdout is not a terminal.»
+
+**Los códigos de salida** (epílogo de `--help`): 0 success · 1 an error none of the codes below names · 2 usage: a
+malformed command, parameter or body; destructive without --yes · 3 401: no API key, or the key does not authenticate ·
+4 403: the key does not reach it, or it is done in the panel only · 5 404: not found · 6 409: a conflict with the
+current state · 7 422: the API refused a value · 8 429: rate limited, after the retries of a read, or on a write ·
+9 5xx, an external service down, or the server unreachable · 10 a job ended in failed · 11 --timeout ran out waiting
+for a job.
+
+**Los mensajes:**
+- No server: set MODPACK_URL, or url in the config file (~/.config/modpack/config.toml)
+- No API key: set MODPACK_API_KEY_FILE to a file that holds it (or MODPACK_API_KEY), or api_key_file in the config file
+- Cannot read the config file {path}: {reason}
+- The config file {path} is not valid TOML: {error}
+- The config file {path} has {names}, which it does not take: it takes url and api_key_file (the key goes in its own file)
+- In the config file {path}, {name} must be a string
+- MODPACK_URL must be https://host (plain http only to localhost: the API key would cross the network in clear)
+- The API key in {source} has characters no key has (spaces, control or non-ASCII characters)
+- Cannot read the API key file {path}: {reason}
+- The API key file {path} is empty
+- warning: the API key file {path} can be opened by other users (mode {mode}); run chmod 600 {path}
+- {url} did not answer in time
+- Cannot reach {url}: {ErrorType}
+- {code}: {detail}
+- HTTP {status} {reason}

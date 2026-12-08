@@ -118,23 +118,37 @@ https://claude.ai/artifact/88ez7U568ewg6uyfRLcSpQ (visual) y https://claude.ai/a
 locales y 13 remotas, todas ya contenidas en `main` (comprobado commit por commit). La propuesta p-42cb8476f9, una tabla
 de bloqueos y un chequeo de la configuración, está en `.agents/proposals/`, y se le pasó al bundle como paquete.
 
+**2026-12-07, cierre (s-7985ee-5d569c): la prioridad 2 de «lista para IA», hecha, y el CLI `modpack` empezado
+(tareas 1 a 3 de 11).** Las ramas `feat/api-ia-p2` y `feat/cli` (que contiene a la primera) se revisaron en contexto
+limpio y se mezclan en `main` por decisión del dueño, con los textos nuevos en inglés todavía «sin ver». El sandbox no
+deja correr el gate (hatch no puede reinstalar el paquete del CLI en `~/.cache/uv`): el gate, los commits del cierre y
+el push los corre el dueño. Planes: `docs/superpowers/plans/2026-12-07-api-ia-p2.md` (hecho) y
+`docs/superpowers/plans/2026-12-07-cli.md` (en curso). Página del plan del CLI: https://claude.ai/artifact/EVZE3WPudown65Ga8SVRBT.
+
 **Para seguir, en orden:**
-1. Revisar con el dueño, tema por tema, `docs/research/2026-12-03-autonomia-y-verificaciones.md` (i-7985ee-6ecbad),
+1. El CLI `modpack` (i-7985ee-55a133), tareas 4 a 11 del plan, con hasta tres agentes en paralelo: 4 (el esquema y la
+   introspección), 5 (`call`) y 6 (la salida) van juntas; después 7 y 8; al final 9, 10 y la revisión. Antes, que el
+   gate corra dentro del sandbox (i-7985ee-68d947).
+2. Para el dueño, los textos «sin ver» en inglés: los errores de `/v1` de T6, las descripciones de
+   parámetros de T10 y los textos de ayuda y de error del CLI, todos en
+   `docs/superpowers/plans/2026-12-07-api-ia-p2-textos.md`. El panel no cambia.
+3. Revisar con el dueño, tema por tema, `docs/research/2026-12-03-autonomia-y-verificaciones.md` (i-7985ee-6ecbad),
    empezando por el push automático (E1, E2, E4). Hasta que lo decida, el push lo corre él: el sandbox no lee la clave SSH.
-2. El segundo barrido de cierre de la ronda visual (`./scripts/visual-sweep.sh`): se cortó por disco lleno. Si pasa
+4. El segundo barrido de cierre de la ronda visual (`./scripts/visual-sweep.sh`): se cortó por disco lleno. Si pasa
    igual que el primero (745 capturas, sin problemas), la ronda queda cerrada del todo.
-3. Para el dueño:
+5. Para el dueño:
    - los textos «sin ver» de «lista para IA»: los tres 409 de una clave, en castellano, y las secciones nuevas de
      `/llms.txt` con los textos de la OpenAPI, en inglés;
    - la cabecera de una clave en el panel («Decisiones pendientes del dueño», 9).
-4. API keys, tarea 13 (documentación: `.env.default`, guía de instalación, referencias) y tarea 14 (revisión de
+6. API keys, tarea 13 (documentación: `.env.default`, guía de instalación, referencias) y tarea 14 (revisión de
    seguridad completa).
-5. «Lista para IA», prioridades 2 y 3 (i-7985ee-43473e), con las opciones ya elegidas.
-6. F4.
+7. «Lista para IA», prioridad 3 (i-7985ee-43473e), con las opciones ya elegidas.
+8. F4.
 
 **En otra máquina:**
 - podman o Docker con su VM encendida, para test-mongo y el barrido;
-- hatch con Python 3.12;
+- hatch con Python 3.12; el entorno instala también `clients/modpack` (Typer y httpx), así que el primer `hatch run`
+  después de traer estos cambios lo sincroniza;
 - `npm ci` y el Chromium de Playwright;
 - no hace falta `.env.yaml`.
 
@@ -783,7 +797,7 @@ Revisión en contexto limpio del 2026-12-03, hallazgo 3: una clave con Servidore
 lectura permitida (d-7985ee-8b8143), pero carga el panel de juego. Servirla desde `panel_servers`, que ya guarda la
 lista. Unos 45 min con su test.
 
-### La API lista para IA, prioridades 2 y 3 — En curso la 2 (2026-12-07) · i-7985ee-43473e
+### La API lista para IA, prioridades 2 y 3 — Hecha la 2 (2026-12-07), planeada la 3 · i-7985ee-43473e
 De `docs/research/2026-12-03-api-lista-para-ia.md` §3. La prioridad 1 entra con la tarea 12 del plan de API keys
 (d-7985ee-bba5b4). Queda:
 - **Prioridad 2** (unos 735 min):
@@ -802,7 +816,42 @@ De `docs/research/2026-12-03-api-lista-para-ia.md` §3. La prioridad 1 entra con
   - T17, política de versiones;
   - T18, descripciones de tres frases.
 
-La prioridad 2 empezó el 2026-12-07, a pedido del dueño: plan `docs/superpowers/plans/2026-12-07-api-ia-p2.md`, rama `feat/api-ia-p2`; T11 con esquema por tag y página markdown por operación (d-7985ee-20ac69). La 3 reabre si el dueño lo pide o si un agente real que use la API tropieza con uno de estos huecos.
+**Prioridad 2, hecha (2026-12-07, s-7985ee-5d569c):** T6 a T11, cada una con su test; las decisiones del agente en
+d-7985ee-70dd46, d4e7b0, dad04d y 556422. La prioridad 2 empezó el 2026-12-07, a pedido del dueño: plan `docs/superpowers/plans/2026-12-07-api-ia-p2.md`, rama `feat/api-ia-p2`; T11 con esquema por tag y página markdown por operación (d-7985ee-20ac69). La 3 reabre si el dueño lo pide o si un agente real que use la API tropieza con uno de estos huecos.
+
+### El CLI `modpack` — En curso (2026-12-07) · i-7985ee-55a133
+Pedido por el dueño el 2026-12-07: un CLI pensado sobre todo para que una IA use la aplicación, y que sirva a una
+persona. Investigación `docs/research/2026-12-07-cli-para-ia.md`, diseño aprobado
+`docs/superpowers/specs/2026-12-07-cli-design.md` (d-7985ee-490507, 75ef8a, 59220e, d9648d) y plan
+`docs/superpowers/plans/2026-12-07-cli.md`.
+- **Hecho:** tareas 1 a 3: el paquete `clients/modpack/` con Typer y httpx fijados y sus licencias, la configuración,
+  el transporte, los códigos de salida y el arnés de tests; `pack_replace` marcado `destructive` en el servidor.
+- **Falta:** tareas 4 a 11, unas 9 h estimadas.
+- Un modpack puede estar en varios servidores (el dueño, 2026-12-07): ningún atajo supone uno solo.
+
+### La etiqueta de `note.unarchive` en la auditoría — Abierta (2026-12-07) · i-7985ee-d44366
+La auditoría escribe `note.unarchive` desde que existe, pero `src/web/audit_labels.py` no tiene su etiqueta: el panel
+muestra la acción cruda. Lo encontró T9. Arreglarlo es un texto nuevo del panel: del dueño. Unos 10 min.
+
+### Los errores del esquema como respuestas compartidas — Planeada, sin decidir (2026-12-07) · i-7985ee-661163
+Cada operación repite sus respuestas de error (401, 403, 429…): son más de la mitad del esquema del tag `modpack`
+(64 KB de 138), que queda sobre la meta de 80 KB (d-7985ee-dad04d). Pasarlas a `components/responses` lo bajaría a la
+mitad, pero cambia la forma de todo el esquema y de muchos tests de `tests/test_openapi.py`. Unos 120 min.
+
+### `replacement_set` acepta un slug que nunca aplica — Abierta (2026-12-07) · i-7985ee-f6cfa7
+Lo encontró T10: `PUT /v1/replacement/{project_id}` guarda cualquier texto, y el resolvedor compara con el id real de
+la dependencia (`src/library/resolution.py`), así que una regla guardada con un slug nunca se aplica. La descripción del
+parámetro ya lo dice. Opciones: validar que sea un id, o resolver el slug a su id antes de guardar. Unos 45 min.
+
+### Traducciones a medias del panel después de T6 — Abierta (2026-12-07) · i-7985ee-c1bdea
+Hallazgos menores de la revisión en contexto limpio del 2026-12-07, diferidos porque el panel casi no los muestra:
+- una bajada de versión con más de dos usuarios («Build 7 and server A and server B use…») se traduce mal, y dos
+  servidores sin build dan el texto genérico; el panel pregunta con su diálogo, que sigue en castellano
+  (`src/web/messages.py`, las entradas de «Downgrade»). Arreglo: traducir cada usuario por separado. Unos 30 min;
+- un build bloqueado por varios motivos deja en inglés los motivos después del primero («…; the resolution did not
+  finish»); el flujo del panel usa el lock, no este texto. Arreglo: traducir cada motivo separado por `; `. Unos 30 min;
+- `x-access` se compara con la frase «Needs …», y las dos salen del mismo `service_calls`: una llamada que se le escape
+  (por un helper) las mueve juntas sin que ningún test lo note. El servidor igual decide. Unos 60 min.
 
 ### Un endpoint MCP por HTTP dentro de la app — Descartada (2026-12-03) · i-7985ee-44ab41
 Descartada: el dueño no quiere un MCP (d-7985ee-2730aa, 2026-12-03); la API queda lista para que una IA la use por OpenAPI y `/llms.txt`. Lo que se iba a averiguar, como registro:
@@ -1671,6 +1720,12 @@ siguen siendo sus decisiones.
   todos preparados por el agente. Con este período ya son más de diez comandos devueltos. Lo trata la investigación
   i-7985ee-6ecbad (E1) y la propuesta al bundle p-42cb8476f9, que pide una tabla de bloqueos intencionales y
   accidentales.
+- **Hatch dentro del sandbox** (i-7985ee-68d947, dos incidentes contados): el 2026-12-04, el gate falló al escribir los
+  metadatos de hatch tras actualizarlo, y el dueño lo corrió; el 2026-12-07, el paquete nuevo del CLI hizo que hatch
+  quisiera reinstalar el entorno, y el sandbox no deja escribir en `~/.cache/uv` ni en
+  `~/Library/Application Support/hatch`: ningún gate ni commit dentro del sandbox, y el gate, los commits y el push del
+  cierre los corrió el dueño. Costo: un comando del dueño por commit mientras dure. Arreglo, del dueño: agregar esas dos
+  rutas a `sandbox.filesystem.allowWrite` de `.claude/settings.json` (5 min).
 - **Git dentro del sandbox** (dos incidentes contados): el 2026-10-30, `git checkout` entre ramas que difieren en
   `.agents/` (el bundle) falla a mitad, porque el sandbox no deja escribir ahí, y deja la copia de trabajo a medias
   (91 archivos), también con `!` ese día. Se recupera con `git restore --staged --worktree .` (lo corre el dueño).
