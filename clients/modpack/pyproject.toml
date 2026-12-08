@@ -1,0 +1,27 @@
+[build-system]
+# The same hatchling the server pins (../../pyproject.toml).
+requires = ["hatchling==1.32.4"]
+build-backend = "hatchling.build"
+
+[project]
+name = "modpack-cli"
+dynamic = ["version"]
+description = "The modpack command: the modpack-creator API from a terminal, for AI agents and people"
+readme = "README.md"
+# Python 3.12, as the server's image, .mypy.ini and hatch (d-7985ee-7bc399; scripts/audit.py `python_versions`).
+requires-python = ">=3.12"
+# Typer and httpx, pinned exactly (d-7985ee-59220e); what they bring, with its license, is in README.md. Typer asks
+# pydantic>=2.5.3, so the server's pydantic (requirements.txt) satisfies it in the gate's environment.
+dependencies = [
+  "typer==0.29.3",
+  "httpx==0.29.0",
+]
+
+[project.scripts]
+modpack = "modpack_cli.app:main"
+
+[tool.hatch.version]
+path = "modpack_cli/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["modpack_cli"]

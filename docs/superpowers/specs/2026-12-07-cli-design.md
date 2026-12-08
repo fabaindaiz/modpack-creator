@@ -104,6 +104,9 @@ sus `operationId` existen en el esquema:
 - `modpack add <id> <ref>...`: `project_add`.
 - `modpack build <id> [--wait]`: `build_create`, y con `--wait` sigue el trabajo hasta su estado final.
 - `modpack job <id> [--wait] [--timeout S]`: `job_get`, con espera opcional.
+- `modpack servers [--modpack <id>]`: `server_find`; con `--modpack`, **todos** los servidores vinculados a ese
+  modpack. Un modpack puede estar en varios servidores (el dueño, 2026-12-07): ningún atajo ni ninguna vista supone
+  uno solo, y `modpack modpack <id>` lista todos los suyos.
 
 ### Seguridad de las acciones
 - **Lo destructivo exige `--yes`.** Lo decide el esquema, no una lista del CLI: una operación con `destructive` en

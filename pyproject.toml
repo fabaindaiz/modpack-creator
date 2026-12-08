@@ -30,6 +30,11 @@ dependencies = [
   "pytest==9.1.1",
 ]
 
+# The `modpack` CLI (clients/modpack, d-7985ee-59220e), installed editable here so the gate types and tests it: Typer
+# and httpx enter the development and CI environment, never the image nor requirements.txt.
+[tool.hatch.envs.default.workspace]
+members = ["clients/modpack"]
+
 [tool.hatch.envs.default.scripts]
 bundle = [
   "python .agents/tools/bundle.py verify",
@@ -39,7 +44,7 @@ bundle = [
   "python .agents/tools/bundle.py trailers",
 ]
 audit = "python scripts/audit.py"
-typecheck = "mypy main.py src tests scripts"
+typecheck = "mypy main.py src tests scripts clients/modpack/modpack_cli"
 tests = "pytest {args}"
 # El gate: lo que corre CI (.github/workflows/check.yml) y scripts/check.sh. Nada aquí
 # escribe en el árbol ni sale a la red.

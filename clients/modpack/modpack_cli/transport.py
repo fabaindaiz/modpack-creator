@@ -1,0 +1,87 @@
+"""The CLI's HTTP client: httpx, with the transport injectable so the tests answer from the app itself
+(tests/cli_harness.py).
+
+- `Client.build` makes a request without the key: what `--dry-run` shows.
+- `Client.send` adds `Authorization: Bearer <key>` and sends it once. It never retries (a lost answer does not say
+  whether a write happened; retrying a read is `call`'s, which knows from the schema which is which) and never
+  follows a redirect (the key would go with it).
+- `Client.request` builds, sends, and raises `CliError` for an answer that is not a success.
+
+The key is in no repr and no message of this module."""
+from typing import Any
+
+import httpx
+
+from modpack_cli import __version__
+from modpack_cli.config import Config, load
+from modpack_cli.errors import CliError, Exit, from_response
+
+USER_AGENT = f"modpack-cli/{__version__}"
+# Connecting is quick or the server is down; an answer can take a while (a resolution asks Modrinth); an upload of
+# up to 1 GiB is written in parts, each part against `write`.
+TIMEOUT = httpx.Timeout(60.0, connect=10.0)
+
+
+class Client:
+    def __init__(self, config: Config, *, transport: httpx.BaseTransport | None = None,
+                 timeout: httpx.Timeout = TIMEOUT) -> None:
+        self.config = config
+        self.timeout = timeout
+        self._http = httpx.Client(base_url=config.require_url(), headers={"User-Agent": USER_AGENT},
+                                  transport=transport, timeout=timeout, follow_redirects=False)
+
+    def __repr__(self) -> str:
+        return f"Client({self.config.url!r})"
+
+    def build(self, method: str, path: str, *, params: Any = None, json: Any = None, content: Any = None,
+              files: Any = None, headers: dict[str, str] | None = None) -> httpx.Request:
+        """The request as it would go, without the key."""
+        return self._http.build_request(method, path, params=params, json=json, content=content, files=files,
+                                        headers=headers)
+
+    def send(self, request: httpx.Request, *, stream: bool = False) -> httpx.Response:
+        """Send `request` once, with the key; any answer comes back, a success or not."""
+        request.headers["Authorization"] = f"Bearer {self.config.require_key()}"
+        try:
+            return self._http.send(request, stream=stream)
+        except httpx.TimeoutException:
+            raise CliError(Exit.SERVER, f"{self.config.url} did not answer in time") from None
+        except httpx.TransportError as error:
+            # The error's own text names the host and the system's reason, never a header.
+            raise CliError(Exit.SERVER, f"Cannot reach {self.config.url}: {type(error).__name__}") from None
+
+    def request(self, method: str, path: str, **kwargs: Any) -> httpx.Response:
+        """Build and send; an answer that is not a success raises `CliError` with the API's body."""
+        response = self.send(self.build(method, path, **kwargs))
+        if not response.is_success:
+            raise from_response(response)
+        return response
+
+    def close(self) -> None:
+        self._http.close()
+
+
+class Connection:
+    """What a command needs to talk to the server. The configuration is read on first use, so a command that needs
+    no server (`--help`) needs no configuration; the tests hand a ready `Config` and their transport."""
+
+    def __init__(self, config: Config | None = None, *, transport: httpx.BaseTransport | None = None) -> None:
+        self._config = config
+        self._transport = transport
+        self._client: Client | None = None
+
+    @property
+    def config(self) -> Config:
+        if self._config is None:
+            self._config = load()
+        return self._config
+
+    @property
+    def client(self) -> Client:
+        if self._client is None:
+            self._client = Client(self.config, transport=self._transport)
+        return self._client
+
+    def close(self) -> None:
+        if self._client is not None:
+            self._client.close()

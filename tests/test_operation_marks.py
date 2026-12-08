@@ -72,6 +72,18 @@ def test_x_safety_follows_the_method_and_the_answer():
     assert wrong == {}
 
 
+# The PUTs that replace a whole collection, and can drop several items at once (d-7985ee-d9648d). Every other PUT
+# sets one item: a pin, a rule, the recommended build, a server's link.
+COLLECTION_PUTS = {"pack_replace"}
+
+
+def test_a_put_that_replaces_a_whole_collection_is_destructive_and_one_that_sets_an_item_is_not():
+    puts = {op_id: set(op["x-safety"]) for method, op_id, op in operations_with_method() if method == "put"}
+    assert COLLECTION_PUTS <= set(puts)
+    destructive = {op_id for op_id, safety in puts.items() if "destructive" in safety}
+    assert destructive == COLLECTION_PUTS
+
+
 def operations_with_method() -> list[tuple[str, str, dict[str, Any]]]:
     from tests.test_openapi import operations, schema
 

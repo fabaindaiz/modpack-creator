@@ -4,7 +4,7 @@ does to the state (`x-safety`) and what of it no API key may ask (`x-dangerous-f
 
 They are hints, in the vocabulary of MCP's `ToolAnnotations`: the services still decide every request. Access is
 derived from what decides it, `KEY_METHODS` and `OPERATOR_METHODS`, through the service methods each endpoint calls;
-safety from the method and the answers. The dangerous parts are written here, and tests/test_operation_marks.py keeps
+safety from the method, the body (a PUT of an array replaces a collection) and the answers. The dangerous parts are written here, and tests/test_operation_marks.py keeps
 them equal to the inventory's requests, run against the routes."""
 import ast
 import inspect
@@ -68,8 +68,18 @@ def access(endpoint: Callable[..., Any]) -> tuple[str, dict[str, str]]:
     return ("edit" if "edit" in areas.values() else "read"), areas
 
 
-def safety(method: str, operation_id: str, responses: dict[str, Any]) -> list[str]:
-    """`x-safety`, from the method and the answers."""
+def replaces_collection(method: str, op: dict[str, Any]) -> bool:
+    """A PUT whose body is an array replaces a whole collection, and can drop several items at once
+    (d-7985ee-d9648d); a PUT that sets one item (a pin, a rule, a link) takes an object or no body."""
+    if method != "put":
+        return False
+    content = op.get("requestBody", {}).get("content", {})
+    return any(media.get("schema", {}).get("type") == "array" for media in content.values())
+
+
+def safety(method: str, op: dict[str, Any]) -> list[str]:
+    """`x-safety`, from the method, the body and the answers."""
+    operation_id, responses = op["operationId"], op.get("responses", {})
     if method == "get":
         return ["read-only", "idempotent"]
     found = []
@@ -77,7 +87,7 @@ def safety(method: str, operation_id: str, responses: dict[str, Any]) -> list[st
         found.append("queues-job")
     if "201" in responses or operation_id.endswith("_create"):
         found.append("creates")
-    if method == "delete":
+    if method == "delete" or replaces_collection(method, op):
         found.append("destructive")
     if method in ("put", "patch", "delete"):
         found.append("idempotent")
@@ -100,7 +110,7 @@ def add_marks(app: FastAPI, schema: dict[str, Any], operation_id: Callable[[APIR
             op["x-access"] = level
             if areas:
                 op["x-areas"] = areas
-            op["x-safety"] = safety(method, op["operationId"], op.get("responses", {}))
+            op["x-safety"] = safety(method, op)
             op["x-dangerous-for-key"] = DANGEROUS_FOR_KEY.get(op["operationId"], [])
     return schema
 

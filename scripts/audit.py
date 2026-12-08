@@ -220,11 +220,14 @@ def env_template_optional(optional: dict[str, set[Optional[str]]], template: str
     return problems
 
 
-def python_versions(dockerfile: str, mypy_ini: str, pyproject: str) -> list[str]:
-    """Una sola versión de Python: la imagen, mypy y hatch (d-7985ee-7bc399)."""
+def python_versions(dockerfile: str, mypy_ini: str, pyproject: str, cli_pyproject: str) -> list[str]:
+    """Una sola versión de Python: la imagen, mypy, hatch y el piso del paquete del CLI, `clients/modpack`
+    (d-7985ee-7bc399)."""
+    cli_floor = str(tomllib.loads(cli_pyproject).get("project", {}).get("requires-python", ""))
     found = {
         "docker/Dockerfile": re.search(r"python:(\d+\.\d+)", dockerfile),
         ".mypy.ini": re.search(r"^python_version\s*=\s*(\d+\.\d+)", mypy_ini, re.MULTILINE),
+        "clients/modpack/pyproject.toml": re.fullmatch(r">=\s*(\d+\.\d+)", cli_floor.strip()),
     }
     versions = {k: m.group(1) if m else None for k, m in found.items()}
     versions["pyproject.toml"] = tomllib.loads(pyproject)["tool"]["hatch"]["envs"]["default"].get("python")
@@ -343,7 +346,8 @@ def main() -> int:
     failures += env_template_optional({k: v for k, v in optional.items() if k not in required}, template,
                                       ENV_UNMARKED_BASELINE, ENV_DEFAULT_BASELINE)
     failures += python_versions((ROOT / "docker/Dockerfile").read_text(), (ROOT / ".mypy.ini").read_text(),
-                                (ROOT / "pyproject.toml").read_text())
+                                (ROOT / "pyproject.toml").read_text(),
+                                (ROOT / "clients/modpack/pyproject.toml").read_text())
     failures += pinned_requirements((ROOT / "requirements.txt").read_text())
     clients = {n: t for n, t in sources.items() if n.startswith("src/library/api/client/")}
     for name, text in clients.items():

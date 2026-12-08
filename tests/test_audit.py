@@ -92,8 +92,14 @@ def test_env_template_optional() -> None:
 
 def test_python_versions() -> None:
     pyproject = '[tool.hatch.envs.default]\npython = "3.12"\n'
-    assert not audit.python_versions("ARG python=python:3.12-slim", "python_version = 3.12", pyproject)
-    assert audit.python_versions("ARG python=python:3.13-slim", "python_version = 3.12", pyproject)
+    cli = '[project]\nname = "modpack-cli"\nrequires-python = ">=3.12"\n'
+    assert not audit.python_versions("ARG python=python:3.12-slim", "python_version = 3.12", pyproject, cli)
+    assert audit.python_versions("ARG python=python:3.13-slim", "python_version = 3.12", pyproject, cli)
+    # The CLI's package (clients/modpack) says the same version as its floor; another floor, or none, fails.
+    assert audit.python_versions("ARG python=python:3.12-slim", "python_version = 3.12", pyproject,
+                                 cli.replace("3.12", "3.11"))
+    assert audit.python_versions("ARG python=python:3.12-slim", "python_version = 3.12", pyproject,
+                                 '[project]\nname = "modpack-cli"\n')
 
 
 def test_pinned_requirements() -> None:
