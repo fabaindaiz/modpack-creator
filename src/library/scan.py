@@ -11,7 +11,7 @@ boots, and that changes it.
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import datetime, timezone
 from typing import Any, Literal, Optional, Protocol
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 from src.library.jarmeta import ModMetadata
 
 ScanStatus = Literal["identified", "unknown", "too_large"]
@@ -50,12 +50,13 @@ def full_reason_text(reason: Optional[str]) -> Optional[str]:
 
 class ListedFile(BaseModel):
     """A file as the panel lists it: what the cache keys on."""
-    path: str
-    size: int
-    modified_at: datetime
+    path: str = Field(description="The file's path on the server.")
+    size: int = Field(description="Its size, in bytes.")
+    modified_at: datetime = Field(description="When it was last modified, as the panel says.")
     # Wings' ctime (S4): a restored backup keeps the modification time but not this. None on scans
     # stored before it was kept, which still serve as cache.
-    created_at: Optional[datetime] = None
+    created_at: Optional[datetime] = Field(default=None, description="When its metadata last changed on the server, "
+                                           "for information only; null in older scans.")
 
     @field_validator("modified_at", "created_at")
     @classmethod
@@ -73,18 +74,24 @@ class ListedFile(BaseModel):
 
 class ScanFile(ListedFile):
     """A file of a scan: its hashes, and the Modrinth version they belong to, if any."""
-    status: ScanStatus
-    sha1: Optional[str] = None
-    sha512: Optional[str] = None
-    project_id: Optional[str] = None
-    version_id: Optional[str] = None
+    status: ScanStatus = Field(description="`identified` when Modrinth knows it by hash, `unknown` when it does not, "
+                               "`too_large` when it was too large to read.")
+    sha1: Optional[str] = Field(default=None, description="The SHA-1 of its bytes, in hex; null when it was not read.")
+    sha512: Optional[str] = Field(default=None, description="The SHA-512 of its bytes, in hex; null when it was not "
+                                  "read.")
+    project_id: Optional[str] = Field(default=None, description="The Modrinth project id it is; null when not "
+                                      "identified.")
+    version_id: Optional[str] = Field(default=None, description="The Modrinth version id it is; null when not "
+                                      "identified.")
     # What the jar says it is (fabric.mod.json, mods.toml…), read as data while hashing it (S5): an
     # import needs it for an unknown jar, and the scan already holds its bytes.
-    metadata: Optional[ModMetadata] = None
-    metadata_read: bool = False
+    metadata: Optional[ModMetadata] = Field(default=None, description="What the jar says it is in its own metadata; "
+                                            "null when it was not read or says nothing readable.")
+    metadata_read: bool = Field(default=False, description="Whether its metadata was looked for.")
     # False when the hashes came from the build instead of the bytes (an update's seeded rescan, U3):
     # the next scan downloads it once to confirm them (owner, 2026-10-12).
-    confirmed: bool = True
+    confirmed: bool = Field(default=True, description="Whether its hashes come from its bytes; false when taken from "
+                            "the build after an update, until the next scan reads it.")
 
 
 def plan_scan(listing: Iterable[ListedFile], previous: Iterable[ScanFile], full: bool,
@@ -121,39 +128,45 @@ def plan_scan(listing: Iterable[ListedFile], previous: Iterable[ScanFile], full:
 class LocalFile(BaseModel):
     """A jar of a bundle that is not on Modrinth (d-7985ee-c8a15d): known by its sha512, left
     untouched on the server by an update, and never in an .mrpack (it has no allowed URL)."""
-    filename: str
-    sha512: str
-    sha1: str
-    size: int
+    filename: str = Field(description="The jar's file name.")
+    sha512: str = Field(description="The SHA-512 of its bytes, in hex: what it is known by.")
+    sha1: str = Field(description="The SHA-1 of its bytes, in hex.")
+    size: int = Field(description="Its size, in bytes.")
 
 
 class ClaimedFile(BaseModel):
     """A jar Modrinth does not know by hash that the admin confirmed as a project (an import
     candidate): it is that project, at a version to be replaced by the build's."""
-    sha512: str
-    project_id: str
+    sha512: str = Field(description="The SHA-512 of the jar's bytes, in hex.")
+    project_id: str = Field(description="The Modrinth project id it was confirmed as.")
 
 
 class ExpectedEntry(BaseModel):
     """What a build says a project should be: from a lock entry. `version_number` is what a person
     reads; absent only when the entry came without it."""
-    project_id: str
-    version_id: str
-    server: str
-    version_number: Optional[str] = None
+    project_id: str = Field(description="The Modrinth project id.")
+    version_id: str = Field(description="The Modrinth version id the build has.")
+    server: str = Field(description="Whether it goes on the server: `include`, `exclude`, or `admin` while it waits "
+                        "for a decision.")
+    version_number: Optional[str] = Field(default=None, description="That version's number, for people to read; null "
+                                          "when not known.")
 
 
 class Comparison(BaseModel):
     """A server's files against a build, for the server pack only."""
-    matching: list[ScanFile]
-    different_version: list[tuple[ScanFile, ExpectedEntry]]
-    missing: list[ExpectedEntry]
-    extra: list[ScanFile]
-    unknown: list[ScanFile]
+    matching: list[ScanFile] = Field(description="The files at the version the build has.")
+    different_version: list[tuple[ScanFile, ExpectedEntry]] = Field(description="The files of a mod of the build at "
+                                                                    "another version, each with what the build has.")
+    missing: list[ExpectedEntry] = Field(description="What the build puts on the server that the server lacks.")
+    extra: list[ScanFile] = Field(description="The files Modrinth knows that the build does not put on the server, "
+                                  "or a second file of one mod.")
+    unknown: list[ScanFile] = Field(description="The files Modrinth does not know, or too large to read: reported, "
+                                    "never guessed or deleted.")
     # Files the build explains as its local files.
-    local: list[ScanFile] = []
+    local: list[ScanFile] = Field(default=[], description="The files the build explains as its local files.")
     # Projects of the extra files that the build has but keeps off the server (client only).
-    client_only: list[str] = []
+    client_only: list[str] = Field(default=[], description="The Modrinth project ids of extra files that the build has "
+                                   "but keeps off the server.")
 
     @property
     def in_sync(self) -> bool:

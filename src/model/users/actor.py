@@ -1,7 +1,7 @@
 from dataclasses import dataclass, field
 from typing import Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from src.model.users.api_key import ApiKeyPermissions
 
@@ -10,11 +10,14 @@ class ActorRef(BaseModel):
     """Who did something, as stored: the identity is `iss` + `sub`; `name` is only for display. Done with an API key,
     also the key's id and name (API keys plan, task 8): the audit names it, and a job a key queued runs as that key
     again. Never the secret. Both default to None, so what was stored before keys still reads."""
-    iss: str
-    sub: str
-    name: str
-    key_id: Optional[str] = None
-    key_name: Optional[str] = None
+    iss: str = Field(description="The identity provider that signed the person in (OIDC `iss`); with `sub`, who it "
+                     "is.")
+    sub: str = Field(description="The person's id at that provider (OIDC `sub`); with `iss`, who it is.")
+    name: str = Field(description="The person's name then, for display only.")
+    key_id: Optional[str] = Field(default=None, description="The id of the API key it was done with; null when it was "
+                                  "done in a session.")
+    key_name: Optional[str] = Field(default=None, description="That API key's name; null when it was done in a "
+                                    "session.")
 
 
 @dataclass(frozen=True)

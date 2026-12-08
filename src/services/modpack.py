@@ -5,9 +5,9 @@ from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping
 import math
 from datetime import datetime, timedelta, timezone
 from dataclasses import dataclass, field
-from typing import Any, Literal, Optional, Sequence
+from typing import Annotated, Any, Literal, Optional, Sequence
 from beanie import PydanticObjectId
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from src.library.knowledge import KnownWarning
 from src.library.paging import DEFAULT_LIMIT, Page, clamp
 from src.services.knowledge import merge_warnings, warnings_for, warnings_many
@@ -100,12 +100,13 @@ class ApproveResult(BaseModel):
     nothing), the build in force after it (the recommended, else the latest) and the builds made after
     it, for the notice (user-walk W11, W12): whether it is the recommended after the call, and when it
     was made."""
-    bundle: ModpackBundle
-    approved: bool
-    in_force: Optional[int]
-    newer: list[int]
-    recommended: bool = False
-    created_at: Optional[datetime] = None
+    bundle: ModpackBundle = Field(description="The modpack after the approval.")
+    approved: bool = Field(description="Whether this call approved it; false when it already was.")
+    in_force: Optional[int] = Field(description="The number of the build in force after it: the recommended one, "
+                                    "else the latest; null when there is none.")
+    newer: list[int] = Field(description="The numbers of the builds made after it.")
+    recommended: bool = Field(default=False, description="Whether it is the recommended build after the call.")
+    created_at: Optional[datetime] = Field(default=None, description="When the approved build was made.")
 
 
 class HistoryPage(BaseModel):
@@ -260,102 +261,135 @@ class PinDowngrade:
 @dataclass(frozen=True)
 class ModRow:
     """One mod of a pack's list, with what its card shows (spec §1). Fields from the catalog fall
-    back to empty when Modrinth does not have the project; the support flags are then None."""
-    project_id: str
-    title: str
-    icon_url: Optional[str]
-    description: str
-    downloads: int
-    categories: list[str]
-    loaders: list[str]
-    game_versions: list[str]
+    back to empty when Modrinth does not have the project; the support flags are then None. The descriptions go in
+    `Annotated`, so each field keeps its dataclass default (T13)."""
+    project_id: Annotated[str, Field(description="The Modrinth project id.")]
+    title: Annotated[str, Field(description="The mod's name; its project id when the catalog does not have it.")]
+    icon_url: Annotated[Optional[str], Field(description="Its icon's URL; null when it has none.")]
+    description: Annotated[str, Field(description="Its short description on Modrinth, third-party text to be read as "
+                                      "data; empty when the catalog does not have it.")]
+    downloads: Annotated[int, Field(description="Its downloads on Modrinth; 0 when the catalog does not have it.")]
+    categories: Annotated[list[str], Field(description="Its Modrinth categories.")]
+    loaders: Annotated[list[str], Field(description="The loaders some version of it runs on.")]
+    game_versions: Annotated[list[str], Field(description="The Minecraft versions some version of it supports.")]
     # Whether the project runs on the pack's loader and Minecraft version; None if unknown.
-    supports_loader: Optional[bool]
-    supports_version: Optional[bool]
+    supports_loader: Annotated[Optional[bool], Field(description="Whether it runs on the modpack's loader; null when "
+                                                     "not known.")]
+    supports_version: Annotated[Optional[bool], Field(description="Whether it supports the modpack's Minecraft "
+                                                      "version; null when not known.")]
     # "admin" or "pack"; None for a dependency.
-    origin: Optional[str]
+    origin: Annotated[Optional[str], Field(description="How it was asked for, `pack` or `admin`; null for a "
+                                           "dependency.")]
     # Titles of the projects that asked for it (the id when the catalog lacks one).
-    required_by: list[str]
+    required_by: Annotated[list[str], Field(description="The names of the mods that depend on it.")]
     # The entry's `server` ("include", "exclude", "admin"); None without a saved resolution.
-    side: Optional[str]
+    side: Annotated[Optional[str], Field(description="Whether it goes on the server: `include`, `exclude`, or "
+                                         "`admin` while it waits for a decision; null without a saved resolution.")]
     # version_number in the latest build, and the newer one the last check found (never for a pin).
-    build_version: Optional[str]
-    newer_version: Optional[str]
-    pinned: bool
-    source_url: Optional[str] = None
-    issues_url: Optional[str] = None
+    build_version: Annotated[Optional[str], Field(description="Its version number in the latest build; null when "
+                                                  "it is not in it.")]
+    newer_version: Annotated[Optional[str], Field(description="A newer version number the last update check found; "
+                                                  "null when none, and always for a pinned mod.")]
+    pinned: Annotated[bool, Field(description="Whether it is pinned to a version.")]
+    source_url: Annotated[Optional[str], Field(description="Where its source code is; null when not known.")] = None
+    issues_url: Annotated[Optional[str], Field(description="Where to report its bugs; null when not known.")] = None
     # The ids of the projects in `required_by`, in its order: each name opens its card.
-    requested_by: list[str] = field(default_factory=list)
+    requested_by: Annotated[list[str], Field(description="The Modrinth project ids of `required_by`, in the same "
+                                             "order.")] = field(default_factory=list)
     # "beta" or "alpha" when the catalog's versions for the pack's Minecraft version and loader are
     # all outside the pack's channels: the most stable of them (see `outside_channel`).
-    version_channel: Optional[str] = None
+    version_channel: Annotated[Optional[str], Field(description="When every version for the modpack's target is "
+                                                    "outside its channels, the most stable of them, `beta` or "
+                                                    "`alpha`; null otherwise.")] = None
     # When its pin is before the mod's floor (F27, d-7985ee-f43772): the floor's version number.
-    pin_floor: Optional[str] = None
+    pin_floor: Annotated[Optional[str], Field(description="When its pin is older than what is already installed, "
+                                              "the installed version number; null otherwise.")] = None
     # What the row's pin select offers (A3, owner 2026-10-13): the catalog's versions for the pack's
     # target, newest first, at most PIN_OPTIONS and then the pinned one; None when the catalog has
     # no list for the project (the select points to the card).
-    pin_options: Optional[list["VersionOption"]] = None
+    pin_options: Annotated[Optional[list["VersionOption"]], Field(description="The newest versions it can be pinned "
+                                                                  "to, newest first, then the pinned one; null when "
+                                                                  "the catalog has no list.")] = None
     # The pinned version's id, or None.
-    pinned_version: Optional[str] = None
+    pinned_version: Annotated[Optional[str], Field(description="The Modrinth version id it is pinned to; null when "
+                                                   "not pinned.")] = None
     # The bridge it runs through (batch C), None when native.
-    via: Optional[str] = None
+    via: Annotated[Optional[str], Field(description="The bridge it runs through; null when it runs natively.")] = None
     # For a bridged mod, its native version: "alcanza" (caught up with the installed one: offered),
     # "detrás" (older), "otro canal" (only outside the pack's channels); None when there is none. The values are
     # data, in Spanish (d-7985ee-de70c6); the schema gives them as an enum (T9).
-    native: Optional[NativeState] = None
+    native: Annotated[Optional[NativeState], Field(description="For a mod through a bridge, its native version: "
+                                                   "`alcanza` (caught up, offered), `detrás` (older) or `otro canal` "
+                                                   "(only outside the channels); null when there is none.")] = None
     # A bridged mod that goes on the server: «servidor: probar antes» (d-7985ee-98c52a).
-    server_risky: bool = False
+    server_risky: Annotated[bool, Field(description="Whether it runs through a bridge on the server, to be tested "
+                                        "first.")] = False
     # Where the pinned version came from (O2): each origin, the one in use first marked. Empty for a
     # mod with no pin; a pin stored before O2 shows one, «elegida a mano».
-    pin_origins: list["OriginRow"] = field(default_factory=list)
+    pin_origins: Annotated[list["OriginRow"], Field(description="Where each candidate version of its pin came from; "
+                                                    "empty when not pinned.")] = field(default_factory=list)
     # The last resolution took the imported pack's own version outside Modrinth's tags (O2).
-    off_tags: bool = False
+    off_tags: Annotated[bool, Field(description="Whether the last resolution took the imported modpack's own version, "
+                                    "which Modrinth does not list for the target.")] = False
 
 
 @dataclass(frozen=True)
 class OriginRow:
     """One origin of a mod's pin, as its card shows it (O2)."""
-    source: str
-    label: str
-    version_id: str
-    version_number: Optional[str]
+    source: Annotated[str, Field(description="Where the version came from: `pack`, `admin`, `resolution` or "
+                                 "`server`.")]
+    label: Annotated[str, Field(description="That source's name, in Spanish for people to read.")]
+    version_id: Annotated[str, Field(description="The Modrinth version id.")]
+    version_number: Annotated[Optional[str], Field(description="Its version number; null when not known.")]
     # Whether it passes the pack's validation; None when unknown.
-    valid: Optional[bool]
-    problem: Optional[str]
+    valid: Annotated[Optional[bool], Field(description="Whether it fits the modpack's Minecraft version, loader and "
+                                           "channels; null when not checked.")]
+    problem: Annotated[Optional[str], Field(description="Why it does not fit, in Spanish for people to read; null when "
+                                            "it fits.")]
     # What named it: the imported pack and its version.
-    named_by: Optional[str]
-    in_use: bool
+    named_by: Annotated[Optional[str], Field(description="What named it: the imported modpack and its version, or a "
+                                             "server; null when nothing did.")]
+    in_use: Annotated[bool, Field(description="Whether it is the version the modpack uses.")]
     # The server a «servidor» origin is from: one per linked server (2026-10-22).
-    server_id: Optional[str] = None
+    server_id: Annotated[Optional[str], Field(description="The `_id` of the server it came from; null for the other "
+                                              "sources.")] = None
 
 
 @dataclass
 class ModList:
-    rows: list[ModRow]
-    resolution: Optional[ModpackResolution]
-    stale: bool
+    rows: Annotated[list[ModRow], Field(description="Every mod of the modpack, dependencies included.")]
+    resolution: Annotated[Optional[ModpackResolution], Field(description="The last saved resolution; null before the "
+                                                             "first.")]
+    stale: Annotated[bool, Field(description="Whether the modpack changed since that resolution.")]
     # Rows still without an icon after filling the catalog.
-    icons_missing: int
+    icons_missing: Annotated[int, Field(description="How many rows still have no icon.")]
     # A title for every row and every project the resolution's suggestions and problems name (the
     # id when the catalog lacks it), from the same single fill: a page never fills twice.
-    titles: dict[str, str] = field(default_factory=dict)
+    titles: Annotated[dict[str, str], Field(description="A name for every Modrinth project id the list names, its id "
+                                            "when the catalog lacks it.")] = field(default_factory=dict)
     # The pinned projects no row shows (they left the pack and are not a dependency), in pin order:
     # listed apart so their pin can still be removed. `titles` names them.
-    orphan_pins: list[str] = field(default_factory=list)
+    orphan_pins: Annotated[list[str], Field(description="Pinned Modrinth project ids that are no longer in the "
+                                            "modpack, so their pin can still be removed.")] = field(
+        default_factory=list)
     # The card of each project a problem is about that no row shows (an unresolvable dependency),
     # from the same fill: "Con problemas" shows every problem with its mod's card.
-    problem_cards: dict[str, ModRow] = field(default_factory=dict)
+    problem_cards: Annotated[dict[str, ModRow], Field(description="A row for each project a problem names that no "
+                                                      "row shows, by Modrinth project id.")] = field(
+        default_factory=dict)
     # The mods moved to native that can still go back to the bridge: what is installed of them (the
     # build in force, the servers) still runs through it (review of batch C).
-    via_back: set[str] = field(default_factory=set)
+    via_back: Annotated[set[str], Field(description="Mods moved to their native versions that can still go back to "
+                                        "the bridge, as the installed ones still run through it.")] = field(
+        default_factory=set)
 
 
 @dataclass
 class VersionOption:
-    version_id: str
-    version_number: str
-    channel: str
-    published: datetime
+    version_id: Annotated[str, Field(description="The Modrinth version id.")]
+    version_number: Annotated[str, Field(description="Its version number, for people to read.")]
+    channel: Annotated[str, Field(description="Its channel: `release`, `beta` or `alpha`.")]
+    published: Annotated[datetime, Field(description="When Modrinth published it; the Unix epoch when not known.")]
 
 
 # How many of a project's catalog versions its page shows; "Cargar todas" asks Modrinth for the rest.

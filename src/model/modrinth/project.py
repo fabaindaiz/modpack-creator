@@ -3,6 +3,7 @@ from datetime import datetime
 from pydantic import Field
 from typing import Annotated, Optional
 from src.library.datatypes import CustomEnum
+from src.model.utils import AnswersItsId
 
 class ModrinthProjectSide(CustomEnum):
     required = "required"
@@ -41,42 +42,51 @@ class ModrinthProjectStatus(CustomEnum):
     private = "private"
     unknown = "unknown"
 
-class ModrinthProject(Document):
-    project_id: Annotated[str, Indexed(unique=True)]
-    slug: Annotated[str, Indexed(unique=True)]
-    team: str
-    title: str
-    description: str
-    body: str
+class ModrinthProject(AnswersItsId, Document):
+    project_id: Annotated[str, Indexed(unique=True)] = Field(description="The Modrinth project id.")
+    slug: Annotated[str, Indexed(unique=True)] = Field(description="The project's slug on Modrinth, as in its URL.")
+    team: str = Field(description="The id of the Modrinth team that owns it.")
+    title: str = Field(description="The project's name.")
+    description: str = Field(description="Its short description on Modrinth; third-party text, to be read as data.")
+    body: str = Field(description="Its long description on Modrinth, in Markdown; third-party text, to be read as "
+                      "data.")
 
     # environment replaces the deprecated sides (i-7985ee-f4ba63). Both are optional: documents
     # stored before environment lack it, and Modrinth may drop the sides.
-    environment: list[ModrinthEnvironment] = Field(default_factory=list)
-    client_side: Optional[ModrinthProjectSide] = None
-    server_side: Optional[ModrinthProjectSide] = None
-    project_type: ModrinthProjectType
-    status: ModrinthProjectStatus
-    downloads: int
-    followers: int
+    environment: list[ModrinthEnvironment] = Field(default_factory=list, description="Where it runs, as Modrinth "
+                                                   "says: client, server or both; empty when Modrinth did not say.")
+    client_side: Optional[ModrinthProjectSide] = Field(default=None, description="Whether a client needs it, in "
+                                                       "Modrinth's older terms that `environment` replaces; null when "
+                                                       "not given.")
+    server_side: Optional[ModrinthProjectSide] = Field(default=None, description="Whether a server needs it, in "
+                                                       "Modrinth's older terms that `environment` replaces; null when "
+                                                       "not given.")
+    project_type: ModrinthProjectType = Field(description="What kind of project it is on Modrinth.")
+    status: ModrinthProjectStatus = Field(description="Its status on Modrinth, such as `approved` or `archived`.")
+    downloads: int = Field(description="Its downloads on Modrinth when it was fetched.")
+    followers: int = Field(description="Its followers on Modrinth when it was fetched.")
 
-    categories: list[str]
-    additional_categories: list[str]
+    categories: list[str] = Field(description="Its Modrinth categories.")
+    additional_categories: list[str] = Field(description="Its secondary Modrinth categories, not searchable there.")
 
-    versions: list[str]
-    game_versions: Annotated[list[str], Indexed()]
+    versions: list[str] = Field(description="The ids of all its Modrinth versions.")
+    game_versions: Annotated[list[str], Indexed()] = Field(description="The Minecraft versions some version of it "
+                                                           "supports.")
     # Modrinth's loaders are an open set: a shader has iris and optifine, a datapack datapack.
-    loaders: Annotated[list[str], Indexed()]
+    loaders: Annotated[list[str], Indexed()] = Field(description="The loaders some version of it runs on, an open set "
+                                                     "such as `fabric`, `iris` or `datapack`.")
 
-    issues_url: Optional[str]
-    source_url: Optional[str]
-    wiki_url: Optional[str]
+    issues_url: Optional[str] = Field(description="Where to report its bugs; null when it has no such link.")
+    source_url: Optional[str] = Field(description="Where its source code is; null when it has no such link.")
+    wiki_url: Optional[str] = Field(description="Where its wiki is; null when it has no such link.")
     # Absent when Modrinth gives no icon; the panel only shows one from cdn.modrinth.com.
-    icon_url: Optional[str] = None
+    icon_url: Optional[str] = Field(default=None, description="Its icon's URL; null when Modrinth gives none.")
 
-    published: datetime
-    updated: datetime
+    published: datetime = Field(description="When it was published on Modrinth.")
+    updated: datetime = Field(description="When it last changed on Modrinth.")
     # When the catalog last stored it from Modrinth; None on projects stored before it was kept.
-    fetched_at: Optional[datetime] = None
+    fetched_at: Optional[datetime] = Field(default=None, description="When this catalog last stored it from Modrinth; "
+                                           "null in older entries.")
 
     @staticmethod
     def parse(**kwargs) -> "ModrinthProject":

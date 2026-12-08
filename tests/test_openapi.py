@@ -914,3 +914,62 @@ def test_the_workflow_operations_show_a_success_example_their_model_accepts(monk
             wrong.append((op_id, "no 2xx example", ""))
     assert wrong == []
     assert examined >= len(EXAMPLED)
+# T13: every property of an answer says what it means, and `_id` is always there where the base wrote it
+# (plan 2026-12-08-api-ia-p3, d-7985ee-dd4415).
+
+# Properties left without a description, as "Schema.property": this list only shrinks, and each entry says why.
+UNDESCRIBED: set[str] = set()
+# The documents a `/v1` answer reads from the base: their `_id` is always set. `PterodactylServer` is not among them:
+# `server_external` answers the panel's servers, registered here or not, and one not registered has no `_id`.
+READ_FROM_THE_BASE = ("AuditEvent", "Job", "KnownIssue", "ModpackBuild", "ModpackBundle", "ModpackReplacement",
+                      "ModpackResolution", "ModrinthProject", "ServerScan", "UpdateCheck", "UsersInternal",
+                      "VersionNote")
+ID_DESCRIPTION = "The document id, a 24-hex ObjectId."
+
+
+def _refs(node: Any) -> Iterator[str]:
+    if isinstance(node, dict):
+        if isinstance(node.get("$ref"), str):
+            yield node["$ref"].rsplit("/", 1)[1]
+        for value in node.values():
+            yield from _refs(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from _refs(value)
+
+
+def answered_schemas(spec: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """Every component schema a `/v1` response reaches, directly or through another schema."""
+    components = spec["components"]["schemas"]
+    todo = [ref for _, _, op in operations(spec) for ref in _refs(op.get("responses", {}))]
+    seen: set[str] = set()
+    while todo:
+        name = todo.pop()
+        if name not in seen:
+            seen.add(name)
+            todo.extend(_refs(components[name]))
+    return {name: components[name] for name in sorted(seen)}
+
+
+def test_every_property_of_an_answer_has_a_description() -> None:
+    answered = answered_schemas(schema())
+    assert {"Job", "Lock", "LockEntry", "Problem", "ModRow", "ModpackBundle"} <= set(answered)
+    properties = {f"{name}.{prop}": value for name, s in answered.items()
+                  for prop, value in s.get("properties", {}).items()}
+    assert len(properties) > 350
+    undescribed = sorted(p for p, value in properties.items() if not value.get("description", "").strip())
+    assert sorted(set(undescribed) - UNDESCRIBED) == []
+    # The exceptions only shrink: one that got its description leaves the list.
+    assert sorted(UNDESCRIBED - set(undescribed)) == []
+
+
+def test_a_document_read_from_the_base_always_answers_its_id() -> None:
+    """d-7985ee-dd4415: a client reads `_id` without checking that it is there."""
+    answered = answered_schemas(schema())
+    for name in READ_FROM_THE_BASE:
+        assert "_id" in answered[name].get("required", []), name
+        assert answered[name]["properties"]["_id"]["description"] == ID_DESCRIPTION, name
+    # Not where it can be missing: a panel server not registered here, and a body sent to the API.
+    assert "_id" not in answered["PterodactylServer"].get("required", [])
+    bodies = [ref for _, _, op in operations(schema()) for ref in _refs(op.get("requestBody", {}))]
+    assert [b for b in bodies if b in READ_FROM_THE_BASE] == []

@@ -3,7 +3,7 @@ from dependency_injector.wiring import Provide, inject
 from fastapi import APIRouter, Body, Depends, Path, Query, Request
 from starlette.datastructures import UploadFile
 from typing import Optional
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from fastapi import Response
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
@@ -231,8 +231,8 @@ async def project_remove(
 
 class SavedResolution(BaseModel):
     """The modpack's last saved resolution and whether the modpack changed since (`stale`)."""
-    resolution: ModpackResolution
-    stale: bool
+    resolution: ModpackResolution = Field(description="The last resolution saved for the modpack.")
+    stale: bool = Field(description="Whether the modpack changed since: resolving again may give another result.")
 
 class PinChoice(BaseModel):
     """The version a mod is pinned to: a Modrinth version id of that mod."""

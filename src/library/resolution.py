@@ -14,7 +14,7 @@ import json
 from datetime import datetime, timezone
 from typing import Any, Literal, Optional
 from src.library.bridges import FABRIC_API, REPLACES, Bridge, bridge as find_bridge, bridges_for, companions
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 
 ADMIN = "admin"
 CHANNEL_RANK = {"release": 0, "beta": 1, "alpha": 2}
@@ -69,11 +69,11 @@ def merge_replacements(global_rules: Mapping[str, Optional[str]],
 
 
 class CandidateFile(BaseModel):
-    filename: str
-    url: str
-    sha1: str
-    sha512: str
-    size: int
+    filename: str = Field(description="The jar's file name.")
+    url: str = Field(description="Where Modrinth serves it.")
+    sha1: str = Field(description="The SHA-1 of its bytes, in hex.")
+    sha512: str = Field(description="The SHA-512 of its bytes, in hex.")
+    size: int = Field(description="Its size, in bytes.")
 
 
 class CandidateDependency(BaseModel):
@@ -133,11 +133,13 @@ class Candidate(BaseModel):
 
 
 class Target(BaseModel):
-    game_version: str
-    loader: str
-    channels: frozenset[str] = frozenset({"release"})
+    game_version: str = Field(description="The Minecraft version resolved for.")
+    loader: str = Field(description="The mod loader resolved for.")
+    channels: frozenset[str] = Field(default=frozenset({"release"}), description="The version channels taken: "
+                                     "`release`, `beta`, `alpha`.")
     # The bridges the pack turned on (batch C, d-7985ee-a8d395): keys of src/library/bridges.py.
-    bridges: frozenset[str] = frozenset()
+    bridges: frozenset[str] = Field(default=frozenset(), description="The bridges turned on, which let mods of another "
+                                    "loader run.")
 
     def loaders(self, project_type: str) -> set[str]:
         """The Modrinth loaders a project of this type runs on natively in this pack. Only the
@@ -210,30 +212,40 @@ OUTSIDE_TAGS = "versión del modpack, fuera de las etiquetas de Modrinth"
 
 
 class ResolveRequest(BaseModel):
-    target: Target
-    projects: list[str]
+    target: Target = Field(description="What it was resolved for: Minecraft version, loader, channels and bridges.")
+    projects: list[str] = Field(description="The Modrinth project ids asked for.")
     # Project id → where it came from: "pack" or "admin" (d-7985ee-b15dd4). Both resolve the same.
-    origins: dict[str, str] = {}
-    pins: dict[str, str] = {}
-    replacements: dict[str, Optional[str]] = {}
-    server_decisions: dict[str, bool] = {}
+    origins: dict[str, str] = Field(default={}, description="How each project entered the modpack, `pack` or `admin`, "
+                                    "by Modrinth project id.")
+    pins: dict[str, str] = Field(default={}, description="The pinned versions: Modrinth project id to version id.")
+    replacements: dict[str, Optional[str]] = Field(default={}, description="The replacement rules applied: Modrinth "
+                                                   "project id to the project used instead, or null to leave it out.")
+    server_decisions: dict[str, bool] = Field(default={}, description="Whether each mod that may or may not run on a "
+                                              "server goes on it, by Modrinth project id.")
     # Project id → the least stable channel it also accepts ("beta" or "alpha"), only while none of
     # its versions fits in the pack's channels: once one does, the exception has no effect.
-    channel_exceptions: dict[str, str] = {}
+    channel_exceptions: dict[str, str] = Field(default={}, description="A less stable channel (`beta` or `alpha`) a "
+                                               "mod also accepts while none of its versions fits the channels, by "
+                                               "Modrinth project id.")
     # Project id → the versions it has in the build in force and on the linked servers: a mod never
     # goes back (owner's rule, 2026-10-12, d-7985ee-6dc34c). The floor is the newest of them that
     # fits the target (one for another game version or loader does not count); a free choice only
     # takes versions published at or after it, and keeps it when none is. A pin may go lower.
-    floors: dict[str, list[str]] = {}
+    floors: dict[str, list[str]] = Field(default={}, description="The version ids each mod already has in the build in "
+                                         "force and on linked servers, by Modrinth project id: a mod is never resolved "
+                                         "to an older one unless pinned.")
     # Projects the admin moved to their native versions («Pasar a nativa», d-7985ee-8e5f9e).
-    native_only: set[str] = set()
+    native_only: set[str] = Field(default=set(), description="The Modrinth project ids moved from a bridge to their "
+                                  "native versions.")
     # Pinned projects whose version in use is the imported pack's own (O2): taken even when Modrinth
     # does not mark it for this Minecraft version or loader, and marked in the lock (`off_tags`).
     # An admin's pin that does not fit is still a problem.
-    unchecked: set[str] = set()
+    unchecked: set[str] = Field(default=set(), description="The pinned projects whose version is the imported "
+                                "modpack's own: taken even when Modrinth does not list it for the target.")
     # Pinned projects whose free choice the lock also reports (`Lock.free`): the «resolución» origin
     # of their pin. It never changes what the lock takes.
-    free: set[str] = set()
+    free: set[str] = Field(default=set(), description="The pinned projects whose free choice the lock also reports, in "
+                           "`Lock.free`.")
 
     @field_validator("floors", mode="before")
     @classmethod
@@ -268,24 +280,31 @@ def request_digest(request: ResolveRequest) -> str:
 
 
 class LockEntry(BaseModel):
-    project_id: str
+    project_id: str = Field(description="The Modrinth project id.")
     # "pack" or "admin" for what was asked for; None for what came in as a dependency.
-    origin: Optional[str] = None
+    origin: Optional[str] = Field(default=None, description="How it was asked for, `pack` or `admin`; null when it "
+                                  "came in as a dependency.")
     # mod, shader, resourcepack or datapack: where the file goes in an instance. Builds frozen
     # before this field read as mods, which they all were.
-    project_type: str = "mod"
-    version_id: str
-    version_number: str
-    file: Optional[CandidateFile]
-    environment: Optional[str]
-    server: Server
-    reason: str
-    requested_by: list[str]
+    project_type: str = Field(default="mod", description="What it is, which decides where its file goes: `mod`, "
+                              "`shader`, `resourcepack` or `datapack`.")
+    version_id: str = Field(description="The Modrinth version id chosen.")
+    version_number: str = Field(description="That version's number, for people to read.")
+    file: Optional[CandidateFile] = Field(description="The file to install; null when the version has none usable.")
+    environment: Optional[str] = Field(description="Where the version runs, as Modrinth says, such as "
+                                       "`client_and_server` or `client_only`; null when Modrinth does not say.")
+    server: Server = Field(description="Whether it goes on the server: `include`, `exclude`, or `admin` while it "
+                           "waits for a person to decide.")
+    reason: str = Field(description="Why it is in the modpack, in Spanish for people to read, such as «pedido por el "
+                        "admin».")
+    requested_by: list[str] = Field(description="The Modrinth project ids that depend on it; empty when only the "
+                                    "modpack asked for it.")
     # The bridge it runs through (batch C), None when native.
-    via: Optional[str] = None
+    via: Optional[str] = Field(default=None, description="The bridge it runs through; null when it runs natively.")
     # The imported pack's own version, taken although Modrinth does not mark it for the pack's
     # Minecraft version or loader (O2). Entries frozen before read as False.
-    off_tags: bool = False
+    off_tags: bool = Field(default=False, description="Whether it is the imported modpack's own version, taken "
+                           "although Modrinth does not list it for the modpack's Minecraft version or loader.")
 
 
 def _asked(requester: str) -> list[str]:
@@ -299,57 +318,77 @@ def _preference(candidate: Candidate) -> tuple[int, float]:
 
 class Alternative(BaseModel):
     """A version that fits the game version and loader but is not in the pack's channels."""
-    version_id: str
-    version_number: str
-    channel: str
-    published: datetime
+    version_id: str = Field(description="The Modrinth version id.")
+    version_number: str = Field(description="Its version number, for people to read.")
+    channel: str = Field(description="Its channel, one the modpack does not take, such as `beta`.")
+    published: datetime = Field(description="When Modrinth published it.")
 
 
 class Problem(BaseModel):
     kind: Literal["unresolvable", "pin_mismatch", "pin_conflict", "incompatible", "no_file",
-                  "bridge_dependency", "bridge_missing", "bridge_conflict", "via_change"]
-    project_id: Optional[str]
-    detail: str
-    requested_by: list[str] = []
-    alternative: Optional[Alternative] = None
-    conflict_with: Optional[str] = None
+                  "bridge_dependency", "bridge_missing", "bridge_conflict", "via_change"] = Field(
+        description="What went wrong, as a stable code for programs.")
+    project_id: Optional[str] = Field(description="The Modrinth project id it is about; null when the project is "
+                                      "not known.")
+    detail: str = Field(description="What went wrong, in Spanish for people to read.")
+    requested_by: list[str] = Field(default=[], description="The Modrinth project ids that asked for it; empty when "
+                                    "the modpack itself did.")
+    alternative: Optional[Alternative] = Field(default=None, description="A version that would fit except for its "
+                                               "channel, to accept as an exception; null when there is none.")
+    conflict_with: Optional[str] = Field(default=None, description="For `incompatible`, the Modrinth project id that "
+                                         "declares it incompatible; null otherwise.")
     # For a mod installed through a bridge the pack turned off: that bridge, which its card offers to
     # turn back on (review of batch C).
-    bridge: Optional[str] = None
+    bridge: Optional[str] = Field(default=None, description="The bridge, turned off in the modpack, that the mod is "
+                                  "installed through; null otherwise.")
     # About a fixed version: True if the admin's pin is at fault, False if a dependency asks for an
     # exact version; None otherwise, and in problems stored before this field.
-    pinned: Optional[bool] = None
+    pinned: Optional[bool] = Field(default=None, description="About a fixed version: true when a pin is at fault, "
+                                   "false when a dependency asks for an exact version; null otherwise.")
 
 
 class Suggestion(BaseModel):
-    project_id: str
-    requested_by: list[str]
+    project_id: str = Field(description="The Modrinth project id suggested.")
+    requested_by: list[str] = Field(description="The Modrinth project ids that suggest it: an optional dependency, "
+                                    "or a shader that needs its loader.")
 
 
 class Lock(BaseModel):
-    entries: list[LockEntry]
-    problems: list[Problem]
-    suggestions: list[Suggestion]
+    entries: list[LockEntry] = Field(description="Every mod chosen, with its version and file, dependencies "
+                                     "included.")
+    problems: list[Problem] = Field(description="What could not be resolved; empty when nothing blocks a build.")
+    suggestions: list[Suggestion] = Field(description="Mods worth adding that nothing requires: optional dependencies "
+                                          "and shader loaders.")
     # What to fetch before calling again: a project and its versions; only a project, for its
     # type; versions by id.
-    needs_projects: set[str]
-    needs_types: set[str]
-    needs_versions: set[str]
+    needs_projects: set[str] = Field(description="Modrinth project ids whose versions the catalog still lacks; empty "
+                                     "when the resolution is complete.")
+    needs_types: set[str] = Field(description="Modrinth project ids whose type the catalog still lacks; empty when "
+                                  "the resolution is complete.")
+    needs_versions: set[str] = Field(description="Modrinth version ids the catalog still lacks; empty when the "
+                                     "resolution is complete.")
     # Projects resolved to a version outside the pack's channels through their channel exception.
-    excepted: list[str] = []
+    excepted: list[str] = Field(default=[], description="The Modrinth project ids resolved to a version outside the "
+                                "modpack's channels through their channel exception.")
     # Projects with no native version that fits, whose versions for the active bridges' loaders
     # are still to fetch (d-7985ee-4fd88e).
-    needs_bridged: set[str] = set()
+    needs_bridged: set[str] = Field(default=set(), description="Modrinth project ids whose versions for the bridges' "
+                                    "loaders the catalog still lacks; empty when the resolution is complete.")
     # A mod installed through a bridge whose native version caught up with it (published at or after
     # the installed one): offered as «Pasar a nativa», never taken (d-7985ee-7e602f). Project -> version.
-    native_available: dict[str, str] = {}
+    native_available: dict[str, str] = Field(default={}, description="Mods running through a bridge whose native "
+                                             "version caught up, offered and never taken: Modrinth project id to "
+                                             "version id.")
     # One whose native version is still older than the installed one: not offered yet.
-    native_behind: dict[str, str] = {}
+    native_behind: dict[str, str] = Field(default={}, description="Mods running through a bridge whose native version "
+                                          "is still older than the installed one: Modrinth project id to version id.")
     # For the projects of `ResolveRequest.free`: the version a free choice takes (O2, the
     # «resolución» origin of their pin), and those whose versions are still to read for it. Neither
     # makes the lock incomplete: the pin is what it takes.
-    free: dict[str, str] = {}
-    free_needs: set[str] = set()
+    free: dict[str, str] = Field(default={}, description="For pinned mods, the version resolving freely would take: "
+                                 "Modrinth project id to version id.")
+    free_needs: set[str] = Field(default=set(), description="Pinned mods whose free choice still needs versions the "
+                                 "catalog lacks; they never block the resolution.")
 
     @property
     def complete(self) -> bool:

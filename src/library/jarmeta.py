@@ -9,7 +9,7 @@ import json
 import tomllib
 import zipfile
 from typing import Any, Optional
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 MAX_METADATA_BYTES = 256 * 1024
 # The metadata files, by exact name at the root of the jar, and the loader each one means.
@@ -21,10 +21,10 @@ METADATA_FILES = {
 }
 
 class ModMetadata(BaseModel):
-    loader: str
-    mod_id: str
-    name: Optional[str] = None
-    version: Optional[str] = None
+    loader: str = Field(description="The loader its metadata file is for: `fabric`, `quilt`, `neoforge` or `forge`.")
+    mod_id: str = Field(description="The mod id the jar declares.")
+    name: Optional[str] = Field(default=None, description="The name the jar declares; null when it gives none.")
+    version: Optional[str] = Field(default=None, description="The version the jar declares; null when it gives none.")
 
 def _read_capped(archive: zipfile.ZipFile, name: str) -> Optional[bytes]:
     """The member's bytes, or None past MAX_METADATA_BYTES: read up to the cap from the stream,
