@@ -1,8 +1,8 @@
 """The `modpack` command: the Typer app. Each command module adds its commands with `register(app)`; this file does
 not change when one is filled in.
 
-A `CliError` raised by any command is written by `output.render_error` and ends the process with its exit code, also
-under Typer's test runner (the group's `invoke`, not `main`, catches it)."""
+A `CliError` raised by any command is written by the command's `Printer` (`output.py`) and ends the process with its
+exit code, also under Typer's test runner (the group's `invoke`, not `main`, catches it)."""
 from typing import Any
 
 import typer
@@ -20,7 +20,8 @@ class ModpackGroup(TyperGroup):
         try:
             return super().invoke(ctx)
         except CliError as error:
-            output.render_error(error)
+            printer = ctx.obj.printer if isinstance(ctx.obj, Connection) else output.Printer()
+            printer.error(error)
             ctx.exit(int(error.exit))
 
 

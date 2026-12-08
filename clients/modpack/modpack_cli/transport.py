@@ -17,6 +17,7 @@ import httpx
 from modpack_cli import __version__
 from modpack_cli.config import Config, load
 from modpack_cli.errors import CliError, Exit, from_response
+from modpack_cli.output import Printer
 from modpack_cli.schema import SchemaCache
 
 USER_AGENT = f"modpack-cli/{__version__}"
@@ -81,6 +82,13 @@ class Connection:
         self.clock = clock
         # How a retry and a wait pause (`call.py`, `jobs.py`).
         self.sleep = sleep
+        # How the running command writes, its errors included (`output.py`); a command with `--json` or `--fields`
+        # sets its own with `output()`.
+        self.printer = Printer()
+
+    def output(self, *, force_json: bool = False, fields: str | None = None) -> Printer:
+        self.printer = Printer(force_json=force_json, fields=fields)
+        return self.printer
 
     @property
     def config(self) -> Config:

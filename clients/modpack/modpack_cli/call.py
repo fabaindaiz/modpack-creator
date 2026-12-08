@@ -25,7 +25,7 @@ from urllib.parse import quote
 import httpx
 import typer
 
-from modpack_cli import output
+from modpack_cli.output import FieldsOption, JsonOption, Printer
 from modpack_cli.errors import CliError, Exit, from_response
 from modpack_cli.schema import Operation
 from modpack_cli.transport import Connection
@@ -189,7 +189,7 @@ def _retry_after(response: httpx.Response) -> float:
     return float(value) if value.isdigit() else DEFAULT_RETRY_AFTER
 
 
-def write_answer(response: httpx.Response, out: Path | None) -> None:
+def write_answer(printer: Printer, response: httpx.Response, out: Path | None) -> None:
     """The answer: to `out` when given; else JSON, text, or bytes to a stdout that is not a terminal."""
     try:
         if out is not None:
@@ -201,7 +201,7 @@ def write_answer(response: httpx.Response, out: Path | None) -> None:
                         written += len(chunk)
             except OSError as error:
                 raise CliError(Exit.ERROR, f"Cannot write {out}: {error.strerror}") from None
-            output.emit({"file": str(out), "bytes": written})
+            printer.emit({"file": str(out), "bytes": written})
             return
         media = response.headers.get("Content-Type", "").split(";")[0].strip()
         if _is_json(media) or media.startswith("text/") or not media:
@@ -209,13 +209,13 @@ def write_answer(response: httpx.Response, out: Path | None) -> None:
             if not content:
                 return
             if _is_json(media):
-                output.emit(json.loads(content))
+                printer.emit(json.loads(content))
             else:
-                output.text(response.text)
+                printer.text(response.text)
             return
-        if output.is_terminal():
+        if printer.terminal:
             raise CliError(Exit.USAGE, "The answer is a file: save it with -o PATH")
-        output.binary(response.iter_bytes())
+        printer.binary(response.iter_bytes())
     finally:
         response.close()
 
@@ -236,20 +236,22 @@ def register(app: typer.Typer) -> None:
                  "-o", "--output", help="Write the answer to this file (needed for a file to a terminal).")] = None,
              yes: Annotated[bool, typer.Option("--yes", help="Run an operation marked destructive.")] = False,
              dry_run_: Annotated[bool, typer.Option(
-                 "--dry-run", help="Print the request, without the API key, and send nothing.")] = False) -> None:
+                 "--dry-run", help="Print the request, without the API key, and send nothing.")] = False,
+             as_json: JsonOption = False, fields: FieldsOption = None) -> None:
         """Call any operation of the API by its operationId."""
         connection = ctx.find_root().obj
         assert isinstance(connection, Connection)
+        printer = connection.output(force_json=as_json, fields=fields)
         op = connection.schema.operation(operation_id)
         if op.spec.get("x-access") == "panel-only":
             raise CliError(Exit.FORBIDDEN, f"{op.id} is done in the panel only: no API key reaches it")
         prepared = prepare(op, params or [], body, file or [])
         if dry_run_:
-            output.emit(dry_run(connection, op, prepared))
+            printer.emit(dry_run(connection, op, prepared))
             return
         if "destructive" in op.safety and not yes:
             raise CliError(Exit.USAGE, f"{op.id} is destructive: add --yes to run it (--dry-run shows what it "
                                        f"would send)")
-        if out is None and answers_binary(op) and output.is_terminal():
+        if out is None and answers_binary(op) and printer.terminal:
             raise CliError(Exit.USAGE, f"{op.id} answers a file: save it with -o PATH")
-        write_answer(send(connection, op, prepared), out)
+        write_answer(printer, send(connection, op, prepared), out)

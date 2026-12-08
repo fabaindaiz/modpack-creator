@@ -2,6 +2,7 @@
 environment from `clients/modpack/`, with its `modpack` command, its two dependencies pinned (d-7985ee-59220e), and a
 README whose dependency table names every package the install brings, at the version installed, with its license
 read at the source."""
+import json
 import re
 import subprocess
 import sys
@@ -86,7 +87,9 @@ def test_a_cli_error_ends_with_its_exit_code_and_its_message_on_stderr(exit: Exi
 
     result = CliRunner().invoke(_app_with(probe), ["probe"])
     assert result.exit_code == int(exit)
-    assert result.stderr == f"probe failed with {int(exit)}\n" and result.stdout == ""
+    # Not a terminal: the error is JSON (tests/test_cli_output.py has the terminal's line).
+    assert json.loads(result.stderr) == {"detail": f"probe failed with {int(exit)}", "code": exit.name.lower()}
+    assert result.stdout == ""
 
 
 def test_a_command_gets_the_connection_it_was_handed_or_a_new_one() -> None:

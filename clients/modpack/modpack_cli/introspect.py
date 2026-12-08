@@ -19,9 +19,12 @@ def register(app: typer.Typer) -> None:
 
     @app.command("ops")
     def ops(ctx: typer.Context,
-            tag: Annotated[str | None, typer.Option(help="Only the operations of this tag.")] = None) -> None:
+            tag: Annotated[str | None, typer.Option(help="Only the operations of this tag.")] = None,
+            as_json: output.JsonOption = False, fields: output.FieldsOption = None) -> None:
         """List the API's operations with their marks: who may call them (x-access) and what they do (x-safety)."""
-        output.emit([op.row() for op in _connection(ctx).schema.operations(tag)])
+        connection = _connection(ctx)
+        printer = connection.output(force_json=as_json, fields=fields)
+        printer.emit([op.row() for op in connection.schema.operations(tag)])
 
     @app.command("describe")
     def describe(ctx: typer.Context,
@@ -31,31 +34,35 @@ def register(app: typer.Typer) -> None:
         connection = _connection(ctx)
         connection.schema.operation(operation_id)
         prefix = docs_prefix(connection.schema.current().guide)
-        output.text(connection.client.request("GET", f"{prefix}/op/{operation_id}.md").text)
+        connection.printer.text(connection.client.request("GET", f"{prefix}/op/{operation_id}.md").text)
 
     @app.command("guide")
     def guide(ctx: typer.Context) -> None:
         """Print the server's guide for agents (/llms.txt): the flow to follow, and each operation's page."""
-        output.text(_connection(ctx).schema.current().guide)
+        connection = _connection(ctx)
+        connection.printer.text(connection.schema.current().guide)
 
     @app.command("schema")
     def schema(ctx: typer.Context,
                tag: Annotated[str | None, typer.Option(help="Only this tag's operations.")] = None,
                operation: Annotated[str | None, typer.Option(help="Only this operationId.")] = None) -> None:
-        """Print the OpenAPI schema, whole or cut to a tag or an operation with the types they use."""
+        """Print the OpenAPI schema (always JSON), whole or cut to a tag or an operation with the types they use."""
         connection = _connection(ctx)
+        printer = connection.output(force_json=True)
         if tag is None and operation is None:
-            output.emit(connection.schema.current().schema)
+            printer.emit(connection.schema.current().schema)
             return
         params = {name: value for name, value in (("tag", tag), ("operation", operation)) if value is not None}
-        output.emit(connection.client.request("GET", SCHEMA_PATH, params=params).json())
+        printer.emit(connection.client.request("GET", SCHEMA_PATH, params=params).json())
 
     @app.command("refresh")
-    def refresh(ctx: typer.Context) -> None:
+    def refresh(ctx: typer.Context, as_json: output.JsonOption = False) -> None:
         """Download the schema and the guide again (they are kept for an hour)."""
-        cache = _connection(ctx).schema
+        connection = _connection(ctx)
+        printer = connection.output(force_json=as_json)
+        cache = connection.schema
         cache.refresh()
-        output.emit({"url": cache.url, "operations": len(cache.operations())})
+        printer.emit({"url": cache.url, "operations": len(cache.operations())})
 
     @app.command("help")
     def help_(ctx: typer.Context,
@@ -63,10 +70,11 @@ def register(app: typer.Typer) -> None:
               = False) -> None:
         """Show this help; with --json, every command and its arguments, for a program."""
         root = ctx.find_root()
+        printer = _connection(ctx).output(force_json=True)
         if as_json:
-            output.emit(describe_commands(root.command, root))
+            printer.emit(describe_commands(root.command, root))
         else:
-            output.text(root.get_help() + "\n")
+            printer.text(root.get_help() + "\n")
 
 
 def describe_commands(group: Any, ctx: Any) -> dict[str, Any]:

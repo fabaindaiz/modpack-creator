@@ -250,8 +250,8 @@ def test_the_key_is_never_in_the_output(calls: Calls, args: tuple[str, ...]) -> 
 
 def test_an_api_error_keeps_its_code(calls: Calls) -> None:
     result = calls.run("bundle_get", f"id={UNKNOWN_PACK}")
-    assert result.exit_code == Exit.NOT_FOUND
-    assert result.stderr.startswith("not_found: ") and result.stdout == ""
+    assert result.exit_code == Exit.NOT_FOUND and result.stdout == ""
+    assert json.loads(result.stderr)["code"] == "not_found"
 
 
 class Busy(httpx.BaseTransport):

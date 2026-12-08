@@ -1,29 +1,36 @@
-"""What the CLI writes: JSON or a table, `--fields`, `NO_COLOR`, and errors on stderr.
+"""What the CLI writes (docs/superpowers/specs/2026-12-07-cli-design.md, «Salida»).
 
-Task 6 of docs/superpowers/plans/2026-12-07-cli.md fills it; until then data is JSON, text goes out as it came, and
-an error is its one line on stderr."""
+- JSON when stdout is not a terminal, or with `--json`: the answer's body as it came.
+- In a terminal, for a person: a table for a list of objects, `key: value` lines for an object. A cell holds one line:
+  a nested value is compact JSON, and a long one is cut with «…».
+- `--fields a,b.c`: only those fields, dots for nesting, in both outputs. A list on the way is followed into.
+- Colour (the table's header, the keys) only in a terminal, and never with `NO_COLOR` set
+  (https://no-color.org).
+- Errors on stderr: in JSON, the API's error body as it came, or `{"detail", "code"}` for the CLI's own (the code is
+  the exit code's name: `usage`, `forbidden`, …); in a terminal, `code: detail`. The API's `code` is never
+  translated.
+
+Pages (markdown, the guide) are written as the server sent them, whatever the mode; bytes never go to a terminal."""
 import json
+import os
 import sys
 from collections.abc import Iterable
-from typing import Any
+from typing import Annotated, Any
 
 import typer
 
 from modpack_cli.errors import CliError
 
+CELL_WIDTH = 48
+BOLD, RESET = "\x1b[1m", "\x1b[0m"
+
+JsonOption = Annotated[bool, typer.Option("--json", help="Write JSON, also in a terminal.")]
+FieldsOption = Annotated[str | None, typer.Option(
+    help="Only these fields, comma-separated; dots for nesting (projects.project_id).")]
+
 
 def register(app: typer.Typer) -> None:
-    """Add this module's commands to the app: none yet."""
-
-
-def emit(data: Any) -> None:
-    """Write data: JSON, indented."""
-    print(json.dumps(data, indent=2, ensure_ascii=False))
-
-
-def text(page: str) -> None:
-    """Write a page (markdown, the guide) exactly as the server sent it."""
-    sys.stdout.write(page)
+    """The output adds no command: `--json` and `--fields` are options of the commands that write data."""
 
 
 def is_terminal() -> bool:
@@ -31,14 +38,131 @@ def is_terminal() -> bool:
     return sys.stdout.isatty()
 
 
-def binary(chunks: Iterable[bytes]) -> None:
-    """Write bytes to stdout, which is not a terminal."""
-    sys.stdout.flush()
-    for chunk in chunks:
-        sys.stdout.buffer.write(chunk)
-    sys.stdout.buffer.flush()
+def pick(data: Any, fields: list[str]) -> Any:
+    """`data` with only `fields` (dotted paths); a list is cut item by item."""
+    if isinstance(data, list):
+        return [pick(item, fields) for item in data]
+    if not isinstance(data, dict):
+        return data
+    kept: dict[str, Any] = {}
+    for field in fields:
+        head, _, rest = field.partition(".")
+        if head not in data:
+            continue
+        value = pick(data[head], [rest]) if rest else data[head]
+        if rest and isinstance(kept.get(head), dict) and isinstance(value, dict):
+            kept[head] = {**kept[head], **value}
+        elif rest and isinstance(kept.get(head), list) and isinstance(value, list):
+            kept[head] = [{**a, **b} if isinstance(a, dict) and isinstance(b, dict) else b
+                          for a, b in zip(kept[head], value)]
+        else:
+            kept[head] = value
+    return kept
 
 
-def render_error(error: CliError) -> None:
-    """Write an error to stderr; the app then exits with its code."""
-    print(error.message, file=sys.stderr)
+class Printer:
+    """Writes data, pages and errors in the mode of the command that runs: JSON or for a person, cut to `fields`.
+    `terminal` and `color` are decided when writing unless given (the tests give them)."""
+
+    def __init__(self, *, force_json: bool = False, fields: str | None = None, terminal: bool | None = None,
+                 color: bool | None = None) -> None:
+        self.force_json = force_json
+        self.fields = [f.strip() for f in fields.split(",") if f.strip()] if fields else None
+        self._terminal = terminal
+        self._color = color
+
+    @property
+    def terminal(self) -> bool:
+        return is_terminal() if self._terminal is None else self._terminal
+
+    @property
+    def json_mode(self) -> bool:
+        return self.force_json or not self.terminal
+
+    @property
+    def color(self) -> bool:
+        if self._color is not None:
+            return self._color
+        return self.terminal and not os.environ.get("NO_COLOR")
+
+    def emit(self, data: Any) -> None:
+        if self.fields is not None:
+            data = pick(data, self.fields)
+        if self.json_mode:
+            print(json.dumps(data, indent=2, ensure_ascii=False))
+        elif isinstance(data, list) and data and all(isinstance(item, dict) for item in data):
+            print(self._table(data))
+        elif isinstance(data, list) and not data:
+            print("(none)")
+        elif isinstance(data, dict):
+            print(self._pairs(data))
+        else:
+            print(_cell(data))
+
+    def text(self, page: str) -> None:
+        """A page (markdown, the guide), exactly as the server sent it."""
+        sys.stdout.write(page)
+
+    def binary(self, chunks: Iterable[bytes]) -> None:
+        """Bytes to stdout, which is not a terminal."""
+        sys.stdout.flush()
+        for chunk in chunks:
+            sys.stdout.buffer.write(chunk)
+        sys.stdout.buffer.flush()
+
+    def error(self, error: CliError) -> None:
+        if self.json_mode:
+            body = error.body if isinstance(error.body, dict) else {"detail": error.message,
+                                                                     "code": self.error_code(error)}
+            print(json.dumps(body, ensure_ascii=False), file=sys.stderr)
+        else:
+            print(error.message, file=sys.stderr)
+
+    @staticmethod
+    def error_code(error: CliError) -> str:
+        """The `code` of an error the CLI raised itself: its exit code's name."""
+        return error.exit.name.lower()
+
+    def _bold(self, text: str) -> str:
+        return f"{BOLD}{text}{RESET}" if self.color else text
+
+    def _table(self, rows: list[dict[str, Any]]) -> str:
+        columns = list(dict.fromkeys(self.fields or [key for row in rows for key in row]))
+        cells = [[_cell(_lookup(row, column)) for column in columns] for row in rows]
+        widths = [max(len(column), *(len(line[i]) for line in cells)) for i, column in enumerate(columns)]
+        header = "  ".join(self._bold(column.ljust(width)) for column, width in zip(columns, widths)).rstrip()
+        body = ["  ".join(cell.ljust(width) for cell, width in zip(line, widths)).rstrip() for line in cells]
+        return "\n".join([header, *body])
+
+    def _pairs(self, data: dict[str, Any]) -> str:
+        if not data:
+            return "(none)"
+        width = max(len(key) for key in data)
+        return "\n".join(f"{self._bold((key + ':').ljust(width + 1))} {_cell(value)}" for key, value in data.items())
+
+
+def _lookup(row: dict[str, Any], dotted: str) -> Any:
+    value: Any = row
+    for part in dotted.split("."):
+        if isinstance(value, list):
+            value = [item.get(part) if isinstance(item, dict) else None for item in value]
+        elif isinstance(value, dict):
+            value = value.get(part)
+        else:
+            return None
+    return value
+
+
+def _cell(value: Any) -> str:
+    if value is None:
+        text = ""
+    elif isinstance(value, str):
+        text = value
+    elif isinstance(value, bool):
+        text = "true" if value else "false"
+    elif isinstance(value, (int, float)):
+        text = str(value)
+    else:
+        text = json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+    text = " ".join(text.split())
+    return text if len(text) <= CELL_WIDTH else text[:CELL_WIDTH - 1] + "…"
