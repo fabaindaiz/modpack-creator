@@ -1,223 +1,65 @@
 """`modpack call <operationId> [name=value ...]`: any operation of the API, as the schema declares it
 (docs/superpowers/specs/2026-12-07-cli-design.md, «El núcleo genérico» and «Seguridad de las acciones»).
 
-Before anything is sent:
-- each `name=value` goes to the operation's path or query parameter of that name (a repeated name is a list); a name
-  it lacks, a path parameter missing or a required query missing is a usage error;
-- `--body` is JSON, `@file` or `-` (stdin), for an operation that takes a JSON body; `--file field=@path` for one that
-  takes a multipart upload;
+`run` is what `call` and every shortcut do, in this order, nothing sent until the last step:
 - an operation marked `panel-only` is refused (4): no API key reaches it, and asking would spend one of the key's
   requests;
+- the arguments are made into the request (`sending.prepare`), or a usage error (2);
 - `--dry-run` prints the request, without the key, and stops;
 - an operation marked `destructive` needs `--yes` (2 without it);
-- a binary answer with no `-o` and a terminal on stdout is refused (2).
-
-Sending: a read (`read-only`) answered 429 waits `Retry-After` and tries again, three times at most; anything else is
-sent once (a lost answer does not say whether a write happened)."""
-import json
-import sys
-from contextlib import ExitStack
+- a binary answer with no `-o` and a terminal on stdout is refused (2);
+- then it is sent, and with `--wait` a 202 is followed to its job's end (`jobs.py`)."""
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Annotated, Any
-from urllib.parse import quote
+from typing import Annotated
 
-import httpx
 import typer
 
+from modpack_cli import jobs
+from modpack_cli.errors import CliError, Exit
 from modpack_cli.output import FieldsOption, JsonOption, Printer
-from modpack_cli.errors import CliError, Exit, from_response
-from modpack_cli.schema import Operation
+from modpack_cli.sending import answers_binary, dry_run, prepare, send, write_answer
 from modpack_cli.transport import Connection
 
-READ_RETRIES = 3
-# The wait when a 429 names none (the server always does; a proxy in front of it may not).
-DEFAULT_RETRY_AFTER = 1.0
-JSON = "application/json"
-MULTIPART = "multipart/form-data"
+WaitOption = Annotated[bool, typer.Option("--wait", help="If the server queues a job (202), follow it to its end.")]
 
 
 @dataclass
-class Prepared:
-    """What `call` sends: the path with its values, the query, and the JSON body or the files."""
-    path: str
-    query: dict[str, list[str]] = field(default_factory=dict)
-    body: bytes | None = None
-    files: dict[str, Path] = field(default_factory=dict)
+class Request:
+    """One run of an operation, as the command line gave it."""
+    operation_id: str
+    pairs: list[str] = field(default_factory=list)
+    body: str | None = None
+    files: list[str] = field(default_factory=list)
+    out: Path | None = None
+    yes: bool = False
+    dry_run: bool = False
+    wait: bool = False
+    timeout: float = jobs.DEFAULT_TIMEOUT
 
 
-def prepare(op: Operation, pairs: list[str], body: str | None, files: list[str]) -> Prepared:
-    """The request `op` takes from the command line, or a usage error naming what is wrong."""
-    path, query = _parameters(op, pairs)
-    return Prepared(path, query, _body(op, body), _files(op, files))
-
-
-def _parameters(op: Operation, pairs: list[str]) -> tuple[str, dict[str, list[str]]]:
-    declared = {p["name"]: p for p in op.spec.get("parameters", []) if p.get("in") in ("path", "query")}
-    given: dict[str, list[str]] = {}
-    for pair in pairs:
-        name, equals, value = pair.partition("=")
-        if not equals:
-            raise CliError(Exit.USAGE, f"'{pair}' is not name=value")
-        if name not in declared:
-            known = ", ".join(declared) or "none"
-            raise CliError(Exit.USAGE, f"{op.id} has no parameter '{name}' (it takes: {known})")
-        given.setdefault(name, []).append(value)
-    path, query = op.path, {}
-    for name, parameter in declared.items():
-        values = given.get(name)
-        if parameter["in"] == "path":
-            if values is None:
-                raise CliError(Exit.USAGE, f"{op.id} needs {name}=…")
-            if len(values) > 1:
-                raise CliError(Exit.USAGE, f"{name} is part of the path: give it once")
-            path = path.replace(f"{{{name}}}", quote(values[0], safe=""))
-        elif values is not None:
-            query[name] = values
-        elif parameter.get("required"):
-            raise CliError(Exit.USAGE, f"{op.id} needs {name}=…")
-    return path, query
-
-
-def _content(op: Operation) -> dict[str, Any]:
-    return dict(op.spec.get("requestBody", {}).get("content", {}))
-
-
-def _body(op: Operation, body: str | None) -> bytes | None:
-    takes_json = JSON in _content(op)
-    if body is None:
-        if takes_json and op.spec["requestBody"].get("required"):
-            raise CliError(Exit.USAGE, f"{op.id} needs a body: --body JSON, --body @file or --body - (stdin)")
-        return None
-    if not takes_json:
-        raise CliError(Exit.USAGE, f"{op.id} takes no JSON body")
-    if body == "-":
-        text = sys.stdin.read()
-    elif body.startswith("@"):
+def run(connection: Connection, printer: Printer, request: Request) -> None:
+    op = connection.schema.operation(request.operation_id)
+    if op.spec.get("x-access") == "panel-only":
+        raise CliError(Exit.FORBIDDEN, f"{op.id} is done in the panel only: no API key reaches it")
+    prepared = prepare(op, request.pairs, request.body, request.files)
+    if request.dry_run:
+        printer.emit(dry_run(connection, op, prepared))
+        return
+    if "destructive" in op.safety and not request.yes:
+        raise CliError(Exit.USAGE, f"{op.id} is destructive: add --yes to run it (--dry-run shows what it would "
+                                   f"send)")
+    if request.out is None and answers_binary(op) and printer.terminal:
+        raise CliError(Exit.USAGE, f"{op.id} answers a file: save it with -o PATH")
+    response = send(connection, op, prepared)
+    if request.wait and response.status_code == 202:
         try:
-            text = Path(body[1:]).read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError) as error:
-            reason = error.strerror if isinstance(error, OSError) else "not UTF-8 text"
-            raise CliError(Exit.USAGE, f"Cannot read the body file {body[1:]}: {reason}") from None
-    else:
-        text = body
-    try:
-        value = json.loads(text)
-    except ValueError as error:
-        raise CliError(Exit.USAGE, f"The body is not JSON: {error}") from None
-    return json.dumps(value).encode()
-
-
-def _files(op: Operation, files: list[str]) -> dict[str, Path]:
-    form = _content(op).get(MULTIPART)
-    if form is None:
-        if files:
-            raise CliError(Exit.USAGE, f"{op.id} takes no file")
-        return {}
-    schema = form.get("schema", {})
-    fields = {name for name, prop in schema.get("properties", {}).items() if prop.get("format") == "binary"}
-    found: dict[str, Path] = {}
-    for item in files:
-        name, equals, at_path = item.partition("=")
-        if not equals or not at_path.startswith("@"):
-            raise CliError(Exit.USAGE, f"'{item}' is not field=@path")
-        if name not in fields:
-            raise CliError(Exit.USAGE, f"{op.id} has no file field '{name}' (it takes: {', '.join(sorted(fields))})")
-        path = Path(at_path[1:])
-        if not path.is_file():
-            raise CliError(Exit.USAGE, f"No file at {path}")
-        found[name] = path
-    missing = [name for name in schema.get("required", []) if name in fields and name not in found]
-    if missing:
-        raise CliError(Exit.USAGE, f"{op.id} needs --file {missing[0]}=@path")
-    return found
-
-
-def answers_binary(op: Operation) -> bool:
-    """Whether a success of `op` answers bytes that are neither JSON nor text."""
-    for status, answer in op.spec.get("responses", {}).items():
-        if status.startswith("2"):
-            for media in answer.get("content", {}):
-                if not _is_json(media) and not media.startswith("text/"):
-                    return True
-    return False
-
-
-def _is_json(media: str) -> bool:
-    return media == JSON or media.endswith("+json")
-
-
-def dry_run(connection: Connection, op: Operation, prepared: Prepared) -> dict[str, Any]:
-    """The request as it would go, without the key: the method, the URL, and the body or the files."""
-    request = connection.client.build(op.method, prepared.path, params=prepared.query or None)
-    shown: dict[str, Any] = {"method": op.method, "url": str(request.url)}
-    if prepared.body is not None:
-        shown["body"] = json.loads(prepared.body)
-    if prepared.files:
-        shown["files"] = {name: {"name": path.name, "bytes": path.stat().st_size}
-                          for name, path in prepared.files.items()}
-    return shown
-
-
-def send(connection: Connection, op: Operation, prepared: Prepared) -> httpx.Response:
-    """Send `prepared`, streamed; a read answered 429 waits and tries again. An answer that is not a success raises
-    `CliError` with the API's body."""
-    client = connection.client
-    retries = 0
-    while True:
-        with ExitStack() as files:
-            opened = {name: (path.name, files.enter_context(path.open("rb")))
-                      for name, path in prepared.files.items()}
-            request = client.build(op.method, prepared.path, params=prepared.query or None,
-                                   content=prepared.body, files=opened or None,
-                                   headers={"Content-Type": JSON} if prepared.body is not None else None)
-            response = client.send(request, stream=True)
-        if response.status_code == 429 and "read-only" in op.safety and retries < READ_RETRIES:
+            body = response.json() if response.read() else None
+        finally:
             response.close()
-            connection.sleep(_retry_after(response))
-            retries += 1
-            continue
-        if not response.is_success:
-            response.read()
-            response.close()
-            raise from_response(response)
-        return response
-
-
-def _retry_after(response: httpx.Response) -> float:
-    value = response.headers.get("Retry-After", "")
-    return float(value) if value.isdigit() else DEFAULT_RETRY_AFTER
-
-
-def write_answer(printer: Printer, response: httpx.Response, out: Path | None) -> None:
-    """The answer: to `out` when given; else JSON, text, or bytes to a stdout that is not a terminal."""
-    try:
-        if out is not None:
-            written = 0
-            try:
-                with out.open("wb") as target:
-                    for chunk in response.iter_bytes():
-                        target.write(chunk)
-                        written += len(chunk)
-            except OSError as error:
-                raise CliError(Exit.ERROR, f"Cannot write {out}: {error.strerror}") from None
-            printer.emit({"file": str(out), "bytes": written})
-            return
-        media = response.headers.get("Content-Type", "").split(";")[0].strip()
-        if _is_json(media) or media.startswith("text/") or not media:
-            content = response.read()
-            if not content:
-                return
-            if _is_json(media):
-                printer.emit(json.loads(content))
-            else:
-                printer.text(response.text)
-            return
-        if printer.terminal:
-            raise CliError(Exit.USAGE, "The answer is a file: save it with -o PATH")
-        printer.binary(response.iter_bytes())
-    finally:
-        response.close()
+        printer.emit(jobs.wait(connection, jobs.job_id_of(response.headers, body), request.timeout))
+        return
+    write_answer(printer, response, request.out)
 
 
 def register(app: typer.Typer) -> None:
@@ -237,21 +79,11 @@ def register(app: typer.Typer) -> None:
              yes: Annotated[bool, typer.Option("--yes", help="Run an operation marked destructive.")] = False,
              dry_run_: Annotated[bool, typer.Option(
                  "--dry-run", help="Print the request, without the API key, and send nothing.")] = False,
+             wait: WaitOption = False, timeout: jobs.TimeoutOption = jobs.DEFAULT_TIMEOUT,
              as_json: JsonOption = False, fields: FieldsOption = None) -> None:
         """Call any operation of the API by its operationId."""
         connection = ctx.find_root().obj
         assert isinstance(connection, Connection)
         printer = connection.output(force_json=as_json, fields=fields)
-        op = connection.schema.operation(operation_id)
-        if op.spec.get("x-access") == "panel-only":
-            raise CliError(Exit.FORBIDDEN, f"{op.id} is done in the panel only: no API key reaches it")
-        prepared = prepare(op, params or [], body, file or [])
-        if dry_run_:
-            printer.emit(dry_run(connection, op, prepared))
-            return
-        if "destructive" in op.safety and not yes:
-            raise CliError(Exit.USAGE, f"{op.id} is destructive: add --yes to run it (--dry-run shows what it "
-                                       f"would send)")
-        if out is None and answers_binary(op) and printer.terminal:
-            raise CliError(Exit.USAGE, f"{op.id} answers a file: save it with -o PATH")
-        write_answer(printer, send(connection, op, prepared), out)
+        run(connection, printer, Request(operation_id, params or [], body, file or [], out, yes, dry_run_, wait,
+                                         timeout))
