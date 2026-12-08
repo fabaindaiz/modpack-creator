@@ -9,7 +9,7 @@ from typing import Annotated
 from fastapi import Path
 
 # An ObjectId as MongoDB and the API write it: 24 lowercase hex characters.
-OBJECT_ID = r"^[0-9a-f]{24}$"
+OBJECT_ID = r"^[0-9a-fA-F]{24}$"
 
 # Their descriptions are short: the modpack ones repeat in each of its ~30 operations, and the tag's slice of the
 # schema has a size budget (tests/test_llm_docs.py). The pattern already says the form.

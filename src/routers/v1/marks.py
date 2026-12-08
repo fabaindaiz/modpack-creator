@@ -106,7 +106,12 @@ def add_marks(app: FastAPI, schema: dict[str, Any], operation_id: Callable[[APIR
             endpoint = endpoints.get(op.get("operationId", ""))
             if endpoint is None:
                 continue
-            level, areas = access(endpoint)
+            try:
+                level, areas = access(endpoint)
+            except (OSError, TypeError):
+                # No source to read (a lambda, an image of .pyc files): say so rather than guess, and never fail the
+                # schema (review of 2026-12-07).
+                level, areas = "unknown", {}
             op["x-access"] = level
             if areas:
                 op["x-areas"] = areas

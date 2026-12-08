@@ -76,3 +76,13 @@ def test_mod_row_native_is_an_enum_or_null():
     values = {v for option in native.get("anyOf", [native]) for v in option.get("enum", [])}
     assert values == {"alcanza", "detrás", "otro canal"}
     assert {"type": "null"} in native.get("anyOf", [])
+
+
+def test_an_update_check_stored_with_an_old_kind_still_reads():
+    """Before T9 a release outside the pack's channels was stored as `kind: "release"` (review of 2026-12-07): it reads,
+    as a plain update."""
+    from src.model.modpack import AvailableUpdate
+
+    update = AvailableUpdate.model_validate({"project_id": "P", "from_version": "1", "to_version": "2",
+                                             "kind": "release"})
+    assert update.kind == ""

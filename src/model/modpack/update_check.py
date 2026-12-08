@@ -1,6 +1,6 @@
 from beanie import Document, PydanticObjectId
 from datetime import datetime
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from pymongo import ASCENDING, DESCENDING, IndexModel
 from typing import Literal, Optional
 
@@ -27,6 +27,13 @@ class AvailableUpdate(BaseModel):
     # of the mod's exception; "leaves_beta", a stable that ends the exception of a mod on a beta or
     # alpha. Empty in checks stored before this field.
     kind: UpdateKind = ""
+
+    @field_validator("kind", mode="before")
+    @classmethod
+    def _old_kinds_read_as_plain(cls, value: object) -> object:
+        """Before T9 a release outside the pack's channels was stored as "release": it reads as a plain update
+        (review of 2026-12-07)."""
+        return value if value in ("", "beta", "alpha", "leaves_beta") else ""
 
     @model_validator(mode="after")
     def _title_falls_back_to_the_id(self) -> "AvailableUpdate":

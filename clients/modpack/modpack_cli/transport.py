@@ -28,7 +28,9 @@ class Client:
         self.config = config
         self.timeout = timeout
         self._http = httpx.Client(base_url=config.require_url(), headers={"User-Agent": USER_AGENT},
-                                  transport=transport, timeout=timeout, follow_redirects=False)
+                                  transport=transport, timeout=timeout, follow_redirects=False,
+                                  # A proxy from the environment would carry the key; http goes only to localhost.
+                                  trust_env=False)
 
     def __repr__(self) -> str:
         return f"Client({self.config.url!r})"

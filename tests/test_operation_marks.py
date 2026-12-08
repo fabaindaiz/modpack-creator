@@ -113,3 +113,18 @@ def test_a_panel_only_operation_stays_in_the_schema():
     ops = by_operation_id()
     assert ops["server_update_build"]["x-access"] == "panel-only"
     assert len(route_contexts()) == len(ops)
+
+
+def test_an_endpoint_without_readable_source_gets_unknown_access_and_the_schema_still_builds():
+    """Review of 2026-12-07: the marks read each endpoint's source; one without it (a lambda in an image of .pyc
+    files) must not make `/openapi.json` a 500."""
+    from fastapi import FastAPI
+
+    from src.routers.v1.marks import add_marks
+
+    app = FastAPI()
+    endpoint = eval("lambda: None")  # no source file to read
+    app.get("/v1/x", operation_id="x_get")(endpoint)
+    schema = add_marks(app, app.openapi(), lambda route: route.operation_id or route.name)
+    op = schema["paths"]["/v1/x"]["get"]
+    assert op["x-access"] == "unknown" and op["x-safety"] == ["read-only", "idempotent"]

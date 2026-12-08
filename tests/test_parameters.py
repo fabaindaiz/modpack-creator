@@ -9,7 +9,7 @@ from typing import Any
 
 from tests.test_openapi import operations, schema
 
-OBJECT_ID = "^[0-9a-f]{24}$"
+OBJECT_ID = "^[0-9a-fA-F]{24}$"
 # The path parameters that name a MongoDB document, by the path they appear in.
 DOCUMENT_IDS = {("/v1/modpack/", "id"), ("/v1/note/", "note_id"), ("/v1/knowledge/", "issue_id"), ("/v1/job/", "id")}
 
@@ -49,3 +49,10 @@ def test_a_malformed_modpack_id_is_a_422_before_anything_is_looked_up():
     app.dependency_overrides[get_current_actor] = lambda: key_actor(EDIT_ALL)
     response = TestClient(app, base_url="https://testserver").get("/v1/modpack/not-an-id")
     assert response.status_code == 422 and response.json()["code"] == "invalid_request"
+
+
+def test_an_uppercase_document_id_is_still_accepted():
+    """Review of 2026-12-07: `PydanticObjectId` takes uppercase hex, and clients that wrote ids by hand did."""
+    import re
+
+    assert re.fullmatch(OBJECT_ID.strip("^$"), "65F0C0FFEE0000000000ABCD")

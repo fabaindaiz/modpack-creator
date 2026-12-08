@@ -228,6 +228,15 @@ def test_through_the_harness_a_bad_key_is_exit_3_with_the_apis_body(harness: Har
         assert key not in caught.value.message and harness.key not in caught.value.message
 
 
+def test_through_the_harness_a_key_without_the_area_is_exit_4(harness: Harness) -> None:
+    """The doubles keep the services' key rules (review of 2026-12-07): a key with only Servers cannot list modpacks,
+    and the answer is the server's 403, not the double's list."""
+    with pytest.raises(CliError) as caught:
+        harness.connect(harness.narrow_key).client.request("GET", "/v1/modpack")
+    assert caught.value.exit == Exit.FORBIDDEN and caught.value.body["code"] == "insufficient_scope"
+    assert harness.connect(harness.narrow_key).client.request("GET", "/v1/server").status_code == 200
+
+
 def test_through_the_harness_404_and_422(harness: Harness) -> None:
     with pytest.raises(CliError) as missing:
         harness.client.request("GET", f"/v1/modpack/{UNKNOWN_PACK}")
@@ -291,3 +300,10 @@ def test_through_the_harness_an_unknown_job_is_404(harness: Harness) -> None:
     with pytest.raises(CliError) as caught:
         harness.client.request("GET", f"/v1/job/{'e' * 24}")
     assert caught.value.exit == Exit.NOT_FOUND
+
+
+def test_it_ignores_proxy_settings_from_the_environment() -> None:
+    """Review of 2026-12-07: with `HTTP_PROXY` set, a request to http://localhost would carry the key through the
+    proxy in clear."""
+    client = Client(Config(url="http://localhost:8000", api_key=KEY))
+    assert client._http.trust_env is False

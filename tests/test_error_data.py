@@ -10,6 +10,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+from typing import Any
+
 from fastapi.testclient import TestClient
 
 from src.exceptions import (ERROR_CODES, STATUS_CODES, BuildBlocked, CatalogPending, DowngradeRefused,
@@ -146,3 +148,20 @@ def test_a_route_answers_the_data():
         main.app.router.routes[:] = [r for r in main.app.router.routes
                                      if getattr(r, "path", "") != "/v1/_test_catalog_pending"]
     assert response.status_code == 409 and response.json()["job_id"] == "abc"
+
+
+def test_a_429_whose_retry_after_is_not_a_number_still_answers_429():
+    error = HTTP_429_TOO_MANY_REQUESTS("busy")
+    error.headers = {"Retry-After": "Wed, 21 Oct 2026 07:28:00 GMT"}
+    data, headers = body(error)
+    assert data["code"] == "too_many_requests" and "retry_after" not in data
+    assert headers["retry-after"] == "Wed, 21 Oct 2026 07:28:00 GMT"
+
+
+def test_the_data_of_an_error_never_replaces_its_detail_or_code():
+    class Loud(HTTP_429_TOO_MANY_REQUESTS):
+        def extra(self) -> dict[str, Any]:
+            return {"detail": "other", "code": "other"}
+
+    data, _ = body(Loud("busy"))
+    assert (data["detail"], data["code"]) == ("busy", "too_many_requests")

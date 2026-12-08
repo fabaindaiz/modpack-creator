@@ -91,10 +91,11 @@ async def http_error_handler(request: _Request, exc: Exception) -> _Response:
     if not _is_body_allowed_for_status_code(exc.status_code):
         return _Response(status_code=exc.status_code, headers=headers)
     extra = exc.extra() if isinstance(exc, ApiError) else {}
-    if exc.status_code == 429 and headers and "Retry-After" in headers:
-        # The same wait in the body, for a client that reads only the body (T8).
+    if exc.status_code == 429 and headers and str(headers.get("Retry-After", "")).isdigit():
+        # The same wait in the body, for a client that reads only the body (T8); a date stays only in the header.
         extra = {**extra, "retry_after": int(headers["Retry-After"])}
-    return _JSONResponse({"detail": exc.detail, "code": error_code(exc), **_jsonable_encoder(extra)},
+    # The data never replaces the detail or the code.
+    return _JSONResponse({**_jsonable_encoder(extra), "detail": exc.detail, "code": error_code(exc)},
                         status_code=exc.status_code, headers=headers)
 
 

@@ -13,6 +13,7 @@ routes the CLI's shortcuts use are small doubles in the dependency container:
 The CLI talks to it through `AppTransport`, an httpx transport that hands each request to a `TestClient` and records
 it, so a test sees exactly what the CLI sent. Later tasks extend the doubles here, keeping them small."""
 import asyncio
+import inspect
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Any, cast
@@ -25,7 +26,8 @@ from fastapi.testclient import TestClient
 
 from modpack_cli.config import Config
 from modpack_cli.transport import Client, Connection
-from src.exceptions import HTTP_404_NOT_FOUND, CatalogPending
+from src.exceptions import HTTP_404_NOT_FOUND, CatalogPending, InsufficientScope
+from src.library.auth.scopes import KEY_METHODS, key_all_packs, key_allows, key_pack, key_require
 from src.library.auth import api_key as api_key_module
 from src.library.resolution import Lock
 from src.model.jobs import Job
@@ -34,7 +36,10 @@ from src.model.pterodactyl import PterodactylServer
 from src.model.users.actor import Actor
 from src.model.users.api_key import ApiKeyPermissions
 from src.services.api_keys import ApiKeyService
-from src.services.modpack import ModList
+from src.services.jobs import JobService
+from src.services.modpack import ModList, ModpackService
+from src.services.pterodactyl import PterodactylService
+from src.services.update_check import UpdateCheckService
 from src.services.users import UsersService
 from tests._actors import EDITOR, RecordingAudit
 from tests.test_api_keys_service import FRESH, NOW, Clock, FakeKeys, FakeUsersDB, offline_documents, stored_user
@@ -193,6 +198,43 @@ def _server(server_id: str, name: str, bundle_id: str) -> PterodactylServer:
                              is_transferring=False, bundle_id=bundle_id)
 
 
+class KeyGuard:
+    """A double with the key rules of the service it stands for: each method the real class marks with `key_area` or
+    `key_closed` (`KEY_METHODS`) refuses a key as the real one would, before the double runs. Without it a test of a
+    403 would see the double's answer (review of 2026-12-07)."""
+
+    def __init__(self, double: Any, real: type) -> None:
+        self._double = double
+        self._real = real
+
+    def __getattr__(self, name: str) -> Any:
+        found = getattr(self._double, name)
+        rule = KEY_METHODS.get(f"{self._real.__name__}.{name}")
+        if rule is None or not callable(found):
+            return found
+        signature = inspect.signature(inspect.unwrap(getattr(self._real, name)))
+
+        async def guarded(*args: Any, **kwargs: Any) -> Any:
+            bound = signature.bind(None, *args, **kwargs)
+            actor = bound.arguments.get("actor")
+            if isinstance(actor, Actor) and actor.key is not None:
+                if rule.level is None:
+                    raise InsufficientScope(rule.reason or "No API key does this")
+                if not any(key_allows(actor, area, rule.level) for area in rule.areas):
+                    key_require(actor, rule.areas[0], rule.level)
+                if rule.all_packs:
+                    key_all_packs(actor)
+                if rule.pack is not None:
+                    value = bound.arguments.get(rule.pack)
+                    if value is None and rule.new_pack_if_none:
+                        key_all_packs(actor)
+                    elif value is not None:
+                        key_pack(actor, str(value))
+            return await found(*args, **kwargs)
+
+        return guarded
+
+
 @dataclass
 class Harness:
     connection: Connection
@@ -201,6 +243,8 @@ class Harness:
     modpacks: FakeModpacks
     jobs: FakeJobs
     servers: FakeServers
+    # A key with only read in Servers, for the answers a key without an area gets.
+    narrow_key: str = ""
 
     @property
     def client(self) -> Client:
@@ -228,17 +272,21 @@ def build_harness(monkeypatch: pytest.MonkeyPatch) -> Iterator[Harness]:
     keys = ApiKeyService(cast(Any, FakeKeys()), users, RecordingAudit(), clock=Clock())
     created = asyncio.run(keys.key_create(EDITOR, name="cli", permissions=PERMISSIONS, login_at=FRESH,
                                           all_packs=True))
+    narrow = asyncio.run(keys.key_create(EDITOR, name="servers", permissions=ApiKeyPermissions(servers="read"),
+                                         login_at=FRESH, all_packs=True))
     jobs = FakeJobs()
     modpacks, servers = FakeModpacks(jobs), FakeServers()
-    doubles: dict[str, Any] = {"apiKeyService": keys, "usersService": users, "modpackService": modpacks,
-                               "updateCheckService": FakeUpdateChecks(), "jobService": jobs,
-                               "pterodactylService": servers}
+    doubles: dict[str, Any] = {"apiKeyService": keys, "usersService": users,
+                               "modpackService": KeyGuard(modpacks, ModpackService),
+                               "updateCheckService": KeyGuard(FakeUpdateChecks(), UpdateCheckService),
+                               "jobService": KeyGuard(jobs, JobService),
+                               "pterodactylService": KeyGuard(servers, PterodactylService)}
     for name in SERVICES:
         getattr(main.container, name).override(providers.Object(doubles[name]))
     transport = AppTransport(TestClient(build_app(), base_url=URL, follow_redirects=False))
     connection = Connection(Config(url=URL, api_key=created.secret), transport=transport)
     try:
-        yield Harness(connection, transport, created.secret, modpacks, jobs, servers)
+        yield Harness(connection, transport, created.secret, modpacks, jobs, servers, narrow.secret)
     finally:
         connection.close()
         for name in SERVICES:

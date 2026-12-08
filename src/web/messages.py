@@ -506,8 +506,9 @@ def job_error_text(error: str) -> tuple[str, str]:
     bare = stored[prefix.end():] if prefix else stored
     if not bare:
         return GENERIC, stored
-    # The whole error first: a message may itself begin like a type ("Downgrade: JEI …", "FabricMod: through …").
-    if (spanish := _lookup(stored) or _lookup(bare)) is not None:
+    # The message without its type first, so an entry that begins with `(.+)` never swallows the type; then the
+    # whole error, for a message that itself begins like a type ("Downgrade: JEI …", "FabricMod: through …").
+    if (spanish := _lookup(bare) or _lookup(stored)) is not None:
         text = spanish
     elif bare != stored:
         text = bare if looks_spanish(bare) else GENERIC

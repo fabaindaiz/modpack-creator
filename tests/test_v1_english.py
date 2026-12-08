@@ -276,3 +276,13 @@ def test_the_panel_shows_the_spanish_it_showed_before(english, spanish):
 def test_a_job_error_stored_in_spanish_before_t6_still_shows():
     stored = "ValueError: El archivo no es un .mrpack: no es un zip"
     assert job_error_text(stored)[0] == "El archivo no es un .mrpack: no es un zip"
+
+
+@pytest.mark.parametrize("stored, spanish", [
+    ("ValueError: manifest.json is not valid JSON", "manifest.json no es JSON válido"),
+    ("MrpackError: The file is not a .mrpack: it is not a zip", "El archivo no es un .mrpack: no es un zip"),
+    ("KeyError: foo has no version 1.2", "foo no tiene la versión «1.2»"),
+])
+def test_a_stored_error_with_its_type_is_translated_without_the_type(stored, spanish):
+    """Review of 2026-12-07: a catalog entry that begins with `(.+)` must not swallow the exception's type."""
+    assert job_error_text(stored)[0] == spanish
