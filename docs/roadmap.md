@@ -133,7 +133,7 @@ el push los corre el dueño. Planes: `docs/superpowers/plans/2026-12-07-api-ia-p
    parámetros de T10 y los textos de ayuda y de error del CLI, todos en
    `docs/superpowers/plans/2026-12-07-api-ia-p2-textos.md`. El panel no cambia.
 3. Revisar con el dueño, tema por tema, `docs/research/2026-12-03-autonomia-y-verificaciones.md` (i-7985ee-6ecbad),
-   empezando por el push automático (E1, E2, E4). Hasta que lo decida, el push lo corre él: el sandbox no lee la clave SSH.
+   empezando por el push automático (E1, E2, E4). El push ya lo hace el agente (d-7985ee-603731); queda el resto de la investigación.
 4. El segundo barrido de cierre de la ronda visual (`./scripts/visual-sweep.sh`): se cortó por disco lleno. Si pasa
    igual que el primero (745 capturas, sin problemas), la ronda queda cerrada del todo.
 5. Para el dueño:
@@ -152,7 +152,7 @@ el push los corre el dueño. Planes: `docs/superpowers/plans/2026-12-07-api-ia-p
 - `npm ci` y el Chromium de Playwright;
 - no hace falta `.env.yaml`.
 
-**Para mezclar sin checkout dentro del sandbox:** `git fetch . design/f3-visual-y-api:main`. El push lo corre el dueño:
+**Para mezclar sin checkout dentro del sandbox:** `git fetch . <rama>:main`; un cambio de `.claude/skills/` (una versión del bundle) lo mezcla el dueño, porque el sandbox no deja escribir ahí. El push lo hace el agente (d-7985ee-603731). Antes, el push lo corría el dueño:
 el sandbox no lee la clave SSH.
 
 El deploy de F1 y de la tanda de pendientes (el dueño corre `./scripts/update.sh` en el servidor);
@@ -1713,14 +1713,14 @@ siguen siendo sus decisiones.
   `./scripts/test-mongo.sh` (y el barrido visual ya es `./scripts/visual-sweep.sh`).
 - **El ledger del plan va a mano** (2026-10-13): los scripts `task-start`/`task-done` del plugin de
   planes buscan «Task N» y los planes de aquí dicen «Tarea N». Costo: unas líneas a mano por tarea.
-- **El push va a mano:** el sandbox niega SSH, así que el dueño corrió cada push del período (4). Costo:
+- **El push va a mano — Resuelto (2026-12-08, d-7985ee-603731):** el agente hace el push; `git push *` corre fuera del sandbox y el guardia pregunta antes de uno forzado. Antes: el sandbox niega SSH, así que el dueño corrió cada push del período (4). Costo:
   un mensaje por push; es el límite del sandbox, no del repositorio. El 2026-10-30, otra vez: con el host
   permitido tampoco sale, porque el sandbox no deja leer `~/.ssh/id_*`.
   El 2026-12-03/04, otra vez: el dueño corrió tres pushes, tres borrados de ramas remotas y un listado del remoto,
   todos preparados por el agente. Con este período ya son más de diez comandos devueltos. Lo trata la investigación
   i-7985ee-6ecbad (E1) y la propuesta al bundle p-42cb8476f9, que pide una tabla de bloqueos intencionales y
   accidentales.
-- **Hatch dentro del sandbox** (i-7985ee-68d947, dos incidentes contados): el 2026-12-04, el gate falló al escribir los
+- **Hatch dentro del sandbox — Resuelto (2026-12-08, d-7985ee-603731):** las carpetas de hatch y uv están en `allowWrite`. Antes (i-7985ee-68d947, dos incidentes contados): el 2026-12-04, el gate falló al escribir los
   metadatos de hatch tras actualizarlo, y el dueño lo corrió; el 2026-12-07, el paquete nuevo del CLI hizo que hatch
   quisiera reinstalar el entorno, y el sandbox no deja escribir en `~/.cache/uv` ni en
   `~/Library/Application Support/hatch`: ningún gate ni commit dentro del sandbox, y el gate, los commits y el push del

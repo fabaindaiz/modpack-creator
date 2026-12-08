@@ -5,6 +5,55 @@ introducción. Los commits de este repositorio fueron `wip` sin cuerpo: el *por 
 no quedaba en ninguna parte, y una sesión no ve lo que otra aprendió. La referencia del formato
 está al final del archivo, para que nada entre este párrafo y la primera entrada capture texto.
 
+## 2026-12-08 · s-7985ee-b7fd92 — Bundle 0.0.43 on main, the agent pushes main with the guard wired
+
+**Qué.**
+- **El bundle a la 0.0.43 en `main`:** otra sesión había empalmado la 0.0.42 y la 0.0.43 en la rama
+  `chore/agent-guides-0.0.43`, sobre el `main` anterior. Sus dos commits se pasaron encima del `main` actual sin
+  checkout (`git merge-tree` y `commit-tree`). El único choque fue este registro: quedaron las tres entradas, las del
+  bundle arriba. `.agents/` y las skills quedaron idénticos a los de esa rama. El dueño mezcló con avance rápido.
+- **El agente hace el push de `main`** (d-7985ee-603731), como dice la 0.0.43:
+  - `git push *` en `excludedCommands`;
+  - el guardia `bundle.py hook guard`, conectado como hook de Bash;
+  - las carpetas de hatch y uv en `allowWrite`.
+- En el roadmap quedan resueltas dos fricciones: «el push va a mano» y «hatch dentro del sandbox».
+
+**Áreas.** `.agents/`, `.claude/skills/`, `.claude/settings.json`, `docs/decisions.md`, `docs/roadmap.md`.
+
+**Por qué.** El dueño pidió «actualiza a la última versión de agents-knowledge» y después «cambia los permisos para
+poder tú, de acuerdo al protocolo de agents».
+
+**Arquitectura.** ✅ Cumple: el modo (b) de `.agents/method/templates/blocks.md`, el sandbox encendido con el guardia
+conectado, y en `excludedCommands` solo lo más estrecho (`git push *`).
+
+**Qué salió mal en el camino.**
+- El primer push del agente lo rechazó el permiso. Era la regla vieja, «el push de `main` es del dueño»; la
+  configuración del usuario ya decía otra cosa.
+- El gate en una copia del árbol falló una vez porque el audit lee el historial y la copia no tenía commits, y otra en
+  `test_the_package_is_installed_with_its_version`, porque el paquete instalado apunta al árbol principal. Las dos
+  fallas son de la copia, no del empalme.
+- La mezcla del bundle la tuvo que correr el dueño: el sandbox no deja escribir en `.claude/skills/`, y ese bloqueo es
+  fijo del harness, no de la configuración.
+
+**Qué quedó sin hacer.**
+- Las ramas viejas del empalme: `chore/agent-guides-0.0.43` (con un worktree de otra sesión) y
+  `chore/agent-guides-0.0.42`, en el remoto.
+- `docs/blocks.md`, la tabla opcional de bloqueos de la 0.0.43: no se copió.
+
+**No verificado.** Que el guardia lea bien toda forma de push que el dueño use. Se probaron un push normal, uno con
+`--force`, uno con `+main`, un `reset --hard` y un `--no-verify`.
+
+**Medido.** `bundle.py verify`: 0.0.43 verificada. Gate en la copia: bundle, audit y mypy sin problemas, 2990 tests
+pasados, y uno fallido por la copia.
+
+**Tarjetas y chequeos.** `bundle.py check-local`: sin avisos para este repositorio. El guardia, probado a mano con
+cinco comandos y una vez conectado.
+
+**Revisión.** Ninguna en contexto limpio: es configuración y un bundle ya verificado.
+
+**Aprendido.** Local: una versión del bundle que toca `.claude/skills/` la mezcla el dueño mientras el sandbox no deje
+escribir ahí (en el roadmap, «Para mezclar sin checkout»). Captured: en el roadmap.
+
 ## 2026-12-07 · s-7985ee-b698b3 — El bundle a la 0.0.43
 
 **Qué.** El bundle en `.agents/` pasa de la 0.0.42 a la 0.0.43, empalmado desde el home sobre la rama de la 0.0.42 (sin mezclar todavía). Lo que una sesión aquí hace distinto: el agente puede hacer el push de `main` él mismo, después del gate, los trailers y la revisión de privacidad, salvo que la regla propia de este repositorio lo reserve al dueño (aquí manda la propia); el guardia, donde está cableado, pasa un push normal a `main`, pregunta antes de uno forzado, un `--mirror`, un borrado del `main` remoto o un ajuste `mirror`/`push` de un remoto, y lo niega en una máquina con `push_main = "owner"` en sus preferencias (`bundle.py prefs`). El guardia lee además como bash los comentarios, los escapes, las comillas ANSI-C y las líneas continuadas.

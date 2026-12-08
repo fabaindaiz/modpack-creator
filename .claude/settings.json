@@ -28,7 +28,9 @@
         "./.env.yaml"
       ],
       "allowWrite": [
-        "~/Library/Application Support/agent-guides/r-7985ee"
+        "~/Library/Application Support/agent-guides/r-7985ee",
+        "~/Library/Application Support/hatch",
+        "~/.cache/uv"
       ]
     },
     "network": {
@@ -40,7 +42,8 @@
       "podman *",
       "./scripts/test-mongo.sh",
       "./scripts/visual-sweep.sh",
-      "./scripts/visual-probe.sh *"
+      "./scripts/visual-probe.sh *",
+      "git push *"
     ]
   },
   "attribution": {
@@ -56,6 +59,10 @@
           {
             "type": "command",
             "command": "python3 -I \"$CLAUDE_PROJECT_DIR/scripts/hooks/no_stdin.py\""
+          },
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && python3 -I .agents/tools/bundle.py hook guard"
           }
         ]
       }
