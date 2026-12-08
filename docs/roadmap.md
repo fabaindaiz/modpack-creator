@@ -819,6 +819,10 @@ De `docs/research/2026-12-03-api-lista-para-ia.md` §3. La prioridad 1 entra con
 **Prioridad 2, hecha (2026-12-07, s-7985ee-5d569c):** T6 a T11, cada una con su test; las decisiones del agente en
 d-7985ee-70dd46, d4e7b0, dad04d y 556422. La prioridad 2 empezó el 2026-12-07, a pedido del dueño: plan `docs/superpowers/plans/2026-12-07-api-ia-p2.md`, rama `feat/api-ia-p2`; T11 con esquema por tag y página markdown por operación (d-7985ee-20ac69). La 3 reabre si el dueño lo pide o si un agente real que use la API tropieza con uno de estos huecos.
 
+**Prioridad 3, en curso (2026-12-08):** el dueño la pidió; plan `docs/superpowers/plans/2026-12-08-api-ia-p3.md`, rama
+`feat/api-ia-p3`, con la paginación por `Link` (d-7985ee-3560bf), las opciones sueltas recomendadas (d-7985ee-dd4415)
+y la corrida sola hasta el final (d-7985ee-47cbd1).
+
 ### El CLI `modpack` — Hecho en la rama `feat/cli-m1` (2026-12-08) · i-7985ee-55a133
 Pedido por el dueño el 2026-12-07: un CLI pensado sobre todo para que una IA use la aplicación, y que sirva a una
 persona. Investigación `docs/research/2026-12-07-cli-para-ia.md`, diseño aprobado
