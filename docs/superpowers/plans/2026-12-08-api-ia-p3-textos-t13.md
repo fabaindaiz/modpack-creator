@@ -102,7 +102,7 @@ nueva o cambiada de una propiedad de los esquemas de respuesta de `/v1`, en ingl
 ## IssueSide
 
 - `project_id`: The mod's Modrinth project id.
-- `title`: The mod's name when the issue was marked.
+- `title`: The mod's name when the issue was marked or last edited. (revisión)
 - `broken_from`: The first version that breaks, included; null when every version before `fixed_in` breaks, or it is not known.
 - `fixed_in`: The first version that works again, left out of the range; null when no fix is known.
 
@@ -122,11 +122,12 @@ nueva o cambiada de una propiedad de los esquemas de respuesta de `/v1`, en ingl
 - `active`: Whether the job is still `queued` or `running`.
 - `attempts`: How many times a worker has started it.
 - `max_attempts`: How many attempts it gets before it ends as `failed`.
-- `owner`: The worker that holds it while it runs; null before its first attempt.
+- `owner`: The worker that holds it while it runs, and the last one once it ended; null while it waits to start,
+  its first time or a retry. (revisión)
 - `lease_until`: Until when its worker holds it without a heartbeat; after that, another worker may take it over.
 - `step`: The last step it finished; null before the first.
 - `checkpoint`: What each finished step recorded, by step name: a retry starts after them.
-- `error`: Why the last attempt failed; null while none has failed.
+- `error`: Why the last attempt failed; null while none has, and again once a later attempt succeeds. (revisión)
 - `created_at`: When it was queued.
 - `available_at`: Not started again before this time, after a failed attempt; null when it may start now.
 - `finished_at`: When it ended as `done` or `failed`; null until then.
@@ -169,7 +170,8 @@ nueva o cambiada de una propiedad de los esquemas de respuesta de `/v1`, en ingl
 ## Lock
 
 - `entries`: Every mod chosen, with its version and file, dependencies included.
-- `problems`: What could not be resolved; empty when nothing blocks a build.
+- `problems`: What could not be resolved. Empty is not enough to build: mods waiting for a server decision
+  (`server` `admin`) and an incomplete catalog block a build too (409 `build_blocked`). (revisión)
 - `suggestions`: Mods worth adding that nothing requires: optional dependencies and shader loaders.
 - `needs_projects`: Modrinth project ids whose versions the catalog still lacks; empty when the resolution is complete.
 - `needs_types`: Modrinth project ids whose type the catalog still lacks; empty when the resolution is complete.
@@ -318,7 +320,7 @@ nueva o cambiada de una propiedad de los esquemas de respuesta de `/v1`, en ingl
 - `downloads`: Its downloads on Modrinth when it was fetched.
 - `followers`: Its followers on Modrinth when it was fetched.
 - `categories`: Its Modrinth categories.
-- `additional_categories`: Its secondary Modrinth categories, not searchable there.
+- `additional_categories`: Its additional Modrinth categories, beside the featured ones in `categories`. (revisión)
 - `versions`: The ids of all its Modrinth versions.
 - `game_versions`: The Minecraft versions some version of it supports.
 - `loaders`: The loaders some version of it runs on, an open set such as `fabric`, `iris` or `datapack`.
@@ -478,10 +480,12 @@ nueva o cambiada de una propiedad de los esquemas de respuesta de `/v1`, en ingl
 
 - `_id`: The document id, a 24-hex ObjectId. (reemplaza: MongoDB document ObjectID)
 - `bundle_id`: The `_id` of the modpack checked.
-- `build_number`: The build checked: the modpack's recommended one then.
+- `build_number`: The build checked: the modpack's recommended one then, else its latest; 0 when a failed check
+  found neither, or could not read the modpack. (revisión)
 - `checked_at`: When Modrinth was asked.
 - `updates`: The newer versions Modrinth has for the build's mods.
-- `error`: Why the check failed, when Modrinth did not answer; null when it did.
+- `error`: Why the check failed, as `Type: message`: Modrinth not answering, no build to check, or another error;
+  null when it did not fail. (revisión)
 - `notified_digest`: A digest of the updates this check announced, so the same ones are not announced twice; null when it announced nothing.
 
 ## UsersInternal

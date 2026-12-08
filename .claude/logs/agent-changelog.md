@@ -5,6 +5,104 @@ introducción. Los commits de este repositorio fueron `wip` sin cuerpo: el *por 
 no quedaba en ninguna parte, y una sesión no ve lo que otra aprendió. La referencia del formato
 está al final del archivo, para que nada entre este párrafo y la primera entrada capture texto.
 
+## 2026-12-08 · s-7985ee-e8142a — AI-ready API priority 3, run unattended in three lanes
+
+**Qué.** «Lista para IA», prioridad 3, completa (plan `docs/superpowers/plans/2026-12-08-api-ia-p3.md`):
+- **T12, la paginación** (395ad17): las cinco listas de `/v1` que crecen se leen por páginas. El cuerpo sigue siendo
+  una lista, con `limit` de 1 a 200 (100 por defecto), el cursor `before` y `Link: rel="next"`. El atajo `modpacks`
+  del CLI sigue las páginas, y CORS expone `Link`.
+- **T14 a T18, la documentación de cada operación** (890eb7d):
+  - el 403 `insufficient_scope` nombra el permiso que falta;
+  - `/llms.txt` gana las secciones de versiones e idempotencia;
+  - cada POST dice si se puede repetir;
+  - seis operaciones del flujo traen un ejemplo de respuesta;
+  - cada operación tiene al menos tres frases.
+- **T13, las propiedades** (158030d): cada propiedad de una respuesta tiene su descripción (367 nuevas), y `_id` es
+  obligatorio en las respuestas leídas de la base.
+- **Dos rondas de revisión, y sus arreglos** (bd2da14, cb1611d).
+
+Antes de lanzar la corrida, el dueño decidió tres cosas: d-7985ee-3560bf, dd4415 y 47cbd1. Las decisiones que tomé
+en su nombre, por ser reversibles, están en d-7985ee-e67a19, b6f6d5, 0075cb y 8cacca.
+
+**Áreas.**
+- `src/routers/v1/`, `src/services/`, `src/database/`, `src/model/`, `src/library/`;
+- `src/web/llms.md`, `main.py` (CORS) y `clients/modpack/`;
+- los tests;
+- el plan, las listas de textos, `docs/decisions.md` y `docs/roadmap.md`.
+
+**Por qué.** El dueño pidió «continúa con las siguientes propuestas para completar ia». Eligió la paginación por
+`Link`, las opciones sueltas recomendadas y correrlo solo hasta el final.
+
+**Arquitectura.** ✅ Cumple. Los routers solo inyectan servicios, y las páginas tienen métodos nuevos en los
+servicios, así que el panel no cambia. Hay un desvío, registrado: `knowledge_find` cambió de forma (d-7985ee-8cacca).
+
+**Qué salió mal en el camino.**
+- **Los worktrees de los carriles salieron de `main` (14f7b39) y no de la rama del plan.** No dolió, porque el plan
+  solo tocaba documentos. Es lo que avisa la tarjeta `an-isolated-copy-is-not-the-working-checkout`.
+- **Topes de tamaño subidos por delegados.** Dos carriles subieron por su cuenta el tope de tamaño del esquema (un
+  chequeo que «solo baja»). Los revisé y los dejé en lo medido, una sola vez, como decisión del agente (d-7985ee-b6f6d5).
+- **Comentarios rotos.** Un comentario sin `#` en `tests/test_llm_docs.py` rompió el audit una vez, y el commit falló
+  como debía.
+- **Un id de roadmap inventado.** Lo escribí a mano (i-7985ee-570636); `bundle.py ids` no lo ve, porque el título
+  mismo lo define. Lo noté al acuñar el siguiente, y se reemplazó antes del commit. Contado en el registro, es el
+  quinto incidente de un id inventado: va al roadmap (i-7985ee-2575e7).
+- **Un `git stash` en el árbol compartido**, para ver un rojo, contra el consejo del harness. Lo apliqué por su sha y
+  lo borré.
+- **Un rojo falso.** El rojo del test de `_id` sin `null` era un `NameError` y no lo que medía. Lo vi al correrlo y lo
+  repetí hasta verlo fallar por la razón correcta.
+- **`bundle.py close` sigue en rojo en `delegates`** (4 a la vez sobre 3). Es el exceso de la parte anterior de esta misma sesión, el plan del CLI, ya registrado; esta corrida tuvo como máximo 3 vivos (los tres carriles, y después dos revisores).
+- **Un test de 409 sin rojo previo.** El test del 409 de `knowledge_mark` (primera ronda) no se vio fallar antes del
+  arreglo, porque necesita MongoDB. Los tres tests de la segunda ronda sí: los vi en rojo en test-mongo antes del
+  arreglo.
+
+**Qué quedó sin hacer.**
+- Los textos «sin ver» de la prioridad 3. Son del dueño, en la página https://claude.ai/artifact/PWUxwLGkVLALRRX77yBvLw y en
+  `docs/superpowers/plans/2026-12-08-api-ia-p3-textos-*.md`.
+- Los índices por `_id` de las listas paginadas (i-7985ee-dd9ba4).
+- Las respuestas de error compartidas que bajarían el tamaño del esquema (i-7985ee-661163, del dueño).
+- El `null` de un ejemplo de cuerpo que no se publica (i-7985ee-570635).
+
+**Desvío del plan.** No hubo búsquedas de Modrinth por `offset`: ninguna ruta de `/v1` llama a la búsqueda de
+Modrinth, y el catálogo pagina por `_id` como las demás listas.
+
+**No verificado.**
+- Un agente de IA real contra el servidor real.
+- El esquema leído por un cliente real.
+- El CLI bajo una app servida con prefijo de ruta (hoy no aplica).
+
+**Medido.**
+- Gate: 3195 pasados.
+- test-mongo: 3775 pasados y ninguno saltado, sobre bd2da14 y otra vez sobre los arreglos de la segunda ronda.
+- El tag `modpack` mide 172,5 KB.
+- Sin cifras de uso: se miden solo con `usage measure`.
+
+**Tarjetas y chequeos.**
+- `an-isolated-copy-is-not-the-working-checkout`, `refusal-must-not-read-like-an-answer` y
+  `documented-defaults-drift-from-code`;
+- el gate en cada commit, test-mongo dos veces, `bundle.py decisions` e `ids`.
+
+**Revisión.** Dos rondas en contexto limpio:
+- **Primera ronda**, con dos revisores en paralelo:
+  - T12: 0 importantes, 3 menores y 4 detalles;
+  - T13 a T18: 2 importantes (`build_create` marcado como repetible, y un `kind` de trabajo inexistente en un
+    ejemplo), 7 menores y 8 detalles.
+- **Segunda ronda**, sobre los arreglos: 0 importantes, 3 menores y 5 detalles.
+
+Todo se arregló con test primero. Solo dos hallazgos fueron al roadmap con su razón: los índices, y el prefijo de
+ruta, que no aplica.
+
+**Aprendido.**
+- **General:** un ejemplo validado solo contra el modelo deja pasar un valor que el esquema publicado no admite cuando
+  el modelo tipa `str` y publica un `enum`. Hay que validar el ejemplo contra el esquema publicado.
+- **General:** marcar un POST como repetible porque su trabajo es único *mientras corre* es falso para un agente que
+  reintenta después de que el trabajo terminó.
+- **General:** un doble de test que pagina en el orden contrario al de la base hizo que un arreglo correcto rompiera
+  seis tests. El doble tiene que ordenar como la base.
+- **Local:** las listas de textos «sin ver» se actualizan junto con cada arreglo de la revisión.
+
+Captured: d-7985ee-e67a19, b6f6d5, 0075cb y 8cacca; i-7985ee-dd9ba4 y 570635; los aprendizajes generales, para la
+próxima cosecha.
+
 ## 2026-12-08 · s-7985ee-930f59 — harvest through 2026-12-08
 
 **Qué.** La cosecha del 2026-12-02 al 2026-12-08. Leí el registro, los commits y los turnos del dueño (`bundle.py turns`),

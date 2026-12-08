@@ -142,7 +142,7 @@ el push los corre el dueño. Planes: `docs/superpowers/plans/2026-12-07-api-ia-p
    - la cabecera de una clave en el panel («Decisiones pendientes del dueño», 9).
 6. API keys, tarea 13 (documentación: `.env.default`, guía de instalación, referencias) y tarea 14 (revisión de
    seguridad completa).
-7. «Lista para IA», prioridad 3 (i-7985ee-43473e), con las opciones ya elegidas.
+7. «Lista para IA», prioridad 3: hecha el 2026-12-08 (i-7985ee-43473e). Del dueño: sus textos «sin ver», y decidir las respuestas de error compartidas (i-7985ee-661163), que vuelven a bajar el tamaño del esquema.
 8. F4.
 
 **En otra máquina:**
@@ -797,7 +797,7 @@ Revisión en contexto limpio del 2026-12-03, hallazgo 3: una clave con Servidore
 lectura permitida (d-7985ee-8b8143), pero carga el panel de juego. Servirla desde `panel_servers`, que ya guarda la
 lista. Unos 45 min con su test.
 
-### La API lista para IA, prioridades 2 y 3 — Hecha la 2 (2026-12-07), planeada la 3 · i-7985ee-43473e
+### La API lista para IA, prioridades 2 y 3 — Hechas (2026-12-07 y 2026-12-08) · i-7985ee-43473e
 De `docs/research/2026-12-03-api-lista-para-ia.md` §3. La prioridad 1 entra con la tarea 12 del plan de API keys
 (d-7985ee-bba5b4). Queda:
 - **Prioridad 2** (unos 735 min):
@@ -819,7 +819,7 @@ De `docs/research/2026-12-03-api-lista-para-ia.md` §3. La prioridad 1 entra con
 **Prioridad 2, hecha (2026-12-07, s-7985ee-5d569c):** T6 a T11, cada una con su test; las decisiones del agente en
 d-7985ee-70dd46, d4e7b0, dad04d y 556422. La prioridad 2 empezó el 2026-12-07, a pedido del dueño: plan `docs/superpowers/plans/2026-12-07-api-ia-p2.md`, rama `feat/api-ia-p2`; T11 con esquema por tag y página markdown por operación (d-7985ee-20ac69). La 3 reabre si el dueño lo pide o si un agente real que use la API tropieza con uno de estos huecos.
 
-**Prioridad 3, en curso (2026-12-08):** el dueño la pidió; plan `docs/superpowers/plans/2026-12-08-api-ia-p3.md`, rama
+**Prioridad 3, hecha (2026-12-08):** T12 a T18, dos rondas de revisión, en `main`. Falta del dueño: aprobar sus textos «sin ver» (`docs/superpowers/plans/2026-12-08-api-ia-p3-textos-*.md`, y la página https://claude.ai/artifact/PWUxwLGkVLALRRX77yBvLw). El dueño la pidió; plan `docs/superpowers/plans/2026-12-08-api-ia-p3.md`, rama
 `feat/api-ia-p3`, con la paginación por `Link` (d-7985ee-3560bf), las opciones sueltas recomendadas (d-7985ee-dd4415)
 y la corrida sola hasta el final (d-7985ee-47cbd1).
 
@@ -1642,6 +1642,16 @@ sesión. Cualquier cuenta del proveedor opera los servidores de Pterodactyl.
 ## Proceso y herramientas
 
 Fricción vista al menos dos veces, con su costo.
+
+### Ids de registro escritos a mano en vez de acuñados — Abierta (2026-12-08) · i-7985ee-2575e7
+- **Cinco incidentes** (contados en el registro, no de memoria): un id de decisión como marcador en un docstring; un
+  id de roadmap como marcador en un informe; i-7985ee-c7a2f1 (2026-12-02); dos ids de decisión en el borrador de la
+  guía de textos (2026-12-03); i-7985ee-570636 (2026-12-08). Todos se vieron antes del commit, ninguno por un chequeo.
+- **Por qué no lo ve nada:** `bundle.py ids` avisa de un id citado y no definido, pero un título de roadmap o una fila
+  de decisiones *define* el id que trae, inventado o no.
+- **Arreglo:** que `bundle.py id` anote cada id acuñado en un registro local de la máquina, y que un chequeo del gate
+  falle en un id definido en el diff que no está en ese registro. Es del bundle: propuesta en la próxima cosecha,
+  unos 60 min allá. Mientras tanto, disciplina: el id se acuña antes de escribir la fila.
 
 ### `.env.yaml` alcanzado por un comando fuera del sandbox — Abierta (2026-12-02) · i-7985ee-5bf19e
 - **Dos incidentes** (contados en el registro, no de memoria): el 2026-10-04 un agente cargó `.env.yaml` dentro del
