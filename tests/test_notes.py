@@ -85,9 +85,11 @@ def test_a_note_on_a_build_and_on_a_mod_version(mongo: MongoRunner) -> None:
 @pytest.mark.network
 def test_the_same_key_is_one_note(mongo: MongoRunner) -> None:
     async def scenario() -> tuple[bool, int]:
-        notes, _ = service()
+        notes, audit = service()
         first = await notes.create("b1", BUILD, "fails", "x", None, None, "same", EDITOR)
         again = await notes.create("b1", BUILD, "fails", "x", None, None, "same", EDITOR)
+        # A repeat writes nothing, the audit included (review of T15).
+        assert [e[0] for e in audit.events] == ["note.create"]
         return first.id == again.id, len(await notes.find("b1", build_number=15, actor=None))
 
     assert mongo(scenario) == (True, 1)

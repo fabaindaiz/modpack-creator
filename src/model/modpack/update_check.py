@@ -53,7 +53,7 @@ class UpdateCheck(AnswersItsId, Document):
     notification, so the same updates are not announced twice."""
     bundle_id: PydanticObjectId = Field(description="The `_id` of the modpack checked.")
     build_number: int = Field(description="The build checked: the modpack's recommended one then, else its latest; 0 when a failed "
-                              "check had neither.")
+                              "check found neither, or could not read the modpack.")
     checked_at: datetime = Field(description="When Modrinth was asked.")
     updates: list[AvailableUpdate] = Field(default_factory=list, description="The newer versions Modrinth has for "
                                            "the build's mods.")

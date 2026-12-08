@@ -238,8 +238,8 @@ async def server_scan(
     `server_scan_job` does: 202 with the `server_scan` job; poll `job_get`, then `server_scan_latest` for the result.
     Needs a session: no API key queues a scan, whatever its permissions (403 `insufficient_scope`). It only reads the
     server; until 0.3.2 this answered the scan itself, made inside the request (O6). Safe to repeat: while the
-    server has an active job asking again is a 409, and a later scan reads the server again and records what it
-    finds in place of the last scan.
+    server has an active job asking again is a 409, and a later scan reads the server again and is kept as the
+    newest of its scans.
     """
     return accepted(await jobs.enqueue_scan(id, actor=actor, full=full, directory=directory), response)
 
@@ -260,7 +260,7 @@ async def server_scan_job(
     Queue a scan of the server's mods, run by the job worker: 202 with the `server_scan` job; poll `job_get`. Needs a
     session: no API key queues a scan, whatever its permissions (403 `insufficient_scope`). It only reads the server.
     Safe to repeat: while the server has an active job asking again is a 409, and a later scan reads the server
-    again and records what it finds in place of the last scan.
+    again and is kept as the newest of its scans.
     """
     return accepted(await jobs.enqueue_scan(id, actor=actor, full=full), response)
 

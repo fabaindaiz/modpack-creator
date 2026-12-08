@@ -893,11 +893,17 @@ def _off_enum(example: Any, node: dict[str, Any], components: dict[str, Any], wh
     (review of T14: a job example of a kind that does not exist)."""
     while "$ref" in node:
         node = components[node["$ref"].rsplit("/", 1)[-1]]
-    for option in node.get("anyOf", []):
-        if option.get("type") != "null" and not _off_enum(example, option, components, where):
+    for part in node.get("allOf", []):
+        if found := _off_enum(example, part, components, where):
+            return found
+    options = node.get("anyOf", []) + node.get("oneOf", [])
+    if options:
+        live = [o for o in options if o.get("type") != "null"]
+        if example is None or any(not _off_enum(example, o, components, where) for o in live):
             return []
-    if "anyOf" in node:
-        return [where] if example is not None else []
+        return [f"{where}={example!r}"]
+    if "const" in node and example != node["const"]:
+        return [f"{where}={example!r}"]
     if "enum" in node and example not in node["enum"]:
         return [f"{where}={example!r}"]
     if isinstance(example, dict):

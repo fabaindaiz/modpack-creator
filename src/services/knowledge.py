@@ -160,11 +160,13 @@ def _game_versions(issue: KnownIssue) -> list[str]:
 KEY_TAKEN = "That key already belongs to another entry: open the form again"
 
 
-def _same_mark(issue: KnownIssue, first: IssueSide, second: Optional[IssueSide], actor: Actor) -> bool:
-    """Whether a stored entry is the one this mark would make: the same person and the same pair."""
+def _same_mark(issue: KnownIssue, bundle_id: str, first: IssueSide, second: Optional[IssueSide],
+               actor: Actor) -> bool:
+    """Whether a stored entry is the one this mark would make: the same person, the same pair, seen in the same
+    modpack (as a note's key is its author's in its pack). An entry edited since to another pair is no longer it."""
     pair = (issue.a.project_id, issue.b.project_id if issue.b else None)
-    return (issue.author.iss, issue.author.sub) == (actor.iss, actor.sub) and pair == (
-        first.project_id, second.project_id if second else None)
+    return ((issue.author.iss, issue.author.sub) == (actor.iss, actor.sub) and bundle_id in issue.seen_in
+            and pair == (first.project_id, second.project_id if second else None))
 
 
 class KnowledgeService:
@@ -268,22 +270,24 @@ class KnowledgeService:
         repeat = await self.knowledgeDB.find_by_key(key)
         note_ids = await self._of_pack(bundle_id, note_ids, repeat.note_ids if repeat is not None else ())
         first, second = await self._sides(a, b)
-        if repeat is not None and not _same_mark(repeat, first, second, actor):
+        if repeat is not None and not _same_mark(repeat, bundle_id, first, second, actor):
             raise HTTP_409_CONFLICT(KEY_TAKEN)
         existing = await self.knowledgeDB.find_pair(first.project_id, second.project_id if second else None)
         if existing is not None and existing.key != key:
             raise IssueExists(str(existing.id))
         now = self.clock()
+        new = KnownIssue(
+            a=first, b=second, game_version=game_version or None, loader=loader or None, status="suspected",
+            summary=summary.strip()[:SUMMARY_MAX], note_ids=note_ids, seen_in=[bundle_id],
+            author=actor.ref(), at=now, updated_at=now, key=key)
         try:
-            issue = await self.knowledgeDB.insert(KnownIssue(
-                a=first, b=second, game_version=game_version or None, loader=loader or None, status="suspected",
-                summary=summary.strip()[:SUMMARY_MAX], note_ids=note_ids, seen_in=[bundle_id],
-                author=actor.ref(), at=now, updated_at=now, key=key))
+            issue = await self.knowledgeDB.insert(new)
         except PairTaken:
             raise await self._pair_taken(first, second) from None
-        if not _same_mark(issue, first, second, actor):
+        if not _same_mark(issue, bundle_id, first, second, actor):
             raise HTTP_409_CONFLICT(KEY_TAKEN)
-        await self.audit.record(actor, "knowledge.mark", _target(str(issue.id)), {"bundle_id": bundle_id})
+        if issue is new:  # a repeat answers the stored entry and records nothing
+            await self.audit.record(actor, "knowledge.mark", _target(str(issue.id)), {"bundle_id": bundle_id})
         return await self._one(issue, actor)
 
     async def _pair_taken(self, a: IssueSide, b: Optional[IssueSide], issue_id: Optional[str] = None) -> HTTPException:

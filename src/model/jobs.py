@@ -41,8 +41,8 @@ class Job(AnswersItsId, Document):
     active: bool = Field(default=True, description="Whether the job is still `queued` or `running`.")
     attempts: int = Field(default=0, description="How many times a worker has started it.")
     max_attempts: int = Field(default=3, description="How many attempts it gets before it ends as `failed`.")
-    owner: Optional[str] = Field(default=None, description="The worker that holds it while it runs; null while it "
-                                 "waits to start, its first time or a retry.")
+    owner: Optional[str] = Field(default=None, description="The worker that holds it while it runs, and the last one "
+                                 "once it ended; null while it waits to start, its first time or a retry.")
     lease_until: Optional[datetime] = Field(default=None, description="Until when its worker holds it without a "
                                             "heartbeat; after that, another worker may take it over.")
     step: Optional[str] = Field(default=None, description="The last step it finished; null before the first.")

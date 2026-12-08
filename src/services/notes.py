@@ -65,13 +65,16 @@ class NoteService:
             if server.bundle_id != bundle_id:
                 raise HTTP_422_UNPROCESSABLE_ENTITY("That server is not linked to this modpack")
             server_name = server.name
-        note = await self.noteDB.insert(VersionNote(
+        new = VersionNote(
             bundle_id=bundle_id, **target.model_dump(), server_id=server_id or None, server_name=server_name,
             verdict=verdict, text=text.strip()[:TEXT_MAX], error=_error(error), author=actor.ref(), at=self.clock(),
-            key=key))
+            key=key)
+        note = await self.noteDB.insert(new)
         if (note.bundle_id, note.author.iss, note.author.sub) != (bundle_id, actor.iss, actor.sub):
             raise HTTP_409_CONFLICT(KEY_TAKEN)
-        await self.audit.record(actor, "note.create", _bundle(bundle_id), {"note_id": str(note.id), "verdict": verdict})
+        if note is new:  # a repeat answers the stored note and records nothing
+            await self.audit.record(actor, "note.create", _bundle(bundle_id),
+                                    {"note_id": str(note.id), "verdict": verdict})
         return note
 
     @key_area(Area.NOTES, "read")

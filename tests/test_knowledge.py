@@ -73,29 +73,35 @@ def test_marking_orders_the_pair_and_is_suspected(mongo: MongoRunner) -> None:
 
 @pytest.mark.network
 def test_the_same_key_is_one_entry(mongo: MongoRunner) -> None:
-    async def scenario() -> tuple[str, str]:
-        knowledge, _ = service()
-        return str((await mark(knowledge)).id), str((await mark(knowledge)).id)
+    async def scenario() -> tuple[str, str, list[str]]:
+        knowledge, audit = service()
+        first, second = str((await mark(knowledge)).id), str((await mark(knowledge)).id)
+        return first, second, [e[0] for e in audit.events]
 
-    first, second = mongo(scenario)
-    assert first == second
+    first, second, events = mongo(scenario)
+    # A repeat writes nothing, the audit included (review of T15).
+    assert first == second and events == ["knowledge.mark"]
 
 
 @pytest.mark.network
 def test_a_key_another_entry_holds_is_a_409_never_that_entry(mongo: MongoRunner) -> None:
     """`key` makes a repeat answer the same entry (T15), so it must be the same request: another person's key, or the
     same key for another pair, is a 409 that writes nothing, as for notes (review of T15)."""
-    async def scenario() -> tuple[int, int, list[str]]:
+    async def scenario() -> tuple[int, int, int, list[str]]:
         knowledge, audit = service()
         await mark(knowledge)
-        by_another = await refused(mark(knowledge, actor=OPERATOR, a=SideInput(project_id=SODIUM),
-                                        b=SideInput(project_id=FABRIC_API)))
+        # One change at a time: another person with the same pair, the same person with another pair, and the same
+        # person and pair from another modpack (an entry seen in b1 is not one recorded from b2).
+        by_another = await refused(mark(knowledge, actor=OPERATOR))
         other_pair = await refused(mark(knowledge, a=SideInput(project_id=SODIUM),
                                         b=SideInput(project_id=FABRIC_API)))
-        return by_another, other_pair, [e[0] for e in audit.events]
+        other_pack = await refused(knowledge.issue_mark(
+            "b2", SideInput(project_id=IRIS, broken_from=IRIS_BROKEN), SideInput(project_id=SODIUM), None, None,
+            "pantalla negra", [], "k1", EDITOR))
+        return by_another, other_pair, other_pack, [e[0] for e in audit.events]
 
-    by_another, other_pair, events = mongo(scenario)
-    assert (by_another, other_pair) == (409, 409) and events == ["knowledge.mark"]
+    by_another, other_pair, other_pack, events = mongo(scenario)
+    assert (by_another, other_pair, other_pack) == (409, 409, 409) and events == ["knowledge.mark"]
 
 
 @pytest.mark.network

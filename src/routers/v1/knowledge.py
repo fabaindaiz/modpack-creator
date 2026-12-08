@@ -97,7 +97,8 @@ async def knowledge_mark(
     """Mark a suspicion: two mods that fail together, or one version alone, seen in a modpack, with its notes. Needs a
     session, or an API key with edit in Knowledge that reaches that modpack. It is always a suspicion (an operator
     confirms it), a pair already in the base is a 409 that names it, and it only warns: no resolution changes. Safe to
-    repeat: the same `key` is the same entry, answered again; a `key` another entry holds is a 409."""
+    repeat: the same `key` from the same person, pair and modpack is the same entry, answered again; a `key` another
+    entry holds is a 409."""
     return await knowledge.issue_mark(issue.bundle_id, issue.a, issue.b, issue.game_version, issue.loader,
                                       issue.summary, issue.note_ids, issue.key, actor)
 
