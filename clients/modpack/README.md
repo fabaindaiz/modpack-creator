@@ -1,14 +1,108 @@
 # modpack
 
-The modpack-creator API from a terminal, for AI agents and people. The design is
-`docs/superpowers/specs/2026-12-07-cli-design.md`; installing, configuring and the commands are written here as the
-commands land (task 10 of `docs/superpowers/plans/2026-12-07-cli.md`).
+The modpack-creator API from a terminal, for AI agents and people. Every command calls the API with your personal API
+key, so it can do only what the key can; output is JSON when stdout is not a terminal. The design is
+`docs/superpowers/specs/2026-12-07-cli-design.md`.
 
 ## Install
 
 ```bash
 uv tool install ./clients/modpack     # or: pipx install ./clients/modpack
 ```
+
+## Example: an agent's first steps
+
+```bash
+export MODPACK_URL=https://modpacks.example
+export MODPACK_API_KEY_FILE=~/.config/modpack/key     # chmod 600
+modpack guide                        # the flow to follow, and a page per operation
+modpack modpacks --fields _id,name   # pick a modpack by its _id
+modpack resolve <id> --wait          # resolve it; if the catalog lacks something, wait and resolve again
+modpack add <id> sodium lithium      # add Modrinth projects, then resolve again
+modpack build <id> --wait            # build it and wait for the job (exit 10 if it fails)
+```
+
+Before an operation you have not used, read it: `modpack describe <operationId>`.
+
+## Commands
+
+The operations of the API, by their `operationId`:
+
+| Command | What it does |
+|---|---|
+| `modpack ops [--tag T]` | lists the operations, with `x-access` (who may call it) and `x-safety` (what it does) |
+| `modpack describe <operationId>` | prints the operation's page: parameters, body, answers, errors, marks |
+| `modpack call <operationId> [name=value ...]` | calls any operation (below) |
+| `modpack guide` | prints the server's guide for agents, `/llms.txt` |
+| `modpack schema [--tag T] [--operation ID]` | prints the OpenAPI schema, whole or cut |
+| `modpack refresh` | downloads the schema and the guide again |
+| `modpack help [--json]` | the help; with `--json`, every command and its arguments |
+
+The shortcuts, for the usual flow:
+
+| Command | Operations |
+|---|---|
+| `modpack modpacks` | `bundle_find` |
+| `modpack modpack <id>` | `bundle_get`, with every server the modpack is on (`server_find`) |
+| `modpack mods <id>` | `mod_list` |
+| `modpack resolve <id> [--wait]` | `modpack_resolve`; with `--wait`, a 202 is followed and the modpack resolved again |
+| `modpack add <id> <ref>...` | `project_add` |
+| `modpack build <id> [--wait]` | `build_create` |
+| `modpack job <id> [--wait]` | `job_get` |
+| `modpack servers [--modpack <id>]` | `server_find`; with `--modpack`, every server that modpack is on |
+
+### `call`
+
+- `name=value` goes to the path or query parameter of that name; repeat a name for a list. A name the operation
+  does not take is a usage error, before anything is sent.
+- `--body '<json>'`, `--body @file.json`, or `--body -` to read it from stdin.
+- `--file field=@path` uploads a file (multipart), never retried. `-o path` writes the answer to a file; a file
+  answer is never written to a terminal.
+- `--dry-run` prints the method, URL and body, without the key, and sends nothing.
+- `--yes` runs an operation marked `destructive`; without it the CLI stops with code 2.
+- An operation marked `panel-only` is refused with code 4: no API key reaches it, and the CLI does not spend a
+  request on it.
+
+### Waiting for a job
+
+A request that queues work answers 202 with a job. `--wait` (on `call`, `resolve` and `build`) and `modpack job
+<id> --wait` read the job every 2 s until it is `done` or `failed`, for up to 600 s (`--timeout S`). A failed job
+ends with code 10 and the timeout with 11; in JSON, the error carries the job's last state.
+
+### Retries
+
+A read (`x-safety` `read-only`) answered 429 waits what `Retry-After` says and tries again, three times at most. A
+write is never sent twice: a lost answer does not say whether it happened.
+
+## Output
+
+- **JSON** when stdout is not a terminal, or with `--json`: the API's answer as it came.
+- **For a person** in a terminal: a table for a list, `key: value` lines for an object. Colour only there, never with
+  `NO_COLOR` set.
+- `--fields a,b.c` keeps only those fields, dots for nesting, in both.
+- **Errors go to stderr**: in JSON, the API's error body as it came (`{"detail", "code", …}`); the CLI's own errors as
+  `{"detail", "code"}`, the code being the exit code's name (`usage`, `forbidden`, `job_failed`, `timeout`, …). In a
+  terminal, `code: detail`.
+
+## The schema in cache
+
+`ops`, `describe`, `call` and the shortcuts read the server's schema from `$XDG_CACHE_HOME/modpack/` (or
+`~/.cache/modpack/`), one file per server, kept for an hour. An operation the cache does not know makes the CLI
+download the schema again before it fails; `modpack refresh` does it at once. The cache holds the schema and the
+guide, never the key.
+
+## `help --json`
+
+There is no standard for this; the form is:
+
+```json
+{"name": "modpack", "help": "…", "exit_codes": {"0": "success", "…": "…"},
+ "commands": [{"name": "call", "help": "…",
+               "params": [{"name": "operation_id", "kind": "argument", "flags": [], "required": true,
+                           "type": "str", "multiple": false, "default": null, "help": "…"}]}]}
+```
+
+`kind` is `argument` or `option`; `flags` are an option's spellings (`--body`, `-o`).
 
 ## Configure
 
@@ -21,20 +115,24 @@ uv tool install ./clients/modpack     # or: pipx install ./clients/modpack
 
 The environment wins over the file. The key is never a flag and never appears in any output.
 
+The key goes only to `MODPACK_URL`: never through a proxy from the environment, never after a redirect, never to
+another host a schema or a `Location` names. The CLI ignores the proxy variables, `.netrc`, `SSL_CERT_FILE` and
+`SSL_CERT_DIR` (httpx's `trust_env=False`): it trusts the system's and certifi's certificates only.
+
 ## Exit codes
 
 | Code | When |
 |---|---|
 | 0 | success |
 | 1 | an error none of the codes below names |
-| 2 | usage: a malformed command, parameter or body; destructive without `--yes` |
+| 2 | usage: a malformed command, parameter or body; destructive without `--yes`; a 400 of the API |
 | 3 | 401: no API key, or the key does not authenticate |
 | 4 | 403: the key does not reach it, or it is done in the panel only |
 | 5 | 404 |
 | 6 | 409: a conflict with the current state |
 | 7 | 422 of the API |
 | 8 | 429, after the retries of a read, or on a write |
-| 9 | 5xx, an external service down, or the server unreachable |
+| 9 | 5xx, an external service down, the server unreachable, or a connection cut while answering |
 | 10 | a job ended in `failed` |
 | 11 | `--timeout` ran out waiting for a job |
 

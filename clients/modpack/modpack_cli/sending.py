@@ -10,7 +10,8 @@ núcleo genérico» and «Seguridad de las acciones»), for `call`, the waits an
 - `write_answer`: to `-o`'s file, or JSON, text, or bytes to a stdout that is not a terminal."""
 import json
 import sys
-from contextlib import ExitStack
+from collections.abc import Iterator
+from contextlib import ExitStack, suppress
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -24,8 +25,12 @@ from modpack_cli.schema import Operation
 from modpack_cli.transport import Connection
 
 READ_RETRIES = 3
-# The wait when a 429 names none (the server always does; a proxy in front of it may not).
+# The wait when a 429 names none (the server always does; a proxy in front of it may not), and the longest one
+# honoured: a read that must wait longer ends with its 429 (exit code 8) rather than hang.
 DEFAULT_RETRY_AFTER = 1.0
+RETRY_AFTER_CAP = 60.0
+# A path value that is a dot segment: httpx removes it, and the request reaches another route than the one named.
+DOT_SEGMENTS = (".", "..")
 JSON = "application/json"
 MULTIPART = "multipart/form-data"
 
@@ -64,6 +69,8 @@ def _parameters(op: Operation, pairs: list[str]) -> tuple[str, dict[str, list[st
                 raise CliError(Exit.USAGE, f"{op.id} needs {name}=…")
             if len(values) > 1:
                 raise CliError(Exit.USAGE, f"{name} is part of the path: give it once")
+            if values[0] in DOT_SEGMENTS:
+                raise CliError(Exit.USAGE, f"{name}={values[0]} is not a value: it would reach another route")
             path = path.replace(f"{{{name}}}", quote(values[0], safe=""))
         elif values is not None:
             query[name] = values
@@ -85,6 +92,9 @@ def _body(op: Operation, body: str | None) -> bytes | None:
     if not takes_json:
         raise CliError(Exit.USAGE, f"{op.id} takes no JSON body")
     if body == "-":
+        if stdin_is_terminal():
+            raise CliError(Exit.USAGE, "--body - reads the body from stdin, which is a terminal: pipe the JSON in, or "
+                                       "use --body @file")
         text = sys.stdin.read()
     elif body.startswith("@"):
         try:
@@ -152,7 +162,12 @@ def dry_run(connection: Connection, op: Operation, prepared: Prepared) -> dict[s
     return shown
 
 
-def send(connection: Connection, op: Operation, prepared: Prepared) -> httpx.Response:
+def stdin_is_terminal() -> bool:
+    return sys.stdin.isatty()
+
+
+def send(connection: Connection, op: Operation, prepared: Prepared, *,
+         deadline: float | None = None) -> httpx.Response:
     """Send `prepared`, streamed; a read answered 429 waits and tries again. An answer that is not a success raises
     `CliError` with the API's body."""
     client = connection.client
@@ -166,58 +181,95 @@ def send(connection: Connection, op: Operation, prepared: Prepared) -> httpx.Res
                                    headers={"Content-Type": JSON} if prepared.body is not None else None)
             response = client.send(request, stream=True)
         if response.status_code == 429 and "read-only" in op.safety and retries < READ_RETRIES:
+            wait = _retry_after(response)
             response.close()
-            connection.sleep(_retry_after(response))
+            if deadline is not None and connection.clock() + wait > deadline:
+                # The wait would pass the deadline of what is waiting: that is its timeout, not a rate limit.
+                detail = f"{op.id} is rate limited for {wait:g} s more, past the time left to wait"
+                raise CliError(Exit.TIMEOUT, detail, body={"detail": detail, "code": "timeout"})
+            connection.sleep(wait)
             retries += 1
             continue
         if not response.is_success:
-            response.read()
-            response.close()
+            try:
+                client.read(response)
+            finally:
+                response.close()
             raise from_response(response)
         return response
 
 
-def fetch(connection: Connection, op: Operation, prepared: Prepared) -> tuple[int, httpx.Headers, Any]:
+def fetch(connection: Connection, op: Operation, prepared: Prepared, *,
+          deadline: float | None = None) -> tuple[int, httpx.Headers, Any]:
     """Send and read a JSON answer whole: its status, its headers and its body (None when it has none)."""
-    response = send(connection, op, prepared)
+    response = send(connection, op, prepared, deadline=deadline)
     try:
-        content = response.read()
+        content = connection.client.read(response)
     finally:
         response.close()
-    return response.status_code, response.headers, json.loads(content) if content else None
+    return response.status_code, response.headers, parse_json(connection, content) if content else None
+
+
+def parse_json(connection: Connection, content: bytes) -> Any:
+    """An answer that says it is JSON; one that is not came from something between the CLI and the server."""
+    try:
+        return json.loads(content)
+    except ValueError:
+        raise CliError(Exit.SERVER, f"{connection.config.url} answered something that is not JSON") from None
 
 
 def _retry_after(response: httpx.Response) -> float:
     value = response.headers.get("Retry-After", "")
-    return float(value) if value.isdigit() else DEFAULT_RETRY_AFTER
+    return min(float(value), RETRY_AFTER_CAP) if value.isdigit() else DEFAULT_RETRY_AFTER
 
 
-def write_answer(printer: Printer, response: httpx.Response, out: Path | None) -> None:
+def write_answer(connection: Connection, printer: Printer, response: httpx.Response, out: Path | None) -> None:
     """The answer: to `out` when given; else JSON, text, or bytes to a stdout that is not a terminal."""
+    client = connection.client
     try:
         if out is not None:
-            written = 0
-            try:
-                with out.open("wb") as target:
-                    for chunk in response.iter_bytes():
-                        target.write(chunk)
-                        written += len(chunk)
-            except OSError as error:
-                raise CliError(Exit.ERROR, f"Cannot write {out}: {error.strerror}") from None
-            printer.emit({"file": str(out), "bytes": written})
+            printer.emit({"file": str(out), "bytes": _download(client.chunks(response), out)})
             return
         media = response.headers.get("Content-Type", "").split(";")[0].strip()
         if _is_json(media) or media.startswith("text/") or not media:
-            content = response.read()
+            content = client.read(response)
             if not content:
                 return
             if _is_json(media):
-                printer.emit(json.loads(content))
+                printer.emit(parse_json(connection, content))
             else:
                 printer.text(response.text)
             return
         if printer.terminal:
             raise CliError(Exit.USAGE, "The answer is a file: save it with -o PATH")
-        printer.binary(response.iter_bytes())
+        printer.binary(client.chunks(response))
     finally:
         response.close()
+
+
+def _download(chunks: Iterator[bytes], out: Path) -> int:
+    """Write `chunks` to `out`. A file that cannot be opened is left as it was; a download that fails part way
+    removes the regular file it started (never a device such as /dev/null)."""
+    try:
+        target = out.open("wb")
+    except OSError as error:
+        raise CliError(Exit.ERROR, f"Cannot write {out}: {error.strerror}") from None
+    written = 0
+    try:
+        with target:
+            for chunk in chunks:
+                target.write(chunk)
+                written += len(chunk)
+    except OSError as error:
+        _discard(out)
+        raise CliError(Exit.ERROR, f"Cannot write {out}: {error.strerror}") from None
+    except BaseException:
+        _discard(out)
+        raise
+    return written
+
+
+def _discard(out: Path) -> None:
+    if out.is_file():
+        with suppress(OSError):
+            out.unlink()

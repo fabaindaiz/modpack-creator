@@ -4,12 +4,16 @@
 - `Client.build` makes a request without the key: what `--dry-run` shows.
 - `Client.send` adds `Authorization: Bearer <key>` and sends it once. It never retries (a lost answer does not say
   whether a write happened; retrying a read is `call`'s, which knows from the schema which is which) and never
-  follows a redirect (the key would go with it).
+  follows a redirect (the key would go with it). A request to any other scheme, host or port than the configured
+  server is refused before the key is added: an absolute URL in a schema would otherwise win over the base URL.
+- `Client.read` and `Client.chunks` read a streamed body; a connection that breaks meanwhile is the same error as one
+  that never answered (exit code 9), never a traceback.
 - `Client.request` builds, sends, and raises `CliError` for an answer that is not a success.
 
 The key is in no repr and no message of this module."""
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from typing import Any
 
 import httpx
@@ -47,9 +51,28 @@ class Client:
 
     def send(self, request: httpx.Request, *, stream: bool = False) -> httpx.Response:
         """Send `request` once, with the key; any answer comes back, a success or not."""
+        base = self._http.base_url
+        if (request.url.scheme, request.url.host, request.url.port) != (base.scheme, base.host, base.port):
+            raise CliError(Exit.USAGE, f"Refused to send the API key to {request.url.scheme}://{request.url.host}: "
+                                       f"it goes only to {self.config.url}")
         request.headers["Authorization"] = f"Bearer {self.config.require_key()}"
-        try:
+        with self._transport_errors():
             return self._http.send(request, stream=stream)
+
+    def read(self, response: httpx.Response) -> bytes:
+        """A streamed body, whole."""
+        with self._transport_errors():
+            return response.read()
+
+    def chunks(self, response: httpx.Response) -> Iterator[bytes]:
+        """A streamed body, part by part."""
+        with self._transport_errors():
+            yield from response.iter_bytes()
+
+    @contextmanager
+    def _transport_errors(self) -> Iterator[None]:
+        try:
+            yield
         except httpx.TimeoutException:
             raise CliError(Exit.SERVER, f"{self.config.url} did not answer in time") from None
         except httpx.TransportError as error:

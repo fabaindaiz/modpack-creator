@@ -5,6 +5,96 @@ introducción. Los commits de este repositorio fueron `wip` sin cuerpo: el *por 
 no quedaba en ninguna parte, y una sesión no ve lo que otra aprendió. La referencia del formato
 está al final del archivo, para que nada entre este párrafo y la primera entrada capture texto.
 
+## 2026-12-08 · s-7985ee-6b92a7 — El CLI modpack, tareas 4 a 11, y continuar un plan solo
+
+**Qué.**
+- **El CLI `modpack`, tareas 4 a 11** del plan `docs/superpowers/plans/2026-12-07-cli.md`, en la rama `feat/cli-m1`:
+  - el esquema y `/llms.txt` en caché por servidor durante una hora;
+  - `ops`, `describe`, `guide`, `schema`, `refresh` y `help --json`;
+  - `call`: parámetros, cuerpo, subidas, respuestas binarias, lo destructivo con `--yes`, lo solo del panel
+    rechazado sin enviar, `--dry-run`, y reintentos solo de lecturas;
+  - la salida: JSON o tabla, `--fields`, `NO_COLOR`, y los errores en stderr;
+  - las esperas: `--wait`, `--timeout` y `job`;
+  - los atajos `modpacks`, `modpack`, `mods`, `resolve`, `add`, `build` y `servers`;
+  - el recorrido con MongoDB;
+  - el README del CLI, la sección «From a terminal» de `/llms.txt` y la línea en el mapa de AGENTS.md.
+- **Dos rondas de revisión en contexto limpio, con sus arreglos** (`tests/test_cli_review.py`):
+  - la clave va solo a `MODPACK_URL`;
+  - `resolve --wait` tiene tope;
+  - se rechazan los segmentos `.` y `..`;
+  - `Retry-After` tiene tope y respeta el plazo;
+  - un cuerpo roto o un esquema que no es JSON salen con 9;
+  - `-o` no deja archivos a medias ni borra lo ajeno;
+  - nada de caracteres de control en la terminal;
+  - la caché ignora un archivo que otros pueden escribir, y funciona sin `getuid`;
+  - los códigos de salida 2 y 9 ampliados (d-7985ee-75379c).
+- **«Continúa» sobre un plan lo corre solo hasta el final** (d-7985ee-681709):
+  - la regla en AGENTS.md;
+  - los `LOCAL.md` de las skills `plan` y `next` (el dueño los instaló);
+  - la propuesta al bundle p-0363438ef1.
+
+**Áreas.**
+- `clients/modpack/`;
+- `tests/test_cli_*.py` y `tests/cli_harness.py`;
+- `src/web/llms.md`;
+- `AGENTS.md` y `docs/decisions.md`;
+- `.claude/skills/{plan,next}/LOCAL.md`;
+- `.agents/proposals/`;
+- el plan, el roadmap y la lista de textos «sin ver».
+
+**Por qué.** El dueño escribió «continua» sobre el plan del CLI, «toma todos los hallazgos» sobre la primera revisión,
+y pidió automatizar el seguir un plan: «verificar lo bloqueado, separar en tareas por líneas y ejecutar con agentes
+paralelos, continuar con lo bloqueado cuando se termine, ir revisando cuando se cierre algo y verificar que no quede
+ningún error o observación pendiente».
+
+**Arquitectura.** ✅ Cumple. El CLI sigue el diseño aprobado. Hay dos desvíos, registrados:
+- los códigos 2 y 9 ampliados (d-7985ee-75379c);
+- `schema` siempre en JSON.
+
+**Qué salió mal en el camino.**
+- **Las tareas corrieron en serie,** en un solo hilo, y la revisión se pidió recién al final. El dueño tuvo que
+  llamar a cada paso: es lo que la regla nueva corrige.
+- **Un heredoc mío** lo rechazó el hook `no_stdin.py`. El conteo da 8 entradas que lo mencionan: el hook lo sigue
+  frenando, y nada salió de ahí.
+- **17 tests de `call` pasaban en vacío** contra el código vacío: Typer también sale con 2 ante «No such command». Se
+  detectó al verlos correr antes de escribir el código, y el arnés ahora exige que stderr no traiga «Usage:».
+- **El recorrido con MongoDB falló dos veces por el test, no por el código:**
+  - el servicio de prueba se creó sin el servicio de claves, y un build pedido con una clave falla cerrado;
+  - se esperaba `blocked` en el checkpoint de un build hecho.
+
+**Qué quedó sin hacer.**
+- Probar el CLI contra el servidor real con la clave del dueño.
+- Los textos «sin ver».
+- Las reales por tarea del plan: no se midieron, y una cifra solo entra por `usage measure`.
+
+**Desvío del plan.** La tarea 7 separó el envío en `sending.py`, para que las esperas compartan los reintentos sin un
+import circular.
+
+**No verificado.** Un agente real usando el CLI contra el servidor y la red reales; el CLI en Windows (solo se probó
+la caché sin `getuid`).
+
+**Medido.** Sin cifras de uso. Los tests del CLI son 266 (y 1 con MongoDB).
+
+**Tarjetas y chequeos.**
+- La regla de rechazos que no se leen como respuesta (`refusal-must-not-read-like-an-answer`): los errores van a
+  stderr con su código y nunca se parsean como datos.
+- El gate en cada commit, `scripts/test-mongo.sh`, `bundle.py trailers` y `privacy`.
+
+**Revisión.** Dos agentes en contexto limpio:
+- **Primera ronda:** 1 hallazgo importante (`resolve --wait` sin fin), 7 menores y 3 detalles.
+- **Segunda ronda, sobre los arreglos:** 2 importantes (`-o` borraba archivos ajenos; la caché fallaba sin `getuid`),
+  2 menores y 4 detalles.
+
+Todos se arreglaron con test primero, y no quedó nada diferido.
+
+**Aprendido.**
+- **General:** un test de un comando que todavía no existe puede pasar en vacío, cuando el código de salida del
+  framework coincide con el esperado. Hay que exigir el mensaje propio, no solo el código.
+- **General:** «continuar» un plan necesita el encadenado (carriles, lo bloqueado, la revisión por hito) dicho de
+  antemano; si no, cada paso espera una orden. Se propuso al bundle (p-0363438ef1).
+- **Local:** la regla está en AGENTS.md y en los `LOCAL.md` de `plan` y `next`. Captured: d-7985ee-681709,
+  p-0363438ef1.
+
 ## 2026-12-08 · s-7985ee-b7fd92 — Bundle 0.0.43 on main, the agent pushes main with the guard wired
 
 **Qué.**

@@ -4,6 +4,7 @@
 - In a terminal, for a person: a table for a list of objects, `key: value` lines for an object. A cell holds one line:
   a nested value is compact JSON, and a long one is cut with «…».
 - `--fields a,b.c`: only those fields, dots for nesting, in both outputs. A list on the way is followed into.
+- In a terminal, control characters of the data are dropped: a name from Modrinth could hold an escape sequence.
 - Colour (the table's header, the keys) only in a terminal, and never with `NO_COLOR` set
   (https://no-color.org).
 - Errors on stderr: in JSON, the API's error body as it came, or `{"detail", "code"}` for the CLI's own (the code is
@@ -13,6 +14,7 @@
 Pages (markdown, the guide) are written as the server sent them, whatever the mode; bytes never go to a terminal."""
 import json
 import os
+import re
 import sys
 from collections.abc import Iterable
 from typing import Annotated, Any
@@ -22,6 +24,10 @@ import typer
 from modpack_cli.errors import CliError
 
 CELL_WIDTH = 48
+# What a terminal would run rather than show (escape sequences, C0 and C1 controls), kept from the data a person
+# reads there: names and descriptions come from Modrinth and other people. A page keeps its newlines and tabs.
+# The bidirectional overrides and isolates go too: they make a name read as another.
+_CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]")
 BOLD, RESET = "\x1b[1m", "\x1b[0m"
 
 JsonOption = Annotated[bool, typer.Option("--json", help="Write JSON, also in a terminal.")]
@@ -100,8 +106,8 @@ class Printer:
             print(_cell(data))
 
     def text(self, page: str) -> None:
-        """A page (markdown, the guide), exactly as the server sent it."""
-        sys.stdout.write(page)
+        """A page (markdown, the guide), as the server sent it; in a terminal without control characters."""
+        sys.stdout.write(_CONTROL.sub("", page) if self.terminal else page)
 
     def binary(self, chunks: Iterable[bytes]) -> None:
         """Bytes to stdout, which is not a terminal."""
@@ -116,7 +122,14 @@ class Printer:
                                                                      "code": self.error_code(error)}
             print(json.dumps(body, ensure_ascii=False), file=sys.stderr)
         else:
-            print(error.message, file=sys.stderr)
+            print(_CONTROL.sub("", error.message), file=sys.stderr)
+
+    def warning(self, message: str, code: str) -> None:
+        """A warning on stderr that does not stop the command: a JSON line in JSON mode."""
+        if self.json_mode:
+            print(json.dumps({"warning": message, "code": code}, ensure_ascii=False), file=sys.stderr)
+        else:
+            print(f"warning: {message}", file=sys.stderr)
 
     @staticmethod
     def error_code(error: CliError) -> str:
@@ -129,16 +142,19 @@ class Printer:
     def _table(self, rows: list[dict[str, Any]]) -> str:
         columns = list(dict.fromkeys(self.fields or [key for row in rows for key in row]))
         cells = [[_cell(_lookup(row, column)) for column in columns] for row in rows]
-        widths = [max(len(column), *(len(line[i]) for line in cells)) for i, column in enumerate(columns)]
-        header = "  ".join(self._bold(column.ljust(width)) for column, width in zip(columns, widths)).rstrip()
+        names = [_cell(column) for column in columns]
+        widths = [max(len(name), *(len(line[i]) for line in cells)) for i, name in enumerate(names)]
+        header = "  ".join(self._bold(name.ljust(width)) for name, width in zip(names, widths)).rstrip()
         body = ["  ".join(cell.ljust(width) for cell, width in zip(line, widths)).rstrip() for line in cells]
         return "\n".join([header, *body])
 
     def _pairs(self, data: dict[str, Any]) -> str:
         if not data:
             return "(none)"
-        width = max(len(key) for key in data)
-        return "\n".join(f"{self._bold((key + ':').ljust(width + 1))} {_cell(value)}" for key, value in data.items())
+        keys = {key: _cell(key) for key in data}
+        width = max(len(shown) for shown in keys.values())
+        return "\n".join(f"{self._bold((keys[key] + ':').ljust(width + 1))} {_cell(value)}"
+                         for key, value in data.items())
 
 
 def _lookup(row: dict[str, Any], dotted: str) -> Any:
@@ -164,5 +180,5 @@ def _cell(value: Any) -> str:
         text = str(value)
     else:
         text = json.dumps(value, ensure_ascii=False, separators=(",", ":"))
-    text = " ".join(text.split())
+    text = " ".join(_CONTROL.sub("", text).split())
     return text if len(text) <= CELL_WIDTH else text[:CELL_WIDTH - 1] + "…"

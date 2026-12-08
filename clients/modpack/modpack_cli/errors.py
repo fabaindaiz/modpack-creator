@@ -25,14 +25,14 @@ class Exit(IntEnum):
 EXIT_CODES: dict[Exit, str] = {
     Exit.OK: "success",
     Exit.ERROR: "an error none of the codes below names",
-    Exit.USAGE: "usage: a malformed command, parameter or body; destructive without --yes",
+    Exit.USAGE: "usage: a malformed command, parameter or body; destructive without --yes; a 400 of the API",
     Exit.AUTH: "401: no API key, or the key does not authenticate",
     Exit.FORBIDDEN: "403: the key does not reach it, or it is done in the panel only",
     Exit.NOT_FOUND: "404: not found",
     Exit.CONFLICT: "409: a conflict with the current state",
     Exit.INVALID: "422: the API refused a value",
     Exit.RATE_LIMITED: "429: rate limited, after the retries of a read, or on a write",
-    Exit.SERVER: "5xx, an external service down, or the server unreachable",
+    Exit.SERVER: "5xx, an external service down, the server unreachable, or a connection cut while answering",
     Exit.JOB_FAILED: "a job ended in failed",
     Exit.TIMEOUT: "--timeout ran out waiting for a job",
 }

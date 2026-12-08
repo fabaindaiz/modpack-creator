@@ -3,7 +3,7 @@
 
 - One file per server, named by a hash of its URL; it holds the URL, when it was downloaded, the schema and the
   guide, never the key. It is written whole or not at all, readable by its owner only.
-- A file that cannot be read or parsed is downloaded again, never an error.
+- A file that cannot be read or parsed, another user's, or one others may write is downloaded again, never an error.
 - `operation(id)` and `operations(tag)` download once more before they fail: an operation the server gained after the
   download is found. They fail with a usage error (exit code 2).
 - Without a cache directory (`Config.cache_dir` None) the schema lives for the run only.
@@ -107,7 +107,12 @@ class SchemaCache:
 
     def refresh(self) -> Download:
         """Download the schema and the guide again, and keep them."""
-        schema = self._client.request("GET", SCHEMA_PATH).json()
+        try:
+            schema = json.loads(self._client.request("GET", SCHEMA_PATH).content)
+        except ValueError:
+            raise CliError(Exit.SERVER, f"{self._url} answered a schema that is not JSON (a proxy page?)") from None
+        if not isinstance(schema, dict):
+            raise CliError(Exit.SERVER, f"{self._url} answered a schema that is not a JSON object")
         guide = self._client.request("GET", GUIDE_PATH).text
         self._held = Download(self._url, self._clock(), schema, guide)
         self._downloaded = True
@@ -144,6 +149,12 @@ class SchemaCache:
         if self._file is None:
             return None
         try:
+            # A file another user owns, or one others may write, could hold anything: it is downloaded again.
+            mode = self._file.stat()
+            # Where there are no user ids (Windows) there is no owner to compare, nor POSIX modes.
+            getuid = getattr(os, "getuid", None)
+            if getuid is not None and (mode.st_uid != getuid() or mode.st_mode & 0o022):
+                return None
             data = json.loads(self._file.read_text(encoding="utf-8"))
             download = Download(data["url"], float(data["fetched_at"]), data["schema"], data["guide"])
         except (OSError, ValueError, KeyError, TypeError):

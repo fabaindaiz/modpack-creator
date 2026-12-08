@@ -197,6 +197,21 @@ escrita a mano ni de memoria (d-7985ee-38376a).
   desde el plan de F3: estimado y real por tarea, los gates declarados antes de empezar, y `bundle.py plan
   calibrate` y `plan page`. Los títulos de sección quedan en inglés, porque `plan page` los lee; el cuerpo va en
   español (dueño, 2026-12-02; d-7985ee-9409ac).
+- **«Continúa» sobre un plan en curso lo ejecuta solo, hasta el final** (dueño, 2026-12-08; d-7985ee-681709),
+  con la sección *Running unattended* de la skill `plan`, sin preguntar si hacerlo:
+  1. **Leer el plan:** cada tarea queda hecha, lista o bloqueada. Bloqueada es la que espera a otra tarea o a una
+     puerta de *The owner's*.
+  2. **Repartir lo listo en carriles** con la skill `lanes`, por archivos disjuntos. Van hasta tres agentes a la vez
+     (`[delegates]`); el hilo principal orquesta. Los agentes no hacen commits: el orquestador corre el gate y hace el
+     commit encadenado.
+  3. **Cuando cierra una tarea:** gate, commit y fila del plan al día. Lo que esperaba a esa tarea se lanza enseguida,
+     sin volver a preguntar.
+  4. **Cuando cierra un hito:** revisión en contexto limpio y arreglos con test primero. Otra ronda sobre los arreglos,
+     hasta que no quede ningún hallazgo importante; uno menor se arregla o queda en el roadmap con su motivo.
+  5. **Una puerta del dueño no detiene la corrida:** solo se detiene lo que depende de ella. Sus preguntas se juntan en
+     un mensaje al final, cada una con su opción recomendada.
+  6. **El final se verifica:** el gate y `scripts/test-mongo.sh` en verde, ningún hallazgo ni observación sin destino,
+     el plan y el registro al día, y la rama subida. Recién entonces se mezcla en `main` y se reporta.
 - **Las skills del bundle** (en `.claude/skills/`, instaladas con `bundle.py install-skills`). Se invocan por su nombre: solas casi no se disparan
   (eval de 0.0.40):
   - `plan` para un plan de más de una sesión, con su precio;
@@ -227,4 +242,5 @@ escrita a mano ni de memoria (d-7985ee-38376a).
 | `scripts/audit.py` | las reglas estructurales, ejecutables |
 | `.claude/logs/agent-changelog.md` | qué cambió cada sesión, y por qué |
 | `src/library/api/README.md` | el cliente HTTP común |
+| `clients/modpack/README.md` | el CLI `modpack`: la API desde una terminal, para un agente o una persona, con su clave |
 | `.agents/README.md` | qué contiene el bundle y qué archivos son de este repositorio |

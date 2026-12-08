@@ -36,19 +36,31 @@ def _start(ctx: typer.Context, as_json: bool, fields: str | None) -> tuple[Conne
 def servers_of(connection: Connection, modpack_id: str | None) -> list[Any]:
     """Every server, or every one the modpack is on."""
     _, _, found = fetch_operation(connection, "server_find", [])
+    return _linked(found, modpack_id)
+
+
+def _linked(found: Any, modpack_id: str | None) -> list[Any]:
     servers = found if isinstance(found, list) else []
     return [s for s in servers if modpack_id is None or (isinstance(s, dict) and s.get("bundle_id") == modpack_id)]
 
 
 def resolve(connection: Connection, modpack_id: str, wait: bool, timeout: float) -> Any:
     """Resolve; with `wait`, a 202 (the catalog lacks something) is followed and the modpack resolved again, until
-    an answer or the timeout."""
+    an answer or the timeout. A server that answers 202 again with its job already done is asked again only after a
+    pause, and never past the timeout: each ask is a write."""
     deadline = connection.clock() + timeout
     while True:
         status, headers, body = fetch_operation(connection, "modpack_resolve", [f"id={modpack_id}"])
         if status != 202 or not wait:
             return body
-        jobs.wait(connection, jobs.job_id_of(headers, body), max(0.0, deadline - connection.clock()))
+        job_id = jobs.job_id_of(headers, body)
+        jobs.wait(connection, job_id, max(0.0, deadline - connection.clock()))
+        left = deadline - connection.clock()
+        if left < jobs.POLL_EVERY:
+            detail = (f"{modpack_id} still waits on the catalog after {timeout:g} s: its job {job_id} is done, "
+                      f"resolve again later")
+            raise CliError(Exit.TIMEOUT, detail, body={"detail": detail, "code": "timeout", "job_id": job_id})
+        connection.sleep(jobs.POLL_EVERY)
 
 
 def register(app: typer.Typer) -> None:
@@ -68,7 +80,15 @@ def register(app: typer.Typer) -> None:
         _, _, bundle = fetch_operation(connection, "bundle_get", [f"id={modpack_id}"])
         if not isinstance(bundle, dict):
             raise CliError(Exit.ERROR, f"bundle_get answered no modpack for {modpack_id}")
-        printer.emit({**bundle, "servers": servers_of(connection, modpack_id)})
+        try:
+            servers: list[Any] | None = servers_of(connection, modpack_id)
+        except CliError as refused:
+            if refused.exit != Exit.FORBIDDEN:
+                raise
+            servers = None
+            printer.warning("the API key does not read Servers; the modpack's servers are left out (servers: null)",
+                            "forbidden")
+        printer.emit({**bundle, "servers": servers})
 
     @app.command("mods")
     def mods(ctx: typer.Context, modpack_id: ModpackId, as_json: JsonOption = False,

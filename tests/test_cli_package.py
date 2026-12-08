@@ -107,6 +107,23 @@ def test_a_command_gets_the_connection_it_was_handed_or_a_new_one() -> None:
     assert seen[0] is handed and isinstance(seen[1], Connection) and seen[1] is not handed
 
 
+def test_the_readme_names_every_command_and_every_exit_code() -> None:
+    from modpack_cli.app import app
+
+    readme = (PACKAGE / "README.md").read_text()
+    commands = json.loads(CliRunner().invoke(app, ["help", "--json"]).stdout)["commands"]
+    for command in commands:
+        assert f"`modpack {command['name']}" in readme, command["name"]
+    for code in range(12):
+        assert re.search(rf"^\| {code} \|", readme, re.MULTILINE), code
+
+
+def test_llms_txt_tells_an_agent_about_the_cli() -> None:
+    llms = (PACKAGE.parent.parent / "src" / "web" / "llms.md").read_text()
+    section = llms.split("## From a terminal", 1)[1].split("\n## ", 1)[0]
+    assert "uv tool install ./clients/modpack" in section and "modpack guide" in section
+
+
 def _installed_closure(name: str) -> dict[str, str]:
     """Every distribution `name` brings on this platform, with its installed version (extras left out)."""
     found: dict[str, str] = {}

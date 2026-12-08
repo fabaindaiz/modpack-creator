@@ -14,7 +14,7 @@ import typer
 
 from modpack_cli.errors import CliError, Exit
 from modpack_cli.output import FieldsOption, JsonOption
-from modpack_cli.sending import Prepared, fetch
+from modpack_cli.sending import DOT_SEGMENTS, Prepared, fetch
 from modpack_cli.transport import Connection
 
 POLL_EVERY = 2.0
@@ -35,9 +35,13 @@ def job_id_of(headers: httpx.Headers, body: Any) -> str:
     raise CliError(Exit.ERROR, "The server queued a job but named none to follow")
 
 
-def read_job(connection: Connection, job_id: str) -> dict[str, Any]:
+def read_job(connection: Connection, job_id: str, deadline: float | None = None) -> dict[str, Any]:
+    """The job, read once; a 429 is waited for only while `deadline` allows."""
+    if job_id in DOT_SEGMENTS:
+        raise CliError(Exit.USAGE, f"{job_id} is not a job id")
     op = connection.schema.operation("job_get")
-    _, _, job = fetch(connection, op, Prepared(path=op.path.replace("{id}", quote(job_id, safe=""))))
+    _, _, job = fetch(connection, op, Prepared(path=op.path.replace("{id}", quote(job_id, safe=""))),
+                      deadline=deadline)
     if not isinstance(job, dict):
         raise CliError(Exit.ERROR, f"job_get answered no job for {job_id}")
     return job
@@ -47,7 +51,7 @@ def wait(connection: Connection, job_id: str, timeout: float) -> dict[str, Any]:
     """Read the job until it is final; `done` is answered, `failed` and the timeout are errors."""
     deadline = connection.clock() + timeout
     while True:
-        job = read_job(connection, job_id)
+        job = read_job(connection, job_id, deadline)
         status = job.get("status")
         if status == "done":
             return job

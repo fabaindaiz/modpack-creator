@@ -40,6 +40,16 @@ The usual path, in order. Each link is the operation as markdown; the name is it
 - [build_create](/docs/op/build_create.md): queue the next build (area Publish builds). It answers 202 with the job, and refuses while the modpack has problems or undecided mods.
 - [job_get](/docs/op/job_get.md): follow any job: status, attempts, finished steps and error.
 
+## From a terminal
+
+The `modpack` command does this flow with the same key and the same rules: it lists and describes the operations
+from this schema, calls any of them by `operationId`, waits for jobs, refuses what is `panel-only`, and asks for
+`--yes` before what is `destructive`. Install it from a checkout of the repository with
+`uv tool install ./clients/modpack`, set
+`MODPACK_URL` and `MODPACK_API_KEY_FILE`, and start with `modpack guide`, then
+`modpack resolve <id> --wait` or `modpack call <operationId> name=value`. Its output is JSON when piped, and its exit
+code says what happened (`modpack --help`).
+
 ## Jobs
 
 A 202 carries the job in its body and `Location: /v1/job/{_id}`, its [job_get](/docs/op/job_get.md). Poll it every 2

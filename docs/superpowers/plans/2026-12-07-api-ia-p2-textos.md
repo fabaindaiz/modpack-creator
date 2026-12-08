@@ -1,4 +1,4 @@
-# Textos «sin ver» de la prioridad 2 (T6, T10) y del CLI (tareas 1 a 3)
+# Textos «sin ver» de la prioridad 2 (T6, T10) y del CLI (tareas 1 a 10)
 
 Los errores que `/v1` responde ahora en inglés (d-7985ee-de70c6), cada uno con el castellano que el panel mostraba
 antes. **El panel no cambia:** el catálogo `src/web/messages.py` devuelve las mismas palabras, y
@@ -184,3 +184,83 @@ for a job.
 - Cannot reach {url}: {ErrorType}
 - {code}: {detail}
 - HTTP {status} {reason}
+
+## El CLI `modpack`, tareas 4 a 10
+
+**La ayuda de cada comando** (la primera línea de `modpack <comando> --help`):
+- ops: List the API's operations with their marks: who may call them (x-access) and what they do (x-safety).
+- describe: Print one operation's page from the server: parameters, body, answers, errors and marks.
+- guide: Print the server's guide for agents (/llms.txt): the flow to follow, and each operation's page.
+- schema: Print the OpenAPI schema (always JSON), whole or cut to a tag or an operation with the types they use.
+- refresh: Download the schema and the guide again (they are kept for an hour).
+- help: Show this help; with --json, every command and its arguments, for a program.
+- call: Call any operation of the API by its operationId.
+- job: Show a job: its status, progress, steps and error. With --wait, follow it to its end.
+- modpacks: List the modpacks the key reaches.
+- modpack: Show a modpack, with every server it is on.
+- mods: List a modpack's mods, with their versions and the problems found.
+- resolve: Resolve a modpack from the catalog. With --wait, when the catalog lacks something, follow the job that
+  brings it and resolve again.
+- add: Add Modrinth projects to a modpack; all or nothing. Resolve again to see the result.
+- build: Build a modpack (a job). With --wait, follow it to its end.
+- servers: List the servers, or every server a modpack is on.
+
+**La ayuda de los argumentos y opciones:**
+- Only the operations of this tag. · Only this tag's operations. · Only this operationId.
+- An operationId, as `modpack ops` lists it. · The job's id, as a 202 or its Location gives it. · The modpack's
+  _id, as `modpack modpacks` lists it. · Modrinth projects, by slug or id.
+- name=value for each path or query parameter; repeat a name for a list.
+- The JSON body: JSON, @file, or - to read it from stdin.
+- field=@path: a file to upload (multipart). Repeatable.
+- Write the answer to this file (needed for a file to a terminal).
+- Run an operation marked destructive. · Print the request, without the API key, and send nothing.
+- If the server queues a job (202), follow it to its end. · Wait until the job is done or failed.
+- Seconds to wait before giving up (exit code 11).
+- Write JSON, also in a terminal. · Only these fields, comma-separated; dots for nesting (projects.project_id).
+- The commands and their arguments as JSON. · Only the servers this modpack is on (all of them).
+
+**Los mensajes:**
+- No operation on {url} has the tag '{tag}': `modpack ops` lists the operations and their tags
+- No operation '{id}' on {url}: `modpack ops` lists them
+- '{pair}' is not name=value
+- {id} has no parameter '{name}' (it takes: {names})
+- {id} needs {name}=…
+- {name} is part of the path: give it once
+- {id} needs a body: --body JSON, --body @file or --body - (stdin)
+- {id} takes no JSON body
+- Cannot read the body file {path}: {reason}
+- The body is not JSON: {error}
+- {id} takes no file
+- '{item}' is not field=@path
+- {id} has no file field '{name}' (it takes: {names})
+- No file at {path}
+- {id} needs --file {field}=@path
+- {id} is done in the panel only: no API key reaches it
+- {id} is destructive: add --yes to run it (--dry-run shows what it would send)
+- {id} answers a file: save it with -o PATH
+- The answer is a file: save it with -o PATH
+- Cannot write {path}: {reason}
+- The server queued a job but named none to follow
+- job_get answered no job for {id}
+- Job {id} failed: {error, or «no reason given»}
+- Job {id} is still {status} after {seconds} s: follow it with `modpack job {id} --wait`
+- bundle_get answered no modpack for {id}
+- En una terminal: «(none)» para una lista u objeto vacío, y «…» al final de una celda cortada.
+
+**La documentación:** `clients/modpack/README.md` entero (en inglés) y la sección «From a terminal» de `/llms.txt`
+(`src/web/llms.md`).
+
+## El CLI `modpack`, los arreglos de la revisión (tarea 11)
+
+- Refused to send the API key to {scheme}://{host}: it goes only to {url}
+- {name}={value} is not a value: it would reach another route
+- --body - reads the body from stdin, which is a terminal: pipe the JSON in, or use --body @file
+- {url} answered something that is not JSON
+- {url} answered a schema that is not JSON (a proxy page?) · {url} answered a schema that is not a JSON object
+- {id} is destructive or answers a file: a shortcut does not fetch it
+- {modpack} still waits on the catalog after {seconds} s: its job {job} is done, resolve again later
+- warning: the API key does not read Servers; the modpack's servers are left out (servers: null)
+- Los códigos 2 y 9, ampliados en `--help` y en el README: «…; a 400 of the API» y «5xx, an external service down,
+  the server unreachable, or a connection cut while answering» (d-7985ee-75379c).
+- El README: el párrafo de a dónde va la clave (proxy, `.netrc`, certificados), y «from a checkout of the repository»
+  en `/llms.txt`.

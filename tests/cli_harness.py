@@ -278,6 +278,8 @@ class Harness:
     imports: FakeImports
     # A key with only read in Servers, for the answers a key without an area gets.
     narrow_key: str = ""
+    # A key with only read in Modpacks: no Servers.
+    modpacks_key: str = ""
 
     @property
     def client(self) -> Client:
@@ -307,6 +309,8 @@ def build_harness(monkeypatch: pytest.MonkeyPatch) -> Iterator[Harness]:
                                           all_packs=True))
     narrow = asyncio.run(keys.key_create(EDITOR, name="servers", permissions=ApiKeyPermissions(servers="read"),
                                          login_at=FRESH, all_packs=True))
+    reader = asyncio.run(keys.key_create(EDITOR, name="modpacks", permissions=ApiKeyPermissions(modpacks="read"),
+                                         login_at=FRESH, all_packs=True))
     jobs = FakeJobs()
     modpacks, servers, imports = FakeModpacks(jobs), FakeServers(), FakeImports()
     doubles: dict[str, Any] = {"apiKeyService": keys, "usersService": users,
@@ -320,7 +324,7 @@ def build_harness(monkeypatch: pytest.MonkeyPatch) -> Iterator[Harness]:
     transport = AppTransport(TestClient(build_app(), base_url=URL, follow_redirects=False))
     connection = Connection(Config(url=URL, api_key=created.secret), transport=transport)
     try:
-        yield Harness(connection, transport, created.secret, modpacks, jobs, servers, imports, narrow.secret)
+        yield Harness(connection, transport, created.secret, modpacks, jobs, servers, imports, narrow.secret, reader.secret)
     finally:
         connection.close()
         for name in SERVICES:

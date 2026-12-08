@@ -1,8 +1,9 @@
 ---
-# Installed by bundle.py install-skills from the bundle's base and the LOCAL.md beside it; edit LOCAL.md, never this file; sha256 8563a74c64281e9f
+# Installed by bundle.py install-skills from the bundle's base and the LOCAL.md beside it; edit LOCAL.md, never this file; sha256 f4b453f866012d0e
 name: next
 description: Use when the user asks what to do now or next, where the session stands, or which of the method's processes fits, in any language, or types /next. Not when the task is already named.
 allowed-tools: Bash, Read, Grep, Glob
+when_to_use: «continúa», «sigue», «qué sigue», «con qué continuamos».
 ---
 
 # Next
@@ -10,6 +11,10 @@ allowed-tools: Bash, Read, Grep, Glob
 A session that asks what to do next needs a choice it can make in one look, not the roadmap read back. So
 the answer is three actions, each tied to a fact just read, and one question; the rest waits behind
 *review more*. Nothing runs until the user chooses.
+
+In this repository, a short "continue" ("continúa", "sigue") while a plan is in course is not a question: do not
+offer three actions. Start the `plan` skill's *Running unattended* on that plan (d-7985ee-681709). Offer three actions
+only when no plan is in course, or when the owner asks what comes next.
 
 ## 1. Read, in seconds
 

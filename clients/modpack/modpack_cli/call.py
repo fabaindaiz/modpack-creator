@@ -20,7 +20,7 @@ from modpack_cli import jobs
 from modpack_cli.errors import CliError, Exit
 from modpack_cli.output import FieldsOption, JsonOption, Printer
 from modpack_cli.schema import Operation
-from modpack_cli.sending import answers_binary, dry_run, fetch, prepare, send, write_answer
+from modpack_cli.sending import answers_binary, dry_run, fetch, parse_json, prepare, send, write_answer
 from modpack_cli.transport import Connection
 
 WaitOption = Annotated[bool, typer.Option("--wait", help="If the server queues a job (202), follow it to its end.")]
@@ -52,7 +52,8 @@ def fetch_operation(connection: Connection, operation_id: str, pairs: list[str],
     """What a shortcut that combines or filters answers uses: the operation sent through `run`'s guards, its JSON
     answer read whole. Only for operations that are neither destructive nor answer a file."""
     op = _reachable(connection, operation_id)
-    assert "destructive" not in op.safety and not answers_binary(op), op.id
+    if "destructive" in op.safety or answers_binary(op):
+        raise CliError(Exit.ERROR, f"{op.id} is destructive or answers a file: a shortcut does not fetch it")
     return fetch(connection, op, prepare(op, pairs, body, []))
 
 
@@ -70,12 +71,13 @@ def run(connection: Connection, printer: Printer, request: Request) -> None:
     response = send(connection, op, prepared)
     if request.wait and response.status_code == 202:
         try:
-            body = response.json() if response.read() else None
+            content = connection.client.read(response)
         finally:
             response.close()
+        body = parse_json(connection, content) if content else None
         printer.emit(jobs.wait(connection, jobs.job_id_of(response.headers, body), request.timeout))
         return
-    write_answer(printer, response, request.out)
+    write_answer(connection, printer, response, request.out)
 
 
 def register(app: typer.Typer) -> None:
