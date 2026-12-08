@@ -5,6 +5,18 @@ introducción. Los commits de este repositorio fueron `wip` sin cuerpo: el *por 
 no quedaba en ninguna parte, y una sesión no ve lo que otra aprendió. La referencia del formato
 está al final del archivo, para que nada entre este párrafo y la primera entrada capture texto.
 
+## 2026-12-07 · s-7985ee-b698b3 — El bundle a la 0.0.43
+
+**Qué.** El bundle en `.agents/` pasa de la 0.0.42 a la 0.0.43, empalmado desde el home sobre la rama de la 0.0.42 (sin mezclar todavía). Lo que una sesión aquí hace distinto: el agente puede hacer el push de `main` él mismo, después del gate, los trailers y la revisión de privacidad, salvo que la regla propia de este repositorio lo reserve al dueño (aquí manda la propia); el guardia, donde está cableado, pasa un push normal a `main`, pregunta antes de uno forzado, un `--mirror`, un borrado del `main` remoto o un ajuste `mirror`/`push` de un remoto, y lo niega en una máquina con `push_main = "owner"` en sus preferencias (`bundle.py prefs`). El guardia lee además como bash los comentarios, los escapes, las comillas ANSI-C y las líneas continuadas.
+
+**Áreas.** `.agents/`, `.claude/skills/`.
+
+**Arquitectura.** No cambió código de este repositorio; el guardia y las skills son del bundle.
+
+**Por qué.** El dueño pidió que el agente pueda hacer el push de `main`, como preferencia por máquina con opt-out, y cortar y llevar la versión a los repositorios de este equipo; rama `chore/agent-guides-0.0.43`, empujada, sin mezclar.
+
+**Medido.** `bundle.py verify`: 0.0.43 verificada; `install-skills --check`: al día; el gate, `scripts/check.sh`: salida 0.
+
 ## 2026-12-07 · s-7985ee-f818e0 — El bundle a la 0.0.42 (con la 0.0.41)
 
 **Qué.** El bundle en `.agents/` pasa de la 0.0.40 a la 0.0.42 (con la 0.0.41), empalmado desde el home con `release.py splice`; `install-skills` copió las skills del bundle, entre ellas la nueva `prefs`. Lo que una sesión aquí hace distinto: el guardia (`bundle.py hook guard`, activo solo donde el plugin `ag-core` está instalado o los ajustes lo cablean) rechaza un push a `main`, los flags que saltan los hooks de git, descartar trabajo sin commit, un borrado recursivo fuera del repositorio y leer o subir secretos, y pregunta antes de escribir por Bash en un guardia o en los ajustes; los idiomas del dueño se guardan con `bundle.py prefs` y la sesión los dice al empezar, y la documentación de este repositorio quedó en `[language] documentation = "es"` de `carrier.toml`, como ya lo decían sus instrucciones; la skill `close` deja al agente mezclar en `main` tras el gate y una revisión, salvo que la regla propia del repositorio lo reserve al dueño (aquí manda la propia); el push de `main` sigue siendo del dueño. `proposals --prune` quitó 14 propuestas que el home ya recibió.
