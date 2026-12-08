@@ -11,14 +11,16 @@
 - then it is sent, and with `--wait` a 202 is followed to its job's end (`jobs.py`)."""
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
+import httpx
 import typer
 
 from modpack_cli import jobs
 from modpack_cli.errors import CliError, Exit
 from modpack_cli.output import FieldsOption, JsonOption, Printer
-from modpack_cli.sending import answers_binary, dry_run, prepare, send, write_answer
+from modpack_cli.schema import Operation
+from modpack_cli.sending import answers_binary, dry_run, fetch, prepare, send, write_answer
 from modpack_cli.transport import Connection
 
 WaitOption = Annotated[bool, typer.Option("--wait", help="If the server queues a job (202), follow it to its end.")]
@@ -38,10 +40,24 @@ class Request:
     timeout: float = jobs.DEFAULT_TIMEOUT
 
 
-def run(connection: Connection, printer: Printer, request: Request) -> None:
-    op = connection.schema.operation(request.operation_id)
+def _reachable(connection: Connection, operation_id: str) -> Operation:
+    op = connection.schema.operation(operation_id)
     if op.spec.get("x-access") == "panel-only":
         raise CliError(Exit.FORBIDDEN, f"{op.id} is done in the panel only: no API key reaches it")
+    return op
+
+
+def fetch_operation(connection: Connection, operation_id: str, pairs: list[str],
+                    body: str | None = None) -> tuple[int, httpx.Headers, Any]:
+    """What a shortcut that combines or filters answers uses: the operation sent through `run`'s guards, its JSON
+    answer read whole. Only for operations that are neither destructive nor answer a file."""
+    op = _reachable(connection, operation_id)
+    assert "destructive" not in op.safety and not answers_binary(op), op.id
+    return fetch(connection, op, prepare(op, pairs, body, []))
+
+
+def run(connection: Connection, printer: Printer, request: Request) -> None:
+    op = _reachable(connection, request.operation_id)
     prepared = prepare(op, request.pairs, request.body, request.files)
     if request.dry_run:
         printer.emit(dry_run(connection, op, prepared))
