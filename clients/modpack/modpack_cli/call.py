@@ -99,7 +99,8 @@ def register(app: typer.Typer) -> None:
                  "--dry-run", help="Print the request, without the API key, and send nothing.")] = False,
              wait: WaitOption = False, timeout: jobs.TimeoutOption = jobs.DEFAULT_TIMEOUT,
              as_json: JsonOption = False, fields: FieldsOption = None) -> None:
-        """Call any operation of the API by its operationId."""
+        """Call any operation of the API by its operationId. A list answers one page, as the server sends it: pass
+        before=<the last _id> for the next one (the shortcuts, such as `modpack modpacks`, follow every page)."""
         connection = ctx.find_root().obj
         assert isinstance(connection, Connection)
         printer = connection.output(force_json=as_json, fields=fields)

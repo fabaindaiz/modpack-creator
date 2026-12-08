@@ -1,14 +1,16 @@
 from typing import Optional
 
 from dependency_injector.wiring import Provide, inject
-from fastapi import APIRouter, Body, Depends, Query
+from fastapi import APIRouter, Body, Depends, Query, Request, Response
 from pydantic import BaseModel, ConfigDict
 
 from src.dependences import Dependences, NoteService, get_current_actor
 from src.model.modpack.note import NoteTarget, Verdict, VersionNote
 from src.model.users import Actor
 from src.routers.v1.openapi import Examples, errors
-from src.routers.v1.params import ModpackId, NoteId
+from src.library.paging import DEFAULT_LIMIT
+from src.routers.v1.pagination import next_link
+from src.routers.v1.params import ModpackId, NoteId, PageBefore, PageLimit
 
 router = APIRouter(
     tags=["notes"],
@@ -81,15 +83,21 @@ async def note_create(
 @inject
 async def note_find(
         id: ModpackId,
+        request: Request,
+        response: Response,
         build: Optional[int] = Query(None, description="the notes of this build"),
         project: Optional[str] = Query(None, description="the notes of this mod's versions"),
         archived: bool = Query(False, description="true lists the archived notes instead of the current ones"),
+        limit: PageLimit = DEFAULT_LIMIT,
+        before: PageBefore = None,
         notes: NoteService = Depends(Provide[Dependences.noteService]),
         actor: Actor = Depends(get_current_actor)
         ):
     """A modpack's notes, newest first, of a build or of a mod's versions if asked. Needs a session, or an API key with
     read in Notes that reaches this modpack. The error of each note is left out (user-walk N21): `note_get` has it."""
-    return await notes.find(id, actor=actor, build_number=build, project_id=project, archived=archived)
+    page = await notes.page(id, actor=actor, build_number=build, project_id=project, archived=archived,
+                            before=before, limit=limit)
+    return next_link(request, response, page, limit)
 
 
 @router.get("/note/{note_id}", response_model=VersionNote, responses=errors(403, 404, 422))

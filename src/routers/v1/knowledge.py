@@ -1,15 +1,16 @@
-from datetime import datetime
 from typing import Literal, Optional
 
 from dependency_injector.wiring import Provide, inject
-from fastapi import APIRouter, Body, Depends, Query
+from fastapi import APIRouter, Body, Depends, Query, Request, Response
 from pydantic import BaseModel, ConfigDict
 
 from src.dependences import Dependences, KnowledgeService, get_current_actor
 from src.model.modpack.known_issue import KnownIssue
 from src.model.users import Actor
 from src.routers.v1.openapi import OPERATOR_403, Examples, errors
-from src.routers.v1.params import KnownIssueId
+from src.library.paging import DEFAULT_LIMIT
+from src.routers.v1.pagination import next_link
+from src.routers.v1.params import KnownIssueId, PageBefore, PageLimit
 from src.services.knowledge import SideInput
 
 router = APIRouter(
@@ -102,21 +103,23 @@ async def knowledge_mark(
 @router.get("/knowledge", response_model=list[KnownIssue], responses=errors(403, 422))
 @inject
 async def knowledge_find(
+        request: Request,
+        response: Response,
         project: Optional[str] = Query(None, description="the entries of this mod, on either side"),
         status: Optional[Literal["suspected", "confirmed", "rejected"]] = Query(None, description="only the entries "
                                                                                              "in this status, or in any"),
         game_version: Optional[str] = Query(None, description="seen on this Minecraft version, or on any"),
-        before: Optional[datetime] = Query(None, description="updated before this, for the next page"),
-        before_id: Optional[str] = Query(None, description="with `before`, the id of the last entry read: one of "
-                                                            "the same moment and a lower id is on the next page"),
+        limit: PageLimit = DEFAULT_LIMIT,
+        before: PageBefore = None,
         knowledge: KnowledgeService = Depends(Provide[Dependences.knowledgeService]),
         actor: Actor = Depends(get_current_actor)
         ):
-    """The knowledge base, newest first, 20 at a time, optionally of one mod, status or Minecraft version; the next
-    page is `before` and `before_id` of the last entry read. Needs a session, or an API key with read in Knowledge. The
+    """The knowledge base, newest created first, by pages, optionally of one mod, status or Minecraft version; while
+    more remain, a `Link` header names the next page. Needs a session, or an API key with read in Knowledge. The
     base is global, so a key limited to some modpacks reads every entry, without the modpacks and notes outside its
     own."""
-    return await knowledge.find(project, status, game_version, before, before_id, actor=actor)
+    page = await knowledge.page(project, status, game_version, before, limit, actor=actor)
+    return next_link(request, response, page, limit)
 
 
 @router.get("/knowledge/{issue_id}", response_model=KnownIssue, responses=errors(403, 404, 422))

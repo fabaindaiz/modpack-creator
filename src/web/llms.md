@@ -97,16 +97,16 @@ Each API key makes at most 120 requests a minute, in any sliding minute. The nex
 `rate_limited` and a `Retry-After` header with the seconds until there is room; only accepted requests count. Calls
 that reach Modrinth have their own limit per user (`quota_exceeded`, also with `Retry-After`).
 
-## Lists
+## Pagination
 
-Most lists answer whole, without pages. Two page, newest first:
-
-- [bundle_audit](/docs/op/bundle_audit.md): `limit` events (1 to 200, 50 by default); for the next page, pass the
-  `_id` of the last event as `before`.
-- [knowledge_find](/docs/op/knowledge_find.md): 20 entries at a time; for the next page, pass the last entry's
-  `updated_at` as `before` and its `_id` as `before_id`.
-
-A page shorter than asked is the last one.
+Every list that grows is read by pages: [bundle_find](/docs/op/bundle_find.md),
+[build_find](/docs/op/build_find.md), [note_find](/docs/op/note_find.md),
+[knowledge_find](/docs/op/knowledge_find.md) and [modrinth_project_find](/docs/op/modrinth_project_find.md). The body
+is still a JSON list, newest first. `limit` takes 1 to 200 items, 100 by default. When more remain, the answer carries
+`Link: </v1/...?limit=100&before=...>; rel="next"`: request that URL, which keeps your other parameters, until an
+answer comes without `Link`. `before` is the `_id` of the last item read. [bundle_audit](/docs/op/bundle_audit.md)
+takes the same `limit` and `before`, 50 by default, and has no `Link`: its page is shorter than `limit` only at the
+end. The other lists are small and answer whole.
 
 ## Versioning
 

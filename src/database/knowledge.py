@@ -5,7 +5,9 @@ from beanie import PydanticObjectId
 from beanie.odm.enums import SortDirection
 from pymongo.errors import DuplicateKeyError
 
+from src.database.paging import page_of
 from src.exceptions import *
+from src.library.paging import Page
 from src.model.modpack.known_issue import KnownIssue
 
 
@@ -82,6 +84,31 @@ class KnowledgeDatabase:
         Minecraft version (or on any); with `within`, only entries whose every mod is one of them (review 3: the
         read is capped, and an entry naming a mod the pack lacks must not use it up). The next page starts after
         (`before`, `before_id`), the order's own key: entries written at one moment are never skipped (review B5)."""
+        clauses = self._filters(project, projects, within, status, game_version)
+        if before is not None and before_id is not None:
+            # A cursor that is not an id is a bad request, not a missing entry (review of 2026-10-30).
+            if not PydanticObjectId.is_valid(before_id):
+                raise HTTP_422_UNPROCESSABLE_ENTITY(f"'{before_id}' is not a page cursor")
+            clauses.append({"$or": [{"updated_at": {"$lt": before}},
+                                    {"updated_at": before, "_id": {"$lt": PydanticObjectId(before_id)}}]})
+        elif before is not None:
+            clauses.append({"updated_at": {"$lt": before}})
+        query: dict[str, Any] = {"$and": clauses} if clauses else {}
+        return await KnownIssue.find(query).sort(("updated_at", SortDirection.DESCENDING),
+                                                 ("_id", SortDirection.DESCENDING)).limit(limit).to_list()
+
+    async def page(self, *, project: Optional[str] = None, status: Optional[list[str]] = None,
+                   game_version: Optional[str] = None, before: Optional[str] = None,
+                   limit: int) -> Page[KnownIssue]:
+        """A page of the entries for `/v1` (T12), with `find`'s filters, newest first by `_id`: an entry edited
+        between two pages keeps its place, so the walk never repeats nor skips one; `before` is the `_id` of the last
+        entry read."""
+        clauses = self._filters(project, None, None, status, game_version)
+        return await page_of(KnownIssue.find({"$and": clauses} if clauses else {}), before, limit)
+
+    @staticmethod
+    def _filters(project: Optional[str], projects: Optional[list[str]], within: Optional[list[str]],
+                 status: Optional[list[str]], game_version: Optional[str]) -> list[dict[str, Any]]:
         clauses: list[dict[str, Any]] = []
         ids = [project] if project is not None else projects
         if ids is not None:
@@ -94,17 +121,7 @@ class KnowledgeDatabase:
         if game_version is not None:
             clauses.append({"$or": [{"game_version": {"$in": [game_version, None]}},
                                     {"also_game_versions": game_version}]})
-        if before is not None and before_id is not None:
-            # A cursor that is not an id is a bad request, not a missing entry (review of 2026-10-30).
-            if not PydanticObjectId.is_valid(before_id):
-                raise HTTP_422_UNPROCESSABLE_ENTITY(f"'{before_id}' is not a page cursor")
-            clauses.append({"$or": [{"updated_at": {"$lt": before}},
-                                    {"updated_at": before, "_id": {"$lt": PydanticObjectId(before_id)}}]})
-        elif before is not None:
-            clauses.append({"updated_at": {"$lt": before}})
-        query: dict[str, Any] = {"$and": clauses} if clauses else {}
-        return await KnownIssue.find(query).sort(("updated_at", SortDirection.DESCENDING),
-                                                 ("_id", SortDirection.DESCENDING)).limit(limit).to_list()
+        return clauses
 
     async def count(self, status: str) -> int:
         return await KnownIssue.find({"status": status}).count()

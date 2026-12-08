@@ -10,6 +10,7 @@ from src.model.modrinth import ModrinthProject, ModrinthVersion
 from src.model.modrinth.version import ModrinthVersionDependency
 from src.exceptions import *
 from src.library.auth.scopes import Area, key_area
+from src.library.paging import DEFAULT_LIMIT, Page, clamp
 from src.model.users import Actor
 from src.library.utils import as_utc, utcnow
 
@@ -118,6 +119,14 @@ class ModrinthService():
     async def project_find(self, game_version: Optional[str] = None, loader: Optional[str] = None, *,
                            actor: Optional[Actor]) -> list[ModrinthProject]:
         return await self.modrinthDB.project_find(game_version=game_version, loader=loader).to_list()
+
+    @key_area(Area.MODPACKS, "read")
+    async def project_page(self, game_version: Optional[str] = None, loader: Optional[str] = None, *,
+                           actor: Optional[Actor], before: Optional[str] = None,
+                           limit: int = DEFAULT_LIMIT) -> Page[ModrinthProject]:
+        """A page of the catalog, newest first (T12)."""
+        return await self.modrinthDB.project_page(game_version=game_version, loader=loader, before=before,
+                                                  limit=clamp(limit))
 
     async def search(self, query: str, game_version: Optional[str], loader: Optional[str], limit: int = 10) -> list[dict[str, Any]]:
         """

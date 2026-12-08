@@ -425,6 +425,7 @@ NOW = datetime(2026, 12, 3, 12, 0, tzinfo=timezone.utc)
 
 def _samples() -> list[tuple[str, str, str, str, Any]]:
     """(area, provider, method, path, what the service returns), with every field the models have filled."""
+    from src.library.paging import Page
     from src.library.scan import LocalFile
     from src.model.jobs import Job
     from src.model.modpack import ModpackBundle, PackProject, ProjectOrigin
@@ -462,7 +463,8 @@ def _samples() -> list[tuple[str, str, str, str, Any]]:
     pack = "a" * 24
     return [
         ("Modpacks", "modpackService", "GET", f"/v1/modpack/{pack}", bundle),
-        ("Modpacks", "modpackService", "GET", "/v1/modpack", [bundle]),
+        # A list that grows answers a page (T12): the list of its items, as JSON.
+        ("Modpacks", "modpackService", "GET", "/v1/modpack", Page([bundle])),
         ("Publish builds", "modpackService", "POST", f"/v1/modpack/{pack}/build", job),
         ("Notes", "noteService", "GET", f"/v1/note/{'c' * 24}", note),
         ("Knowledge", "knowledgeService", "GET", f"/v1/knowledge/{'d' * 24}", issue),
@@ -747,17 +749,56 @@ def test_llms_txt_states_the_rate_limit() -> None:
     assert "`rate_limited`" in limits and "Retry-After" in limits
 
 
+# T12 (d-7985ee-3560bf): the lists that grow, read by pages; and the small, bounded ones, answered whole. A new GET
+# that answers a list goes in one of the two, so none grows without pages unnoticed (tests/test_v1_pagination.py).
+PAGINATED_LISTS = {"bundle_find", "build_find", "note_find", "knowledge_find", "modrinth_project_find"}
+WHOLE_LISTS = {
+    "project_find",  # a modpack's own mods: as many as it has, and `mod_list` reads them all anyway
+    "project_versions",  # one mod's versions for the modpack's target
+    "replacement_find",  # the global replacement rules, written by hand
+    "server_find", "server_external",  # the servers registered here, and those the game panel has
+    "server_files_get_id",  # one directory of one server
+}
+
+
+def list_operations() -> dict[str, dict[str, Any]]:
+    """Every GET whose success answers a JSON list, by operationId."""
+    found = {}
+    for method, _, op in operations(schema()):
+        answer = op["responses"].get("200", {}).get("content", {}).get("application/json", {}).get("schema", {})
+        if method == "get" and answer.get("type") == "array":
+            found[op["operationId"]] = op
+    return found
+
+
+def test_every_list_that_grows_is_paginated_and_every_other_is_named() -> None:
+    lists = list_operations()
+    assert set(lists) == PAGINATED_LISTS | WHOLE_LISTS
+    assert not PAGINATED_LISTS & WHOLE_LISTS
+
+
+@pytest.mark.parametrize("op_id", sorted(PAGINATED_LISTS))
+def test_every_paginated_list_declares_limit_and_before(op_id: str) -> None:
+    parameters = {p["name"]: p for p in list_operations()[op_id].get("parameters", []) if p["in"] == "query"}
+    limit, before = parameters["limit"], parameters["before"]
+    assert limit["schema"]["minimum"] == 1 and limit["schema"]["maximum"] == 200 and limit["schema"]["default"] == 100
+    assert not limit.get("required") and not before.get("required")
+    assert "pattern" in str(before["schema"])
+    assert limit.get("description") and before.get("description")
+
+
 def test_llms_txt_tells_how_the_paged_lists_page() -> None:
-    """The two lists with a cursor today: `bundle_audit` (`before`, `limit`) and `knowledge_find` (`before`,
-    `before_id`); every other list answers whole."""
+    """The pages of every list that grows (T12): `limit`, the cursor `before` and the `Link` header with
+    `rel="next"`; the audit pages as before, with its own default."""
     import inspect
-    from src.routers.v1 import knowledge, modpack
+    from src.routers.v1 import modpack
 
     assert {"before", "limit"} <= set(inspect.signature(modpack.bundle_audit).parameters)
-    assert {"before", "before_id"} <= set(inspect.signature(knowledge.knowledge_find).parameters)
-    paging = llms_section("Lists")
-    for name in ("[bundle_audit]", "[knowledge_find]", "`before`", "`limit`", "`before_id`"):
+    paging = llms_section("Pagination")
+    for name in ("`limit`", "`before`", "`_id`", "`Link`", 'rel="next"', "[bundle_audit]", "100", "200"):
         assert name in paging, name
+    for op_id in PAGINATED_LISTS:
+        assert f"[{op_id}]" in paging, op_id
 
 
 def test_llms_txt_marks_third_party_text_as_data() -> None:

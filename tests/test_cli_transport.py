@@ -217,7 +217,7 @@ def test_the_harness_answers_a_real_route_with_the_key(harness: Harness) -> None
     assert [b["_id"] for b in response.json()] == [PACK_A, PACK_B]
     [sent] = harness.transport.requests
     assert sent.headers["Authorization"] == f"Bearer {harness.key}"
-    assert ("bundle_find", None) in harness.modpacks.calls
+    assert ("bundle_page", (None, 100)) in harness.modpacks.calls
 
 
 def test_through_the_harness_a_bad_key_is_exit_3_with_the_apis_body(harness: Harness) -> None:

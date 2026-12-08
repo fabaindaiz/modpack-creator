@@ -6,6 +6,7 @@ import json
 from collections.abc import Iterator
 from typing import Any
 
+import httpx
 import pytest
 from typer.testing import CliRunner
 
@@ -109,3 +110,81 @@ def test_servers_lists_every_server_or_every_one_a_modpack_is_on(harness: Harnes
 
 def test_a_shortcut_takes_json_and_fields(harness: Harness) -> None:
     assert ok(run(harness, "modpacks", "--fields", "name")) == [{"name": "Survival"}, {"name": "Creative"}]
+
+
+# T12 (d-7985ee-3560bf): a list that grows answers by pages, with `Link: <…>; rel="next"` while more remain.
+
+def many_modpacks(harness: Harness, count: int) -> list[str]:
+    """`count` more modpacks after the harness's two; every id, in the order the list answers them."""
+    from tests.cli_harness import _bundle
+
+    for n in range(count):
+        bundle_id = f"{n + 1:024x}"
+        harness.modpacks.bundles[bundle_id] = _bundle(bundle_id, f"Pack {n}")
+    return list(harness.modpacks.bundles)
+
+
+def list_requests(harness: Harness, path: str) -> list[Any]:
+    return [r for r in harness.transport.requests if r.method == "GET" and r.url.path == path]
+
+
+def test_modpacks_follows_each_next_page_until_the_last(harness: Harness) -> None:
+    every = many_modpacks(harness, 250)
+    listed = ok(run(harness, "modpacks"))
+    assert [m["_id"] for m in listed] == every and len(every) == 252
+    asked = list_requests(harness, "/v1/modpack")
+    assert len(asked) == 3
+    assert "before" not in asked[0].url.params
+    assert [r.url.params.get("before") for r in asked[1:]] == [every[99], every[199]]
+    assert all(r.url.params.get("limit") == "100" for r in asked[1:])
+
+
+def test_modpacks_fields_apply_to_every_page(harness: Harness) -> None:
+    many_modpacks(harness, 120)
+    listed = ok(run(harness, "modpacks", "--fields", "name"))
+    assert len(listed) == 122 and listed[-1] == {"name": "Pack 119"}
+
+
+def test_call_answers_one_page_raw(harness: Harness) -> None:
+    every = many_modpacks(harness, 150)
+    assert [m["_id"] for m in ok(run(harness, "call", "bundle_find"))] == every[:100]
+    assert [m["_id"] for m in ok(run(harness, "call", "bundle_find", "limit=1"))] == every[:1]
+    assert [m["_id"] for m in ok(run(harness, "call", "bundle_find", f"before={every[100]}"))] == every[101:]
+    assert len(list_requests(harness, "/v1/modpack")) == 3
+
+
+def test_the_help_of_call_says_it_answers_one_page() -> None:
+    result = CliRunner().invoke(app, ["call", "--help"], terminal_width=200)
+    assert result.exit_code == 0
+    assert "one page" in " ".join(result.output.split())
+
+
+@pytest.mark.parametrize("link,why", [
+    ('<https://elsewhere.example/v1/modpack?limit=100&before=' + "1" * 24 + '>; rel="next"', "another server"),
+    ('</v1/server?limit=100&before=' + "1" * 24 + '>; rel="next"', "another list"),
+    ('</v1/modpack?limit=100>; rel="next"', "no cursor"),
+])
+def test_a_next_link_that_leaves_the_list_is_refused(link: str, why: str) -> None:
+    from modpack_cli.errors import CliError
+    from modpack_cli.paging import next_query
+
+    with pytest.raises(CliError):
+        next_query(httpx.Headers({"Link": link}), "/v1/modpack", None)
+
+
+def test_a_next_link_that_repeats_the_cursor_is_refused() -> None:
+    from modpack_cli.errors import CliError
+    from modpack_cli.paging import next_query
+
+    cursor = "1" * 24
+    link = httpx.Headers({"Link": f'</v1/modpack?limit=100&before={cursor}>; rel="next"'})
+    assert next_query(link, "/v1/modpack", None) == {"limit": ["100"], "before": [cursor]}
+    with pytest.raises(CliError):
+        next_query(link, "/v1/modpack", cursor)
+
+
+def test_no_link_or_another_rel_is_the_last_page() -> None:
+    from modpack_cli.paging import next_query
+
+    assert next_query(httpx.Headers({}), "/v1/modpack", None) is None
+    assert next_query(httpx.Headers({"Link": '</v1/modpack?before=x>; rel="prev"'}), "/v1/modpack", None) is None

@@ -1,9 +1,12 @@
 from dependency_injector.wiring import Provide, inject
-from fastapi import APIRouter, Body, Depends, Path, Query
+from fastapi import APIRouter, Body, Depends, Path, Query, Request, Response
 from typing import Optional
 from src.model.modrinth import ModrinthProject
 from src.model.utils import MinecraftLoaders
+from src.library.paging import DEFAULT_LIMIT
 from src.routers.v1.openapi import Examples, errors
+from src.routers.v1.pagination import next_link
+from src.routers.v1.params import PageBefore, PageLimit
 from src.dependences import *
 
 router = APIRouter(
@@ -24,15 +27,21 @@ IDS_EXAMPLES: Examples = {
 )
 @inject
 async def project_find(
+        request: Request,
+        response: Response,
         game_version: Optional[str] = Query(None, description="Filter by game versions"),
         loader: Optional[MinecraftLoaders] = Query(None, description="Filter by loaders"),
+        limit: PageLimit = DEFAULT_LIMIT,
+        before: PageBefore = None,
         modrinth: ModrinthService = Depends(Provide[Dependences.modrinthService]),
         actor: Actor = Depends(get_current_actor)
         ):
     """The Modrinth projects this installation keeps in its catalog, optionally those for a Minecraft version or a
     loader. Needs a session, or an API key with read in Modpacks, also one limited to some modpacks: the catalog names
     none. It reads only the catalog and never asks Modrinth."""
-    return await modrinth.project_find(game_version=game_version, loader=loader, actor=actor)
+    page = await modrinth.project_page(game_version=game_version, loader=loader, actor=actor, before=before,
+                                       limit=limit)
+    return next_link(request, response, page, limit)
 
 @router.post(
     path="/modrinth/project",

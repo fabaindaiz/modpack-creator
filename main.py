@@ -127,6 +127,8 @@ if CORS_ALLOW_ORIGINS:
         allow_origins=sorted(CORS_ALLOW_ORIGINS),
         allow_methods=["*"],
         allow_headers=["*"],
+        # A list's next page travels in `Link` (d-7985ee-3560bf); CORS hides it from a browser unless exposed.
+        expose_headers=["Link"],
         allow_credentials=True)
 
 # The session cookie is HTTPS-only unless SESSION_HTTPS_ONLY says otherwise, and lasts hours, not

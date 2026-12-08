@@ -10,7 +10,9 @@ from fastapi.responses import JSONResponse
 from src.exceptions import HTTP_422_UNPROCESSABLE_ENTITY, CatalogPending
 from src.routers.v1.jobs import accepted
 from src.routers.v1.openapi import DANGEROUS_403, Examples, accepted as accepted_202, errors
-from src.routers.v1.params import BuildNumber, ModpackId, ModProjectId
+from src.routers.v1.pagination import next_link
+from src.routers.v1.params import BuildNumber, ModpackId, ModProjectId, PageBefore, PageLimit
+from src.library.paging import DEFAULT_LIMIT
 from src.routers.web.modpacks import _copy_room, _upload_room
 from src.web import BUNDLE_REF
 from src.model.jobs import Job
@@ -61,17 +63,21 @@ BUILD_PATCH_EXAMPLES: Examples = {
 }
 
 
-@router.get("/modpack", response_model=list[ModpackBundle], responses=errors(403))
+@router.get("/modpack", response_model=list[ModpackBundle], responses=errors(403, 422))
 @inject
 async def bundle_find(
+        request: Request,
+        response: Response,
+        limit: PageLimit = DEFAULT_LIMIT,
+        before: PageBefore = None,
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
         actor: Actor = Depends(get_current_actor)
         ):
     """Every modpack, with its settings, its mods by Modrinth id, its pins and its build pointers. Needs a session, or
     an API key with read in Modpacks. A key limited to some modpacks gets only those, and nothing is resolved or asked
     of Modrinth: `modpack_resolve` resolves one."""
-    response = await modpack.bundle_find(actor=actor)
-    return response
+    page = await modpack.bundle_page(actor=actor, before=before, limit=limit)
+    return next_link(request, response, page, limit)
 
 @router.post("/modpack", response_model=ModpackBundle, responses=errors(403, 422))
 @inject
@@ -373,13 +379,18 @@ async def build_create(
 @inject
 async def build_find(
         id: ModpackId,
+        request: Request,
+        response: Response,
+        limit: PageLimit = DEFAULT_LIMIT,
+        before: PageBefore = None,
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
         actor: Actor = Depends(get_current_actor)
         ):
     """The modpack's builds, each frozen with the lock it resolved, its loader version and its marks (test, name, star,
     stable). Needs a session, or an API key with read in Modpacks that reaches this modpack. Nothing is resolved again:
     a build never changes what it froze."""
-    return await modpack.build_find(bundle_id=id, actor=actor)
+    page = await modpack.build_page(id, actor=actor, before=before, limit=limit)
+    return next_link(request, response, page, limit)
 
 @router.get("/modpack/{id}/build/{number}", response_model=ModpackBuild, responses=errors(403, 404, 422))
 @inject

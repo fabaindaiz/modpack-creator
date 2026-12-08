@@ -2,9 +2,11 @@ from beanie import PydanticObjectId, SortDirection
 from beanie.operators import In
 from beanie.odm.documents import FindMany, DeleteResult
 from datetime import datetime, timezone
-from typing import Any, Iterable, Optional
+from typing import Any, Collection, Iterable, Optional
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
+from src.database.paging import page_of
+from src.library.paging import Page
 from src.library.scan import ClaimedFile, LocalFile
 from src.model.modpack.note import VersionNote
 from src.model.modpack import (
@@ -68,6 +70,16 @@ class ModpackDatabase():
         if bundle_ids:
             query = query.find(In(ModpackBundle.id, (PydanticObjectId(id) for id in bundle_ids)))
         return query
+
+    async def bundle_page(self, bundle_ids: Optional[Collection[str]], before: Optional[str],
+                          limit: int) -> Page[ModpackBundle]:
+        """A page of the bundles, newest first by `_id` (T12); with `bundle_ids`, only those, and none when it is
+        empty (a key limited to no pack reads none, never every one)."""
+        query = ModpackBundle.find()
+        if bundle_ids is not None:
+            wanted = [PydanticObjectId(i) for i in bundle_ids if PydanticObjectId.is_valid(i)]
+            query = query.find(In(ModpackBundle.id, wanted))
+        return await page_of(query, before, limit)
 
     async def bundle_find_with_project(self, project_id: str) -> list[ModpackBundle]:
         """The bundles that have this Modrinth project among their projects (any origin)."""
@@ -417,6 +429,10 @@ class ModpackDatabase():
         """A bundle's builds, newest first."""
         return await ModpackBuild.find(ModpackBuild.bundle_id == self._bundle_oid(bundle_id)) \
             .sort(("number", SortDirection.DESCENDING)).to_list()
+
+    async def build_page(self, bundle_id: str, before: Optional[str], limit: int) -> Page[ModpackBuild]:
+        """A page of a bundle's builds, newest first by `_id` (T12): the order they were made, as their numbers."""
+        return await page_of(ModpackBuild.find(ModpackBuild.bundle_id == self._bundle_oid(bundle_id)), before, limit)
 
     async def build_find_latest(self, bundles: Iterable[ModpackBundle]) -> dict[PydanticObjectId, ModpackBuild]:
         """The build each bundle's `latest_build` points to, by bundle id, in one query; a bundle

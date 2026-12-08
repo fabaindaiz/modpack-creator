@@ -15,7 +15,9 @@ from src.model.modrinth import (
     ModrinthGone,
     ModrinthSearch,
 )
+from src.database.paging import page_of
 from src.exceptions import *
+from src.library.paging import Page
 
 class ModrinthDatabase():
     @staticmethod
@@ -48,6 +50,11 @@ class ModrinthDatabase():
         if loader:
             query = query.find(In(ModrinthProject.loaders, [loader]))
         return query
+
+    async def project_page(self, game_version: Optional[str] = None, loader: Optional[str] = None, *,
+                           before: Optional[str] = None, limit: int) -> Page[ModrinthProject]:
+        """A page of the catalog, newest first by `_id` (T12), with `project_find`'s filters."""
+        return await page_of(self.project_find(game_version=game_version, loader=loader), before, limit)
 
     async def project_find_by_modrinth_id(self, project_ids: list[str]) -> list[ModrinthProject]:
         """The stored projects with these Modrinth project ids; the ones not stored are absent."""

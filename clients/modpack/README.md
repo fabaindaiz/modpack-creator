@@ -42,7 +42,7 @@ The shortcuts, for the usual flow:
 
 | Command | Operations |
 |---|---|
-| `modpack modpacks` | `bundle_find` |
+| `modpack modpacks` | `bundle_find`, every page |
 | `modpack modpack <id>` | `bundle_get`, with every server the modpack is on (`server_find`) |
 | `modpack mods <id>` | `mod_list` |
 | `modpack resolve <id> [--wait]` | `modpack_resolve`; with `--wait`, a 202 is followed and the modpack resolved again |
@@ -62,6 +62,14 @@ The shortcuts, for the usual flow:
 - `--yes` runs an operation marked `destructive`; without it the CLI stops with code 2.
 - An operation marked `panel-only` is refused with code 4: no API key reaches it, and the CLI does not spend a
   request on it.
+- A list answers one page, as the server sends it (`limit` items, 100 by default). For the next page, pass
+  `before=<the last _id>`.
+
+### Pages
+
+A list that grows answers by pages, and while more remain the server sends a `Link` header with `rel="next"`.
+`modpack modpacks` follows it until the last page and prints every item at once. A `Link` to another server or
+another list, or one without a new cursor, ends the command with code 9 rather than be followed.
 
 ### Waiting for a job
 

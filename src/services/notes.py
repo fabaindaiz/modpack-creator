@@ -8,6 +8,7 @@ from src.database.note import NoteDatabase
 from src.database.pterodactyl import PterodactylDatabase
 from src.exceptions import *
 from src.library.notes import cut_error, mask_secrets
+from src.library.paging import DEFAULT_LIMIT, Page, clamp
 from src.model.audit import AuditTarget
 from src.model.modpack.note import NoteTarget, NoteVersion, Verdict, VersionNote
 from src.model.users import Actor
@@ -123,3 +124,11 @@ class NoteService:
         """A pack's notes, newest first (a read)."""
         return await self.noteDB.find(bundle_id, build_number=build_number, project_id=project_id,
                                       version_ids=version_ids, archived=archived, limit=limit)
+
+    @key_area(Area.NOTES, "read", pack="bundle_id")
+    async def page(self, bundle_id: str, *, actor: Optional[Actor], build_number: Optional[int] = None,
+                   project_id: Optional[str] = None, archived: bool = False, before: Optional[str] = None,
+                   limit: int = DEFAULT_LIMIT) -> Page[VersionNote]:
+        """A page of a pack's notes, newest first (T12, a read)."""
+        return await self.noteDB.page(bundle_id, build_number=build_number, project_id=project_id, archived=archived,
+                                      before=before, limit=clamp(limit))

@@ -5,7 +5,9 @@ from beanie import PydanticObjectId
 from beanie.odm.enums import SortDirection
 from pymongo.errors import DuplicateKeyError
 
+from src.database.paging import page_of
 from src.exceptions import *
+from src.library.paging import Page
 from src.model.modpack.note import NoteVersion, VersionNote
 
 
@@ -76,3 +78,14 @@ class NoteDatabase:
             query["at"] = {"$lt": before}
         return await VersionNote.find(query).sort(("at", SortDirection.DESCENDING), ("_id", SortDirection.DESCENDING)) \
             .limit(limit).to_list()
+
+    async def page(self, bundle_id: str, *, build_number: Optional[int] = None, project_id: Optional[str] = None,
+                   archived: bool = False, before: Optional[str] = None, limit: int) -> Page[VersionNote]:
+        """A page of a pack's notes, newest first by `_id` (T12): of a build, or of a mod, archived or not; `before`
+        is the `_id` of the last note read."""
+        query: dict[str, Any] = {"bundle_id": bundle_id, "archived": archived}
+        if build_number is not None:
+            query["build_number"] = build_number
+        if project_id is not None:
+            query["project_id"] = project_id
+        return await page_of(VersionNote.find(query), before, limit)

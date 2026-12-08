@@ -165,6 +165,7 @@ M, BU, N, K, R, I, S = (Area.MODPACKS, Area.BUILDS, Area.NOTES, Area.KNOWLEDGE, 
 INVENTORY: dict[str, tuple[tuple[Area, ...], Optional[str], Optional[str], bool]] = {
     # method: (areas, level (None: closed), the pack argument, all packs). The rows of the inventory in comments.
     "ModpackService.bundle_find": ((M,), "read", None, False),  # 1
+    "ModpackService.bundle_page": ((M,), "read", None, False),  # 1, by pages (T12)
     "ModpackService.bundle_create": ((M,), "edit", None, True),  # 2 (A6)
     "ModpackService.bundle_get": ((M,), "read", "bundle_id", False),  # 3
     "ModpackService.bundle_update": ((M,), "edit", "bundle_id", False),  # 4 to 15 (the dangerous ones: task 6)
@@ -178,6 +179,7 @@ INVENTORY: dict[str, tuple[tuple[Area, ...], Optional[str], Optional[str], bool]
     "ModpackService.catalog_refresh": ((M,), "edit", "bundle_id", False),  # 25
     "ModpackService.build_request": ((BU,), "edit", "bundle_id", False),  # 26, 27 (d-7985ee-9d3845)
     "ModpackService.build_find": ((M,), "read", "bundle_id", False),  # 28
+    "ModpackService.build_page": ((M,), "read", "bundle_id", False),  # 28, by pages (T12)
     "ModpackService.build_get": ((M,), "read", "bundle_id", False),  # 29
     "ModpackService.build_mrpack": ((M,), "read", "bundle_id", False),  # 30
     "ModpackService.build_approve": ((BU,), "edit", "bundle_id", False),  # 31, 32
@@ -194,16 +196,19 @@ INVENTORY: dict[str, tuple[tuple[Area, ...], Optional[str], Optional[str], bool]
     "ModpackService.replacement_set": ((R,), "edit", None, True),  # 45 (A6)
     "ModpackService.replacement_delete": ((R,), "edit", None, True),  # 46 (A6)
     "ModrinthService.project_find": ((M,), "read", None, False),  # 47 (A1)
+    "ModrinthService.project_page": ((M,), "read", None, False),  # 47, by pages (T12)
     "ModrinthService.project_get": ((M,), "read", None, False),  # 48
     "ModrinthService.project_create_many": ((M,), "edit", None, False),  # 49
     "ModrinthService.project_update_many": ((M,), "edit", None, False),  # 50
     "NoteService.create": ((N,), "edit", "bundle_id", False),  # 51
     "NoteService.find": ((N,), "read", "bundle_id", False),  # 52
+    "NoteService.page": ((N,), "read", "bundle_id", False),  # 52, by pages (T12)
     "NoteService.get": ((N,), "read", None, False),  # 53: its pack through the note
     "NoteService.edit": ((N,), "edit", None, False),  # 54
     "NoteService.archive": ((N,), "edit", None, False),  # 55, 56 (another's: the operator's check)
     "KnowledgeService.issue_mark": ((K,), "edit", "bundle_id", False),  # 57 (point 10)
     "KnowledgeService.find": ((K,), "read", None, False),  # 58
+    "KnowledgeService.page": ((K,), "read", None, False),  # 58, by pages (T12)
     "KnowledgeService.get": ((K,), "read", None, False),  # 59
     "KnowledgeService.issue_join": ((K,), "edit", "bundle_id", False),  # 60 to 62
     "KnowledgeService.issue_edit": ((K,), "edit", None, False),  # 63, 64

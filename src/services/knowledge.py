@@ -16,6 +16,7 @@ from src.library.auth.roles import operator_only
 from src.library.auth.scopes import Area, key_area, key_packs
 from src.library.changes import VersionFacts
 from src.library.knowledge import KnownWarning, issue_applies, same_hotfix_group, side_state, warning_of
+from src.library.paging import DEFAULT_LIMIT, Page, clamp
 from src.library.utils import as_utc
 from src.model.audit import AuditTarget
 from src.model.modpack.known_issue import IssueSide, IssueVersion, KnownIssue
@@ -381,6 +382,16 @@ class KnowledgeService:
         return await self._scoped(await self.knowledgeDB.find(
             project=project, status=[status] if status else None, game_version=game_version, before=before,
             before_id=before_id, limit=limit), actor)
+
+    @key_area(Area.KNOWLEDGE, "read")
+    async def page(self, project: Optional[str] = None, status: Optional[str] = None,
+                   game_version: Optional[str] = None, before: Optional[str] = None, limit: int = DEFAULT_LIMIT, *,
+                   actor: Optional[Actor]) -> Page[KnownIssue]:
+        """A page of the entries for `/v1`, newest first by `_id` (T12), as `find` filters them; a limited key reads
+        them without the packs and notes out of its scope."""
+        found = await self.knowledgeDB.page(project=project, status=[status] if status else None,
+                                            game_version=game_version, before=before, limit=clamp(limit))
+        return Page(await self._scoped(found, actor), found.next)
 
     async def range_choices(self, issue: KnownIssue) -> dict[str, list[IssueVersion]]:
         """For «Arreglado en», by project: the catalog's versions of each side's mod, newest first, after its

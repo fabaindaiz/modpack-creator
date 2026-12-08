@@ -31,6 +31,7 @@ from modpack_cli.transport import Client, Connection
 from src.exceptions import HTTP_404_NOT_FOUND, CatalogPending, InsufficientScope
 from src.library.auth.scopes import KEY_METHODS, key_all_packs, key_allows, key_pack, key_require
 from src.library.auth import api_key as api_key_module
+from src.library.paging import DEFAULT_LIMIT, Page
 from src.library.resolution import Lock
 from src.model.jobs import Job
 from src.model.modpack import ModpackBundle, PackProject, ProjectOrigin
@@ -146,6 +147,14 @@ class FakeModpacks:
     async def bundle_find(self, *, actor: Actor) -> list[ModpackBundle]:
         self.calls.append(("bundle_find", None))
         return list(self.bundles.values())
+
+    async def bundle_page(self, *, actor: Actor, before: str | None = None,
+                          limit: int = DEFAULT_LIMIT) -> Page[ModpackBundle]:
+        """The modpacks by pages (T12), in the order they were added: the page after `before`'s, `limit` of them."""
+        self.calls.append(("bundle_page", (before, limit)))
+        bundles = list(self.bundles.values())
+        start = next((n + 1 for n, b in enumerate(bundles) if str(b.id) == before), 0)
+        return Page.of(bundles[start:start + limit + 1], limit)
 
     async def bundle_get(self, *, bundle_id: str, actor: Actor) -> ModpackBundle:
         self.calls.append(("bundle_get", bundle_id))

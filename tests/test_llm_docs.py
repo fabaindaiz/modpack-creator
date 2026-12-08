@@ -13,9 +13,11 @@ from tests.test_openapi import client, operations, schema, with_session
 
 # What a reader takes in one go (T11): a tag's schema under 80 KB, one operation's under 20 KB. The modpack tag is
 # over it, by the error answers each operation repeats; its own limit only goes down (in the roadmap: the errors as
-# shared `components/responses` would halve it).
+# shared `components/responses` would halve it). Raised once, from 145_000, by T12's pages (d-7985ee-3560bf): `limit`
+# and `before` on `bundle_find` and `build_find`, and the 422 `bundle_find` now answers, about 1.6 KB the existing
+# answers had no room for.
 LIMIT = 80_000
-LIMITS = {"modpack": 145_000}
+LIMITS = {"modpack": 146_500}
 OPERATION_LIMIT = 20_000
 REF = re.compile(r'"\$ref":\s*"#/components/schemas/([^"]+)"')
 PAGE_LINK = re.compile(r"\]\((/docs/op/([a-z0-9_]+)\.md)\)")

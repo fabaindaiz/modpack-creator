@@ -9,6 +9,7 @@ from typing import Any, Literal, Optional, Sequence
 from beanie import PydanticObjectId
 from pydantic import BaseModel
 from src.library.knowledge import KnownWarning
+from src.library.paging import DEFAULT_LIMIT, Page, clamp
 from src.services.knowledge import merge_warnings, warnings_for, warnings_many
 from src.database import ModpackDatabase, ModrinthDatabase, PterodactylDatabase
 from src.library.api.client.loaders import LoaderMetaAPI
@@ -574,6 +575,13 @@ class ModpackService():
         bundles = await self.modpackDB.bundle_find().to_list()
         packs = key_packs(actor)
         return bundles if packs is None else [b for b in bundles if str(b.id) in packs]
+
+    @key_area(Area.MODPACKS, "read")
+    async def bundle_page(self, *, actor: Optional[Actor], before: Optional[str] = None,
+                          limit: int = DEFAULT_LIMIT) -> Page[ModpackBundle]:
+        """A page of the packs, newest first (T12); for a key limited to some packs, a page of those only: the
+        filter is the database's, so no page comes back short while more remain."""
+        return await self.modpackDB.bundle_page(key_packs(actor), before, clamp(limit))
 
     @key_area(Area.MODPACKS, "edit", all_packs=True)
     async def bundle_create(self, bundle: ModpackBundle | ModpackBundleCreate, actor: Actor) -> ModpackBundle:
@@ -2476,6 +2484,12 @@ class ModpackService():
     @key_area(Area.MODPACKS, "read", pack="bundle_id")
     async def build_find(self, bundle_id: str, *, actor: Optional[Actor]) -> list[ModpackBuild]:
         return await self.modpackDB.build_find(bundle_id)
+
+    @key_area(Area.MODPACKS, "read", pack="bundle_id")
+    async def build_page(self, bundle_id: str, *, actor: Optional[Actor], before: Optional[str] = None,
+                         limit: int = DEFAULT_LIMIT) -> Page[ModpackBuild]:
+        """A page of a pack's builds, newest first (T12)."""
+        return await self.modpackDB.build_page(bundle_id, before, clamp(limit))
 
     async def latest_builds(self) -> list[tuple[ModpackBundle, Optional[ModpackBuild]]]:
         """Every bundle with its newest build, or None if it has none yet."""

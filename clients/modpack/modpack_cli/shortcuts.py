@@ -6,7 +6,7 @@ from typing import Annotated, Any
 
 import typer
 
-from modpack_cli import call, jobs
+from modpack_cli import call, jobs, paging
 from modpack_cli.call import Request, WaitOption, fetch_operation
 from modpack_cli.errors import CliError, Exit
 from modpack_cli.output import FieldsOption, JsonOption, Printer
@@ -68,9 +68,9 @@ def register(app: typer.Typer) -> None:
 
     @app.command("modpacks")
     def modpacks(ctx: typer.Context, as_json: JsonOption = False, fields: FieldsOption = None) -> None:
-        """List the modpacks the key reaches."""
+        """List every modpack the key reaches, following the pages to the last one."""
         connection, printer = _start(ctx, as_json, fields)
-        call.run(connection, printer, Request("bundle_find"))
+        printer.emit(paging.fetch_all(connection, "bundle_find", []))
 
     @app.command("modpack")
     def modpack(ctx: typer.Context, modpack_id: ModpackId, as_json: JsonOption = False,
