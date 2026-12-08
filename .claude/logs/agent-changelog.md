@@ -17,6 +17,15 @@ está al final del archivo, para que nada entre este párrafo y la primera entra
   - el guardia `bundle.py hook guard`, conectado como hook de Bash;
   - las carpetas de hatch y uv en `allowWrite`.
 - En el roadmap quedan resueltas dos fricciones: «el push va a mano» y «hatch dentro del sandbox».
+- **Lo nuevo de la 0.0.41 a la 0.0.43, inicializado** («inicializa todos los nuevos, ajustes, permisos y el
+  repositorio»):
+  - los disparadores `session-start`, `prompt` y `stop`, el revisor de ediciones y el guardia con su respaldo
+    «ask», conectados en `.claude/settings.json` como en la home (d-7985ee-f13c1c);
+  - `after-edit` queda fuera: su chequeo de privacidad marcó decenas de fallas legítimas en el roadmap, y se le
+    propuso al bundle acotarlo (p-dc1df05ff1);
+  - la tabla de bloqueos, `docs/blocks.md`, enlazada desde el mapa de AGENTS.md; `check-local` no le encuentra nada;
+  - las notas `adapted` de `carrier.toml`, al día: los hooks, el guardia y el Python de la máquina, que ya es 3.15;
+  - las preferencias de idioma ya estaban guardadas (es, es, es) y `push_main` queda en `agent`, el valor por defecto.
 
 **Áreas.** `.agents/`, `.claude/skills/`, `.claude/settings.json`, `docs/decisions.md`, `docs/roadmap.md`.
 
@@ -38,7 +47,7 @@ conectado, y en `excludedCommands` solo lo más estrecho (`git push *`).
 **Qué quedó sin hacer.**
 - Las ramas viejas del empalme: `chore/agent-guides-0.0.43` (con un worktree de otra sesión) y
   `chore/agent-guides-0.0.42`, en el remoto.
-- `docs/blocks.md`, la tabla opcional de bloqueos de la 0.0.43: no se copió.
+- `docker *` y `podman *` fuera del sandbox, que `check-local` avisa: decisión del dueño (i-7985ee-77b400).
 
 **No verificado.** Que el guardia lea bien toda forma de push que el dueño use. Se probaron un push normal, uno con
 `--force`, uno con `+main`, un `reset --hard` y un `--no-verify`.

@@ -843,6 +843,12 @@ Lo encontró T10: `PUT /v1/replacement/{project_id}` guarda cualquier texto, y e
 la dependencia (`src/library/resolution.py`), así que una regla guardada con un slug nunca se aplica. La descripción del
 parámetro ya lo dice. Opciones: validar que sea un id, o resolver el slug a su id antes de guardar. Unos 45 min.
 
+### Docker y podman más estrechos fuera del sandbox — Planeada, sin decidir (2026-12-08) · i-7985ee-77b400
+`bundle.py check-local` avisa que `docker *` y `podman *` corren fuera del sandbox (`excludedCommands`), donde un
+comando podría leer un secreto (un volumen montado desde `~/.ssh`, por ejemplo). Opciones: nombrar solo los
+subcomandos que usan los scripts (`podman compose *`, `podman ps`, `podman run --rm ...`), o dejarlo así y anotarlo
+como aceptado en `docs/blocks.md`. Del dueño: cambia cómo corren sus comandos de contenedores. Unos 20 min.
+
 ### Traducciones a medias del panel después de T6 — Abierta (2026-12-07) · i-7985ee-c1bdea
 Hallazgos menores de la revisión en contexto limpio del 2026-12-07, diferidos porque el panel casi no los muestra:
 - una bajada de versión con más de dos usuarios («Build 7 and server A and server B use…») se traduce mal, y dos

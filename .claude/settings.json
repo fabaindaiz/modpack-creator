@@ -52,6 +52,54 @@
     "sessionUrl": false
   },
   "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"$CLAUDE_PROJECT_DIR/.agents/tools/bundle.py\" hook session-start --repo \"$CLAUDE_PROJECT_DIR\"",
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"$CLAUDE_PROJECT_DIR/.agents/tools/bundle.py\" hook prompt --repo \"$CLAUDE_PROJECT_DIR\"",
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "prompt",
+            "model": "claude-haiku-5-5",
+            "timeout": 30,
+            "continueOnBlock": true,
+            "prompt": "You review one edit an agent just made. The hook input is: $ARGUMENTS. If the edited file is not source code (Markdown, JSON, TOML, YAML, plain text, a lock file), return {\"ok\": true}. Otherwise judge only the changed lines against these principles, which no linter covers: one decision kept in one place; no wrapper, adapter or option that serves a single caller; a state that should never exist is fixed at its cause, not hidden by a guard, retry or default; a state change is safe to run twice; names say what a thing is. Return {\"ok\": true} unless a principle is clearly broken. When one is, return {\"ok\": false, \"reason\": \"<the principle>, <file>:<line>: <one sentence on the fix>\"}. Never report style, taste or anything a test or linter would catch."
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"$CLAUDE_PROJECT_DIR/.agents/tools/bundle.py\" hook stop --repo \"$CLAUDE_PROJECT_DIR\"",
+            "timeout": 60,
+            "statusMessage": "The close's checks"
+          }
+        ]
+      }
+    ],
     "PreToolUse": [
       {
         "matcher": "Bash",
@@ -62,7 +110,8 @@
           },
           {
             "type": "command",
-            "command": "cd \"$CLAUDE_PROJECT_DIR\" && python3 -I .agents/tools/bundle.py hook guard"
+            "command": "python3 -I \"$CLAUDE_PROJECT_DIR/.agents/tools/bundle.py\" hook guard --repo \"$CLAUDE_PROJECT_DIR\" || printf '%s\\n' '{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"ask\", \"permissionDecisionReason\": \"guard: it could not run here (an interpreter older than 3.11, or no python3); the owner decides\"}}'",
+            "timeout": 10
           }
         ]
       }

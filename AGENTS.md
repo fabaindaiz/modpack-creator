@@ -213,6 +213,7 @@ escrita a mano ni de memoria (d-7985ee-38376a).
 | Dónde | Qué responde |
 |---|---|
 | `docs/decisions.md` | qué está decidido y qué lo hace cumplir |
+| `docs/blocks.md` | cada restricción que encuentra un agente (permisos, sandbox, guardia) y quién la cumple |
 | `docs/plan.md` | la visión, el modelo objetivo y el orden en fases |
 | `docs/plan-de-trabajo.md` | cómo seguir: decisiones previas, la rutina de cada sesión, la fase 0 en sesiones |
 | `docs/roadmap.md` | qué está en curso, qué sigue y dónde choca |
