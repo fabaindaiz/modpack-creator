@@ -1,8 +1,166 @@
-"""The schema cache (~/.cache/modpack/, per server, one hour), its operations and their marks.
+"""The schema in cache (docs/superpowers/specs/2026-12-07-cli-design.md, «El núcleo genérico»): the server's
+`/openapi.json` and `/llms.txt`, kept per server under `~/.cache/modpack/` (XDG) for an hour.
 
-Task 4 of docs/superpowers/plans/2026-12-07-cli.md fills it; until then it adds no command."""
+- One file per server, named by a hash of its URL; it holds the URL, when it was downloaded, the schema and the
+  guide, never the key. It is written whole or not at all, readable by its owner only.
+- A file that cannot be read or parsed is downloaded again, never an error.
+- `operation(id)` and `operations(tag)` download once more before they fail: an operation the server gained after the
+  download is found. They fail with a usage error (exit code 2).
+- Without a cache directory (`Config.cache_dir` None) the schema lives for the run only.
+
+The commands that read it (`ops`, `describe`, `guide`, `schema`, `refresh`, `help`) are in `introspect.py`."""
+import hashlib
+import json
+import os
+import re
+import tempfile
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Protocol
+
+import httpx
 import typer
+
+from modpack_cli.errors import CliError, Exit
+
+MAX_AGE = 3600.0
+SCHEMA_PATH = "/openapi.json"
+GUIDE_PATH = "/llms.txt"
+# Where the server's pages are when `/llms.txt` links none: its `DOCS_PATH` by default.
+DEFAULT_DOCS = "/docs"
+METHODS = ("get", "post", "put", "patch", "delete")
+_PAGE_LINK = re.compile(r"\]\((/[^)\s]*?)/op/[^)\s]+\.md\)")
+
+
+class Requester(Protocol):
+    def request(self, method: str, path: str, **kwargs: Any) -> httpx.Response: ...
+
+
+@dataclass(frozen=True)
+class Download:
+    url: str
+    fetched_at: float
+    schema: dict[str, Any]
+    guide: str
+
+    def as_json(self) -> dict[str, Any]:
+        return {"url": self.url, "fetched_at": self.fetched_at, "schema": self.schema, "guide": self.guide}
+
+
+def docs_prefix(guide: str) -> str:
+    """The path of the server's docs, read from the first operation page `/llms.txt` links (`<docs>/op/<id>.md`)."""
+    found = _PAGE_LINK.search(guide)
+    return found.group(1) if found else DEFAULT_DOCS
+
+
+def operation_rows(schema: dict[str, Any]) -> list[dict[str, Any]]:
+    """Each operation of the schema, with its method, path and marks, in the schema's order."""
+    rows = []
+    for path, item in schema.get("paths", {}).items():
+        for method, op in item.items():
+            if method not in METHODS:
+                continue
+            rows.append({
+                "operationId": op.get("operationId", ""),
+                "method": method.upper(),
+                "path": path,
+                "summary": op.get("summary", ""),
+                "tags": op.get("tags", []),
+                "x-access": op.get("x-access", ""),
+                "x-areas": op.get("x-areas", {}),
+                "x-safety": op.get("x-safety", []),
+                "x-dangerous-for-key": op.get("x-dangerous-for-key", []),
+            })
+    return rows
+
+
+class SchemaCache:
+    """The schema of one server, from the cache file or downloaded."""
+
+    def __init__(self, client: Requester, url: str, cache_dir: Path | None, clock: Callable[[], float]) -> None:
+        self._client = client
+        self._url = url
+        self._file = cache_dir / f"{hashlib.sha256(url.encode()).hexdigest()[:16]}.json" if cache_dir else None
+        self._clock = clock
+        self._held: Download | None = None
+        self._downloaded = False
+
+    @property
+    def url(self) -> str:
+        return self._url
+
+    def current(self) -> Download:
+        """The schema younger than an hour: held, then from the file, else downloaded."""
+        if self._held is None or self._stale(self._held):
+            stored = self._read()
+            self._held = stored if stored is not None and not self._stale(stored) else self.refresh()
+        return self._held
+
+    def refresh(self) -> Download:
+        """Download the schema and the guide again, and keep them."""
+        schema = self._client.request("GET", SCHEMA_PATH).json()
+        guide = self._client.request("GET", GUIDE_PATH).text
+        self._held = Download(self._url, self._clock(), schema, guide)
+        self._downloaded = True
+        self._write(self._held)
+        return self._held
+
+    def operations(self, tag: str | None = None) -> list[dict[str, Any]]:
+        """Every operation, or those of `tag`; a tag none has downloads once more, then is a usage error."""
+        rows = self._found(lambda d: [r for r in operation_rows(d.schema) if tag is None or tag in r["tags"]])
+        if not rows:
+            raise CliError(Exit.USAGE, f"No operation on {self._url} has the tag '{tag}': `modpack ops` lists the "
+                                       f"operations and their tags")
+        return rows
+
+    def operation(self, operation_id: str) -> dict[str, Any]:
+        """One operation's row; one the server lacks downloads once more, then is a usage error."""
+        rows = self._found(lambda d: [r for r in operation_rows(d.schema) if r["operationId"] == operation_id])
+        if not rows:
+            raise CliError(Exit.USAGE, f"No operation '{operation_id}' on {self._url}: `modpack ops` lists them")
+        return rows[0]
+
+    def _found(self, pick: Callable[[Download], list[dict[str, Any]]]) -> list[dict[str, Any]]:
+        rows = pick(self.current())
+        if not rows and not self._downloaded:
+            rows = pick(self.refresh())
+        return rows
+
+    def _stale(self, download: Download) -> bool:
+        age = self._clock() - download.fetched_at
+        return not 0 <= age < MAX_AGE
+
+    def _read(self) -> Download | None:
+        if self._file is None:
+            return None
+        try:
+            data = json.loads(self._file.read_text(encoding="utf-8"))
+            download = Download(data["url"], float(data["fetched_at"]), data["schema"], data["guide"])
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+        if download.url != self._url or not isinstance(download.schema, dict) or not isinstance(download.guide, str):
+            return None
+        return download
+
+    def _write(self, download: Download) -> None:
+        """Write the file whole (a temporary file renamed over it), readable by its owner only. A cache that cannot
+        be written is no error: the run goes on with what it downloaded."""
+        if self._file is None:
+            return
+        try:
+            self._file.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            handle, temporary = tempfile.mkstemp(dir=self._file.parent, prefix=".", suffix=".tmp")
+            try:
+                with os.fdopen(handle, "w", encoding="utf-8") as out:
+                    json.dump(download.as_json(), out)
+                os.replace(temporary, self._file)
+            except BaseException:
+                os.unlink(temporary)
+                raise
+        except OSError:
+            pass
 
 
 def register(app: typer.Typer) -> None:
-    """Add this module's commands to the app: none yet."""
+    """The cache adds no command of its own: `introspect.py` has `refresh` and the commands that read it."""

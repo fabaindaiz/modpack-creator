@@ -176,8 +176,9 @@ def test_https_anywhere_and_http_to_this_machine(tmp_path: Path, url: str) -> No
 def test_the_process_environment_is_the_default(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
+    monkeypatch.delenv("XDG_CACHE_HOME", raising=False)
     monkeypatch.setenv("MODPACK_URL", "https://proc.example")
     monkeypatch.setenv("MODPACK_API_KEY", KEY)
     monkeypatch.delenv("MODPACK_API_KEY_FILE", raising=False)
-    assert load() == Config(url="https://proc.example", api_key=KEY)
+    assert load() == Config(url="https://proc.example", api_key=KEY, cache_dir=tmp_path / ".cache" / "modpack")
     assert os.environ["MODPACK_API_KEY"] == KEY  # read, never removed or changed

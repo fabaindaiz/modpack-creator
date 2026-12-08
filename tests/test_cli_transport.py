@@ -197,7 +197,7 @@ def test_an_error_answer_raises_and_send_does_not() -> None:
 def test_the_connection_loads_its_configuration_only_when_asked(tmp_path: Any, monkeypatch: Any) -> None:
     """`modpack --help` needs no server: the configuration is read on the first request, not at start."""
     monkeypatch.setenv("HOME", str(tmp_path))
-    for name in ("MODPACK_URL", "MODPACK_API_KEY", "MODPACK_API_KEY_FILE", "XDG_CONFIG_HOME"):
+    for name in ("MODPACK_URL", "MODPACK_API_KEY", "MODPACK_API_KEY_FILE", "XDG_CONFIG_HOME", "XDG_CACHE_HOME"):
         monkeypatch.delenv(name, raising=False)
     connection = Connection()
     with pytest.raises(CliError) as caught:
@@ -205,7 +205,8 @@ def test_the_connection_loads_its_configuration_only_when_asked(tmp_path: Any, m
     assert caught.value.exit == Exit.USAGE
     monkeypatch.setenv("MODPACK_URL", "https://x.example")
     monkeypatch.setenv("MODPACK_API_KEY", KEY)
-    assert Connection().config == Config(url="https://x.example", api_key=KEY)
+    assert Connection().config == Config(url="https://x.example", api_key=KEY,
+                                         cache_dir=tmp_path / ".cache" / "modpack")
 
 
 # Through the harness: the real app.

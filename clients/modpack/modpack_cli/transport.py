@@ -8,6 +8,8 @@
 - `Client.request` builds, sends, and raises `CliError` for an answer that is not a success.
 
 The key is in no repr and no message of this module."""
+import time
+from collections.abc import Callable
 from typing import Any
 
 import httpx
@@ -15,6 +17,7 @@ import httpx
 from modpack_cli import __version__
 from modpack_cli.config import Config, load
 from modpack_cli.errors import CliError, Exit, from_response
+from modpack_cli.schema import SchemaCache
 
 USER_AGENT = f"modpack-cli/{__version__}"
 # Connecting is quick or the server is down; an answer can take a while (a resolution asks Modrinth); an upload of
@@ -67,10 +70,14 @@ class Connection:
     """What a command needs to talk to the server. The configuration is read on first use, so a command that needs
     no server (`--help`) needs no configuration; the tests hand a ready `Config` and their transport."""
 
-    def __init__(self, config: Config | None = None, *, transport: httpx.BaseTransport | None = None) -> None:
+    def __init__(self, config: Config | None = None, *, transport: httpx.BaseTransport | None = None,
+                 clock: Callable[[], float] = time.time) -> None:
         self._config = config
         self._transport = transport
         self._client: Client | None = None
+        self._schema: SchemaCache | None = None
+        # What the schema's cache measures its hour with (`schema.py`).
+        self.clock = clock
 
     @property
     def config(self) -> Config:
@@ -83,6 +90,12 @@ class Connection:
         if self._client is None:
             self._client = Client(self.config, transport=self._transport)
         return self._client
+
+    @property
+    def schema(self) -> SchemaCache:
+        if self._schema is None:
+            self._schema = SchemaCache(self.client, self.config.require_url(), self.config.cache_dir, self.clock)
+        return self._schema
 
     def close(self) -> None:
         if self._client is not None:

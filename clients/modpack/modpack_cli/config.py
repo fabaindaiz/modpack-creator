@@ -32,6 +32,8 @@ LOCAL_HOSTS = ("localhost",)
 class Config:
     url: str | None = None
     api_key: str | None = field(default=None, repr=False)
+    # Where the schema is kept between runs (`schema.py`); None keeps it for this run only.
+    cache_dir: Path | None = None
 
     def require_url(self) -> str:
         if self.url is None:
@@ -47,11 +49,20 @@ class Config:
 
 
 def config_path(env: Mapping[str, str]) -> Path:
-    """The config file: under `XDG_CONFIG_HOME` when it is an absolute path (the XDG Base Directory specification
-    ignores a relative one), else under `~/.config`."""
-    xdg = env.get("XDG_CONFIG_HOME", "")
-    base = Path(xdg) if xdg and Path(xdg).is_absolute() else _home(env) / ".config"
-    return base / "modpack" / "config.toml"
+    """The config file: under `XDG_CONFIG_HOME`, else under `~/.config`."""
+    return _xdg(env, "XDG_CONFIG_HOME", ".config") / "modpack" / "config.toml"
+
+
+def cache_path(env: Mapping[str, str]) -> Path:
+    """The schema's cache: under `XDG_CACHE_HOME`, else under `~/.cache`."""
+    return _xdg(env, "XDG_CACHE_HOME", ".cache") / "modpack"
+
+
+def _xdg(env: Mapping[str, str], variable: str, fallback: str) -> Path:
+    """An XDG base directory: the variable when it is an absolute path (the XDG Base Directory specification ignores
+    a relative one), else `fallback` under the home."""
+    value = env.get(variable, "")
+    return Path(value) if value and Path(value).is_absolute() else _home(env) / fallback
 
 
 def load(env: Mapping[str, str] | None = None, *, warn: Callable[[str], None] | None = None) -> Config:
@@ -70,7 +81,7 @@ def load(env: Mapping[str, str] | None = None, *, warn: Callable[[str], None] | 
         api_key = _read_key_file(Path(_expand(env["MODPACK_API_KEY_FILE"], env)), warn)
     elif settings.get("api_key_file"):
         api_key = _read_key_file(Path(settings["api_key_file"]), warn)
-    return Config(url=url, api_key=api_key)
+    return Config(url=url, api_key=api_key, cache_dir=cache_path(env))
 
 
 def _home(env: Mapping[str, str]) -> Path:
