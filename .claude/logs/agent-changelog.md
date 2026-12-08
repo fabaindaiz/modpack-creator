@@ -26,6 +26,8 @@ está al final del archivo, para que nada entre este párrafo y la primera entra
   - la tabla de bloqueos, `docs/blocks.md`, enlazada desde el mapa de AGENTS.md; `check-local` no le encuentra nada;
   - las notas `adapted` de `carrier.toml`, al día: los hooks, el guardia y el Python de la máquina, que ya es 3.15;
   - las preferencias de idioma ya estaban guardadas (es, es, es) y `push_main` queda en `agent`, el valor por defecto.
+  - el chequeo de cierre (`stop`) avisa sin detener la sesión, a pedido del dueño: `scripts/hooks/stop_warn.py`
+    convierte su bloqueo en un `systemMessage` (`tests/test_stop_warn.py`).
 
 **Áreas.** `.agents/`, `.claude/skills/`, `.claude/settings.json`, `docs/decisions.md`, `docs/roadmap.md`.
 

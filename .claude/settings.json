@@ -93,7 +93,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -I \"$CLAUDE_PROJECT_DIR/.agents/tools/bundle.py\" hook stop --repo \"$CLAUDE_PROJECT_DIR\"",
+            "command": "python3 -I \"$CLAUDE_PROJECT_DIR/scripts/hooks/stop_warn.py\" \"$CLAUDE_PROJECT_DIR\"",
             "timeout": 60,
             "statusMessage": "The close's checks"
           }
