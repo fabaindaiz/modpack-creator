@@ -1,7 +1,9 @@
 """A page of a Beanie query, newest first by `_id` (T12, d-7985ee-3560bf).
 
-`_id` is unique and grows with each insert, so the cursor (the `_id` of the last item read) never skips nor repeats
-an item, whatever else changes between two pages. One item more than the limit is read to know whether a next page
+`_id` is unique, so the cursor (the `_id` of the last item read) never skips nor repeats an item that existed when
+the walk began, whatever else changes between two pages. An ObjectId grows with time, but not strictly across
+processes within one second: "newest first" is by creation, roughly, and an item inserted during a walk may or may not
+show up. One item more than the limit is read to know whether a next page
 exists."""
 from typing import Optional, TypeVar
 

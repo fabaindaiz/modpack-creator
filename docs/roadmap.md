@@ -844,6 +844,22 @@ muestra la acción cruda. Lo encontró T9. Arreglarlo es un texto nuevo del pane
 Cada operación repite sus respuestas de error (401, 403, 429…): son más de la mitad del esquema del tag `modpack`
 (64 KB de 138), que queda sobre la meta de 80 KB (d-7985ee-dad04d). Pasarlas a `components/responses` lo bajaría a la
 mitad, pero cambia la forma de todo el esquema y de muchos tests de `tests/test_openapi.py`. Unos 120 min.
+**2026-12-08:** la prioridad 3 llevó el tag a 172,5 KB y `mod_list` a 26 KB (descripciones por propiedad, ejemplos,
+paginación); los topes de `tests/test_llm_docs.py` subieron una vez a lo medido. Esto es lo que los vuelve a bajar.
+
+### Las listas paginadas ordenan por `_id` sin índice propio — Abierta (2026-12-08) · i-7985ee-dd9ba4
+La revisión de T12 lo notó: `build_page`, `note_page`, `knowledge_page` y el catálogo ordenan por `_id` dentro de un
+filtro (`bundle_id`, estado) que no tiene índice compuesto con `_id`, así que MongoDB ordena en memoria. Con
+`limit + 1 ≤ 201` y los tamaños de hoy no cuesta nada; pesa recién con un catálogo o una base de conocimiento grandes.
+Arreglo: índices `bundle_id + _id` en builds y notas, y `status + _id` en conocimiento, medidos con `explain`. Unos
+40 min. Aparte: si la app se sirviera bajo un prefijo (`root_path`), el `Link` llevaría el prefijo y el CLI cortaría
+en la página 2; hoy no aplica (`docs/guia-instalacion.md` la sirve sin prefijo).
+
+### Un `null` en un ejemplo de cuerpo no se publica — Abierta (2026-12-08) · i-7985ee-570635
+FastAPI escribe el esquema con `exclude_none`, así que un `null` dentro de un ejemplo desaparece. En
+`BUNDLE_CREATE_EXAMPLES["with_rules"]`, `"replacements": {"P7dR8mSH": null}` («quitar este mod») se publica como `{}`
+y pierde lo que enseña. Lo encontró T14. Opciones: otro ejemplo que no dependa del `null`, o publicar los ejemplos sin
+`exclude_none`. Unos 20 min.
 
 ### `replacement_set` acepta un slug que nunca aplica — Abierta (2026-12-07) · i-7985ee-f6cfa7
 Lo encontró T10: `PUT /v1/replacement/{project_id}` guarda cualquier texto, y el resolvedor compara con el id real de

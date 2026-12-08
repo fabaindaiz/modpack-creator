@@ -67,7 +67,7 @@ class ModrinthProject(AnswersItsId, Document):
     followers: int = Field(description="Its followers on Modrinth when it was fetched.")
 
     categories: list[str] = Field(description="Its Modrinth categories.")
-    additional_categories: list[str] = Field(description="Its secondary Modrinth categories, not searchable there.")
+    additional_categories: list[str] = Field(description="Its additional Modrinth categories, beside the featured ones in `categories`.")
 
     versions: list[str] = Field(description="The ids of all its Modrinth versions.")
     game_versions: Annotated[list[str], Indexed()] = Field(description="The Minecraft versions some version of it "

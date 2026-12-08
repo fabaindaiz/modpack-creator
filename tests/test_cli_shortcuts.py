@@ -47,7 +47,7 @@ def test_every_shortcut_calls_an_operation_of_the_schema_and_is_a_command(harnes
 
 
 def test_modpacks_lists_them(harness: Harness) -> None:
-    assert [m["name"] for m in ok(run(harness, "modpacks"))] == ["Survival", "Creative"]
+    assert [m["name"] for m in ok(run(harness, "modpacks"))] == ["Creative", "Survival"]  # newest first by _id
 
 
 def test_modpack_shows_one_with_all_its_servers(harness: Harness) -> None:
@@ -109,7 +109,7 @@ def test_servers_lists_every_server_or_every_one_a_modpack_is_on(harness: Harnes
 
 
 def test_a_shortcut_takes_json_and_fields(harness: Harness) -> None:
-    assert ok(run(harness, "modpacks", "--fields", "name")) == [{"name": "Survival"}, {"name": "Creative"}]
+    assert ok(run(harness, "modpacks", "--fields", "name")) == [{"name": "Creative"}, {"name": "Survival"}]
 
 
 # T12 (d-7985ee-3560bf): a list that grows answers by pages, with `Link: <…>; rel="next"` while more remain.
@@ -121,7 +121,7 @@ def many_modpacks(harness: Harness, count: int) -> list[str]:
     for n in range(count):
         bundle_id = f"{n + 1:024x}"
         harness.modpacks.bundles[bundle_id] = _bundle(bundle_id, f"Pack {n}")
-    return list(harness.modpacks.bundles)
+    return sorted(harness.modpacks.bundles, reverse=True)
 
 
 def list_requests(harness: Harness, path: str) -> list[Any]:
@@ -142,7 +142,7 @@ def test_modpacks_follows_each_next_page_until_the_last(harness: Harness) -> Non
 def test_modpacks_fields_apply_to_every_page(harness: Harness) -> None:
     many_modpacks(harness, 120)
     listed = ok(run(harness, "modpacks", "--fields", "name"))
-    assert len(listed) == 122 and listed[-1] == {"name": "Pack 119"}
+    assert len(listed) == 122 and listed[-1] == {"name": "Pack 0"}
 
 
 def test_call_answers_one_page_raw(harness: Harness) -> None:
@@ -181,6 +181,21 @@ def test_a_next_link_that_repeats_the_cursor_is_refused() -> None:
     assert next_query(link, "/v1/modpack", None) == {"limit": ["100"], "before": [cursor]}
     with pytest.raises(CliError):
         next_query(link, "/v1/modpack", cursor)
+
+
+def test_a_next_link_whose_cursor_does_not_go_down_is_refused() -> None:
+    """Newest first by `_id`: each cursor is lower than the last. A server whose cursors cycle (A, B, A…) would keep
+    the walk going for ever if only the cursor just read were refused (review of T12)."""
+    from modpack_cli.errors import CliError
+    from modpack_cli.paging import next_query
+
+    def link(cursor: str) -> httpx.Headers:
+        return httpx.Headers({"Link": f'</v1/modpack?limit=100&before={cursor}>; rel="next"'})
+
+    assert next_query(link("1" * 24), "/v1/modpack", "2" * 24) is not None
+    for cursor in ("3" * 24, "not-an-object-id"):
+        with pytest.raises(CliError):
+            next_query(link(cursor), "/v1/modpack", "2" * 24)
 
 
 def test_no_link_or_another_rel_is_the_last_page() -> None:

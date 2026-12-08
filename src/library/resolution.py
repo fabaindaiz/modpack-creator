@@ -356,7 +356,9 @@ class Suggestion(BaseModel):
 class Lock(BaseModel):
     entries: list[LockEntry] = Field(description="Every mod chosen, with its version and file, dependencies "
                                      "included.")
-    problems: list[Problem] = Field(description="What could not be resolved; empty when nothing blocks a build.")
+    problems: list[Problem] = Field(description="What could not be resolved. Empty is not enough to build: mods "
+                                    "waiting for a server decision (`server` `admin`) and an incomplete catalog "
+                                    "block a build too (409 `build_blocked`).")
     suggestions: list[Suggestion] = Field(description="Mods worth adding that nothing requires: optional dependencies "
                                           "and shader loaders.")
     # What to fetch before calling again: a project and its versions; only a project, for its

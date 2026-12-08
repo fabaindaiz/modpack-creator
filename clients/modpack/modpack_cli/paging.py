@@ -21,6 +21,9 @@ LINK = re.compile(r'<(?P<url>[^>]*)>(?P<params>(?:\s*;\s*[^;,]+)*)')
 REL = re.compile(r'rel\s*=\s*(?:"(?P<quoted>[^"]*)"|(?P<bare>[^\s;,]+))', re.IGNORECASE)
 
 
+OBJECT_ID = re.compile(r"[0-9a-fA-F]{24}")
+
+
 def _next_url(headers: httpx.Headers) -> str | None:
     for header in headers.get_list("Link"):
         for link in LINK.finditer(header):
@@ -41,7 +44,9 @@ def next_query(headers: httpx.Headers, path: str, before: str | None) -> dict[st
         raise CliError(Exit.SERVER, f"The next page of {path} is not on the same list: {url}")
     query = parse_qs(parts.query, keep_blank_values=True)
     cursor = query.get("before", [""])[-1]
-    if not cursor or cursor == before:
+    # Newest first by `_id`: each cursor is an ObjectId lower than the last, so a walk always ends; equal-length hex
+    # compares as the ids do. A cursor that does not go down would repeat pages, or cycle for ever.
+    if not OBJECT_ID.fullmatch(cursor) or (before is not None and cursor.lower() >= before.lower()):
         raise CliError(Exit.SERVER, f"The next page of {path} names no new cursor: {url}")
     return query
 

@@ -278,8 +278,8 @@ class InvalidToken(HTTP_401_UNAUTHORIZED):
         super().__init__("Invalid API key", headers={"WWW-Authenticate": 'Bearer error="invalid_token"'})
 
 class InsufficientScope(HTTP_403_FORBIDDEN):
-    """A valid API key asking for something it may not do (RFC 6750 §3). The detail says what. `scope` is the
-    permission that would let it through, as `modpacks:edit` (T16): RFC 6750 §3.1 lets the 403 name "the scope
+    """A valid API key asking for something it may not do (RFC 6750 §3). The detail says what. `scope` is a
+    permission the request needs and the key lacks, as `modpacks:edit` (T16); it may not be the only one: RFC 6750 §3.1 lets the 403 name "the scope
     necessary to access the protected resource" in the header's `scope` attribute. A refusal no single permission
     cures (a choice between areas, a key limited to some modpacks, what no key does) names none."""
     code = "insufficient_scope"

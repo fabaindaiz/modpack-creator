@@ -52,12 +52,13 @@ class UpdateCheck(AnswersItsId, Document):
     `error` is set when Modrinth could not answer; `notified_digest` when this check sent a
     notification, so the same updates are not announced twice."""
     bundle_id: PydanticObjectId = Field(description="The `_id` of the modpack checked.")
-    build_number: int = Field(description="The build checked: the modpack's recommended one then.")
+    build_number: int = Field(description="The build checked: the modpack's recommended one then, else its latest; 0 when a failed "
+                              "check had neither.")
     checked_at: datetime = Field(description="When Modrinth was asked.")
     updates: list[AvailableUpdate] = Field(default_factory=list, description="The newer versions Modrinth has for "
                                            "the build's mods.")
-    error: Optional[str] = Field(default=None, description="Why the check failed, when Modrinth did not answer; null "
-                                 "when it did.")
+    error: Optional[str] = Field(default=None, description="Why the check failed, as `Type: message`: Modrinth not "
+                                 "answering, no build to check, or another error; null when it did not fail.")
     notified_digest: Optional[str] = Field(default=None, description="A digest of the updates this check announced, so "
                                            "the same ones are not announced twice; null when it announced nothing.")
 

@@ -126,9 +126,10 @@ bearer_scheme = HTTPBearer(auto_error=False, description=(
     # The schema's `securityScheme` (T16): what the key is, and how a 403 names what it lacks.
     "A personal API key (`mpc_…`), created in the panel and sent as `Authorization: Bearer <key>`. It does only what "
     "its owner gave it, area by area (`modpacks`, `builds`, `notes`, `knowledge`, `replacements`, `import`, "
-    "`servers`, each none, read or edit), and may be limited to some modpacks. A 403 `insufficient_scope` names the "
+    "`servers`, each none, read or edit; `servers` only none or read), and may be limited to some modpacks. A 403 `insufficient_scope` names the "
     "permission it lacks in `WWW-Authenticate`, as `Bearer error=\"insufficient_scope\", scope=\"modpacks:edit\"`; "
-    "without a `scope`, no single permission would let the request through."))
+    "without a `scope`, the refusal does not come down to one permission (a choice between areas, a key limited to "
+    "some modpacks, or what no key does)."))
 
 # RFC 6750 §3: a 401 without credentials names the scheme, with no error code.
 BEARER_CHALLENGE = {"WWW-Authenticate": "Bearer"}

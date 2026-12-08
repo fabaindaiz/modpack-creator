@@ -56,7 +56,7 @@ def test_pick_keeps_only_the_fields_named_with_dots_for_nesting() -> None:
 def test_fields_cut_the_json(harness: Harness) -> None:
     result = run(harness, "call", "bundle_find", "--fields", "_id,name")
     assert result.exit_code == 0, result.output
-    assert json.loads(result.stdout) == [{"_id": PACK_A, "name": "Survival"}, {"_id": "b" * 24, "name": "Creative"}]
+    assert json.loads(result.stdout) == [{"_id": "b" * 24, "name": "Creative"}, {"_id": PACK_A, "name": "Survival"}]
 
 
 def test_fields_cut_the_operations_list(harness: Harness) -> None:
@@ -72,7 +72,7 @@ def test_a_list_is_a_table_in_a_terminal(harness: Harness, terminal: None) -> No
     assert result.exit_code == 0, result.output
     lines = result.stdout.splitlines()
     assert lines[0].split() == ["_id", "name"]
-    assert lines[1].split() == [PACK_A, "Survival"] and lines[2].split() == ["b" * 24, "Creative"]
+    assert lines[1].split() == ["b" * 24, "Creative"] and lines[2].split() == [PACK_A, "Survival"]
     assert len(lines) == 3
 
 

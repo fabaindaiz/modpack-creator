@@ -85,7 +85,8 @@ AUTHOR_403 = ("Not the entry's author nor an operator where one is needed (`forb
 
 
 @router.post("/knowledge", response_model=KnownIssue, status_code=201, responses=errors(403, 404, 409, 422, described={
-    409: "The pair is already in the base (`conflict`): the detail names its id, to join it with `knowledge_join`.",
+    409: "The pair is already in the base (`conflict`): the detail names its id, to join it with `knowledge_join`; or "
+         "the `key` belongs to another entry.",
 }))
 @inject
 async def knowledge_mark(
@@ -96,7 +97,7 @@ async def knowledge_mark(
     """Mark a suspicion: two mods that fail together, or one version alone, seen in a modpack, with its notes. Needs a
     session, or an API key with edit in Knowledge that reaches that modpack. It is always a suspicion (an operator
     confirms it), a pair already in the base is a 409 that names it, and it only warns: no resolution changes. Safe to
-    repeat: the same `key` is the same entry, answered again."""
+    repeat: the same `key` is the same entry, answered again; a `key` another entry holds is a 409."""
     return await knowledge.issue_mark(issue.bundle_id, issue.a, issue.b, issue.game_version, issue.loader,
                                       issue.summary, issue.note_ids, issue.key, actor)
 

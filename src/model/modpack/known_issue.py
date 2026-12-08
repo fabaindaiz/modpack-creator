@@ -35,7 +35,7 @@ class IssueSide(BaseModel):
     `fixed_in` (the first good, left out); empty is any version, or not known yet (K-Q2)."""
     project_id: str = Field(description="The mod's Modrinth project id.")
     # Its name when it was marked: the page reads even if Modrinth retires the mod (K16).
-    title: str = Field(description="The mod's name when the issue was marked.")
+    title: str = Field(description="The mod's name when the issue was marked or last edited.")
     broken_from: Optional[IssueVersion] = Field(default=None, description="The first version that breaks, included; "
                                                 "null when every version before `fixed_in` breaks, or it is not known.")
     fixed_in: Optional[IssueVersion] = Field(default=None, description="The first version that works again, left out "

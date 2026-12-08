@@ -73,7 +73,7 @@ async def note_create(
     """Write a note on a build or on a mod's version of the modpack: its verdict, a comment and an error pasted,
     which is masked and cut as in the panel. Needs a session, or an API key with edit in Notes that reaches this
     modpack. A note changes nothing in the modpack or its builds. Safe to repeat: the same `key` sent twice is one
-    note, answered again."""
+    note, answered again; a `key` another note holds is a 409."""
     # Stored as the plain `NoteTarget`, not the body's subclass.
     target = NoteTarget.model_validate(note.target.model_dump())
     return await notes.create(id, target, note.verdict, note.text, note.error, note.server_id, note.key, actor)

@@ -156,6 +156,17 @@ def _game_versions(issue: KnownIssue) -> list[str]:
     return [issue.game_version, *issue.also_game_versions] if issue.game_version else []
 
 
+# A key already used for another mark, or by another person (review of T15): never that entry, as for notes.
+KEY_TAKEN = "That key already belongs to another entry: open the form again"
+
+
+def _same_mark(issue: KnownIssue, first: IssueSide, second: Optional[IssueSide], actor: Actor) -> bool:
+    """Whether a stored entry is the one this mark would make: the same person and the same pair."""
+    pair = (issue.a.project_id, issue.b.project_id if issue.b else None)
+    return (issue.author.iss, issue.author.sub) == (actor.iss, actor.sub) and pair == (
+        first.project_id, second.project_id if second else None)
+
+
 class KnowledgeService:
     def __init__(self, knowledgeDB: KnowledgeDatabase, modrinthDB: ModrinthDatabase, modrinthAPI: ModrinthAPI,
                  audit: AuditSink, modpackDB: ModpackDatabase, noteDB: NoteDatabase,
@@ -257,6 +268,8 @@ class KnowledgeService:
         repeat = await self.knowledgeDB.find_by_key(key)
         note_ids = await self._of_pack(bundle_id, note_ids, repeat.note_ids if repeat is not None else ())
         first, second = await self._sides(a, b)
+        if repeat is not None and not _same_mark(repeat, first, second, actor):
+            raise HTTP_409_CONFLICT(KEY_TAKEN)
         existing = await self.knowledgeDB.find_pair(first.project_id, second.project_id if second else None)
         if existing is not None and existing.key != key:
             raise IssueExists(str(existing.id))
@@ -268,6 +281,8 @@ class KnowledgeService:
                 author=actor.ref(), at=now, updated_at=now, key=key))
         except PairTaken:
             raise await self._pair_taken(first, second) from None
+        if not _same_mark(issue, first, second, actor):
+            raise HTTP_409_CONFLICT(KEY_TAKEN)
         await self.audit.record(actor, "knowledge.mark", _target(str(issue.id)), {"bundle_id": bundle_id})
         return await self._one(issue, actor)
 

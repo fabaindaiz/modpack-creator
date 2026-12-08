@@ -138,7 +138,8 @@ async def server_import(
     Queue the server's import (T1, U5/S7): it scans, then brings into its modpack the jars the modpack does not
     explain, by hash as the admin's, by metadata as candidates to confirm, the rest as local files. Needs a session
     with the operator role; no API key reaches it, since a key is never an operator. Nothing is written to the
-    server. Safe to repeat while its job is active: one import per server, so asking again answers that job.
+    server. Not safe to repeat: while its job is active, asking again answers that job, but once it ended asking again
+    queues another import; read the job first.
     """
     return accepted(await pterodactylService.import_request(id, actor=actor), response)
 
@@ -237,7 +238,8 @@ async def server_scan(
     `server_scan_job` does: 202 with the `server_scan` job; poll `job_get`, then `server_scan_latest` for the result.
     Needs a session: no API key queues a scan, whatever its permissions (403 `insufficient_scope`). It only reads the
     server; until 0.3.2 this answered the scan itself, made inside the request (O6). Safe to repeat: while the
-    server has an active job asking again is a 409, and a later scan only reads the server again.
+    server has an active job asking again is a 409, and a later scan reads the server again and records what it
+    finds in place of the last scan.
     """
     return accepted(await jobs.enqueue_scan(id, actor=actor, full=full, directory=directory), response)
 
@@ -257,8 +259,8 @@ async def server_scan_job(
     """
     Queue a scan of the server's mods, run by the job worker: 202 with the `server_scan` job; poll `job_get`. Needs a
     session: no API key queues a scan, whatever its permissions (403 `insufficient_scope`). It only reads the server.
-    Safe to repeat: while the server has an active job asking again is a 409, and a later scan only reads the server
-    again.
+    Safe to repeat: while the server has an active job asking again is a 409, and a later scan reads the server
+    again and records what it finds in place of the last scan.
     """
     return accepted(await jobs.enqueue_scan(id, actor=actor, full=full), response)
 

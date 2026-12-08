@@ -305,6 +305,8 @@ MESSAGES: list[tuple[re.Pattern[str], str]] = [
      "Solo un operador edita una entrada confirmada o ajena"),
     (re.compile(r"Only the person who marked a suspicion withdraws it"), "Solo quien la marcó retira una sospecha"),
     (re.compile(r"It is no longer a suspicion: an operator decides it"), "Ya no es una sospecha: la decide un operador"),
+    (re.compile(r"That key already belongs to another entry: open the form again"),
+     "Esa clave ya es de otra entrada: vuelve a abrir el formulario"),
     # b: src/services/notes.py
     (re.compile(r"The note changed meanwhile; open it again"), "La nota cambió mientras tanto; vuelve a abrirla"),
     (re.compile(r"That key already belongs to another note: open the form again"),

@@ -22,8 +22,15 @@ class AnswersItsId:
         identity = target.get("properties", {}).get("_id")
         if identity is not None:
             identity["description"] = cls.id_description
-            if cls.id_always_set and handler.mode == "serialization" and "_id" not in target.get("required", []):
-                target["required"] = ["_id", *target.get("required", [])]
+            if cls.id_always_set and handler.mode == "serialization":
+                if "_id" not in target.get("required", []):
+                    target["required"] = ["_id", *target.get("required", [])]
+                # Required, so never null: Beanie's optional `id` publishes `anyOf [ObjectId, null]`.
+                options = [o for o in identity.get("anyOf", []) if o.get("type") != "null"]
+                if "anyOf" in identity and len(options) == 1:
+                    del identity["anyOf"]
+                    identity.update(options[0])
+                identity.pop("default", None)
         return json_schema
 
 class FileHash(BaseModel):

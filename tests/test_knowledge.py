@@ -15,7 +15,7 @@ from src.database.knowledge import KnowledgeDatabase
 from src.database.modrinth import ModrinthDatabase
 from src.services.knowledge import KnowledgeService, SideInput
 from tests._actors import EDITOR, OPERATOR, RecordingAudit
-from tests._modrinth import IRIS, SODIUM, RecordedModrinthAPI
+from tests._modrinth import FABRIC_API, IRIS, SODIUM, RecordedModrinthAPI
 from tests.conftest import MongoRunner
 
 IRIS_BROKEN, IRIS_FIXED, SODIUM_V = "bAdKrpw8", "vTN4NRGW", "v4PSXean"
@@ -79,6 +79,23 @@ def test_the_same_key_is_one_entry(mongo: MongoRunner) -> None:
 
     first, second = mongo(scenario)
     assert first == second
+
+
+@pytest.mark.network
+def test_a_key_another_entry_holds_is_a_409_never_that_entry(mongo: MongoRunner) -> None:
+    """`key` makes a repeat answer the same entry (T15), so it must be the same request: another person's key, or the
+    same key for another pair, is a 409 that writes nothing, as for notes (review of T15)."""
+    async def scenario() -> tuple[int, int, list[str]]:
+        knowledge, audit = service()
+        await mark(knowledge)
+        by_another = await refused(mark(knowledge, actor=OPERATOR, a=SideInput(project_id=SODIUM),
+                                        b=SideInput(project_id=FABRIC_API)))
+        other_pair = await refused(mark(knowledge, a=SideInput(project_id=SODIUM),
+                                        b=SideInput(project_id=FABRIC_API)))
+        return by_another, other_pair, [e[0] for e in audit.events]
+
+    by_another, other_pair, events = mongo(scenario)
+    assert (by_another, other_pair) == (409, 409) and events == ["knowledge.mark"]
 
 
 @pytest.mark.network

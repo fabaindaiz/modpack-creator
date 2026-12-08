@@ -854,16 +854,18 @@ def test_every_post_says_whether_repeating_it_has_a_second_effect() -> None:
             wrong[op_id] = (op["x-safety"], says)
     assert wrong == {}
     assert len(posts) >= 24
-    # The plan's three, by their natural `key` or their single active job; creating a modpack is the counterexample.
+    # By their natural `key`; creating a modpack is the counterexample. A POST that queues new work once its job ended
+    # (a second build, a second import) is not safe to repeat, though a repeat during the job answers it: an agent
+    # retrying after a lost answer may find the job already done (review of T15).
     repeatable = {op_id for op_id, op in posts.items() if "idempotent" in op["x-safety"]}
-    assert {"note_create", "knowledge_mark", "build_create"} <= repeatable
-    assert "bundle_create" not in repeatable
+    assert {"note_create", "knowledge_mark"} <= repeatable
+    assert not {"bundle_create", "build_create", "server_import"} & repeatable
 
 
 def test_llms_txt_says_which_post_may_be_repeated() -> None:
     section = llms_section("Idempotency")
     for said in ("`x-safety`", "`idempotent`", "Safe to repeat", "Not safe to repeat", "`key`", "[note_create]",
-                 "[knowledge_mark]", "[build_create]", "Idempotency-Key"):
+                 "[knowledge_mark]", "[build_create]", "Idempotency-Key", "a unique `key`"):
         assert said in section, said
 
 
@@ -883,6 +885,30 @@ def _beyond(example: Any, dumped: Any, where: str = "") -> list[str]:
             return [where]
         return [w for i, (a, b) in enumerate(zip(example, dumped)) for w in _beyond(a, b, f"{where}[{i}]")]
     return [] if example == dumped else [where]
+
+
+def _off_enum(example: Any, node: dict[str, Any], components: dict[str, Any], where: str = "") -> list[str]:
+    """Where `example` holds a value its published schema's `enum` does not list. The models take a plain `str` where
+    the schema publishes the enum (`Job.kind`), so validating against the model alone lets a made-up value through
+    (review of T14: a job example of a kind that does not exist)."""
+    while "$ref" in node:
+        node = components[node["$ref"].rsplit("/", 1)[-1]]
+    for option in node.get("anyOf", []):
+        if option.get("type") != "null" and not _off_enum(example, option, components, where):
+            return []
+    if "anyOf" in node:
+        return [where] if example is not None else []
+    if "enum" in node and example not in node["enum"]:
+        return [f"{where}={example!r}"]
+    if isinstance(example, dict):
+        properties = node.get("properties", {})
+        extra = node.get("additionalProperties")
+        return [w for key, value in example.items()
+                for w in _off_enum(value, properties.get(key, extra if isinstance(extra, dict) else {}), components,
+                                   f"{where}.{key}")]
+    if isinstance(example, list) and isinstance(node.get("items"), dict):
+        return [w for n, value in enumerate(example) for w in _off_enum(value, node["items"], components, f"{where}[{n}]")]
+    return []
 
 
 def test_the_workflow_operations_show_a_success_example_their_model_accepts(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -909,6 +935,8 @@ def test_the_workflow_operations_show_a_success_example_their_model_accepts(monk
                 wrong.append((op_id, status, str(error)))
                 continue
             wrong += [(op_id, status, w) for w in _beyond(example, dumped)]
+            schema_of = response["content"]["application/json"].get("schema", {})
+            wrong += [(op_id, status, w) for w in _off_enum(example, schema_of, schema()["components"]["schemas"])]
         examined += found
         if not found:
             wrong.append((op_id, "no 2xx example", ""))
@@ -969,6 +997,8 @@ def test_a_document_read_from_the_base_always_answers_its_id() -> None:
     for name in READ_FROM_THE_BASE:
         assert "_id" in answered[name].get("required", []), name
         assert answered[name]["properties"]["_id"]["description"] == ID_DESCRIPTION, name
+        # Required and never null (review of T13): `anyOf [ObjectId, null]` would still tell a client to check.
+        assert "null" not in str(answered[name]["properties"]["_id"]), name
     # Not where it can be missing: a panel server not registered here, and a body sent to the API.
     assert "_id" not in answered["PterodactylServer"].get("required", [])
     bodies = [ref for _, _, op in operations(schema()) for ref in _refs(op.get("requestBody", {}))]

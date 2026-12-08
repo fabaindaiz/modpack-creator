@@ -41,14 +41,15 @@ class Job(AnswersItsId, Document):
     active: bool = Field(default=True, description="Whether the job is still `queued` or `running`.")
     attempts: int = Field(default=0, description="How many times a worker has started it.")
     max_attempts: int = Field(default=3, description="How many attempts it gets before it ends as `failed`.")
-    owner: Optional[str] = Field(default=None, description="The worker that holds it while it runs; null before its "
-                                 "first attempt.")
+    owner: Optional[str] = Field(default=None, description="The worker that holds it while it runs; null while it "
+                                 "waits to start, its first time or a retry.")
     lease_until: Optional[datetime] = Field(default=None, description="Until when its worker holds it without a "
                                             "heartbeat; after that, another worker may take it over.")
     step: Optional[str] = Field(default=None, description="The last step it finished; null before the first.")
     checkpoint: dict[str, Any] = Field(default_factory=dict, description="What each finished step recorded, by step "
                                        "name: a retry starts after them.")
-    error: Optional[str] = Field(default=None, description="Why the last attempt failed; null while none has failed.")
+    error: Optional[str] = Field(default=None, description="Why the last attempt failed; null while none has, and again "
+                                 "once a later attempt succeeds.")
     created_at: datetime = Field(description="When it was queued.")
     # Not claimed before this time: a failed attempt waits before the next (JobDatabase.release).
     available_at: Optional[datetime] = Field(default=None, description="Not started again before this time, after a "

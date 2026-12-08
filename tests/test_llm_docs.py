@@ -18,8 +18,7 @@ from tests.test_openapi import client, operations, schema, with_session
 # answers, about 1.6 KB; by T14 and T15, the six response examples (about 5 KB, kept to the fields that say something)
 # and the repeat sentence of each POST (the per-403 `WWW-Authenticate` header was left out to save 11 KB); and by T13,
 # a description for every property of an answer, which also took `mod_list`, the largest operation (with its T14
-# example), past 20 KB. From
-# here both only go down again (plan 2026-12-08-api-ia-p3).
+# example), past 20 KB. From here both only go down again (plan 2026-12-08-api-ia-p3).
 LIMIT = 80_000
 LIMITS = {"modpack": 173_000}
 OPERATION_LIMIT = 26_500

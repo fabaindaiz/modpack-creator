@@ -34,14 +34,14 @@ def _entry(project_id: str, version_id: str, number: str, environment: str, serv
             "environment": environment, "server": server, "reason": reason, "requested_by": requested_by}
 
 
-SODIUM_ENTRY = _entry(SODIUM, "Yp8wLY1P", "mc1.21.1-0.6.2-fabric", "client_only", "exclude", "pedido por el admin", [])
+SODIUM_ENTRY = _entry(SODIUM, "Yp8wLY1P", "mc1.21.1-0.6.2-fabric", "client_only", "exclude", "agregado por el admin", [])
 
 # A lock: what the resolver chose, and the problems it found. Lithium has no release for the target, only a beta: the
 # problem names it as the `alternative`.
 LOCK: dict[str, Any] = {
     "entries": [
         SODIUM_ENTRY,
-        _entry(MOD_MENU, "YJ8pqEbT", "11.0.3", "client_only", "exclude", "pedido por el admin", []),
+        _entry(MOD_MENU, "YJ8pqEbT", "11.0.3", "client_only", "exclude", "en el modpack", []),
         _entry(FABRIC_API, "Lwa2Bkp5", "0.110.0+1.21.1", "client_and_server", "include",
                f"requerida por {MOD_MENU}", [MOD_MENU]),
     ],
@@ -56,7 +56,7 @@ LOCK: dict[str, Any] = {
 JOB_QUEUED: dict[str, Any] = {
     "_id": "65f0c0ffee0000000000b001", "kind": "build_create", "key": f"build:{PACK_ID}",
     "payload": {"bundle_id": PACK_ID}, "status": "queued", "active": True, "attempts": 0, "max_attempts": 3,
-    "created_at": NOW, "updated_at": NOW,
+    "created_at": NOW,
     "requested_by": {"iss": "https://idp.example.com/", "sub": "u-1234", "name": "Ana",
                      "key_id": "65f0c0ffee0000000000d001", "key_name": "ci-script"},
 }
@@ -71,7 +71,7 @@ JOB_DONE: dict[str, Any] = {
 
 # The catalog job `modpack_resolve` answers with 202 when the catalog lacks something.
 CATALOG_JOB: dict[str, Any] = {
-    **JOB_QUEUED, "_id": "65f0c0ffee0000000000b002", "kind": "modpack_catalog", "key": f"catalog:{PACK_ID}",
+    **JOB_QUEUED, "_id": "65f0c0ffee0000000000b002", "kind": "catalog_refresh", "key": f"catalog:{PACK_ID}",
 }
 
 # `mod_list` with one row, Sodium: in the latest build, with the newer version the last update check found. Its saved
@@ -86,7 +86,7 @@ MOD_LIST: dict[str, Any] = {
         "newer_version": "mc1.21.1-0.6.3-fabric", "pinned": False,
     }],
     "resolution": {"_id": "65f0c0ffee0000000000c001", "bundle_id": PACK_ID, "resolved_at": NOW,
-                   "request_digest": "9b2d5c0e7a41",
+                   "request_digest": "9b2d5c0e7a41" * 5 + "0f3c",
                    "lock": {"entries": [SODIUM_ENTRY], "problems": [], "suggestions": [], "needs_projects": [],
                             "needs_types": [], "needs_versions": []}},
     "stale": False, "icons_missing": 0,

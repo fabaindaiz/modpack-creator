@@ -102,7 +102,7 @@ that reach Modrinth have their own limit per user (`quota_exceeded`, also with `
 Every list that grows is read by pages: [bundle_find](/docs/op/bundle_find.md),
 [build_find](/docs/op/build_find.md), [note_find](/docs/op/note_find.md),
 [knowledge_find](/docs/op/knowledge_find.md) and [modrinth_project_find](/docs/op/modrinth_project_find.md). The body
-is still a JSON list, newest first. `limit` takes 1 to 200 items, 100 by default. When more remain, the answer carries
+is still a JSON list, newest created first (by `_id`, not by any date field). `limit` takes 1 to 200 items, 100 by default. When more remain, the answer carries
 `Link: </v1/...?limit=100&before=...>; rel="next"`: request that URL, which keeps your other parameters, until an
 answer comes without `Link`. `before` is the `_id` of the last item read. [bundle_audit](/docs/op/bundle_audit.md)
 takes the same `limit` and `before`, 50 by default, and has no `Link`: its page is shorter than `limit` only at the
@@ -124,13 +124,14 @@ before then.
 
 Every POST says in its description whether you may send it again, for example after an answer that never arrived,
 and `x-safety` marks those `idempotent`. "Safe to repeat" means a second identical request has no second effect:
-- [note_create](/docs/op/note_create.md) and [knowledge_mark](/docs/op/knowledge_mark.md) take a `key` you choose:
-  the same `key` is the same note or entry;
-- [build_create](/docs/op/build_create.md) answers the job already active for the modpack; once that job ended,
-  asking again queues the next build. Follow the job before asking again.
+[note_create](/docs/op/note_create.md) and [knowledge_mark](/docs/op/knowledge_mark.md) take a `key` you choose: the
+same `key` is the same note or entry. Send a unique `key` (a UUID): a `key` another note or entry already uses is a
+409, never that one.
 
 "Not safe to repeat" means a second request does the work twice, as [bundle_create](/docs/op/bundle_create.md)
 creating a second modpack: read the state first (the list, or the job) and ask again only if nothing happened.
+[build_create](/docs/op/build_create.md) answers the job still active for the modpack, but once that job ended,
+asking again queues another build: follow the job, or read the builds, before asking again.
 There is no `Idempotency-Key` header. PUT, PATCH and DELETE set a state, so repeating them is safe; GET only reads.
 
 ## Areas

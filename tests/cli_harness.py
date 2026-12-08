@@ -150,11 +150,12 @@ class FakeModpacks:
 
     async def bundle_page(self, *, actor: Actor, before: str | None = None,
                           limit: int = DEFAULT_LIMIT) -> Page[ModpackBundle]:
-        """The modpacks by pages (T12), in the order they were added: the page after `before`'s, `limit` of them."""
+        """The modpacks by pages (T12), as the database answers them: newest first by `_id`, those below `before`,
+        `limit` of them."""
         self.calls.append(("bundle_page", (before, limit)))
-        bundles = list(self.bundles.values())
-        start = next((n + 1 for n, b in enumerate(bundles) if str(b.id) == before), 0)
-        return Page.of(bundles[start:start + limit + 1], limit)
+        bundles = sorted(self.bundles.values(), key=lambda b: str(b.id), reverse=True)
+        below = [b for b in bundles if before is None or str(b.id) < before]
+        return Page.of(below[:limit + 1], limit)
 
     async def bundle_get(self, *, bundle_id: str, actor: Actor) -> ModpackBundle:
         self.calls.append(("bundle_get", bundle_id))

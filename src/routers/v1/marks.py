@@ -41,7 +41,7 @@ DANGEROUS_FOR_KEY: dict[str, list[str]] = {
 # skips what is there, a state set or checked against `rev`.
 REPEATABLE_POSTS: frozenset[str] = frozenset({
     "note_create", "knowledge_mark",
-    "build_create", "modpack_catalog", "server_import",
+    "modpack_catalog",
     "project_add", "knowledge_join", "server_import_confirm", "server_import_local",
     "build_approve", "bundle_via", "knowledge_status", "knowledge_withdraw",
     "modpack_resolve", "project_create_many", "server_scan", "server_scan_job",

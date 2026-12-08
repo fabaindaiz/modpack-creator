@@ -74,8 +74,8 @@ async def bundle_find(
         modpack: ModpackService = Depends(Provide[Dependences.modpackService]),
         actor: Actor = Depends(get_current_actor)
         ):
-    """Every modpack, with its settings, its mods by Modrinth id, its pins and its build pointers. Needs a session, or
-    an API key with read in Modpacks. A key limited to some modpacks gets only those, and nothing is resolved or asked
+    """Every modpack, by pages, with its settings, its mods by Modrinth id, its pins and its build pointers. Needs a
+    session, or an API key with read in Modpacks. A key limited to some modpacks gets only those, and nothing is resolved or asked
     of Modrinth: `modpack_resolve` resolves one."""
     page = await modpack.bundle_page(actor=actor, before=before, limit=limit)
     return next_link(request, response, page, limit)
@@ -378,9 +378,9 @@ async def build_create(
     """Queue the modpack's next build: 202 with its job, the panel's own; poll `job_get`. Needs a session, or an API
     key with edit in Publish builds that reaches this modpack. A modpack with problems or undecided mods is a 409
     `build_blocked` before anything is queued. A test build is never the latest nor the recommended until approved,
-    and no build is installed on a server. Safe to repeat while its job is active: one build at a time per modpack, so
-    asking again answers that job (the other kind, normal or test, is a 409); once it ended, asking again queues the
-    next build."""
+    and no build is installed on a server. Not safe to repeat: while its job is active, asking again answers that job
+    (the other kind, normal or test, is a 409), but once it ended asking again queues another build; after a lost
+    answer, read `build_find` or the job first."""
     return accepted(await modpack.build_request(bundle_id=id, actor=actor, test=test), response)
 
 @router.get("/modpack/{id}/build", response_model=list[ModpackBuild], responses=errors(403, 404, 422))
@@ -509,8 +509,9 @@ async def modpack_catalog(
         ):
     """Check the modpack's mods against Modrinth now (the panel's «Actualizar desde Modrinth», key `catalog:<id>`):
     202 with the catalog job; poll `job_get`. Needs a session, or an API key with edit in Modpacks that reaches this
-    modpack. Once a minute per modpack; it changes none of the modpack's mods, pins or builds. Safe to repeat while
-    its job is active: asking again answers that job, and within the minute it is a 429 `quota_exceeded`."""
+    modpack. Once a minute per modpack; it changes none of the modpack's mods, pins or builds. Safe to repeat: while
+    its job is active asking again answers that job, within the minute it is a 429 `quota_exceeded`, and later it
+    only checks Modrinth again."""
     return accepted(await modpack.catalog_refresh(id, actor), response)
 
 def _into(into: Optional[str]) -> Optional[str]:

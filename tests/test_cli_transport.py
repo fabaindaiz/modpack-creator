@@ -214,7 +214,7 @@ def test_the_connection_loads_its_configuration_only_when_asked(tmp_path: Any, m
 def test_the_harness_answers_a_real_route_with_the_key(harness: Harness) -> None:
     response = harness.client.request("GET", "/v1/modpack")
     assert response.status_code == 200
-    assert [b["_id"] for b in response.json()] == [PACK_A, PACK_B]
+    assert [b["_id"] for b in response.json()] == [PACK_B, PACK_A]  # newest first by _id
     [sent] = harness.transport.requests
     assert sent.headers["Authorization"] == f"Bearer {harness.key}"
     assert ("bundle_page", (None, 100)) in harness.modpacks.calls
