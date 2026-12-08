@@ -8,7 +8,9 @@ routes the CLI's shortcuts use are small doubles in the dependency container:
 - two modpacks, `PACK_A` (resolves at once, builds to `done`) and `PACK_B` (its resolution waits on a catalog job
   that reaches `done`, and its build reaches `failed`);
 - three servers: two linked to `PACK_A`, one to `PACK_B`;
-- jobs that move one state per read: `queued`, `running`, then their final state.
+- jobs that move one state per read: `queued`, `running`, then their final state;
+- a build's `.mrpack` (`MRPACK`, bytes no text encoding takes), `pack_replace`, and an import service that keeps
+  each upload it is handed.
 
 The CLI talks to it through `AppTransport`, an httpx transport that hands each request to a `TestClient` and records
 it, so a test sees exactly what the CLI sent. Later tasks extend the doubles here, keeping them small."""
@@ -38,6 +40,7 @@ from src.model.users.api_key import ApiKeyPermissions
 from src.services.api_keys import ApiKeyService
 from src.services.jobs import JobService
 from src.services.modpack import ModList, ModpackService
+from src.services.modpack_import import ModpackImportService
 from src.services.pterodactyl import PterodactylService
 from src.services.update_check import UpdateCheckService
 from src.services.users import UsersService
@@ -52,10 +55,14 @@ UNKNOWN_PACK = "f" * 24
 BUILD_JOB_A = "00000000000000000000000a"
 BUILD_JOB_B = "00000000000000000000000b"
 CATALOG_JOB_B = "00000000000000000000000c"
+IMPORT_JOB = "00000000000000000000000d"
+# A .mrpack's bytes: a zip's signature and bytes no text encoding takes.
+MRPACK = b"PK\x03\x04\xff\xfe\x00binary"
 SERVERS_OF_A = ("d1" * 12, "d2" * 12)
 SERVER_OF_B = "d3" * 12
 # What the harness's key may do: every area the shortcuts touch, on every modpack.
-PERMISSIONS = ApiKeyPermissions(modpacks="edit", builds="edit", servers="read")
+PERMISSIONS = ApiKeyPermissions.model_validate({"modpacks": "edit", "builds": "edit", "servers": "read",
+                                                "import": "edit"})
 FAILED_ERROR = "Modrinth did not answer for 3 mods"
 
 
@@ -167,12 +174,37 @@ class FakeModpacks:
                 raise CatalogPending(job)
         return _lock()
 
+    async def pack_replace(self, *, bundle_id: str, refs: list[str], actor: Actor) -> list[PackProject]:
+        self.calls.append(("pack_replace", (bundle_id, refs)))
+        bundle = self._get(bundle_id)
+        bundle.projects = [p for p in bundle.projects if p.origin != ProjectOrigin.pack] + [
+            PackProject(project_id=ref, origin=ProjectOrigin.pack) for ref in refs]
+        return bundle.projects
+
+    async def build_mrpack(self, bundle_id: str, number: int, *, actor: Actor) -> tuple[str, bytes]:
+        self.calls.append(("build_mrpack", (bundle_id, number)))
+        bundle = self._get(bundle_id)
+        return f"{bundle.name}-{number}.mrpack", MRPACK
+
     async def build_request(self, *, bundle_id: str, actor: Actor, test: bool = False) -> Job:
         """One build per modpack, as the real one: asking again answers the same job. `PACK_B`'s fails."""
         self.calls.append(("build_request", (bundle_id, test)))
         self._get(bundle_id)
         job_id, final = (BUILD_JOB_A, "done") if bundle_id == PACK_A else (BUILD_JOB_B, "failed")
         return self.jobs.add(_job(job_id, "build_create", f"build:{bundle_id}"), final)
+
+
+@dataclass
+class FakeImports:
+    """`ModpackImportService` for the upload: what the route handed over, and a queued import job."""
+    uploads: list[tuple[bytes, str, str | None]] = field(default_factory=list)
+
+    async def import_allowed(self, actor: Actor, into: str | None = None) -> None:
+        return None
+
+    async def import_upload(self, file: Any, filename: str, actor: Actor, into: str | None = None) -> Job:
+        self.uploads.append((file.read(), filename, into))
+        return _job(IMPORT_JOB, "modpack_import", "import:upload")
 
 
 class FakeUpdateChecks:
@@ -243,6 +275,7 @@ class Harness:
     modpacks: FakeModpacks
     jobs: FakeJobs
     servers: FakeServers
+    imports: FakeImports
     # A key with only read in Servers, for the answers a key without an area gets.
     narrow_key: str = ""
 
@@ -256,7 +289,7 @@ class Harness:
 
 
 SERVICES = ("apiKeyService", "usersService", "modpackService", "updateCheckService", "jobService",
-            "pterodactylService")
+            "pterodactylService", "modpackImportService")
 
 
 def build_harness(monkeypatch: pytest.MonkeyPatch) -> Iterator[Harness]:
@@ -275,18 +308,19 @@ def build_harness(monkeypatch: pytest.MonkeyPatch) -> Iterator[Harness]:
     narrow = asyncio.run(keys.key_create(EDITOR, name="servers", permissions=ApiKeyPermissions(servers="read"),
                                          login_at=FRESH, all_packs=True))
     jobs = FakeJobs()
-    modpacks, servers = FakeModpacks(jobs), FakeServers()
+    modpacks, servers, imports = FakeModpacks(jobs), FakeServers(), FakeImports()
     doubles: dict[str, Any] = {"apiKeyService": keys, "usersService": users,
                                "modpackService": KeyGuard(modpacks, ModpackService),
                                "updateCheckService": KeyGuard(FakeUpdateChecks(), UpdateCheckService),
                                "jobService": KeyGuard(jobs, JobService),
-                               "pterodactylService": KeyGuard(servers, PterodactylService)}
+                               "pterodactylService": KeyGuard(servers, PterodactylService),
+                               "modpackImportService": KeyGuard(imports, ModpackImportService)}
     for name in SERVICES:
         getattr(main.container, name).override(providers.Object(doubles[name]))
     transport = AppTransport(TestClient(build_app(), base_url=URL, follow_redirects=False))
     connection = Connection(Config(url=URL, api_key=created.secret), transport=transport)
     try:
-        yield Harness(connection, transport, created.secret, modpacks, jobs, servers, narrow.secret)
+        yield Harness(connection, transport, created.secret, modpacks, jobs, servers, imports, narrow.secret)
     finally:
         connection.close()
         for name in SERVICES:

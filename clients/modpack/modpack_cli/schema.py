@@ -54,25 +54,33 @@ def docs_prefix(guide: str) -> str:
     return found.group(1) if found else DEFAULT_DOCS
 
 
-def operation_rows(schema: dict[str, Any]) -> list[dict[str, Any]]:
-    """Each operation of the schema, with its method, path and marks, in the schema's order."""
-    rows = []
-    for path, item in schema.get("paths", {}).items():
-        for method, op in item.items():
-            if method not in METHODS:
-                continue
-            rows.append({
-                "operationId": op.get("operationId", ""),
-                "method": method.upper(),
-                "path": path,
-                "summary": op.get("summary", ""),
-                "tags": op.get("tags", []),
-                "x-access": op.get("x-access", ""),
-                "x-areas": op.get("x-areas", {}),
-                "x-safety": op.get("x-safety", []),
-                "x-dangerous-for-key": op.get("x-dangerous-for-key", []),
-            })
-    return rows
+@dataclass(frozen=True)
+class Operation:
+    """One operation of the schema: its path template, its method (upper case) and its OpenAPI object."""
+    path: str
+    method: str
+    spec: dict[str, Any]
+
+    @property
+    def id(self) -> str:
+        return str(self.spec.get("operationId", ""))
+
+    @property
+    def safety(self) -> list[str]:
+        return list(self.spec.get("x-safety", []))
+
+    def row(self) -> dict[str, Any]:
+        """What `ops` lists: the method, path and marks."""
+        op = self.spec
+        return {"operationId": self.id, "method": self.method, "path": self.path, "summary": op.get("summary", ""),
+                "tags": op.get("tags", []), "x-access": op.get("x-access", ""), "x-areas": op.get("x-areas", {}),
+                "x-safety": self.safety, "x-dangerous-for-key": op.get("x-dangerous-for-key", [])}
+
+
+def operations_of(schema: dict[str, Any]) -> list[Operation]:
+    """Each operation of the schema, in its order."""
+    return [Operation(path, method.upper(), op) for path, item in schema.get("paths", {}).items()
+            for method, op in item.items() if method in METHODS]
 
 
 class SchemaCache:
@@ -106,22 +114,23 @@ class SchemaCache:
         self._write(self._held)
         return self._held
 
-    def operations(self, tag: str | None = None) -> list[dict[str, Any]]:
+    def operations(self, tag: str | None = None) -> list[Operation]:
         """Every operation, or those of `tag`; a tag none has downloads once more, then is a usage error."""
-        rows = self._found(lambda d: [r for r in operation_rows(d.schema) if tag is None or tag in r["tags"]])
-        if not rows:
+        found = self._found(lambda d: [o for o in operations_of(d.schema)
+                                       if tag is None or tag in o.spec.get("tags", [])])
+        if not found:
             raise CliError(Exit.USAGE, f"No operation on {self._url} has the tag '{tag}': `modpack ops` lists the "
                                        f"operations and their tags")
-        return rows
+        return found
 
-    def operation(self, operation_id: str) -> dict[str, Any]:
-        """One operation's row; one the server lacks downloads once more, then is a usage error."""
-        rows = self._found(lambda d: [r for r in operation_rows(d.schema) if r["operationId"] == operation_id])
-        if not rows:
+    def operation(self, operation_id: str) -> Operation:
+        """One operation; one the server lacks downloads once more, then is a usage error."""
+        found = self._found(lambda d: [o for o in operations_of(d.schema) if o.id == operation_id])
+        if not found:
             raise CliError(Exit.USAGE, f"No operation '{operation_id}' on {self._url}: `modpack ops` lists them")
-        return rows[0]
+        return found[0]
 
-    def _found(self, pick: Callable[[Download], list[dict[str, Any]]]) -> list[dict[str, Any]]:
+    def _found(self, pick: Callable[[Download], list[Operation]]) -> list[Operation]:
         rows = pick(self.current())
         if not rows and not self._downloaded:
             rows = pick(self.refresh())

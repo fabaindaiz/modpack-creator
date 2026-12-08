@@ -71,13 +71,16 @@ class Connection:
     no server (`--help`) needs no configuration; the tests hand a ready `Config` and their transport."""
 
     def __init__(self, config: Config | None = None, *, transport: httpx.BaseTransport | None = None,
-                 clock: Callable[[], float] = time.time) -> None:
+                 clock: Callable[[], float] = time.time,
+                 sleep: Callable[[float], None] = time.sleep) -> None:
         self._config = config
         self._transport = transport
         self._client: Client | None = None
         self._schema: SchemaCache | None = None
         # What the schema's cache measures its hour with (`schema.py`).
         self.clock = clock
+        # How a retry and a wait pause (`call.py`, `jobs.py`).
+        self.sleep = sleep
 
     @property
     def config(self) -> Config:

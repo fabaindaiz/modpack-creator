@@ -21,7 +21,7 @@ def register(app: typer.Typer) -> None:
     def ops(ctx: typer.Context,
             tag: Annotated[str | None, typer.Option(help="Only the operations of this tag.")] = None) -> None:
         """List the API's operations with their marks: who may call them (x-access) and what they do (x-safety)."""
-        output.emit(_connection(ctx).schema.operations(tag))
+        output.emit([op.row() for op in _connection(ctx).schema.operations(tag)])
 
     @app.command("describe")
     def describe(ctx: typer.Context,
