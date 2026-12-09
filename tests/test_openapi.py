@@ -12,6 +12,7 @@ sentences whose «Needs …» sentence names the area and level a key needs, rea
 here; a success schema; each error it documents with the `{detail, code}` body (d-7985ee-ca8f3c); an example on every
 JSON body, which the route itself accepts; and every tag described. A `response_model` filters what it does not
 declare, so one route per area is sent through a double and must answer exactly what it answered without one."""
+import json
 import re
 from pathlib import Path
 from collections.abc import Iterator
@@ -307,6 +308,40 @@ def resolve(spec: dict[str, Any], node: dict[str, Any]) -> dict[str, Any]:
     return node
 
 
+RESPONSE_REF = "#/components/responses/"
+
+
+def answers(spec: dict[str, Any], op: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """An operation's responses, each shared one (`$ref` to `components/responses`) read where it lives."""
+    return {status: spec["components"]["responses"][answer["$ref"].removeprefix(RESPONSE_REF)]
+            if "$ref" in answer else answer for status, answer in op["responses"].items()}
+
+
+# i-7985ee-661163: an error answer several operations give word for word is written once.
+
+def test_an_error_answer_repeated_word_for_word_is_one_shared_response() -> None:
+    """Each error answer that two operations or more give the same lives once in `components/responses`, and they
+    point to it; one that only its operation gives (its own description of a 403, say) stays in place. Every
+    reference resolves, and no shared answer is left unused."""
+    spec = schema()
+    shared = spec["components"].get("responses", {})
+    inline: dict[str, list[str]] = {}
+    used: set[str] = set()
+    for _, _, op in operations(spec):
+        for status, answer in op["responses"].items():
+            if "$ref" in answer:
+                assert answer["$ref"].startswith(RESPONSE_REF) and set(answer) == {"$ref"}, answer
+                name = answer["$ref"].removeprefix(RESPONSE_REF)
+                assert name in shared, name
+                used.add(name)
+            elif status[0] in "45":
+                inline.setdefault(json.dumps(answer, sort_keys=True), []).append(f"{op['operationId']} {status}")
+    assert {key: ops for key, ops in inline.items() if len(ops) > 1} == {}
+    assert used == set(shared)
+    assert {"Unauthorized", "RateLimited", "NotFound"} <= used
+    assert all(re.fullmatch(r"[A-Z][A-Za-z]+[0-9]*", name) for name in shared), sorted(shared)
+
+
 def test_every_operation_has_a_description_of_several_sentences() -> None:
     ops = by_operation_id()
     # T18: three sentences at least (what it does, what a key needs, what it does not change or how to repeat it).
@@ -338,7 +373,7 @@ def test_every_documented_error_answers_detail_and_code() -> None:
     spec = schema()
     wrong, without_401 = [], []
     for _, _, op in operations(spec):
-        errors = {s: r for s, r in op["responses"].items() if s[0] in "45"}
+        errors = {s: r for s, r in answers(spec, op).items() if s[0] in "45"}
         if "401" not in errors:
             without_401.append(op["operationId"])
         for status, response in errors.items():
@@ -595,8 +630,9 @@ def test_every_operation_documents_429_rate_limited_with_retry_after() -> None:
     """A key's 120 requests a minute hold on every operation, so every operation says what its 429 is and declares
     the header that says how long to wait: a client reads the schema, not the limiter."""
     missing = []
-    for _, _, op in operations(schema()):
-        answer = op["responses"].get("429")
+    spec = schema()
+    for _, _, op in operations(spec):
+        answer = answers(spec, op).get("429")
         if answer is None:
             missing.append((op["operationId"], "no 429"))
             continue
@@ -975,7 +1011,7 @@ def _refs(node: Any) -> Iterator[str]:
 def answered_schemas(spec: dict[str, Any]) -> dict[str, dict[str, Any]]:
     """Every component schema a `/v1` response reaches, directly or through another schema."""
     components = spec["components"]["schemas"]
-    todo = [ref for _, _, op in operations(spec) for ref in _refs(op.get("responses", {}))]
+    todo = [ref for _, _, op in operations(spec) for ref in _refs(answers(spec, op))]
     seen: set[str] = set()
     while todo:
         name = todo.pop()

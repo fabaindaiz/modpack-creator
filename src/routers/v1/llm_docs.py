@@ -11,6 +11,8 @@ import re
 from typing import Any, Optional
 
 REF = re.compile(r'"\$ref":\s*"#/components/schemas/([^"]+)"')
+# An error answer several operations share (i-7985ee-661163, `src/routers/v1/openapi.py` `share_errors`).
+RESPONSE_REF = re.compile(r'"\$ref":\s*"#/components/responses/([^"]+)"')
 METHODS = ("get", "post", "put", "patch", "delete")
 
 
@@ -20,8 +22,8 @@ def _refs(value: Any) -> set[str]:
 
 def tag_schema(schema: dict[str, Any], tag: Optional[str] = None,
                operation: Optional[str] = None) -> Optional[dict[str, Any]]:
-    """The schema with only the operations of `tag` (or the one `operation`) and the component schemas they reach;
-    None when no operation matches."""
+    """The schema with only the operations of `tag` (or the one `operation`), the shared error answers they point to,
+    and the component schemas both reach; None when no operation matches."""
     def wanted(op: dict[str, Any]) -> bool:
         return (tag is None or tag in op.get("tags", [])) and (operation is None or op.get("operationId") == operation)
 
@@ -33,8 +35,18 @@ def tag_schema(schema: dict[str, Any], tag: Optional[str] = None,
     if not paths:
         return None
     every = schema.get("components", {}).get("schemas", {})
+    answers = schema.get("components", {}).get("responses", {})
+    shared = {name: answers[name] for name in sorted(set(RESPONSE_REF.findall(json.dumps(paths)))) if name in answers}
+    if operation is not None:
+        # One operation shares with nothing: its answers go back in place, as short as before they were shared.
+        paths = {path: {method: {**op, "responses": {status: shared.get(str(answer.get("$ref", "")).rsplit("/", 1)[-1],
+                                                                         answer)
+                                                     for status, answer in op.get("responses", {}).items()}}
+                        for method, op in item.items()}
+                 for path, item in paths.items()}
+        shared = {}
     needed: set[str] = set()
-    todo = _refs(paths)
+    todo = _refs(paths) | _refs(shared)
     while todo:
         name = todo.pop()
         if name in needed or name not in every:
@@ -43,8 +55,11 @@ def tag_schema(schema: dict[str, Any], tag: Optional[str] = None,
         todo |= _refs(every[name])
     part = {key: value for key, value in schema.items() if key not in ("paths", "components", "tags")}
     part["paths"] = copy.deepcopy(paths)
-    components = {key: value for key, value in schema.get("components", {}).items() if key != "schemas"}
+    components = {key: value for key, value in schema.get("components", {}).items()
+                  if key not in ("schemas", "responses")}
     components["schemas"] = {name: every[name] for name in sorted(needed)}
+    if shared:
+        components["responses"] = shared
     part["components"] = copy.deepcopy(components)
     used = {name for item in paths.values() for op in item.values() for name in op.get("tags", [])}
     known = [t for t in schema.get("tags", []) if t.get("name") in used]
@@ -127,7 +142,10 @@ def operation_page(schema: dict[str, Any], operation_id: str, schema_path: str) 
                          f"{' (required)' if body.get('required') else ''}:")
             lines += [""] + _properties(content.get("schema", {}), every) + [""]
     lines += ["## Answers", ""]
+    shared = schema.get("components", {}).get("responses", {})
     for status, answer in op.get("responses", {}).items():
+        # A shared answer is said where the reader is: its words, not a reference to follow.
+        answer = shared.get(str(answer.get("$ref", "")).rsplit("/", 1)[-1], answer) if "$ref" in answer else answer
         shapes = [f"{media}: {_type(content.get('schema', {}))}" for media, content in answer.get("content", {}).items()]
         headers = ", ".join(f"`{name}`" for name in answer.get("headers", {}))
         lines.append(f"- `{status}`: {_cell(answer.get('description', ''))}"

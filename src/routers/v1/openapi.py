@@ -4,9 +4,11 @@ Every error of `/v1` answers `{"detail": ..., "code": ...}` (`src/exceptions.py`
 `responses=` of a route: FastAPI documents each status with `ErrorResponse` as its JSON schema, merges the
 description and example given here, and, once a 422 is listed, leaves out its own `HTTPValidationError`, which has no
 `code`. Documentation only: nothing here changes what a route answers."""
+import json
 from collections.abc import Mapping
 from typing import Any, Optional, Union
 
+from fastapi import FastAPI
 from fastapi.openapi.models import Example
 from pydantic import BaseModel, Field
 
@@ -91,6 +93,64 @@ KEY_LIMIT_429 = ("Too many requests: this API key passed its 120 requests a minu
 RETRY_429 = "Wait the seconds `Retry-After` gives, then try again."
 RETRY_AFTER_HEADER = {"Retry-After": {"description": "Seconds to wait before trying again.",
                                       "schema": {"type": "integer", "minimum": 1}}}
+
+RESPONSE_REF = "#/components/responses/"
+# The name of a shared answer, by its status and description (i-7985ee-661163). A repeated answer not named here takes
+# its status's word and a number, in the order of how many operations give it.
+STATUS_NAMES = {"401": "Unauthorized", "403": "Forbidden", "404": "NotFound", "409": "Conflict",
+                "413": "ContentTooLarge", "422": "InvalidRequest", "429": "TooManyRequests", "502": "BadGateway"}
+NAMED: dict[tuple[str, str], str] = {
+    **{(str(status), description): STATUS_NAMES[str(status)] for status, (description, _) in DEFAULTS.items()
+       if status != 429},
+    ("403", OPERATOR_403): "OperatorOnly",
+    ("403", CLOSED_403): "NoApiKey",
+    ("403", DANGEROUS_403): "DangerousForKey",
+    ("429", f"{KEY_LIMIT_429} {RETRY_429}"): "RateLimited",
+    ("429", f"{KEY_LIMIT_429} {DEFAULTS[429][0]} {RETRY_429}"): "TooManyRequests",
+}
+
+
+def share_errors(schema: dict[str, Any]) -> dict[str, Any]:
+    """Write once, in `components/responses`, each error answer that two operations or more give word for word, and
+    point them to it (i-7985ee-661163): the same answers in about half the size. An answer only its operation gives
+    stays in place. In place; returns `schema`."""
+    uses: dict[str, list[tuple[dict[str, Any], str]]] = {}
+    for item in schema.get("paths", {}).values():
+        for op in item.values():
+            if not isinstance(op, dict):
+                continue
+            for status, answer in op.get("responses", {}).items():
+                if str(status)[0] in "45" and "$ref" not in answer:
+                    uses.setdefault(json.dumps(answer, sort_keys=True), []).append((op, str(status)))
+    shared = schema.setdefault("components", {}).setdefault("responses", {})
+    counts: dict[str, int] = {}
+    for key, where in sorted(uses.items(), key=lambda kv: (kv[1][0][1], -len(kv[1]), kv[0])):
+        if len(where) < 2:
+            continue
+        answer, status = json.loads(key), where[0][1]
+        name = NAMED.get((status, answer.get("description", "")))
+        if name is None or name in shared:
+            counts[status] = counts.get(status, 1) + 1
+            name = f"{STATUS_NAMES.get(status, 'Error' + status)}{counts[status]}"
+        shared[name] = answer
+        for op, at in where:
+            op["responses"][at] = {"$ref": RESPONSE_REF + name}
+    if not shared:
+        del schema["components"]["responses"]
+    return schema
+
+
+def install_shared_errors(app: FastAPI) -> None:
+    """Make `app.openapi()` answer the schema with its errors shared; FastAPI caches it, so it is done once."""
+    build = app.openapi
+
+    def openapi() -> dict[str, Any]:
+        cached = app.openapi_schema is not None
+        schema = build()
+        return schema if cached else share_errors(schema)
+
+    app.openapi = openapi  # type: ignore[method-assign]
+
 
 def errors(*statuses: int, described: Optional[Mapping[int, str]] = None) -> dict[Union[int, str], dict[str, Any]]:
     """The `responses=` of a route: 401 and 429 always, and each status given, with `ErrorResponse` as its body.

@@ -17,6 +17,7 @@ from src.dependences import get_current_actor
 from src.exceptions import HTTP_404_NOT_FOUND
 from src.routers.v1.llm_docs import operation_page, tag_schema
 from src.routers.v1.marks import install_marks
+from src.routers.v1.openapi import install_shared_errors
 from src.web import LoginRequired, get_web_actor, login_required_handler
 
 OPENAPI_PATH = "/openapi.json"
@@ -112,3 +113,5 @@ def include_docs(app: FastAPI, docs_path: str, redocs_path: Optional[str]) -> No
     app.include_router(docs_router(docs_path, redocs_path))
     # The marks of each operation (T7), on whatever schema the app builds.
     install_marks(app, operation_id)
+    # Then the error answers repeated word for word, written once (i-7985ee-661163); the marks read no error answer.
+    install_shared_errors(app)
