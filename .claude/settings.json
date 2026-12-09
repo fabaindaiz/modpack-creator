@@ -81,7 +81,6 @@
           {
             "type": "prompt",
             "model": "claude-haiku-5-5",
-            "timeout": 30,
             "continueOnBlock": true,
             "prompt": "You review one edit an agent just made. The hook input is: $ARGUMENTS. If the edited file is not source code (Markdown, JSON, TOML, YAML, plain text, a lock file), return {\"ok\": true}. Otherwise judge only the changed lines against these principles, which no linter covers: one decision kept in one place; no wrapper, adapter or option that serves a single caller; a state that should never exist is fixed at its cause, not hidden by a guard, retry or default; a state change is safe to run twice; names say what a thing is. Return {\"ok\": true} unless a principle is clearly broken. When one is, return {\"ok\": false, \"reason\": \"<the principle>, <file>:<line>: <one sentence on the fix>\"}. Never report style, taste or anything a test or linter would catch."
           }
@@ -94,7 +93,6 @@
           {
             "type": "command",
             "command": "python3 -I \"$CLAUDE_PROJECT_DIR/scripts/hooks/stop_warn.py\" \"$CLAUDE_PROJECT_DIR\"",
-            "timeout": 60,
             "statusMessage": "The close's checks"
           }
         ]

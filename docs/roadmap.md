@@ -135,6 +135,9 @@ redacción es el estándar de `/v1` (d-7985ee-5ceab4, `docs/guia-de-textos.md` �
    limpio, con el gate en verde y subida; falta solo `scripts/test-mongo.sh`, que no corrió porque la VM de podman
    estaba apagada (i-7985ee-16ccf6). Con la VM encendida: `./scripts/test-mongo.sh`, y en verde, mezclar en `main`
    (avance rápido) y subir.
+2. En agents-knowledge, recibir las cinco propuestas del 2026-12-09 (p-cfe2a21895, p-300182f0c9, p-7421594805,
+   p-efe051e0a5, p-6332200fb8): el hook de parada que nunca detiene, los topes de hooks medidos, reportar solo lo
+   verificado, el registro de máquinas, las respuestas de error compartidas.
 2. Del dueño, aprobar en una página por grupos (d-7985ee-08db25) lo que sigue «sin ver»:
    - las descripciones de parámetros (T10) y los textos del CLI: `docs/superpowers/plans/2026-12-07-api-ia-p2-textos.md`
      (los de error, con los 409 de una clave, aprobados el 2026-12-09, d-7985ee-0c2dea);
