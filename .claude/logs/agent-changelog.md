@@ -65,6 +65,10 @@ El revisor `knowledge-reviewer` de la release solo cambia un id de decisión del
 | Finding | Severity | Destination |
 |---|---|---|
 | el plugin 0.0.44 corre cada hook junto al del proyecto, y su parada con 60 s | important | declined: the owner updates the plugin on each machine, recorded in d-7985ee-4f24d6 |
+| con el plugin activo, sus topes reemplazan los 15 s y los 20, 20 y 10 s del proyecto, y d-7985ee-4f24d6 no lo decía | minor | fixed in 9750889 |
+| el gate por tarea no estaba nombrado en la corrida sola de AGENTS.md | nit | fixed in 9750889 |
+| el párrafo del gate en dos niveles no nombraba check.sh ni test-mongo | nit | fixed in 9750889 |
+| los hooks nuevos usan python3 sin -I | nit | declined: it is the bundle's own command; changed, the next activation would no longer recognise it as current |
 
 **Aprendido.** Local: un plugin activo a nivel de usuario cablea sus hooks en cada repositorio, también en uno que se cablea solo; el aviso de hook doble de `verify` es un problema de tiempos, no un detalle. Quedó en d-7985ee-4f24d6. Captured: decisions.
 
