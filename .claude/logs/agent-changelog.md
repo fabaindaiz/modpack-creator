@@ -54,7 +54,7 @@ compartidas. Esquema entero 212 KB; tag `modpack` 122,4 KB (antes 172,5); `ptero
 
 **Qué salió mal, también.** Le dije al dueño que el arreglo del hook estaba en un commit cuando el gate había fallado: el commit iba con `&&`, pero el log se imprimía con `;` y mostró el commit anterior, y no comparé el hash. Falló `mypy` por funciones de test sin tipos, que `hatch run typecheck` muestra en segundos; el gate completo tardó 14 min en decirlo. Desde ahí: un commit se reporta solo al ver su hash nuevo, y antes del gate corren mypy y los tests de lo tocado. Además, `bundle.py machine --write` creó una carpeta `meta/` que nadie pidió; se borró sin commit.
 
-**Propuestas al bundle** (para agents-knowledge, a pedido del dueño): p-cfe2a21895 (el hook de parada nunca detiene; un modo rápido de `hook stop`), p-300182f0c9 (cada tope de un hook, medido), p-7421594805 (reportar solo lo leído de vuelta), p-efe051e0a5 (`machine --write` no crea carpetas), p-6332200fb8 (las respuestas de error compartidas, como conocimiento).
+**Propuestas al bundle** (para agents-knowledge, a pedido del dueño): p-cfe2a21895 (el hook de parada nunca detiene; un modo rápido de `hook stop`), p-300182f0c9 (cada tope de un hook, medido), p-7421594805 (reportar solo lo leído de vuelta), p-efe051e0a5 (`machine --write` no crea carpetas), p-6332200fb8 (las respuestas de error compartidas, como conocimiento), p-81358017b5 (el cableado no reescribe el hook de parada propio de un carrier). Antes de mezclar, revisión en contexto limpio de 02947f8 y f1e73c7: nada importante; los menores, en la tabla.
 
 **Hallazgos.**
 
@@ -69,6 +69,10 @@ compartidas. Esquema entero 212 KB; tag `modpack` 122,4 KB (antes 172,5); `ptero
 | el hook de parada falló por su tope y detuvo la sesión | observation | fixed in 02947f8 |
 | los topes de los hooks: quitar los innecesarios | observation | declined: nothing left to fix; the owner ran the change in `.claude/settings.json` (two removed), committed with the close, and the three fast hooks keep theirs as a guard against a hang |
 | «deberías poder hacer esto sin fallar»: un commit reportado sin verificarlo | observation | declined: a practice, not code; proposal p-7421594805 and this entry's lesson |
+| revisión de 02947f8: el print fuera del try podía salir con 1 | minor | fixed in 17689d9 |
+| revisión: ningún test pasaba un bloqueo por main, y el docstring citaba el tope de 60 s ya quitado | minor | fixed in 17689d9 |
+| revisión: el cableado del bundle vuelve a escribir el hook de parada con 60 s | minor | declined: es del bundle; propuesta p-81358017b5 |
+| revisión: stdin del hook sin tope propio | minor | declined: el host cierra stdin; solo lo acota su tope por defecto |
 
 **Fricciones contadas** (`bundle.py count`, leídas): la VM de podman apagada, dos incidentes (2026-10-05 y hoy), al
 roadmap con su precio (i-7985ee-16ccf6). El heredoc rechazado: el hook `no_stdin` ya lo hace cumplir, y lo paró.

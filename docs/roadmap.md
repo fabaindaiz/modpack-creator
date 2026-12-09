@@ -131,12 +131,12 @@ redacción es el estándar de `/v1` (d-7985ee-5ceab4, `docs/guia-de-textos.md` �
 (p-b64eeeafad). Todo en `main` y subido; sin ramas ni worktrees abiertos.
 
 **Para seguir, en orden:**
-1. **Mezclar `feat/shared-errors` en `main`** (i-7985ee-661163, d-7985ee-f995d1): hecha, revisada en contexto
-   limpio, con el gate en verde y subida; falta solo `scripts/test-mongo.sh`, que no corrió porque la VM de podman
-   estaba apagada (i-7985ee-16ccf6). Con la VM encendida: `./scripts/test-mongo.sh`, y en verde, mezclar en `main`
-   (avance rápido) y subir.
-2. En agents-knowledge, recibir las cinco propuestas del 2026-12-09 (p-cfe2a21895, p-300182f0c9, p-7421594805,
-   p-efe051e0a5, p-6332200fb8): el hook de parada que nunca detiene, los topes de hooks medidos, reportar solo lo
+1. **Correr `scripts/test-mongo.sh` en `main`** con la VM de podman encendida (i-7985ee-16ccf6). `feat/shared-errors`
+   (las respuestas de error compartidas, el hook de parada, los topes de hooks) se mezcló el 2026-12-09 a pedido del
+   dueño, revisada en contexto limpio y con el gate en verde, pero sin test-mongo: ningún test de base toca lo
+   cambiado (el esquema OpenAPI, el hook, los ajustes).
+2. En agents-knowledge, recibir las seis propuestas del 2026-12-09 (p-cfe2a21895, p-300182f0c9, p-7421594805,
+   p-efe051e0a5, p-6332200fb8, p-81358017b5): el hook de parada que nunca detiene, los topes de hooks medidos, reportar solo lo
    verificado, el registro de máquinas, las respuestas de error compartidas.
 2. Del dueño, aprobar en una página por grupos (d-7985ee-08db25) lo que sigue «sin ver»:
    - las descripciones de parámetros (T10) y los textos del CLI: `docs/superpowers/plans/2026-12-07-api-ia-p2-textos.md`
