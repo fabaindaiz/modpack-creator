@@ -1206,7 +1206,7 @@ JSON con `request_id` y `job_id`.
 - **Lo que choca:** la revisión depende de que Modrinth responda; un día sin respuesta deja un
   `UpdateCheck` con `error`, sin aviso. Un job viejo sin `dry_run` se ve como simulación.
 
-### Panel: observaciones del dueño al usar la 0.3.1 desplegada — Tandas A, B y C hechas en código (2026-10-13), en 0.3.2; los menores de la B, en el grupo 2 (2026-10-21) · i-7985ee-44060c
+### Panel: observaciones del dueño al usar la 0.3.1 desplegada — Tandas A, B y C hechas en código (2026-10-13), A y B en 0.3.2, C en 0.4.0; los menores de la B, en el grupo 2 (2026-10-21) · i-7985ee-44060c
 - **Origen:** el dueño, usando el panel 0.3.1 recién desplegado (base vacía), 2026-10-13. Sus
   palabras, una por línea; ninguna decidida todavía (van a brainstorming y revisión de decisiones):
   1. las sugerencias deberían ser una pestaña más del modpack;

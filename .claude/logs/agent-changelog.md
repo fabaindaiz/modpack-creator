@@ -5,6 +5,31 @@ introducción. Los commits de este repositorio fueron `wip` sin cuerpo: el *por 
 no quedaba en ninguna parte, y una sesión no ve lo que otra aprendió. La referencia del formato
 está al final del archivo, para que nada entre este párrafo y la primera entrada capture texto.
 
+## 2026-12-09 · s-7985ee-84c804 — Release 0.4.0: version bump, deploy runbook section, release notes
+
+**Qué.** Release 0.4.0. La versión sube en `pyproject.toml` (la imagen la lee con `build.sh`) y en `docs/guia-instalacion.md`. `docs/runbooks/desplegar-panel.md` suma la sección «De 0.3.2 a 0.4.0»: la configuración, MongoDB, Docker, lo que cambia para un cliente de `/v1`, lo que se nota, las comprobaciones de después y cómo volver atrás. El encabezado de la ronda 3 ya no dice 0.3.2. El roadmap corrige que la tanda C sale en 0.4.0, y la decisión d-7985ee-b09624 registra la versión. El CLI `modpack` sigue en su propia 0.1.0.
+
+**Áreas.** `pyproject.toml`, `docs/guia-instalacion.md`, `docs/runbooks/desplegar-panel.md`, `docs/roadmap.md`, `docs/decisions.md`, este registro.
+
+**Por qué.** El dueño preguntó si `main` estaba listo para un deploy. La respuesta: faltaban la versión (el tag `v0.3.2` existía desde el 13 de octubre y había 372 commits después), el runbook y test-mongo. Respondió «sube esta versión y publica el release», con la 0.4.0 que le recomendé.
+
+**Arquitectura.** ✅ Cumple. No se tocó código de la aplicación.
+
+**Qué salió mal en el camino.** El runbook decía que la ronda 3 salía en 0.3.2, y el roadmap, que la tanda C estaba en 0.3.2. Ninguna de las dos se desplegó con ese tag: lo encontró el inventario (`git grep secondary_loaders v0.3.2` no encuentra nada).
+
+**Qué quedó sin hacer.** El release de GitHub lo publica el dueño con `gh release create`, porque el `gh` del sandbox no verifica el certificado de GitHub. El deploy (`./scripts/update.sh` en el servidor) también es del dueño. Los textos «sin ver» (T10 y el CLI) salen en esta versión sin su aprobación, y quedan pendientes en el roadmap.
+
+**No verificado.**
+- `scripts/test-mongo.sh` no corrió en local (la VM de podman está apagada); CI corre los tests de base, pero su estado no se pudo leer desde el sandbox.
+- Lo que el gate nunca cubre: el proxy, el disco del contenedor, el login real y que authentik respete `max_age=600`.
+- Volver a 0.3.2 no está probado.
+
+**Tarjetas y chequeos.** Ninguna tarjeta. Un inventario de lectura, hecho por un subagente sobre `v0.3.2..main`, con tres de sus afirmaciones comprobadas a mano (`API_KEYS`, la tanda C fuera del tag, `--force-recreate`). Después, el gate completo.
+
+**Revisión.** En contexto limpio, un subagente leyó la sección del runbook y la guía contra el código antes del merge (abajo).
+
+**Aprendido.** Local: un texto que dice «sale en X» se vuelve falso cuando X se publica sin él; al cortar una versión, comprobar contra el tag qué entró de verdad. Quedó en el runbook. Captured: nothing.
+
 ## 2026-12-09 · s-7985ee-11f3c3 — Bundle 0.0.45 activated: new hooks wired once, private visibility, two-tier gate
 
 **Qué.** Se activó la 0.0.45, que la sesión s-7985ee-b4635c había incorporado con un splice. `bundle.py activate`, corrido por el dueño con `!` porque el sandbox no escribe `.claude/skills` ni `.claude/settings.json`, reinstaló las skills y conservó los hooks propios del repositorio: inicio, prompt, guardia (con sus topes de 20, 20 y 10 s) y parada (el envoltorio `scripts/hooks/stop_warn.py`; la release ya no lo pisa, p-81358017b5). Cableó los que faltaban: question, delegate (en tres eventos), after-edit y redact. En `.agents/carrier.toml` entraron `visibility = "private"`, el rechazo de `log_store` y el motivo de `attribution` en `adapted`. AGENTS.md describe el gate en dos niveles, y la decisión d-7985ee-4f24d6 registra todo esto.

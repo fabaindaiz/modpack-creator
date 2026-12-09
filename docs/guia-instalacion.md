@@ -5,7 +5,7 @@ dueño, en el servidor. Si el servidor **ya corría** una versión anterior, no 
 primero [`runbooks/migrar-mongo-a-volumen.md`](runbooks/migrar-mongo-a-volumen.md) y después
 [`runbooks/desplegar-panel.md`](runbooks/desplegar-panel.md).
 
-Versión de esta guía: **0.3.2** (2026-10-13). Como los anteriores, este release es **de solo lectura**: arma
+Versión de esta guía: **0.4.0** (2026-12-09). Como los anteriores, este release es **de solo lectura**: arma
 modpacks, escanea servidores y compara, pero no escribe en ningún servidor de juego hasta que se
 habilite a propósito (paso 10).
 
@@ -38,7 +38,7 @@ navegador ──https──▶ proxy inverso ──http (LAN)──▶ API :8000
 ```bash
 git clone <url del repositorio> modpack-creator
 cd modpack-creator
-git checkout v0.3.2
+git checkout v0.4.0
 ```
 
 ## 2. authentik
@@ -110,6 +110,7 @@ como números, y la API ignora lo que no es texto (o no arranca, en `UPDATE_CHEC
 | `MODRINTH_API_URL`, `CURSEFORGE_API_URL`, `FABRIC_META_URL`, `QUILT_META_URL` | solo para pruebas; los valores por defecto son los oficiales |
 | `SESSION_MAX_AGE` | duración de la sesión en segundos (por defecto 43200, 12 h) |
 | `CURSEFORGE_API_KEY` | la clave **propia** de CurseForge, pedida con su formulario (no la consola de Studios); sin ella, el panel no ofrece CurseForge y un zip de CurseForge pide exportarlo como `.mrpack`. No se comparte (términos de CurseForge) |
+| `API_KEYS` | `"enabled"` deja que cada usuario cree claves de API para scripts y herramientas de IA (`/ajustes/claves`). Vacía, están apagadas: ninguna clave autentica y crear una da 403 |
 | `IMPORT_TMP_MAX_MIB` | disco temporal que pueden ocupar juntas las subidas de importación en curso, en MiB (por defecto 4096). Cada archivo subido se escribe en `/tmp` del contenedor (o en `TMPDIR`) pasado 1 MiB y se borra al terminar la petición; un zip de Prism llega a 1 GiB. Una subida que no cabe se rechaza antes de leerse: «Hay otra importación subiendo; intenta en un momento». Dejarlo por debajo del espacio libre de ese disco |
 | `LOG_LEVEL`, `REQUEST_TIMEOUT`, `CONNECT_TIMEOUT`, `JOBS_WORKER`, `DOCS_PATH`, `REDOCS_PATH` | ajustes finos; los valores por defecto sirven |
 
@@ -238,7 +239,7 @@ en dar 200.
    curl -s -o /dev/null -w '%{http_code}\n' https://panel.example/health/ready     # 200
    ```
 
-2. La versión que corre aparece en `https://panel.example/docs` (`0.3.2+<commit>`), con la sesión iniciada: desde el
+2. La versión que corre aparece en `https://panel.example/docs` (`0.4.0+<commit>`), con la sesión iniciada: desde el
    2026-12-02, `/docs`, `/openapi.json` y `/llms.txt` piden una sesión o una clave de API (d-7985ee-747e35).
 3. **Un login con una cuenta fuera de los grupos** termina en un 403 ("is not allowed to use this
    API"), y no queda sesión.

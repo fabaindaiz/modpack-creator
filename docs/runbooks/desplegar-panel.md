@@ -12,7 +12,84 @@ Antes de empezar, si el servidor aún corre la versión anterior a la fase 0, se
 `MONGO_VERSION` y las contraseñas, y el volumen `mongodb-data` ya en uso. Nunca
 `docker compose … down -v` (d-7985ee-398653).
 
-## La ronda 3 (2026-10-21, rama `feat/ronda-3`, sale en 0.3.2 salvo que el dueño autorice otra)
+## De 0.3.2 a 0.4.0 (2026-12-09)
+
+La 0.4.0 trae todo lo hecho desde el tag `v0.3.2`: la ronda 3 y O8/O9 (las dos secciones de abajo, que nunca se
+desplegaron), la tanda C (puentes Connector y Kilt), el rediseño del panel, las claves de API y la `/v1` para
+herramientas de IA. **Sigue de solo lectura**: `PTERODACTYL_WRITES` no cambió y el cliente de Pterodactyl no suma
+escrituras.
+
+**Antes de desplegar:**
+- `db.version()` en el contenedor de MongoDB da **6.0 o más**: el índice `live_pair` de `KnownIssue` no se crea en una
+  versión menor y el arranque falla (abajo, O8 y O9).
+- No hay importaciones en curso: el deploy recrea el contenedor, y una importación en cola falla sobre su copia.
+- Anotar la imagen que corre, para poder volver: `docker images modpack-creator-api` (cada build queda etiquetado
+  con su commit).
+
+**Desplegar.** Con el tag, no con `update.sh`: un servidor instalado con la guía está en un tag, sin rama, y el
+`git pull` con que empieza `update.sh` falla ahí sin construir nada.
+
+```bash
+git fetch --tags
+git checkout v0.4.0
+./scripts/build.sh && ./scripts/run.sh
+```
+
+**Configuración.** Una sola variable nueva, opcional: `API_KEYS` (vacía = apagada: ninguna clave autentica y crear una
+da 403). Nada se renombró ni se volvió obligatorio. `.env.default` ahora también lista `CURSEFORGE_API_KEY`,
+`CURSEFORGE_API_URL` e `IMPORT_TMP_MAX_MIB`, que el código ya leía. Un `PTERODACTYL_TOKEN` que no empieza con `ptlc_`
+arranca igual, con un error en el log y un aviso en la página de servidores.
+
+**MongoDB.** Nada se migra: los documentos viejos cargan, cada campo nuevo tiene su valor por defecto. Beanie crea al
+arrancar:
+- las colecciones `DiagnosticEvent` (base `diagnostics`, índice TTL de 30 días), `VersionNote` y `KnownIssue` (base
+  `modpack`; esta con `live_pair`) y `ApiKey` (base `userdata`, índices `hash_1` único e `iss_1_sub_1`);
+- dos índices nuevos en colecciones existentes: uno en la auditoría y uno en los escaneos.
+
+**Docker.** El Dockerfile, el compose, `requirements.txt` y `package.json` no cambiaron. `run.sh` ahora recrea siempre
+el contenedor de la API (`--force-recreate`), y por eso, cuando cambia la imagen, la API se reinicia dos veces
+(aceptado). El CLI `modpack` no va en la imagen.
+
+**Lo que cambia para un script o un cliente de `/v1`:**
+- `/docs`, `/openapi.json`, `/docs/op/<id>.md` y el nuevo `/llms.txt` piden una sesión o una clave
+  (d-7985ee-747e35); sin sesión, `/docs` lleva al login.
+- Las listas van paginadas: 100 por defecto, hasta 200, la página siguiente en la cabecera `Link` (d-7985ee-3560bf).
+  Un script que esperaba todo en una llamada se corta pasados los 100.
+- Los errores traen su `detail` en inglés y un `code`. Un campo desconocido en el cuerpo da 422, y un ObjectId mal
+  formado en la ruta también da 422, en vez de 404.
+- Los `operationId` son nombres cortos, así que un cliente generado cambia.
+- `POST /v1/server/{id}/scan` responde 202 con el trabajo (ronda 3).
+- Con la cabecera `Authorization`, decide la clave y no la cookie.
+- Una clave tiene un límite de 120 peticiones por minuto (429) y no hace acciones peligrosas (403
+  `dangerous_action`).
+- Ninguna ruta se quitó.
+
+**Lo que se nota:**
+- El panel rediseñado, con páginas nuevas: `/ajustes`, `/ajustes/claves`, `/conocimiento`, `/como-funciona` y
+  `/audit/diagnostico`. Recargar las pestañas abiertas.
+- Crear una clave pide un login de los últimos 10 minutos (el IdP recibe `max_age=600`; no está comprobado que
+  authentik lo respete). Un usuario guardado antes del deploy no tiene sus grupos guardados: sus claves no autorizan
+  hasta que vuelva a iniciar sesión.
+
+**Comprobar después** (además de la sección 4):
+- El log de arranque no trae errores de `live_pair`, y en mongosh, después de
+  `use diagnostics`, `db.DiagnosticEvent.getIndexes()` muestra `at_ttl`.
+- `/docs` sin sesión lleva al login; con sesión muestra `0.4.0+<commit>`.
+- Una acción del panel no da 403 (el chequeo de origen y `FORWARDED_ALLOW_IPS`).
+- La página de servidores no muestra aviso de credencial.
+- Con `API_KEYS: "enabled"`: crear una clave en `/ajustes/claves` y probar
+  `curl -H "Authorization: Bearer <clave>" https://<host>/v1/modpack`.
+
+**Volver a 0.3.2** con la imagen anotada antes, como dice «Volver atrás» al final de este runbook (no con
+`update.sh`, cuyo `git pull` falla en un tag): la 0.3.2 conserva los campos nuevos de los packs
+(escribe campo por campo) e ignora las colecciones nuevas. Mientras corra, en cambio:
+- las claves no funcionan y la documentación vuelve a ser pública;
+- los puentes no cuentan al resolver, y los builds de prueba cuentan como builds normales;
+- un pin cambiado se desfasa de su origen.
+
+No está probado.
+
+## La ronda 3 (2026-10-21, rama `feat/ronda-3`; sale en 0.4.0)
 
 Sigue de solo lectura. **Ninguna variable nueva** (la clave del diagnóstico sale de `SESSION_SECRET`),
 **nada se migra**: los documentos viejos cargan con sus campos nuevos vacíos. Lo que se nota:
