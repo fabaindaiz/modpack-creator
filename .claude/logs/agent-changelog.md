@@ -102,6 +102,8 @@ ruta, que no aplica.
 
 **Después del cierre.** El dueño aprobó los 57 grupos de textos sin cambios y pidió que su redacción sea el estándar, a seguir mejorando: `docs/guia-de-textos.md` §5 lo escribe (d-7985ee-5ceab4), y la propuesta p-b64eeeafad lo lleva al bundle. Al escribirlo, otro id a mano (el sexto incidente, i-7985ee-2575e7), visto y reemplazado antes del commit.
 
+- **Un push devuelto al dueño sin probarlo.** `git ls-remote` falló por el sandbox y supuse que el push también fallaría, aunque `git push *` corre fuera (`excludedCommands`, `docs/blocks.md`). El dueño lo notó; el push lo hice yo, con un reintento por un 500 de GitHub.
+
 Captured: d-7985ee-e67a19, b6f6d5, 0075cb, 8cacca y 5ceab4; p-b64eeeafad; i-7985ee-dd9ba4 y 570635; los aprendizajes generales, para la
 próxima cosecha.
 
