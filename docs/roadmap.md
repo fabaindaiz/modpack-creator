@@ -125,24 +125,24 @@ deja correr el gate (hatch no puede reinstalar el paquete del CLI en `~/.cache/u
 el push los corre el dueño. Planes: `docs/superpowers/plans/2026-12-07-api-ia-p2.md` (hecho) y
 `docs/superpowers/plans/2026-12-07-cli.md` (en curso). Página del plan del CLI: https://claude.ai/artifact/EVZE3WPudown65Ga8SVRBT.
 
+**2026-12-08, cierre (s-7985ee-e8142a): «lista para IA» completa (prioridades 1 a 3) y el CLI `modpack` hecho.** La
+prioridad 3 corrió sola en tres carriles, con dos rondas de revisión en contexto limpio; sus textos están aprobados y su
+redacción es el estándar de `/v1` (d-7985ee-5ceab4, `docs/guia-de-textos.md` §5), propuesto al bundle
+(p-b64eeeafad). Todo en `main` y subido; sin ramas ni worktrees abiertos.
+
 **Para seguir, en orden:**
-1. El CLI `modpack` (i-7985ee-55a133), tareas 4 a 11 del plan, con hasta tres agentes en paralelo: 4 (el esquema y la
-   introspección), 5 (`call`) y 6 (la salida) van juntas; después 7 y 8; al final 9, 10 y la revisión. Antes, que el
-   gate corra dentro del sandbox (i-7985ee-68d947).
-2. Para el dueño, los textos «sin ver» en inglés: los errores de `/v1` de T6, las descripciones de
-   parámetros de T10 y los textos de ayuda y de error del CLI, todos en
-   `docs/superpowers/plans/2026-12-07-api-ia-p2-textos.md`. El panel no cambia.
-3. Revisar con el dueño, tema por tema, `docs/research/2026-12-03-autonomia-y-verificaciones.md` (i-7985ee-6ecbad),
-   empezando por el push automático (E1, E2, E4). El push ya lo hace el agente (d-7985ee-603731); queda el resto de la investigación.
-4. El segundo barrido de cierre de la ronda visual (`./scripts/visual-sweep.sh`): se cortó por disco lleno. Si pasa
-   igual que el primero (745 capturas, sin problemas), la ronda queda cerrada del todo.
-5. Para el dueño:
-   - los textos «sin ver» de «lista para IA»: los tres 409 de una clave, en castellano, y las secciones nuevas de
-     `/llms.txt` con los textos de la OpenAPI, en inglés;
+1. Del dueño, las respuestas de error compartidas de `/v1` (i-7985ee-661163, unos 120 min, recomendadas): bajan el
+   tamaño del esquema, cuyos topes se subieron una vez (d-7985ee-b6f6d5).
+2. Del dueño, aprobar en una página por grupos (d-7985ee-08db25) lo que sigue «sin ver»:
+   - los textos en inglés de la prioridad 2 y del CLI: `docs/superpowers/plans/2026-12-07-api-ia-p2-textos.md`;
+   - los tres 409 de una clave, en castellano;
    - la cabecera de una clave en el panel («Decisiones pendientes del dueño», 9).
-6. API keys, tarea 13 (documentación: `.env.default`, guía de instalación, referencias) y tarea 14 (revisión de
-   seguridad completa).
-7. «Lista para IA», prioridad 3: hecha el 2026-12-08 (i-7985ee-43473e), con sus textos aprobados. Del dueño: decidir las respuestas de error compartidas (i-7985ee-661163), que vuelven a bajar el tamaño del esquema.
+3. Del dueño, probar el CLI contra el servidor real con su clave (i-7985ee-55a133).
+4. Los índices por `_id` de las listas paginadas (i-7985ee-dd9ba4) y el `null` de un ejemplo de cuerpo
+   (i-7985ee-570635).
+5. Revisar con el dueño, tema por tema, `docs/research/2026-12-03-autonomia-y-verificaciones.md` (i-7985ee-6ecbad).
+6. El segundo barrido de cierre de la ronda visual (`./scripts/visual-sweep.sh`): se cortó por disco lleno.
+7. API keys, tarea 13 (documentación) y tarea 14 (revisión de seguridad completa).
 8. F4.
 
 **En otra máquina:**
@@ -152,8 +152,7 @@ el push los corre el dueño. Planes: `docs/superpowers/plans/2026-12-07-api-ia-p
 - `npm ci` y el Chromium de Playwright;
 - no hace falta `.env.yaml`.
 
-**Para mezclar sin checkout dentro del sandbox:** `git fetch . <rama>:main`; un cambio de `.claude/skills/` (una versión del bundle) lo mezcla el dueño, porque el sandbox no deja escribir ahí. El push lo hace el agente (d-7985ee-603731). Antes, el push lo corría el dueño:
-el sandbox no lee la clave SSH.
+**Para mezclar sin checkout dentro del sandbox:** `git fetch . <rama>:main`; un cambio de `.claude/skills/` (una versión del bundle) lo mezcla el dueño, porque el sandbox no deja escribir ahí. El push lo hace el agente (d-7985ee-603731): `git push` corre fuera del sandbox; `git ls-remote` y `git fetch` no, y que fallen no dice nada del push (`docs/blocks.md`).
 
 El deploy de F1 y de la tanda de pendientes (el dueño corre `./scripts/update.sh` en el servidor);
 el test de roles que falla según el orden: la causa (un override que se filtraba) se arregló en F2, en

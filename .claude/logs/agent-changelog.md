@@ -113,7 +113,10 @@ Modrinth, y el catálogo pagina por `_id` como las demás listas.
 - Gate: 3195 pasados.
 - test-mongo: 3775 pasados y ninguno saltado, sobre bd2da14 y otra vez sobre los arreglos de la segunda ronda.
 - El tag `modpack` mide 172,5 KB.
-- Sin cifras de uso: se miden solo con `usage measure`.
+- Sin cifras de uso: se miden solo con `usage measure`. El plan estimó 980 min y dos rondas de revisión; tomó dos rondas. El tiempo real por tarea no se midió (propuesto al bundle: p-6d39a534e2).
+- Un gate de un commit solo de documentos tardó 10 min en vez del minuto y medio de siempre, con los mismos 3195 tests: un incidente, sin causa vista; si se repite, va al roadmap.
+
+`docs-unchanged:` AGENTS.md y la guía de instalación siguen ciertos (CORS solo agrega `Link` a lo que un origen nombrado puede leer; ninguna variable nueva); el runbook de despliegue no aplica (los modelos solo cambiaron descripciones y el esquema publicado, ningún dato guardado).
 
 **Tarjetas y chequeos.**
 - `an-isolated-copy-is-not-the-working-checkout`, `refusal-must-not-read-like-an-answer` y
