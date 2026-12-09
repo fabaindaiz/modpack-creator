@@ -100,7 +100,9 @@ ruta, que no aplica.
   seis tests. El doble tiene que ordenar como la base.
 - **Local:** las listas de textos «sin ver» se actualizan junto con cada arreglo de la revisión.
 
-Captured: d-7985ee-e67a19, b6f6d5, 0075cb y 8cacca; i-7985ee-dd9ba4 y 570635; los aprendizajes generales, para la
+**Después del cierre.** El dueño aprobó los 57 grupos de textos sin cambios y pidió que su redacción sea el estándar, a seguir mejorando: `docs/guia-de-textos.md` §5 lo escribe (d-7985ee-5ceab4), y la propuesta p-b64eeeafad lo lleva al bundle. Al escribirlo, otro id a mano (el sexto incidente, i-7985ee-2575e7), visto y reemplazado antes del commit.
+
+Captured: d-7985ee-e67a19, b6f6d5, 0075cb, 8cacca y 5ceab4; p-b64eeeafad; i-7985ee-dd9ba4 y 570635; los aprendizajes generales, para la
 próxima cosecha.
 
 ## 2026-12-08 · s-7985ee-930f59 — harvest through 2026-12-08

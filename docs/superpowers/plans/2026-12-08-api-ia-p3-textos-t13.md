@@ -1,4 +1,6 @@
-# Textos sin ver de T13
+# Textos aprobados de T13
+
+**Aprobados sin cambios por el dueño el 2026-12-08 (d-7985ee-5ceab4).**
 
 Plan `docs/superpowers/plans/2026-12-08-api-ia-p3.md`, tarea T13 y `_id` (d-7985ee-dd4415). Cada descripción
 nueva o cambiada de una propiedad de los esquemas de respuesta de `/v1`, en inglés, por esquema. Entran «sin ver»

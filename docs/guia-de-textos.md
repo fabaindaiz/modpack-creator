@@ -147,16 +147,43 @@ punta a punta.
 de §3: qué pasó y qué hacer.
 - `"An API key cannot confirm a downgrade; do it in the panel."`, con `code` `dangerous_action`.
 
-**La descripción de cada operación** dice:
-- qué hace;
+**El estándar de `/v1`** (el dueño, 2026-12-08, d-7985ee-5ceab4): los 57 grupos de textos de la prioridad 3 de «lista
+para IA», aprobados sin cambios, fijan cómo se escribe todo texto de `/v1`. Es un estándar vivo: un texto nuevo lo
+sigue, y una mejora que se encuentre se agrega aquí, con su ejemplo, para todos.
+
+La idea de fondo: el lector no puede preguntar. Cada texto le dice lo que haría falta preguntar: qué es, cuándo falta,
+qué pasa si repite, y qué hacer después.
+
+**La descripción de cada operación**, en al menos tres frases (`tests/test_openapi.py`), dice:
+- qué hace, y en qué orden devuelve una lista;
 - el área y el nivel que pide la clave;
-- qué no cambia, cuando importa: una lectura nunca escribe.
+- qué no cambia, cuando importa: una lectura nunca escribe;
+- en un POST, si se puede repetir, en su última frase (`x-safety`, `tests/test_openapi.py`):
+  - «Safe to repeat: the same `key` sent twice is one note, answered again; a `key` another note holds is a 409.»
+  - «Not safe to repeat: … once it ended asking again queues another build; after a lost answer, read `build_find` or
+    the job first.» Un «no» siempre dice qué leer antes de volver a pedir.
+- en una lista que crece, cómo seguir: «…by pages; while more remain, a `Link` header names the next page.»
 
-**Un parámetro** se describe en una frase, con su efecto: «Ask the identity provider for a login from the last 10
-minutes».
+**Una propiedad de una respuesta** tiene su descripción, de una frase (`tests/test_llm_docs.py`):
+- qué es, con la unidad o el formato cuando no es obvio: «The document id, a 24-hex ObjectId.»
+- cuándo es `null`, vacío o cero, y qué significa entonces: «The id of the API key it was done with; null when it was
+  done in a session.» Un `null` sin explicar es la pregunta que el lector no puede hacer.
+- cómo se lee junto con otra, cuando solo juntas dicen algo: «The person's id at that provider (OIDC `sub`); with
+  `iss`, who it is.»
+- lo que dura o cambia con el tiempo: «The worker that holds it while it runs, and the last one once it ended.»
 
-**`/llms.txt`** cuenta el flujo de trabajo, no repite el esquema. Cada `operationId` que nombra existe
-(`tests/test_openapi.py`).
+**Un parámetro** se describe en una frase, con su efecto y su rango: «How many items, 1 to 200; when more remain, a
+`Link` header names the next page.»
+
+**Un error** nombra lo que falta o lo que choca, para que el siguiente paso sea obvio: un 403 `insufficient_scope` trae
+el permiso exacto (`scope="modpacks:edit"`); un 409 nombra la entrada que ya ocupa el lugar.
+
+**Un ejemplo de respuesta** usa valores que el esquema publicado acepta (`enum` incluidos), revisados por
+`tests/test_openapi.py`, y datos verosímiles, no `string` ni `0`.
+
+**`/llms.txt`** cuenta el flujo de trabajo, no repite el esquema: cómo paginar, qué no cambia dentro de `/v1`, cómo se
+anuncia lo que se va, qué se puede repetir. Cada regla con un ejemplo literal, como `Deprecation: @1767225600`. Cada
+`operationId` que nombra existe (`tests/test_openapi.py`).
 
 ## 6. Cómo entra un texto nuevo
 

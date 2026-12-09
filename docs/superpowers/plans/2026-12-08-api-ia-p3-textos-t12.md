@@ -1,4 +1,6 @@
-# Textos sin ver de T12
+# Textos aprobados de T12
+
+**Aprobados sin cambios por el dueño el 2026-12-08 (d-7985ee-5ceab4).**
 
 Plan `2026-12-08-api-ia-p3.md`, carril A (T12, la paginación). Cada texto entra «sin ver» (d-7985ee-47cbd1): el dueño
 lo aprueba o lo cambia en la página de textos al final de la corrida. Van en inglés, como todo `/v1` y el CLI.
