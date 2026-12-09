@@ -200,7 +200,7 @@ MESSAGES: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"Request has failed with unhandled: (.*)"),
      "Falló una consulta a un servicio externo."),
 
-    # T6 (docs/superpowers/plans/2026-12-07-api-ia-p2.md; d-7985ee-de70c6, texts not yet seen by the owner): the
+    # T6 (docs/superpowers/plans/2026-12-07-api-ia-p2.md; d-7985ee-de70c6, the English approved in d-7985ee-0c2dea): the
     # errors /v1 now answers in English, each with the Spanish the panel showed before. Order matters: a
     # specific entry before the generic one that would also match it.
     # c: src/exceptions.py

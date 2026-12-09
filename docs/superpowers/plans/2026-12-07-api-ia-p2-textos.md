@@ -10,6 +10,8 @@ motivos de jars sin explicar de `src/services/update.py`). Ya pasaba con los dem
 
 ## Importar (carril A)
 
+**Aprobados sin cambios por el dueño el 2026-12-09 (d-7985ee-0c2dea).**
+
 | Antes | Ahora |
 |---|---|
 | El archivo pesa más de {} | The file is larger than {} |
@@ -52,6 +54,8 @@ motivos de jars sin explicar de `src/services/update.py`). Ya pasaba con los dem
 
 ## Conocimiento, notas, servidores, actualizaciones y claves (carril B)
 
+**Aprobados sin cambios por el dueño el 2026-12-09 (d-7985ee-0c2dea).**
+
 | Antes | Ahora |
 |---|---|
 | La entrada cambió mientras tanto; vuelve a abrirla | The entry changed meanwhile; open it again |
@@ -92,6 +96,8 @@ motivos de jars sin explicar de `src/services/update.py`). Ya pasaba con los dem
 | Demasiadas consultas a {}: intenta en {} s | Too many requests to {}: try again in {} s |
 
 ## Modpacks, builds, pins y vías (carril C)
+
+**Aprobados sin cambios por el dueño el 2026-12-09 (d-7985ee-0c2dea).**
 
 | Antes | Ahora |
 |---|---|

@@ -134,8 +134,8 @@ redacción es el estándar de `/v1` (d-7985ee-5ceab4, `docs/guia-de-textos.md` �
 1. Del dueño, las respuestas de error compartidas de `/v1` (i-7985ee-661163, unos 120 min, recomendadas): bajan el
    tamaño del esquema, cuyos topes se subieron una vez (d-7985ee-b6f6d5).
 2. Del dueño, aprobar en una página por grupos (d-7985ee-08db25) lo que sigue «sin ver»:
-   - los textos en inglés de la prioridad 2 y del CLI: `docs/superpowers/plans/2026-12-07-api-ia-p2-textos.md`;
-   - los tres 409 de una clave, en castellano;
+   - las descripciones de parámetros (T10) y los textos del CLI: `docs/superpowers/plans/2026-12-07-api-ia-p2-textos.md`
+     (los de error, con los 409 de una clave, aprobados el 2026-12-09, d-7985ee-0c2dea);
    - la cabecera de una clave en el panel («Decisiones pendientes del dueño», 9).
 3. Del dueño, probar el CLI contra el servidor real con su clave (i-7985ee-55a133).
 4. Los índices por `_id` de las listas paginadas (i-7985ee-dd9ba4) y el `null` de un ejemplo de cuerpo
