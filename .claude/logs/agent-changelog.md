@@ -5,6 +5,17 @@ introducción. Los commits de este repositorio fueron `wip` sin cuerpo: el *por 
 no quedaba en ninguna parte, y una sesión no ve lo que otra aprendió. La referencia del formato
 está al final del archivo, para que nada entre este párrafo y la primera entrada capture texto.
 
+## 2026-12-09 · s-7985ee-b4635c — Bundle 0.0.45 incorporado (splice)
+
+**Qué.** Se incorporó la release 0.0.45 del bundle en `.agents/` (splice de 150 archivos, ninguno eliminado) y se reinstalaron las skills en `.claude/skills/`. Trae: los hooks nunca detienen una sesión; la guardia explica sus preguntas en el idioma del dueño; la activación intenta cada cambio y el carrier puede rechazarlo; `log_store` opcional; el gate en dos niveles.
+**Áreas.** `.agents/`, `.claude/skills/`, este registro.
+**Por qué.** Pedido del dueño: llevar 0.0.45 a los carriers; cada repositorio corre su propio gate y su integración en su próxima sesión.
+**Arquitectura.** ✅ Cumple. No se tocó código de la aplicación.
+**Qué quedó sin hacer.** La activación (triage de los cambios contra este repositorio) se ofrece en la próxima sesión. `verify` avisa de tres hooks de `.claude/settings.json` que el plugin ag-core, más viejo, también cablea (corren dos veces) y de `attribution` repetido respecto de la configuración de usuario: se resuelven en la activación.
+**No verificado.** El gate (`scripts/check.sh`) no se corrió en esta sesión; queda para la próxima. Solo `bundle.py verify` pasó (0.0.45 verified).
+**Propuestas.** `proposals --prune` quitó 7 propuestas que el home recibió (p-300182f0c9, p-6332200fb8, p-7421594805, p-81358017b5, p-b64eeeafad, p-cfe2a21895, p-efe051e0a5).
+**Aprendido.** Nada nuevo. Captured: nothing.
+
 ## 2026-12-09 · s-7985ee-02862e — Priority 2 error texts approved; /v1 error answers shared in components/responses
 
 **Qué.**
