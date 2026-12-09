@@ -131,7 +131,10 @@ redacción es el estándar de `/v1` (d-7985ee-5ceab4, `docs/guia-de-textos.md` �
 (p-b64eeeafad). Todo en `main` y subido; sin ramas ni worktrees abiertos.
 
 **Para seguir, en orden:**
-1. ~~Las respuestas de error compartidas de `/v1` (i-7985ee-661163)~~: hechas el 2026-12-09 (d-7985ee-f995d1).
+1. **Mezclar `feat/shared-errors` en `main`** (i-7985ee-661163, d-7985ee-f995d1): hecha, revisada en contexto
+   limpio, con el gate en verde y subida; falta solo `scripts/test-mongo.sh`, que no corrió porque la VM de podman
+   estaba apagada (i-7985ee-16ccf6). Con la VM encendida: `./scripts/test-mongo.sh`, y en verde, mezclar en `main`
+   (avance rápido) y subir.
 2. Del dueño, aprobar en una página por grupos (d-7985ee-08db25) lo que sigue «sin ver»:
    - las descripciones de parámetros (T10) y los textos del CLI: `docs/superpowers/plans/2026-12-07-api-ia-p2-textos.md`
      (los de error, con los 409 de una clave, aprobados el 2026-12-09, d-7985ee-0c2dea);
@@ -1642,6 +1645,14 @@ sesión. Cualquier cuenta del proveedor opera los servidores de Pterodactyl.
 ## Proceso y herramientas
 
 Fricción vista al menos dos veces, con su costo.
+
+### La VM de podman apagada detiene la mezcla en `main` — Abierta (2026-12-09) · i-7985ee-16ccf6
+- **Dos incidentes** (contados en el registro): el 2026-10-05 la VM estaba apagada al empezar; el 2026-12-09 lo
+  estaba al final, y `feat/shared-errors` quedó revisada y subida pero sin mezclar, porque el protocolo de una corrida
+  pide `scripts/test-mongo.sh` en verde antes.
+- **Arreglo:** que una corrida larga pregunte al empezar si la VM está encendida (`podman machine start`), en la tanda
+  de preguntas de antes de irse; o que `scripts/test-mongo.sh` diga en una línea qué correr cuando no conecta. Unos
+  10 min cada uno.
 
 ### Ids de registro escritos a mano en vez de acuñados — Abierta (2026-12-08) · i-7985ee-2575e7
 - **Seis incidentes** (contados en el registro, no de memoria): un id de decisión como marcador en un docstring; un

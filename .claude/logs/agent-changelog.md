@@ -36,7 +36,7 @@ lee del esquema solo las respuestas 2xx, que no se comparten, así que un CLI vi
 
 **Qué quedó sin hacer.** El tag `modpack` sigue sobre 80 KB (122,4 KB) y `mod_list` sobre 20 KB (26,4 KB): lo que
 queda son descripciones y ejemplos aprobados, no repeticiones. Siguen «sin ver» las descripciones de parámetros (T10)
-y los textos del CLI.
+y los textos del CLI. **La mezcla en `main` espera** a `scripts/test-mongo.sh`: la VM de podman estaba apagada al final (i-7985ee-16ccf6); la rama `feat/shared-errors` está subida.
 
 **Desvío del plan.** El roadmap estimaba bajar el tag a la mitad; bajó un 29 %, porque desde que se estimó la
 prioridad 3 agregó 34 KB de descripciones y ejemplos que no se repiten.
@@ -47,6 +47,20 @@ Object: «Response Object | Reference Object»), pero no se abrió en un navegad
 **Medido.** Con el esquema del test: 35 respuestas de error distintas, 137 KB escritos en cada operación; 15
 compartidas. Esquema entero 212 KB; tag `modpack` 122,4 KB (antes 172,5); `pterodactyl` 51,9; `knowledge` 27,6;
 `notes` 22,0; `modrinth` 17,5; `jobs` 13,4; `users` 7,4. Gate: 3196 verdes.
+
+**Hallazgos.**
+
+| Finding | Severity | Destination |
+|---|---|---|
+| un corte de una operación pasaría el test aunque perdiera una respuesta | minor | fixed in fcfa594 |
+| una respuesta compartida volvía con sus claves ordenadas | minor | fixed in fcfa594 |
+| dos estados con las mismas palabras compartirían una respuesta | minor | fixed in fcfa594 |
+| un nombre numerado puede cambiar de respuesta entre despliegues | minor | roadmap i-7985ee-661163 |
+| un fallo de `share_errors` quedaría guardado sin aviso | minor | roadmap i-7985ee-661163 |
+| `test-mongo` no corrió: la VM de podman apagada | observation | roadmap i-7985ee-16ccf6 |
+
+**Fricciones contadas** (`bundle.py count`, leídas): la VM de podman apagada, dos incidentes (2026-10-05 y hoy), al
+roadmap con su precio (i-7985ee-16ccf6). El heredoc rechazado: el hook `no_stdin` ya lo hace cumplir, y lo paró.
 
 **Tarjetas y chequeos.** `bundle.py lookup`: *no-simultaneous-deploy* (cambia la forma de un esquema: lo que viaja no
 cambia, y el CLI no lee errores del esquema). El gate antes de cada commit.
