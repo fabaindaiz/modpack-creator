@@ -17,7 +17,7 @@ está al final del archivo, para que nada entre este párrafo y la primera entra
 
 **Qué salió mal en el camino.** El runbook decía que la ronda 3 salía en 0.3.2, y el roadmap, que la tanda C estaba en 0.3.2. Ninguna de las dos se desplegó con ese tag: lo encontró el inventario (`git grep secondary_loaders v0.3.2` no encuentra nada).
 
-**Qué quedó sin hacer.** El release de GitHub lo publica el dueño con `gh release create`, porque el `gh` del sandbox no verifica el certificado de GitHub. El deploy (`./scripts/update.sh` en el servidor) también es del dueño. Los textos «sin ver» (T10 y el CLI) salen en esta versión sin su aprobación, y quedan pendientes en el roadmap.
+**Qué quedó sin hacer.** El release de GitHub lo publicó el dueño con `gh release create` (el `gh` del sandbox no verifica el certificado de GitHub). El deploy (`./scripts/update.sh` en el servidor) también es del dueño. Los textos «sin ver» (T10 y el CLI) salen en esta versión sin su aprobación, y quedan pendientes en el roadmap.
 
 **No verificado.**
 - `scripts/test-mongo.sh` no corrió en local (la VM de podman está apagada); CI corre los tests de base, pero su estado no se pudo leer desde el sandbox.
