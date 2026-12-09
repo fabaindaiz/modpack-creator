@@ -2,6 +2,8 @@
 carrier = "r-7985ee"
 adopted = "2026-10-01"
 upstream = "r-5ed7e8"
+# A private carrier: the after-edit privacy check reads only what leaves it (.agents/ and its proposals), 0.0.45.
+visibility = "private"
 harvested_through = "2026-12-08"
 adapted = [
   "AGENTS.md is the canonical root file and CLAUDE.md only imports it, so every assistant reads one source",
@@ -16,6 +18,7 @@ adapted = [
   "bundle.py lookup is used with the request written in English, because the router finds nothing in Spanish, and the full knowledge index stays as the fallback; the topic documents (method/topics/) are named from AGENTS.md and from the verify skill, not from the frontmatter of a bundle skill, each with a reason written for a stranger",
   "no [red_check] table: bundle.py red-check reads unittest test methods (Class.method), and this repository's tests are pytest functions, so it would judge nothing; the rule that a test is seen failing first is kept by the session, as AGENTS.md says (2026-12-02)",
   "a plan of more than one session uses the plan template (method/templates/plan.md) from the F3 plan on, with `plan calibrate` and `plan page`; its section headings stay in English because `plan page` finds them by those exact names, while the body is written in Spanish, the owner's language, like the repository's other documents (2026-12-02, d-7985ee-9409ac)",
+  "attribution stays off in the committed .claude/settings.json as well as in the user settings: the close skill (section 5) puts it in the project so a machine whose user layer lacks it still adds no trailer; verify warns that it repeats the user layer, on purpose",
   "a spec in the optional format (method/templates/spec.md; the panel redesign spec, converted 2026-12-02) keeps the template's section headings and the words bundle.py spec reads (shall, Decided in:, Scenario:, WHEN, THEN) in English, because the checker matches them literally, while the body stays in Spanish, the owner's language; each requirement says 'El panel shall cumplir Pn: ...' so the owner's wording of the principle stays whole",
 ]
 declined = [
@@ -23,6 +26,7 @@ declined = [
   "docs/architecture.md: the layers and the exemplary files fit in the root file's first section",
   "the troubleshoot and commit skills: there is no recorded failure history to build a troubleshooting skill from yet, and the commit rule is three lines in the root file",
   "separate Cursor and Copilot surfaces: only Claude Code is in use; AGENTS.md is already the file the others read",
+  "log_store: the session log stays in git (the owner, 2026-12-09): a hand-off must work from another machine with every entry, and close, count and AGENTS.md read .claude/logs/agent-changelog.md; work here rarely runs on parallel branches, so the log seldom conflicts",
 ]
 lineage = [
   "0.0.31 r-5ed7e8 2026-10-12",
@@ -37,6 +41,8 @@ lineage = [
 
 
 ]
+activated = "0.0.45"
+
 [skills]
 verification = "verify"
 

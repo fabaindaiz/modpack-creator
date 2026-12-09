@@ -5,6 +5,69 @@ introducción. Los commits de este repositorio fueron `wip` sin cuerpo: el *por 
 no quedaba en ninguna parte, y una sesión no ve lo que otra aprendió. La referencia del formato
 está al final del archivo, para que nada entre este párrafo y la primera entrada capture texto.
 
+## 2026-12-09 · s-7985ee-11f3c3 — Bundle 0.0.45 activated: new hooks wired once, private visibility, two-tier gate
+
+**Qué.** Se activó la 0.0.45, que la sesión s-7985ee-b4635c había incorporado con un splice. `bundle.py activate`, corrido por el dueño con `!` porque el sandbox no escribe `.claude/skills` ni `.claude/settings.json`, reinstaló las skills y conservó los hooks propios del repositorio: inicio, prompt, guardia (con sus topes de 20, 20 y 10 s) y parada (el envoltorio `scripts/hooks/stop_warn.py`; la release ya no lo pisa, p-81358017b5). Cableó los que faltaban: question, delegate (en tres eventos), after-edit y redact. En `.agents/carrier.toml` entraron `visibility = "private"`, el rechazo de `log_store` y el motivo de `attribution` en `adapted`. AGENTS.md describe el gate en dos niveles, y la decisión d-7985ee-4f24d6 registra todo esto.
+
+**Áreas.** `.agents/carrier.toml`, `.claude/settings.json`, `.claude/skills/`, `.claude/agents/knowledge-reviewer.md`, `AGENTS.md`, `docs/decisions.md`, este registro.
+
+**Por qué.** El dueño lo pidió: «acabo de aplicar una actualización de agents-knowledge, impleméntala en el repositorio».
+
+**Arquitectura.** ✅ Cumple. No se tocó código de la aplicación.
+
+**Triage (19 entradas desde la 0.0.44).**
+
+| Entrada | Veredicto |
+|---|---|
+| Las guías de ui-copy, talk-slides y documentation | Aplicada con el splice. No cambia ningún texto del panel: la guía propia del repositorio (`docs/guia-de-textos.md`) sigue mandando. |
+| `log_store = "machine"` | Rechazada por el dueño: queda en `declined`. |
+| Los hooks nunca detienen la sesión; la parada tiene un tope propio de 30 s | Aplicada. Nuestro envoltorio se conserva (le da 15 s y sale con 0); con el plugin en 0.0.45, la copia del proyecto le cede el turno a la del plugin. |
+| Los topes de los hooks medidos (`HOOK_LIMITS`, 60 s) | Adaptada: los tres hooks rápidos conservan 20, 20 y 10 s, por decisión del dueño de hoy (d-7985ee-d9939f), y la guardia ajusta su presupuesto a 8 s. Los hooks nuevos llevan 60 s, o ninguno en after-edit. |
+| Una sola copia de cada hook con el plugin activo | Aplicada a pedido del dueño: actualizar el plugin (abajo). |
+| La activación respeta el hook propio del carrier (p-81358017b5) | Aplicada y comprobada: el de parada quedó en «kept». |
+| Ningún comando falla por su tope | Aplicada (es código del bundle). |
+| La activación informa cada hook | Aplicada: la salida nombra los diez. |
+| La guardia explica sus preguntas en el idioma del dueño | Aplicada (es código del bundle). |
+| El nombre de un secreto solo cuenta como ruta (p-d2bd2de9fb) | Aplicada (es código del bundle). |
+| Un gate de duración variable corre en segundo plano | Aplicada: AGENTS.md. |
+| La skill activate intenta cada cambio | Aplicada: es esta tabla. |
+| decision-review lee la tasa de aceptación | Aplicada con la skill reinstalada. |
+| La sección `## Sources` de cada guía; el tú en ui-copy | Aplicada con el splice. El panel ya habla de tú. |
+| El gate en dos niveles (d-5ed7e8-1e9727) | Aplicada: AGENTS.md y d-7985ee-4f24d6. No hay `.githooks/`: el nivel por tarea va encadenado al commit. |
+| El aviso de una regla vieja lee frases en castellano | Aplicada: `verify` no avisa de nada aquí. |
+| `verify` avisa de un `declined` que suena pendiente | Aplicada: ninguno lo es. |
+| La tabla de capas de configuración; `verify` avisa de una clave repetida y de un hook doble | Aplicada. `attribution` sigue en el proyecto a propósito (`adapted`). El hook doble era real: se resuelve con el plugin. |
+| `machine --write` solo escribe en un registro que ya existe (p-efe051e0a5) | Aplicada: aquí no hay registro de máquinas. |
+
+El revisor `knowledge-reviewer` de la release solo cambia un id de decisión del bundle: se copia sobre el del proyecto.
+
+**Qué salió mal en el camino.**
+- El plugin ag-core 0.0.44 está activo a nivel de usuario y corría todos sus hooks en este repositorio, junto a los del proyecto: cada uno, dos veces. Su hook de parada, con 60 s y capaz de bloquear, seguía activo después de la decisión d-7985ee-d9939f. Lo encontré al revisar dónde lo instala `installed_plugins.json`. El aviso de `verify` ya lo decía desde el splice, pero nadie lo había leído como un problema de tiempos.
+- `cp` a `.claude/agents/` lo niega el sandbox, así que el revisor lo copió el dueño.
+- Escribí un heredoc y lo frenó `no_stdin.py`; rehíce el texto con un archivo.
+
+**Qué quedó sin hacer.** En esta máquina el plugin ya está en 0.0.45. El `update` no bastaba: el marketplace está fijado a un tag en `extraKnownMarketplaces` de los ajustes de usuario, y el dueño cambió ese `ref` de `v0.0.44` a `v0.0.45`. Falta lo mismo en cada otra máquina (el `ref` y luego `claude plugin marketplace update agent-guides && claude plugin update ag-core@agent-guides`); mientras alguna siga en 0.0.44, ahí los hooks corren dos veces. La cosecha va hasta el 2026-12-08: se ofrece como sesión aparte.
+
+**Gate.** `scripts/check.sh`: 3202 passed, 580 skipped, en 21 min 40 s. `bundle.py close --base a11d1a0`: solo `delegates` en rojo, por los cuatro agentes simultáneos de s-7985ee-02862e, ya registrados.
+
+**No verificado.** No comprobé en una sesión real que la copia del proyecto le ceda el turno al plugin 0.0.45. `scripts/test-mongo.sh` no corrió, porque la VM de podman sigue apagada (i-7985ee-16ccf6); no se tocó código.
+
+**Medido.**
+- after-edit: 4,8 s y 50 falsos avisos de privacidad por edición de `docs/roadmap.md` sin `visibility`; con `visibility = "private"`, 0,4 s y sin avisos.
+- redact: 0,75 s por cada Bash, Read o Grep.
+
+**Tarjetas y chequeos.** Ninguna tarjeta. Chequeos: `bundle.py verify` y una simulación de `wire_hooks` sobre una copia de los ajustes.
+
+**Revisión.** Sin revisión en contexto limpio: no se tocó código, y el cambio de cableado lo escribe el bundle.
+
+**Hallazgos.**
+
+| Finding | Severity | Destination |
+|---|---|---|
+| el plugin 0.0.44 corre cada hook junto al del proyecto, y su parada con 60 s | important | declined: the owner updates the plugin on each machine, recorded in d-7985ee-4f24d6 |
+
+**Aprendido.** Local: un plugin activo a nivel de usuario cablea sus hooks en cada repositorio, también en uno que se cablea solo; el aviso de hook doble de `verify` es un problema de tiempos, no un detalle. Quedó en d-7985ee-4f24d6. Captured: decisions.
+
 ## 2026-12-09 · s-7985ee-b4635c — Bundle 0.0.45 incorporado (splice)
 
 **Qué.** Se incorporó la release 0.0.45 del bundle en `.agents/` (splice de 150 archivos, ninguno eliminado) y se reinstalaron las skills en `.claude/skills/`. Trae: los hooks nunca detienen una sesión; la guardia explica sus preguntas en el idioma del dueño; la activación intenta cada cambio y el carrier puede rechazarlo; `log_store` opcional; el gate en dos niveles.

@@ -85,6 +85,25 @@
             "prompt": "You review one edit an agent just made. The hook input is: $ARGUMENTS. If the edited file is not source code (Markdown, JSON, TOML, YAML, plain text, a lock file), return {\"ok\": true}. Otherwise judge only the changed lines against these principles, which no linter covers: one decision kept in one place; no wrapper, adapter or option that serves a single caller; a state that should never exist is fixed at its cause, not hidden by a guard, retry or default; a state change is safe to run twice; names say what a thing is. Return {\"ok\": true} unless a principle is clearly broken. When one is, return {\"ok\": false, \"reason\": \"<the principle>, <file>:<line>: <one sentence on the fix>\"}. Never report style, taste or anything a test or linter would catch."
           }
         ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.agents/tools/bundle.py\" hook after-edit --repo \"$CLAUDE_PROJECT_DIR\" || printf '%s\\n' '{\"systemMessage\": \"bundle.py hook after-edit could not start (no python3 of 3.11 or newer, or a tool that does not parse); the full checks: python3 .agents/tools/bundle.py verify\"}'"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|Read|Grep|BashOutput|TaskOutput",
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 60,
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.agents/tools/bundle.py\" hook redact --repo \"$CLAUDE_PROJECT_DIR\" || printf '%s\\n' '{\"systemMessage\": \"bundle.py hook redact could not start (no python3 of 3.11 or newer, or a tool that does not parse); the full checks: python3 .agents/tools/bundle.py verify\"}'"
+          }
+        ]
       }
     ],
     "Stop": [
@@ -110,6 +129,48 @@
             "type": "command",
             "command": "python3 -I \"$CLAUDE_PROJECT_DIR/.agents/tools/bundle.py\" hook guard --repo \"$CLAUDE_PROJECT_DIR\" || printf '%s\\n' '{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"ask\", \"permissionDecisionReason\": \"guard: it could not run here (an interpreter older than 3.11, or no python3); the owner decides\"}}'",
             "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "AskUserQuestion",
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 60,
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.agents/tools/bundle.py\" hook question --repo \"$CLAUDE_PROJECT_DIR\" || printf '%s\\n' '{\"systemMessage\": \"bundle.py hook question could not start (no python3 of 3.11 or newer, or a tool that does not parse); the full checks: python3 .agents/tools/bundle.py verify\"}'"
+          }
+        ]
+      },
+      {
+        "matcher": "Agent|Task",
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 60,
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.agents/tools/bundle.py\" hook delegate --repo \"$CLAUDE_PROJECT_DIR\" || printf '%s\\n' '{\"systemMessage\": \"bundle.py hook delegate could not start (no python3 of 3.11 or newer, or a tool that does not parse); the full checks: python3 .agents/tools/bundle.py verify\"}'"
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 60,
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.agents/tools/bundle.py\" hook delegate --repo \"$CLAUDE_PROJECT_DIR\" || printf '%s\\n' '{\"systemMessage\": \"bundle.py hook delegate could not start (no python3 of 3.11 or newer, or a tool that does not parse); the full checks: python3 .agents/tools/bundle.py verify\"}'"
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 60,
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.agents/tools/bundle.py\" hook delegate --repo \"$CLAUDE_PROJECT_DIR\" || printf '%s\\n' '{\"systemMessage\": \"bundle.py hook delegate could not start (no python3 of 3.11 or newer, or a tool that does not parse); the full checks: python3 .agents/tools/bundle.py verify\"}'"
           }
         ]
       }

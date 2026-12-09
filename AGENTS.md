@@ -144,6 +144,10 @@ la revisión visual (anchos de 360, 768 y 1280 px, claro y oscuro) es manual:
 fuera del sandbox como el barrido (`excludedCommands`), con argumentos validados contra listas fijas. La imagen Docker no la cubre `check.sh` sino el job `image` de CI (construye, importa `main`,
 revisa los assets y el compose); el despliegue real sigue sin verificarse. Skill `verify`.
 
+**El gate va en dos niveles** (d-7985ee-4f24d6): por tarea, `hatch run typecheck` y los tests de lo tocado,
+encadenados al commit; el gate completo en cada punto de integración (fin de un hito, merge, push de `main`, cierre),
+corrido en segundo plano. Un commit se reporta solo después de leer su hash nuevo.
+
 Un cambio de comportamiento lee `.agents/method/topics/implementation.md` mientras se escribe.
 Un texto nuevo o cambiado, del panel o de `/v1`, sigue `docs/guia-de-textos.md` y entra como «sin ver» hasta que el
 dueño lo aprueba (d-7985ee-70ee61).
