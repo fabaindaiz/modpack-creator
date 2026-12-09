@@ -22,7 +22,7 @@ está al final del archivo, para que nada entre este párrafo y la primera entra
 | Las guías de ui-copy, talk-slides y documentation | Aplicada con el splice. No cambia ningún texto del panel: la guía propia del repositorio (`docs/guia-de-textos.md`) sigue mandando. |
 | `log_store = "machine"` | Rechazada por el dueño: queda en `declined`. |
 | Los hooks nunca detienen la sesión; la parada tiene un tope propio de 30 s | Aplicada. Nuestro envoltorio se conserva (le da 15 s y sale con 0); con el plugin en 0.0.45, la copia del proyecto le cede el turno a la del plugin. |
-| Los topes de los hooks medidos (`HOOK_LIMITS`, 60 s) | Adaptada: los tres hooks rápidos conservan 20, 20 y 10 s, por decisión del dueño de hoy (d-7985ee-d9939f), y la guardia ajusta su presupuesto a 8 s. Los hooks nuevos llevan 60 s, o ninguno en after-edit. |
+| Los topes de los hooks medidos (`HOOK_LIMITS`, 60 s) | Adaptada: los tres hooks rápidos conservan 20, 20 y 10 s, por decisión del dueño de hoy (d-7985ee-d9939f), y la guardia ajusta su presupuesto a 8 s. Los hooks nuevos llevan 60 s, o ninguno en after-edit. Todo esto vale solo sin el plugin: con el plugin 0.0.45 activo, corren sus copias, con 60 s y la parada con 30 s (revisión, hallazgo 1). |
 | Una sola copia de cada hook con el plugin activo | Aplicada a pedido del dueño: actualizar el plugin (abajo). |
 | La activación respeta el hook propio del carrier (p-81358017b5) | Aplicada y comprobada: el de parada quedó en «kept». |
 | Ningún comando falla por su tope | Aplicada (es código del bundle). |
@@ -58,7 +58,7 @@ El revisor `knowledge-reviewer` de la release solo cambia un id de decisión del
 
 **Tarjetas y chequeos.** Ninguna tarjeta. Chequeos: `bundle.py verify` y una simulación de `wire_hooks` sobre una copia de los ajustes.
 
-**Revisión.** Sin revisión en contexto limpio: no se tocó código, y el cambio de cableado lo escribe el bundle.
+**Revisión.** En contexto limpio, un subagente, de lectura, sobre `main..chore/agent-guides-0.0.45`: ningún hallazgo importante, uno menor y tres detalles. Comprobó el JSON y el TOML, los hooks escritos contra `HOOK_LIMITS`, el presupuesto de 8 s de la guardia y que la copia del proyecto cede el turno (`plugin_runs_hook`).
 
 **Hallazgos.**
 

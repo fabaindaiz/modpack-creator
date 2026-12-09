@@ -145,8 +145,8 @@ fuera del sandbox como el barrido (`excludedCommands`), con argumentos validados
 revisa los assets y el compose); el despliegue real sigue sin verificarse. Skill `verify`.
 
 **El gate va en dos niveles** (d-7985ee-4f24d6): por tarea, `hatch run typecheck` y los tests de lo tocado,
-encadenados al commit; el gate completo en cada punto de integración (fin de un hito, merge, push de `main`, cierre),
-corrido en segundo plano. Un commit se reporta solo después de leer su hash nuevo.
+encadenados al commit; el gate completo (`scripts/check.sh`, y `scripts/test-mongo.sh` con la VM encendida) en cada
+punto de integración (fin de un hito, merge, push de `main`, cierre), corrido en segundo plano. Un commit se reporta solo después de leer su hash nuevo.
 
 Un cambio de comportamiento lee `.agents/method/topics/implementation.md` mientras se escribe.
 Un texto nuevo o cambiado, del panel o de `/v1`, sigue `docs/guia-de-textos.md` y entra como «sin ver» hasta que el
@@ -206,9 +206,9 @@ escrita a mano ni de memoria (d-7985ee-38376a).
   1. **Leer el plan:** cada tarea queda hecha, lista o bloqueada. Bloqueada es la que espera a otra tarea o a una
      puerta de *The owner's*.
   2. **Repartir lo listo en carriles** con la skill `lanes`, por archivos disjuntos. Van hasta tres agentes a la vez
-     (`[delegates]`); el hilo principal orquesta. Los agentes no hacen commits: el orquestador corre el gate y hace el
-     commit encadenado.
-  3. **Cuando cierra una tarea:** gate, commit y fila del plan al día. Lo que esperaba a esa tarea se lanza enseguida,
+     (`[delegates]`); el hilo principal orquesta. Los agentes no hacen commits: el orquestador corre el nivel por tarea del gate
+     (typecheck y los tests de lo tocado) y hace el commit encadenado.
+  3. **Cuando cierra una tarea:** el nivel por tarea del gate, commit y fila del plan al día. Lo que esperaba a esa tarea se lanza enseguida,
      sin volver a preguntar.
   4. **Cuando cierra un hito:** revisión en contexto limpio y arreglos con test primero. Otra ronda sobre los arreglos,
      hasta que no quede ningún hallazgo importante; uno menor se arregla o queda en el roadmap con su motivo.

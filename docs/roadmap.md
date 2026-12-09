@@ -10,8 +10,8 @@ y tokens, con en qué se apoya (bundle 0.0.30); `close` la compara después con 
 
 ## Dónde estamos
 
-**Bundle de agentes (2026-12-02):** 0.0.40 adoptado por completo. La cosecha va hasta el 2026-12-02
-(`harvested_through`), el hook contra stdin está instalado (d-7985ee-cd52fa) y los datos de uso funcionan
+**Bundle de agentes (2026-12-09):** 0.0.45 activado (d-7985ee-4f24d6, s-7985ee-11f3c3): los hooks nuevos cableados una
+vez, el plugin ag-core en 0.0.45 en esta máquina. La cosecha va hasta el 2026-12-08 (`harvested_through`), el hook contra stdin está instalado (d-7985ee-cd52fa) y los datos de uso funcionan
 (d-7985ee-38376a). La spec del rediseño está en el formato del bundle (d-7985ee-4ccdff, d-7985ee-661782).
 
 **2026-11-30, ronda de rediseño del panel (i-7985ee-722527), decidida en la rama `design/ronda-rediseno`.** El
@@ -135,9 +135,6 @@ redacción es el estándar de `/v1` (d-7985ee-5ceab4, `docs/guia-de-textos.md` �
    (las respuestas de error compartidas, el hook de parada, los topes de hooks) se mezcló el 2026-12-09 a pedido del
    dueño, revisada en contexto limpio y con el gate en verde, pero sin test-mongo: ningún test de base toca lo
    cambiado (el esquema OpenAPI, el hook, los ajustes).
-2. En agents-knowledge, recibir las seis propuestas del 2026-12-09 (p-cfe2a21895, p-300182f0c9, p-7421594805,
-   p-efe051e0a5, p-6332200fb8, p-81358017b5): el hook de parada que nunca detiene, los topes de hooks medidos, reportar solo lo
-   verificado, el registro de máquinas, las respuestas de error compartidas.
 2. Del dueño, aprobar en una página por grupos (d-7985ee-08db25) lo que sigue «sin ver»:
    - las descripciones de parámetros (T10) y los textos del CLI: `docs/superpowers/plans/2026-12-07-api-ia-p2-textos.md`
      (los de error, con los 409 de una clave, aprobados el 2026-12-09, d-7985ee-0c2dea);
@@ -151,6 +148,9 @@ redacción es el estándar de `/v1` (d-7985ee-5ceab4, `docs/guia-de-textos.md` �
 8. F4.
 
 **En otra máquina:**
+- el plugin ag-core en 0.0.45 (d-7985ee-4f24d6): en los ajustes de usuario, `extraKnownMarketplaces.agent-guides.source.ref`
+  a `v0.0.45`, y después `claude plugin marketplace update agent-guides && claude plugin update ag-core@agent-guides`;
+  con el plugin en 0.0.44 cada hook corre dos veces y su parada tiene 60 s;
 - podman o Docker con su VM encendida, para test-mongo y el barrido;
 - hatch con Python 3.12; el entorno instala también `clients/modpack` (Typer y httpx), así que el primer `hatch run`
   después de traer estos cambios lo sincroniza;
