@@ -5,6 +5,45 @@ introducción. Los commits de este repositorio fueron `wip` sin cuerpo: el *por 
 no quedaba en ninguna parte, y una sesión no ve lo que otra aprendió. La referencia del formato
 está al final del archivo, para que nada entre este párrafo y la primera entrada capture texto.
 
+## 2026-12-08 · s-7985ee-e0ffef — Bundle 0.0.44 spliced on a branch, merged into main
+
+**Qué.**
+- `.agents/` a la 0.0.44 con `release.py splice` desde el tag, en la rama `chore/agent-guides-0.0.44` sacada de
+  `main` (que ya tenía la 0.0.43), en un worktree aparte: el checkout del dueño no se tocó. El empalme no quitó
+  ningún archivo.
+- `bundle.py install-skills`: las skills instaladas al día con la release, y dos nuevas, `activate` y `design`.
+- `bundle.py proposals --prune`: 16 propuestas que la home recibió, quitadas.
+- La activación de la 0.0.44 (los hooks, el triage) no se corrió: la ofrece la próxima sesión.
+
+**Áreas.** `.agents/`, `.claude/skills/`, este registro.
+
+**Por qué.** El reparto de la 0.0.44 a sus portadores, desde la home.
+
+**Arquitectura.** ✅ Cumple: solo archivos de la release y las skills que se generan de ella.
+
+**Qué salió mal en el camino.** Reescribir la regla vieja de «Commits» de AGENTS.md («Solo cuando se pide») al
+límite de la release fue rechazado por el clasificador de permisos del harness; la regla queda como estaba.
+
+**Qué quedó sin hacer.**
+- La línea de AGENTS.md, *Commits*, sigue diciendo que el commit es «solo cuando se pide», más estrecho que la
+  release (el agente hace commit en una rama sin preguntar). La reescribe el dueño, o la confirma con
+  `stale-allow: <razón>`.
+- La activación de la 0.0.44 en la próxima sesión (`activate`); con ella, `scripts/hooks/stop_warn.py` puede sobrar,
+  porque el hook de cierre ya solo avisa.
+
+**Desvío del plan.** Ninguno.
+
+**No verificado.** Nada fuera del gate.
+
+**Medido.** —
+
+**Tarjetas y chequeos.** `bundle.py verify` (0.0.44 verificada), `check-local` (solo el aviso conocido de
+`[red_check]`), `./scripts/check.sh` (`hatch run gate`) en verde: 3192 tests pasan, 583 saltados.
+
+**Revisión.** Sin revisión en contexto limpio: el cambio son archivos generados por la release.
+
+**Aprendido.** Captured: nada nuevo.
+
 ## 2026-12-08 · s-7985ee-e8142a — AI-ready API priority 3, run unattended in three lanes
 
 **Qué.** «Lista para IA», prioridad 3, completa (plan `docs/superpowers/plans/2026-12-08-api-ia-p3.md`):

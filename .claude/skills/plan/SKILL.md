@@ -1,8 +1,9 @@
 ---
-# Installed by bundle.py install-skills from the bundle's base and the LOCAL.md beside it; edit LOCAL.md, never this file; sha256 b654937f6a947206
+# Installed by bundle.py install-skills from the bundle's base and the LOCAL.md beside it; edit LOCAL.md, never this file; sha256 a2d4ae2bc18658c9
 name: plan
 description: "Use when the user asks for a plan for work beyond one sitting, asks what it would cost, or asks to run a plan unattended: prices each task, measures it against earlier plans, declares the gates, proposes the split. Not for one-answer work."
 allowed-tools: Bash, Read, Grep, Glob
+topics: ["delegated-implementers"]
 when_to_use: "«continúa», «sigue», «dale» sobre un plan en curso: correrlo solo hasta el final (d-7985ee-681709)."
 ---
 
@@ -43,7 +44,9 @@ tasks that wait on it.
 ## 4. Propose the split
 
 By disjoint file sets, one branch per lane, each priced with its model. The `lanes` skill does this and
-writes the declaration the close checks.
+writes the declaration the close checks. A plan whose tasks go to delegated implementers loads
+`.agents/method/topics/delegated-implementers.md` and points each brief at the repository's standing
+implementer rules.
 
 ## 5. Running unattended
 
@@ -67,5 +70,5 @@ on a plan in course runs it unattended to its end, without asking whether to. Th
 
 ## 6. Close the loop
 
-When the plan ends, write each task's actual beside its estimate, and the rounds each review took. The
-next plan's calibration is only as good as that column.
+When the plan ends, write each task's actual beside its estimate, and the rounds each milestone's review took. The
+next plan's calibration is only as good as that column; a cell still `pending` is asked for, not left.
