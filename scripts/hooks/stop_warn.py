@@ -22,10 +22,25 @@ def as_warning(output: str) -> str:
     return text
 
 
+# The checks get this long; past it the stop goes on with a line saying so (the owner, 2026-12-09: a 55 s limit,
+# passed while the gate ran beside it, failed the hook and stopped the session).
+LIMIT_S = 15
+
+
 def main() -> int:
+    """Always 0: whatever happens to the checks (too slow, broken), the stop goes on."""
     repo = Path(sys.argv[1]) if len(sys.argv) > 1 else Path.cwd()
-    done = subprocess.run([sys.executable, "-I", str(repo / ".agents/tools/bundle.py"), "hook", "stop", "--repo",
-                           str(repo)], input=sys.stdin.read(), capture_output=True, text=True, timeout=55)
+    try:
+        done = subprocess.run([sys.executable, "-I", str(repo / ".agents/tools/bundle.py"), "hook", "stop", "--repo",
+                               str(repo)], input=sys.stdin.read(), capture_output=True, text=True, timeout=LIMIT_S)
+    except subprocess.TimeoutExpired:
+        print(json.dumps({"systemMessage": f"Aviso: los chequeos del cierre no terminaron en {LIMIT_S} s; "
+                                           "córrelos con `bundle.py close` antes de cerrar."}))
+        return 0
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        print(json.dumps({"systemMessage": f"Aviso: los chequeos del cierre no corrieron ({error}); "
+                                           "córrelos con `bundle.py close`."}))
+        return 0
     out = as_warning(done.stdout)
     if out:
         print(out)

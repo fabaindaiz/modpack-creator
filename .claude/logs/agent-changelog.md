@@ -48,6 +48,8 @@ Object: «Response Object | Reference Object»), pero no se abrió en un navegad
 compartidas. Esquema entero 212 KB; tag `modpack` 122,4 KB (antes 172,5); `pterodactyl` 51,9; `knowledge` 27,6;
 `notes` 22,0; `modrinth` 17,5; `jobs` 13,4; `users` 7,4. Gate: 3196 verdes.
 
+**Después del cierre: el hook de parada** (d-7985ee-d9939f). El dueño vio fallar el hook de parada y pidió corregirlo: «no debería detener todo». `scripts/hooks/stop_warn.py` le daba 55 s a `bundle.py hook stop` sin atrapar el tope, y ese corre el cierre entero (52 s con el gate al lado; perfilado: privacidad 53 s, el resto de `verify` 13 s, memoria local 11 s, agentes 10 s, preguntas 10 s). Ahora: 15 s, y pasado el tope o ante un error, una línea de aviso y salida 0; tres tests vistos en rojo. Lo lento es del bundle: propuesta p-cfe2a21895, un modo rápido de `hook stop` que no repita lo que el gate ya corre.
+
 **Hallazgos.**
 
 | Finding | Severity | Destination |
@@ -58,6 +60,7 @@ compartidas. Esquema entero 212 KB; tag `modpack` 122,4 KB (antes 172,5); `ptero
 | un nombre numerado puede cambiar de respuesta entre despliegues | minor | roadmap i-7985ee-661163 |
 | un fallo de `share_errors` quedaría guardado sin aviso | minor | roadmap i-7985ee-661163 |
 | `test-mongo` no corrió: la VM de podman apagada | observation | roadmap i-7985ee-16ccf6 |
+| el hook de parada falló por su tope y detuvo la sesión | observation | fixed in the next commit (d-7985ee-d9939f) |
 
 **Fricciones contadas** (`bundle.py count`, leídas): la VM de podman apagada, dos incidentes (2026-10-05 y hoy), al
 roadmap con su precio (i-7985ee-16ccf6). El heredoc rechazado: el hook `no_stdin` ya lo hace cumplir, y lo paró.
