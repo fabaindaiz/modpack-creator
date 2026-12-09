@@ -43,7 +43,11 @@ def main() -> int:
         return 0
     out = as_warning(done.stdout)
     if out:
-        print(out)
+        try:
+            print(out)
+        except (OSError, ValueError):
+            # A stdout that cannot take the answer (review of 02947f8): the warning is lost, the stop goes on.
+            pass
     return 0
 
 

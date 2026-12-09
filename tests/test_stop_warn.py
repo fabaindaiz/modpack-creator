@@ -59,7 +59,7 @@ def test_checks_that_break_warn_and_the_stop_goes_on(monkeypatch):
 
 
 def test_the_checks_get_a_short_limit(monkeypatch):
-    """Short enough that a stop never waits long: under a third of the host's 60 s."""
+    """Short enough that a stop never waits long: the hook has no host limit of its own (d-7985ee-d9939f)."""
     import subprocess
 
     seen: dict[str, Any] = {}
@@ -76,3 +76,30 @@ def test_the_checks_get_a_short_limit(monkeypatch):
 def test_any_other_answer_passes_as_it_is():
     assert stop_warn.as_warning('{"systemMessage": "x"}') == '{"systemMessage": "x"}'
     assert stop_warn.as_warning("plain text") == "plain text"
+
+
+def test_a_block_answer_goes_through_main_as_a_warning(monkeypatch: Any) -> None:
+    import subprocess
+
+    def blocks(kwargs: dict[str, Any]) -> Any:
+        return subprocess.CompletedProcess(args=[], returncode=0, stderr="",
+                                           stdout=json.dumps({"decision": "block", "reason": "x"}))
+
+    status, out = _run(monkeypatch, blocks)
+    assert status == 0 and json.loads(out) == {"systemMessage": "Aviso: x"}
+
+
+def test_an_answer_it_cannot_print_still_exits_0(monkeypatch: Any) -> None:
+    """Review of 02947f8: the print was outside the try, and a stdout that cannot encode the answer exited 1."""
+    import io
+    import subprocess
+    import sys
+
+    def answers(kwargs: dict[str, Any]) -> Any:
+        return subprocess.CompletedProcess(args=[], returncode=0, stderr="", stdout="ñ")
+
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: answers(k))
+    monkeypatch.setattr(sys, "stdin", io.StringIO("{}"))
+    monkeypatch.setattr(sys, "argv", ["stop_warn.py", "/nowhere"])
+    monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(io.BytesIO(), encoding="ascii"))
+    assert stop_warn.main() == 0
