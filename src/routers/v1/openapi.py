@@ -4,6 +4,7 @@ Every error of `/v1` answers `{"detail": ..., "code": ...}` (`src/exceptions.py`
 `responses=` of a route: FastAPI documents each status with `ErrorResponse` as its JSON schema, merges the
 description and example given here, and, once a 422 is listed, leaves out its own `HTTPValidationError`, which has no
 `code`. Documentation only: nothing here changes what a route answers."""
+import copy
 import json
 from collections.abc import Mapping
 from typing import Any, Optional, Union
@@ -114,20 +115,25 @@ def share_errors(schema: dict[str, Any]) -> dict[str, Any]:
     """Write once, in `components/responses`, each error answer that two operations or more give word for word, and
     point them to it (i-7985ee-661163): the same answers in about half the size. An answer only its operation gives
     stays in place. In place; returns `schema`."""
-    uses: dict[str, list[tuple[dict[str, Any], str]]] = {}
+    # Keyed by the status and the answer, so two statuses never share one; the first answer is kept as it was
+    # declared (its keys in their order), not as the key reads.
+    uses: dict[tuple[str, str], list[tuple[dict[str, Any], str]]] = {}
+    first: dict[tuple[str, str], dict[str, Any]] = {}
     for item in schema.get("paths", {}).values():
         for op in item.values():
             if not isinstance(op, dict):
                 continue
             for status, answer in op.get("responses", {}).items():
                 if str(status)[0] in "45" and "$ref" not in answer:
-                    uses.setdefault(json.dumps(answer, sort_keys=True), []).append((op, str(status)))
+                    key = (str(status), json.dumps(answer, sort_keys=True))
+                    first.setdefault(key, answer)
+                    uses.setdefault(key, []).append((op, str(status)))
     shared = schema.setdefault("components", {}).setdefault("responses", {})
     counts: dict[str, int] = {}
-    for key, where in sorted(uses.items(), key=lambda kv: (kv[1][0][1], -len(kv[1]), kv[0])):
+    for key, where in sorted(uses.items(), key=lambda kv: (kv[0][0], -len(kv[1]), kv[0][1])):
         if len(where) < 2:
             continue
-        answer, status = json.loads(key), where[0][1]
+        answer, status = copy.deepcopy(first[key]), key[0]
         name = NAMED.get((status, answer.get("description", "")))
         if name is None or name in shared:
             counts[status] = counts.get(status, 1) + 1

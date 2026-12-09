@@ -340,6 +340,19 @@ def test_an_error_answer_repeated_word_for_word_is_one_shared_response() -> None
     assert used == set(shared)
     assert {"Unauthorized", "RateLimited", "NotFound"} <= used
     assert all(re.fullmatch(r"[A-Z][A-Za-z]+[0-9]*", name) for name in shared), sorted(shared)
+    # Each kept as FastAPI declared it, its description first, not with its keys sorted (review of e99665c).
+    assert all(next(iter(answer)) == "description" for answer in shared.values())
+
+
+def test_two_statuses_with_the_same_words_are_two_shared_answers() -> None:
+    from src.routers.v1.openapi import share_errors
+
+    same = {"description": "Same words.", "content": {"application/json": {"example": {"code": "x"}}}}
+    spec = {"paths": {f"/{n}": {"get": {"responses": {"403": dict(same), "404": dict(same)}}} for n in "ab"}}
+    share_errors(spec)
+    assert len(spec["components"]["responses"]) == 2
+    refs = spec["paths"]["/a"]["get"]["responses"]
+    assert refs["403"] != refs["404"]
 
 
 def test_every_operation_has_a_description_of_several_sentences() -> None:

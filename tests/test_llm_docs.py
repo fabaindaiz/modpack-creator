@@ -52,12 +52,15 @@ def test_a_tag_answers_only_its_operations_with_every_component_they_use(tag: st
 
 def test_an_operation_answers_only_itself_and_what_it_uses() -> None:
     session = with_session(client())
-    for _, _, op in operations(schema()):
+    spec = schema()
+    for _, _, op in operations(spec):
         answer = session.get("/openapi.json", params={"operation": op["operationId"]})
         part = answer.json()
         assert [o["operationId"] for _, _, o in operations(part)] == [op["operationId"]]
         assert set(REF.findall(answer.text)) <= set(part["components"]["schemas"])
         assert set(RESPONSE_REF.findall(answer.text)) == set(part["components"].get("responses", {}))
+        # Back inline, each answer whole: what the whole schema says, read where it lives (review of e99665c).
+        assert operations(part)[0][2]["responses"] == answers(spec, op), op["operationId"]
         assert len(answer.content) < OPERATION_LIMIT, (op["operationId"], len(answer.content))
 
 

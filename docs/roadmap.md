@@ -131,8 +131,7 @@ redacción es el estándar de `/v1` (d-7985ee-5ceab4, `docs/guia-de-textos.md` �
 (p-b64eeeafad). Todo en `main` y subido; sin ramas ni worktrees abiertos.
 
 **Para seguir, en orden:**
-1. Del dueño, las respuestas de error compartidas de `/v1` (i-7985ee-661163, unos 120 min, recomendadas): bajan el
-   tamaño del esquema, cuyos topes se subieron una vez (d-7985ee-b6f6d5).
+1. ~~Las respuestas de error compartidas de `/v1` (i-7985ee-661163)~~: hechas el 2026-12-09 (d-7985ee-f995d1).
 2. Del dueño, aprobar en una página por grupos (d-7985ee-08db25) lo que sigue «sin ver»:
    - las descripciones de parámetros (T10) y los textos del CLI: `docs/superpowers/plans/2026-12-07-api-ia-p2-textos.md`
      (los de error, con los 409 de una clave, aprobados el 2026-12-09, d-7985ee-0c2dea);
@@ -839,12 +838,14 @@ persona. Investigación `docs/research/2026-12-07-cli-para-ia.md`, diseño aprob
 La auditoría escribe `note.unarchive` desde que existe, pero `src/web/audit_labels.py` no tiene su etiqueta: el panel
 muestra la acción cruda. Lo encontró T9. Arreglarlo es un texto nuevo del panel: del dueño. Unos 10 min.
 
-### Los errores del esquema como respuestas compartidas — Planeada, sin decidir (2026-12-07) · i-7985ee-661163
+### Los errores del esquema como respuestas compartidas — Hecha (2026-12-09) · i-7985ee-661163
 Cada operación repite sus respuestas de error (401, 403, 429…): son más de la mitad del esquema del tag `modpack`
 (64 KB de 138), que queda sobre la meta de 80 KB (d-7985ee-dad04d). Pasarlas a `components/responses` lo bajaría a la
 mitad, pero cambia la forma de todo el esquema y de muchos tests de `tests/test_openapi.py`. Unos 120 min.
 **2026-12-08:** la prioridad 3 llevó el tag a 172,5 KB y `mod_list` a 26 KB (descripciones por propiedad, ejemplos,
 paginación); los topes de `tests/test_llm_docs.py` subieron una vez a lo medido. Esto es lo que los vuelve a bajar.
+**2026-12-09, hecha** (d-7985ee-f995d1, rama `feat/shared-errors`): 35 respuestas de error distintas, 15 de ellas repetidas, ahora compartidas. El tag `modpack` bajó de 172,5 KB a 122,4 KB (no a la mitad: lo que queda son las descripciones de cada propiedad y los ejemplos) y su tope a 123 000; el esquema entero pesa 212 KB. Una operación sola no cambia (`mod_list`, 26,4 KB): sigue sobre la meta de 20 KB, con su tope de 26 500.
+Menores de la revisión, sin hacer: un nombre numerado (`Forbidden2`, `Conflict3`) puede cambiar de respuesta cuando una ruta nueva cambia cuántas la usan; cada corte se resuelve solo, así que nada queda colgando, pero un cliente que guarde el nombre entre despliegues leería otra respuesta (arreglo: nombrarlas todas en `NAMED`, unos 20 min). Y, como ya pasaba con las marcas, si `share_errors` lanzara después de que FastAPI guardó el esquema, el esquema quedaría sin compartir y sin aviso.
 
 ### Las listas paginadas ordenan por `_id` sin índice propio — Abierta (2026-12-08) · i-7985ee-dd9ba4
 La revisión de T12 lo notó: `build_page`, `note_page`, `knowledge_page` y el catálogo ordenan por `_id` dentro de un

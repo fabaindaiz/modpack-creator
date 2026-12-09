@@ -5,6 +5,57 @@ introducción. Los commits de este repositorio fueron `wip` sin cuerpo: el *por 
 no quedaba en ninguna parte, y una sesión no ve lo que otra aprendió. La referencia del formato
 está al final del archivo, para que nada entre este párrafo y la primera entrada capture texto.
 
+## 2026-12-09 · s-7985ee-02862e — Priority 2 error texts approved; /v1 error answers shared in components/responses
+
+**Qué.**
+- **Los textos de error de la prioridad 2, aprobados** por el dueño sin cambios (d-7985ee-0c2dea, 5a1bb26): las tres
+  secciones de errores de `docs/superpowers/plans/2026-12-07-api-ia-p2-textos.md`, con el 409 de una clave que la manda
+  al panel (los «tres 409 de una clave, en castellano» del traspaso eran ese texto antes de pasar al inglés en T6).
+- **Las respuestas de error compartidas** (i-7985ee-661163, d-7985ee-f995d1, e99665c): `share_errors`
+  (`src/routers/v1/openapi.py`) escribe una vez en `components/responses` cada respuesta de error que dos operaciones
+  o más dan igual; el corte por tag lleva las que usa, el de una operación las vuelve a poner en su lugar, y la página
+  markdown dice sus palabras.
+- Antes, en la misma sesión: la rama de 0.0.44 borrada, local y remota, a pedido del dueño.
+
+**Áreas.** `src/routers/v1/openapi.py`, `llm_docs.py`, `docs.py`; `tests/test_openapi.py`, `tests/test_llm_docs.py`;
+`src/web/messages.py` (un comentario); `docs/decisions.md`, `docs/roadmap.md`, la lista de textos de la prioridad 2.
+
+**Por qué.** El dueño: «apruebo los textos de error, continúa el plan». Lo siguiente del traspaso era
+i-7985ee-661163, recomendado: el tag `modpack` pesaba 172,5 KB contra una meta de 80 KB, y la prioridad 3 había
+subido sus topes una vez (d-7985ee-b6f6d5).
+
+**Arquitectura.** ✅ Cumple. Solo cambia la forma del esquema publicado; lo que responde cada ruta no cambia. El CLI
+lee del esquema solo las respuestas 2xx, que no se comparten, así que un CLI viejo sigue andando con el servidor nuevo
+(la tarjeta *no-simultaneous-deploy*).
+
+**Qué salió mal en el camino.**
+- «Los textos de error» no nombraba cuáles: los busqué en el traspaso, el registro y el código antes de registrar.
+- El corte de una operación creció unos 200 bytes con la referencia, y `mod_list` pasó su tope: lo vio el test. Una
+  operación sola con nada comparte, así que ahí las respuestas vuelven a su lugar.
+- Un heredoc para un archivo vacío; lo rechazó el hook `no_stdin`, sin consecuencias.
+
+**Qué quedó sin hacer.** El tag `modpack` sigue sobre 80 KB (122,4 KB) y `mod_list` sobre 20 KB (26,4 KB): lo que
+queda son descripciones y ejemplos aprobados, no repeticiones. Siguen «sin ver» las descripciones de parámetros (T10)
+y los textos del CLI.
+
+**Desvío del plan.** El roadmap estimaba bajar el tag a la mitad; bajó un 29 %, porque desde que se estimó la
+prioridad 3 agregó 34 KB de descripciones y ejemplos que no se repiten.
+
+**No verificado.** Que Swagger UI y ReDoc muestren bien una respuesta por `$ref`: lo admite OpenAPI 3.1 (Responses
+Object: «Response Object | Reference Object»), pero no se abrió en un navegador.
+
+**Medido.** Con el esquema del test: 35 respuestas de error distintas, 137 KB escritos en cada operación; 15
+compartidas. Esquema entero 212 KB; tag `modpack` 122,4 KB (antes 172,5); `pterodactyl` 51,9; `knowledge` 27,6;
+`notes` 22,0; `modrinth` 17,5; `jobs` 13,4; `users` 7,4. Gate: 3196 verdes.
+
+**Tarjetas y chequeos.** `bundle.py lookup`: *no-simultaneous-deploy* (cambia la forma de un esquema: lo que viaja no
+cambia, y el CLI no lee errores del esquema). El gate antes de cada commit.
+
+**Revisión.** En contexto limpio, un agente sobre e99665c: nada importante; cinco menores. Arreglados con test primero: el corte de una operación se compara entero con el esquema; una respuesta compartida guarda el orden de sus claves; dos estados con las mismas palabras no se juntan. Al roadmap (i-7985ee-661163): los nombres numerados no son estables entre despliegues, y un fallo de `share_errors` quedaría guardado sin aviso, como en las marcas.
+
+**Aprendido.** Local: un corte de una sola operación no se beneficia de compartir; se resuelve en el corte
+(`src/routers/v1/llm_docs.py`). Captured: d-7985ee-f995d1.
+
 ## 2026-12-08 · s-7985ee-e0ffef — Bundle 0.0.44 spliced on a branch, merged into main
 
 **Qué.**
