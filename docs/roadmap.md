@@ -131,6 +131,8 @@ redacción es el estándar de `/v1` (d-7985ee-5ceab4, `docs/guia-de-textos.md` �
 (p-b64eeeafad). Todo en `main` y subido; sin ramas ni worktrees abiertos.
 
 **Para seguir, en orden:**
+1. **Desplegar la 0.4.0** (d-7985ee-b09624) con la sección «De 0.3.2 a 0.4.0» de `docs/runbooks/desplegar-panel.md`:
+   MongoDB 6.0 o más, el tag y no `update.sh`; el release de GitHub lo publica el dueño con `gh release create`.
 1. **Correr `scripts/test-mongo.sh` en `main`** con la VM de podman encendida (i-7985ee-16ccf6). `feat/shared-errors`
    (las respuestas de error compartidas, el hook de parada, los topes de hooks) se mezcló el 2026-12-09 a pedido del
    dueño, revisada en contexto limpio y con el gate en verde, pero sin test-mongo: ningún test de base toca lo

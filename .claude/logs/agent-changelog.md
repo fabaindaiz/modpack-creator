@@ -26,7 +26,18 @@ está al final del archivo, para que nada entre este párrafo y la primera entra
 
 **Tarjetas y chequeos.** Ninguna tarjeta. Un inventario de lectura, hecho por un subagente sobre `v0.3.2..main`, con tres de sus afirmaciones comprobadas a mano (`API_KEYS`, la tanda C fuera del tag, `--force-recreate`). Después, el gate completo.
 
-**Revisión.** En contexto limpio, un subagente leyó la sección del runbook y la guía contra el código antes del merge (abajo).
+**Revisión.** En contexto limpio, un subagente leyó la sección del runbook y la guía contra el código y el tag antes del merge: dos hallazgos importantes y tres menores, todos arreglados. El resto de las afirmaciones las comprobó una por una.
+
+**Hallazgos.**
+
+| Finding | Severity | Destination |
+|---|---|---|
+| volver a 0.3.2 con `git checkout v0.3.2` y `update.sh` no funciona: el `git pull` del script falla en un tag | important | fixed in 30ce855 |
+| la sección no decía cómo pasar a 0.4.0, y `update.sh` falla igual en un servidor que está en un tag | important | fixed in 30ce855 |
+| la guía de instalación no nombraba `API_KEYS` | minor | fixed in 30ce855 |
+| la lista de MongoDB no daba la base de `VersionNote` y `KnownIssue` | minor | fixed in 30ce855 |
+| la comprobación del índice TTL pedía `use diagnostics` antes | minor | fixed in 30ce855 |
+| ¿está listo para un deploy? (pregunta del dueño) | observation | fixed in 30ce855 |
 
 **Aprendido.** Local: un texto que dice «sale en X» se vuelve falso cuando X se publica sin él; al cortar una versión, comprobar contra el tag qué entró de verdad. Quedó en el runbook. Captured: nothing.
 
