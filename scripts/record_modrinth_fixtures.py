@@ -21,12 +21,14 @@ AGENT = "fabaindaiz/modpack-creator (test fixtures)"
 OUT = Path(__file__).resolve().parent.parent / "tests" / "fixtures" / "modrinth"
 
 # Un mod de cliente, uno de ambos lados, uno de servidor, uno con dependencias y un shader,
-# cuyos loaders (iris, optifine) no son loaders de mods.
-PROJECTS = ["sodium", "fabric-api", "lithium", "iris", "complementary-reimagined"]
+# cuyos loaders (iris, optifine) no son loaders de mods, y un datapack que Modrinth tipa `mod`
+# (i-7985ee-479112).
+PROJECTS = ["sodium", "fabric-api", "lithium", "iris", "complementary-reimagined", "blazeandcaves-advancements-pack"]
 # Proyecto → (cuántas versiones, loaders, versiones de juego; vacío es todas). Un shader no usa el
 # loader de mods. Fabric API publica para snapshots antes que nadie: sin filtro, solo vendrían esas.
 VERSIONS = {"iris": (3, ["fabric"], []), "sodium": (2, ["fabric"], []),
-            "fabric-api": (2, ["fabric"], ["26.3"]), "complementary-reimagined": (2, ["iris"], [])}
+            "fabric-api": (2, ["fabric"], ["26.3"]), "complementary-reimagined": (2, ["iris"], []),
+            "blazeandcaves-advancements-pack": (1, ["datapack"], ["26.3"])}
 GAME_VERSIONS = 200
 
 

@@ -874,13 +874,26 @@ Lo encontró T10: `PUT /v1/replacement/{project_id}` guarda cualquier texto, y e
 la dependencia (`src/library/resolution.py`), así que una regla guardada con un slug nunca se aplica. La descripción del
 parámetro ya lo dice. Opciones: validar que sea un id, o resolver el slug a su id antes de guardar. Unos 45 min.
 
-### Un datapack que Modrinth tipa `mod` se resuelve como mod — Abierta (2026-12-16) · i-7985ee-479112
+### Un datapack que Modrinth tipa `mod` se resuelve como mod — Hecha en la rama `cli/older-server-and-refs` (2026-12-16) · i-7985ee-479112
 Lo encontró el primer pack real armado con el CLI (Fabric). La API v2 de Modrinth da `project_type: mod` a un
 proyecto cuyo único loader es `datapack`: es el caso de BlazeandCave's Advancements Pack (`VoVJ47kN`), que tiene una
 versión `release` para la versión del pack con loader `datapack`. El resolvedor toma el tipo tal cual (`catalog.types`, desde
 `ModrinthProject.project_type` en `src/services/modpack.py`), le busca una versión de Fabric y lo marca `unresolvable`,
 así que el datapack bloquea el build. El arreglo propuesto: un proyecto cuyos loaders son solo `datapack` se trata como
 `datapack` (d-7985ee-9170b8 ya dice dónde va), con un test con la respuesta grabada. Unos 45 min.
+- **Hecho:** `project_kind` en `src/library/resolution.py` decide el tipo en cada lugar donde el servicio lo leía de
+  Modrinth. Lo prueban `tests/test_resolution.py` y `tests/test_resolution_service.py`, con la respuesta grabada de
+  BlazeandCave. Que el datapack funcione en un servidor depende de i-7985ee-1b2d15.
+
+### Un datapack del `.mrpack` queda donde el servidor no lo carga — Abierta, sin decidir (2026-12-16) · i-7985ee-1b2d15
+`mrpack_index` pone un datapack en `datapacks/`, en la raíz de la instancia (`FOLDERS` en `src/library/mrpack.py`).
+Minecraft solo carga los datapacks de `<level-name>/datapacks/`, y ni un servidor ni un cliente miran la carpeta de la
+raíz. Hoy el datapack llega al servidor, pero no hace nada. Opciones: (1, la recomendada) `world/datapacks/` en el
+índice, con `level-name` `world`, que es el valor por defecto y el de los huevos de Pterodactyl; unos 30 min con test,
+pero un servidor con otro `level-name` no lo carga. (2) Que la actualización de un servidor lea `level-name` de
+`server.properties` y mueva ahí los datapacks; unos 2 h y solo sirve para lo que instala el panel. (3) Dejarlo en la
+raíz y que el pack incluya un mod de datapacks globales; no cuesta código, pero agrega una dependencia a cada pack que
+use un datapack.
 
 ### Una dependencia requerida de otro loader bloquea el lock — Abierta, sin decidir (2026-12-16) · i-7985ee-f6a3f1
 Del mismo pack: la versión `fabric`+`neoforge` de Zoomify declara como requerido KotlinLangForge
@@ -894,6 +907,18 @@ mod; no cuesta código, pero cada pack Fabric con un mod multi-loader así lo vu
 En el servidor desplegado, el 409 de `build_create` repite «sin versión para <versión> con fabric en los canales release;
 pedido por admin» una vez por proyecto, sin decir cuál. La versión con `problems` y `undecided` estructurados lo
 arregla para un programa; queda el texto, que una persona lee. Que cada línea empiece por el título o el id. Unos 20 min.
+
+### Un reemplazo `null` no quita un mod que pidió el pack — Abierta (2026-12-16) · i-7985ee-762ae8
+`bundle_update` dice que en `replacements` un `null` significa «quitar el mod». Pero un `null` sobre un proyecto que
+el pack pidió (origen `admin`) no lo quita: la resolución sigue intentando resolverlo y el problema sigue. Solo
+funciona con una dependencia. Lo encontró el primer pack armado con el CLI, que tuvo que usar `project_remove`.
+Opciones: (1, la recomendada) que la descripción diga que un reemplazo actúa sobre las dependencias y que un mod del
+pack se quita con `project_remove`; unos 10 min. (2) Que el resolvedor también aplique el `null` a lo pedido; unos
+45 min con test, pero entonces hay dos formas de quitar un mod del pack.
+
+### El error de un `--body @archivo` no dice dónde buscó — Hecha en la rama `cli/older-server-and-refs` (2026-12-16) · i-7985ee-9766cf
+Con una ruta relativa corrida desde otra carpeta, «Cannot read the body file x.json» no decía contra qué carpeta se
+leyó. Ahora el error da también la ruta absoluta, y `~` se expande. Test en `tests/test_cli_call.py`.
 
 ### Docker y podman más estrechos fuera del sandbox — Planeada, sin decidir (2026-12-08) · i-7985ee-77b400
 `bundle.py check-local` avisa que `docker *` y `podman *` corren fuera del sandbox (`excludedCommands`), donde un

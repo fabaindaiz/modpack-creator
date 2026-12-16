@@ -1,0 +1,39 @@
+[
+ {
+  "author_id": "XTAa7v2H",
+  "changelog": "- Updated for 26.3 use. This entailed over 8 hours’ work of menial syntax changes. Thanks again, Mojang.\n- Added Poplar to “Getting Wood”, “A Good Start”, “Barking Mad”, “Lost its Bark”, “Yay! I got my wood!”, “Stripper”, “Master Logger” and “Trimming the Treetops”.\n- “Yay! I got my wood!” and “Master Logger” will now accept stripped log, wood or stripped wood as an alternative to log for each type.\n- Added Poplar Sapling to “Care for the environment”, “One-course meal”, “Ecologist” and “Harry Potter”.\n- Added Poplar Sapling, Red Shrub and Shelf Mushroom to “Combine Harvester”.\n- Added Red, Orange and Yellow Poplar Leaves, Poplar Sapling, Red Shrub, Shelf Mushroom and Straw Bed to “What’s new with composting?”\n- Added Poplar Chest Boats to the #blazeandcave:chest_boats entity type tag.\n- Added Poplar and all colours of Wool and Concrete Slabs and Stairs to “Cut in Half”, “Stairs? NOOOO!”, “Slabs for Days” and “Ah, my old enemy…”\n- Added everything made of Poplar, Wool Slabs and Stairs, Red Shrubs, Shelf Mushrooms and Straw Bed to “Bonfire Night”.\n- Updated “Treasure Map” and “All Around the World” with the new map items. Functionally they work the same as before, as none of the newly-introduced maps in 26.3 were made obtainable from villager trading.\n- “I’m not lost anymore!”, “Map Room” and the ninth line of “Riddle Me This” now work with any of the newly added map items.\n- Added all the new blocks and items to “All the Blocks!”, “Stack all the Blocks!”, “All the Items!”, “Stack all the Items!” \n  - All map types that have a unique ID are required. In layman’s terms, you only need to find one kind of Abandoned Camp map (the Abandoned Camp map of every biome is not needed), but every map of all other structures will need to be found.\n- Added the Dappled Forest to “One with the forest”, “Adventuring Time”, “Travelling Bard” and “Explorer of Worlds”.\n- Added the Abandoned Camp to “Raidin’ Master”.\n- Added the Abandoned Camp’s loot tables to “I am Loot!”\n- “Impossible” can now alternatively be gained by killing an Enderman with a shot arrow.\n- Added Endermen to “Poseidon vs. Hades”. Similar to Skeletons it only counts for Endermen in the Nether.\n- Criteria in “Travelling Bard” no longer checks whether the player is in spectator mode.\n- Reduced the usage of the enter_block trigger to improve performance. Advancements that no longer use it include “Ladder Climbers Inc.”, “Tarzan”, “Don’t blink”, “Twisted”, “Quicksand”, “Hot Spring”, “Hot Tub”, “This snow is snowier”, “Polar Opposites”.\n- “It’s time consuming” and “Spleaf” no longer have a distance requirement of 5 blocks or less, just having the requirement of being a melee hit.\n- Fixed being able to attain certain advancements that require the use of a specific weapon or item in your mainhand by using the charge attack of a spear in your offhand (such as “It’s time consuming”). \n  - This is done using a new damage type tag “#blazeandcave:is_player_hit” that only contains the “player_attack” damage type. The vanilla tag “is_player_attack” in comparison contains “player_attack”, “mace_smash” and “spear”.\n  - The “is_player_attack” tag is still used whenever a melee attack with a nonspecific item is required (such as in “The High Road”).\n- Fixed being able to obtain “Punching Bag” by using an empty Bucket, Shears or Flint and Steel on a Sulfur Cube.\n- Fixed not being able to obtain “Classic Cartoon Comedy” if using a Chipped or Damaged Anvil.\n- The open_loot_chest technical advancement now leads to a new loot table tag #blazeandcave:open_loot_chest. Because vanilla Minecraft won’t recognise them by default (and throws a temper tantrum if present), the Terralith loot tables are no longer present.\n- Fixed “Naughty-lus” not syncing between players in Cooperative Mode.\n- Fixed the day count rarely increasing by 2.\n- In the list of patrons, added iStrafedUrMom and woob to the list, changed PointyPlayz’s name to PointyOwO, Infinity InGloriuS to just InGloriouS, and CoolgirlOmega to CoolgirlΩ.\n\n\n_Changes since 1.21.1 Beta Build 1_\n- “Ecologist” now actually requires Poplar Saplings (despite being reported in the changelog).\n- Fixed Poplar Shelf not being required for “Bonfire Night” and removed Straw Bed.\n- “Engineer” and “Master Engineer” now accept:\n  - Poplar items as alternatives for any wooden item. \n  - Copper Doors and Trapdoors as alternatives for Wooden Doors and Trapdoors respectively.\n  - Any colour wool block as an alternative to White Wool.\n- Fixed there being duplicate criteria for each copper tool and armor in “MOAR Broken Tools” and “Where are all your clothes?” respectively (besides Copper Spear).\n- Fixed “Point Blank” and “Bow Spammer” not working with Spectral Arrows.\n- Fixed “There it goes…” requiring the mob to be below y-level minus 59.5 in The Nether and The End (which is impossible in the Nether due to bedrock and near-impossible in The End due to the void).",
+  "changelog_url": null,
+  "date_published": "2026-09-16T07:12:13.094893Z",
+  "dependencies": [],
+  "downloads": 48720,
+  "environment": "unknown",
+  "featured": false,
+  "files": [
+   {
+    "file_type": null,
+    "filename": "BlazeandCave's Advancements Pack 1.21.1.zip",
+    "hashes": {
+     "sha1": "18bb8fc57e606a1ad41b3f326c6f211e83d4fd2b",
+     "sha512": "a9f3d976425b1fba20488f770d8f6ac54a1148df27f0ade8d052d00696a2c3364098e2ef0ce949163ea2e25940e0badda59fe17ac654fbe5d9533823af1a6fa5"
+    },
+    "id": "D4vTBKHw",
+    "primary": true,
+    "size": 3154615,
+    "url": "https://cdn.modrinth.com/data/VoVJ47kN/versions/YPEkY5bZ/BlazeandCave%27s%20Advancements%20Pack%201.21.1.zip"
+   }
+  ],
+  "game_versions": [
+   "26.3"
+  ],
+  "id": "YPEkY5bZ",
+  "loaders": [
+   "datapack"
+  ],
+  "name": "1.21.1",
+  "project_id": "VoVJ47kN",
+  "requested_status": null,
+  "status": "listed",
+  "version_number": "1.21.1",
+  "version_type": "release"
+ }
+]

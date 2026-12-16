@@ -314,3 +314,16 @@ def test_a_server_running_a_normal_build_is_still_a_floor(mongo: MongoRunner) ->
         return (await service._request(await ModpackDatabase().bundle_get(bundle_id))).floors
 
     assert mongo(scenario).get(SODIUM) == ["v4PSXean"]
+
+
+def test_a_datapack_modrinth_types_mod_resolves_as_a_datapack_on_the_server(mongo: MongoRunner) -> None:
+    # i-7985ee-479112, with Modrinth's recorded answer: the project says `project_type: mod`, its only loader is
+    # `datapack`, and its version for 26.3 has only that loader.
+    async def scenario() -> tuple[list[str], dict[str, tuple[str, str]]]:
+        service, bundle_id = await bundle(RecordedModrinthAPI(), "blazeandcaves-advancements-pack")
+        lock = await service.resolve_fetching(bundle_id)
+        return [p.kind for p in lock.problems], {e.project_id: (e.project_type, e.server) for e in lock.entries}
+
+    problems, entries = mongo(scenario)
+    assert problems == []
+    assert entries == {"VoVJ47kN": ("datapack", "include")}

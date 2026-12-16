@@ -27,7 +27,7 @@ from src.database.knowledge import KnowledgeDatabase
 from src.database.note import NoteDatabase
 from src.model.jobs import Job
 from src.library.bridges import BRIDGES, REPLACES, VIA_RISK_EN, bridge as find_bridge, companions, guest_of
-from src.library.resolution import CHANNEL_RANK, EXCEPTION_CHANNELS, Candidate, Catalog, Lock, LockEntry, ResolveRequest, Target, free_request, merge_replacements, request_digest, resolve
+from src.library.resolution import CHANNEL_RANK, EXCEPTION_CHANNELS, Candidate, Catalog, Lock, LockEntry, ResolveRequest, Target, free_request, project_kind, merge_replacements, request_digest, resolve
 from src.model.modpack import BUNDLE_KEYED_FIELDS, AvailableUpdate, LoaderVersion, UpdateCheck, ModpackBuild, ModpackBundle, ModpackBundleCreate, ModpackBundlePatch, ModpackReplacement, ModpackResolution, PackProject, PinOrigin, PinRecord, PinSource, ProjectOrigin
 from src.library.pins import ORIGIN_LABEL, PIN_WRITE_TRIES, PinView, import_is_safe, import_selects, pack_target, pin_view, resolution_inputs, version_problem
 from src.model.modrinth import ModrinthProject, ModrinthVersion, ModrinthVersionList, VersionBrief
@@ -1375,7 +1375,7 @@ class ModpackService():
         # the row's own loaders (final review, 2026-10-13: every list was read whole).
         def kind_of(project_id: str) -> str:
             found, entry = catalog.get(project_id), entries.get(project_id)
-            return entry.project_type if entry else found.project_type.value if found else "mod"
+            return entry.project_type if entry else project_kind(found.project_type.value, found.loaders) if found else "mod"
 
         def way_loaders(project_id: str) -> list[str]:
             """The loaders of the row's own way: its bridge's guest for a mod that runs through one
@@ -1449,7 +1449,7 @@ class ModpackService():
             pinned = project_id in bundle.pins
             supports_loader = supports_version = version_channel = None
             if found is not None:
-                kind = entry.project_type if entry else found.project_type.value
+                kind = entry.project_type if entry else project_kind(found.project_type.value, found.loaders)
                 supports_loader = bool(target.loaders(kind) & set(found.loaders))
                 supports_version = bundle.version in found.game_versions
                 version_channel = outside_channel(target, kind, for_version.get(project_id, []))
@@ -1499,7 +1499,7 @@ class ModpackService():
             raise HTTP_422_UNPROCESSABLE_ENTITY(f"'{project_id}' is not a Modrinth id")
         bundle = await self.modpackDB.bundle_get(bundle_id)
         stored = await self.modrinthDB.project_find_by_modrinth_id([project_id])
-        kind = stored[0].project_type.value if stored else "mod"
+        kind = project_kind(stored[0].project_type.value, stored[0].loaders) if stored else "mod"
         target = Target(game_version=bundle.version, loader=str(bundle.loader.value), channels=frozenset(bundle.channels))
         loaders = sorted(target.loaders(kind))
         record = next((r for r in await self.modrinthDB.version_lists_find([project_id], bundle.version)
@@ -1647,8 +1647,8 @@ class ModpackService():
             target = Target(game_version=bundle.version, loader=str(bundle.loader.value), channels=frozenset(bundle.channels))
             mark = PackMark(bundle_id=str(bundle.id), name=bundle.name, game_version=bundle.version,
                             loader=str(bundle.loader.value), supports_version=bundle.version in project.game_versions,
-                            supports_loader=bool(target.loaders(project.project_type.value) & set(project.loaders)),
-                            version_channel=outside_channel(target, project.project_type.value, for_version))
+                            supports_loader=bool(target.loaders(project_kind(project.project_type.value, project.loaders)) & set(project.loaders)),
+                            version_channel=outside_channel(target, project_kind(project.project_type.value, project.loaders), for_version))
         shown = [project.project_id, *local.dependencies, *named]
         return ModPage(project=project, uses=uses, servers=servers,
                        versions=[_version_row(v) for v in local.versions], versions_partial=True,
@@ -1950,7 +1950,7 @@ class ModpackService():
         target = self._target(bundle)
         unsafe: set[str] = set()
         for project_id, version in wanted.items():
-            kind = projects[project_id].project_type.value if project_id in projects else "mod"
+            kind = project_kind(projects[project_id].project_type.value, projects[project_id].loaders) if project_id in projects else "mod"
             floors: dict[str, Optional[VersionFacts]] = {}
             for floor_id in floors_of.get(project_id, []):
                 found = known.get(floor_id)
@@ -2170,7 +2170,7 @@ class ModpackService():
         def fits(found: ModrinthVersion, project_id: str) -> bool:
             """As the resolver's floor (Target.fits): this game version, a loader the pack runs for
             the project's type, and listed (review, 2026-10-12)."""
-            kind = projects[project_id].project_type.value if project_id in projects else "mod"
+            kind = project_kind(projects[project_id].project_type.value, projects[project_id].loaders) if project_id in projects else "mod"
             return (bundle.version in found.game_versions and bool(target.loaders(kind) & set(found.loaders))
                     and str(found.status.value) == "listed")
 
@@ -2260,7 +2260,7 @@ class ModpackService():
             await self.modrinthDB.unknown_add([i for i in missing if i not in fetched], self.clock())
             for project_id in wanted_types:
                 found = fetched.get(project_id) or stored.get(project_id)
-                catalog.types[project_id] = found.project_type.value if found else "unknown"
+                catalog.types[project_id] = project_kind(found.project_type.value, found.loaders) if found else "unknown"
         if lock.needs_projects:
             needed = sorted(lock.needs_projects)
             if check:

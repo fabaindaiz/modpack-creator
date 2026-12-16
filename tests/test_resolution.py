@@ -532,3 +532,13 @@ def test_the_floor_is_the_newest_candidate_that_fits_the_target() -> None:
                 cand("P", "other-9", days=9, game="1.21.1")]
     lock = resolve(request("P", channel_exceptions={"P": "beta"}, floors={"P": ["beta-5", "other-9"]}), catalog(*versions))
     assert chosen(lock) == {"P": "beta-5"}
+
+
+def test_a_project_whose_only_loader_is_datapack_is_a_datapack_whatever_modrinth_types_it() -> None:
+    # i-7985ee-479112: Modrinth's v2 API types a datapack-only project `mod` (BlazeandCave's Advancements Pack), and
+    # the resolver looked for a version for the pack's mod loader.
+    from src.library.resolution import project_kind
+    assert project_kind("mod", ["datapack"]) == "datapack"
+    assert project_kind("mod", ["datapack", "fabric"]) == "mod"
+    assert project_kind("mod", []) == "mod"
+    assert project_kind("shader", ["iris"]) == "shader"

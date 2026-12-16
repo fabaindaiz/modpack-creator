@@ -28,6 +28,12 @@ LOADER_ACCEPTS = {"quilt": {"quilt", "fabric"}}
 TYPE_LOADERS = {"shader": {"iris", "optifine", "canvas", "vanilla"}, "resourcepack": {"minecraft"},
                 "datapack": {"datapack"}}
 SUPPORTED_TYPES = {"mod", *TYPE_LOADERS}
+
+
+def project_kind(project_type: str, loaders: list[str]) -> str:
+    """The type a project resolves as: Modrinth's, except that a project whose only loader is `datapack` is a
+    datapack, which Modrinth's v2 API types `mod` (i-7985ee-479112)."""
+    return "datapack" if loaders and set(loaders) <= {"datapack"} else project_type
 # A shader loader that is a mod on Modrinth: a shader for it is useless in a pack without it, so
 # resolution suggests it. OptiFine is not on Modrinth.
 SHADER_LOADER_MODS = {"iris": "YL57xq9U"}
