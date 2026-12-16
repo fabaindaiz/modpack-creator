@@ -874,6 +874,27 @@ Lo encontró T10: `PUT /v1/replacement/{project_id}` guarda cualquier texto, y e
 la dependencia (`src/library/resolution.py`), así que una regla guardada con un slug nunca se aplica. La descripción del
 parámetro ya lo dice. Opciones: validar que sea un id, o resolver el slug a su id antes de guardar. Unos 45 min.
 
+### Un datapack que Modrinth tipa `mod` se resuelve como mod — Abierta (2026-12-16) · i-7985ee-479112
+Lo encontró el primer pack real armado con el CLI (Fabric). La API v2 de Modrinth da `project_type: mod` a un
+proyecto cuyo único loader es `datapack`: es el caso de BlazeandCave's Advancements Pack (`VoVJ47kN`), que tiene una
+versión `release` para la versión del pack con loader `datapack`. El resolvedor toma el tipo tal cual (`catalog.types`, desde
+`ModrinthProject.project_type` en `src/services/modpack.py`), le busca una versión de Fabric y lo marca `unresolvable`,
+así que el datapack bloquea el build. El arreglo propuesto: un proyecto cuyos loaders son solo `datapack` se trata como
+`datapack` (d-7985ee-9170b8 ya dice dónde va), con un test con la respuesta grabada. Unos 45 min.
+
+### Una dependencia requerida de otro loader bloquea el lock — Abierta, sin decidir (2026-12-16) · i-7985ee-f6a3f1
+Del mismo pack: la versión `fabric`+`neoforge` de Zoomify declara como requerido KotlinLangForge
+(`1vrSzlao`), que solo existe para Forge y NeoForge. En un pack Fabric, el resolvedor lo pide y queda `unresolvable`,
+y el build se bloquea por una dependencia que el loader del pack nunca carga. Opciones: (1, la recomendada) una
+dependencia requerida cuyo proyecto no tiene ningún loader que el pack acepte se omite y queda como aviso en el lock,
+no como problema; unos 60 min con test. (2) Dejarlo como problema y que el dueño lo salve con un reemplazo que quita el
+mod; no cuesta código, pero cada pack Fabric con un mod multi-loader así lo vuelve a encontrar.
+
+### El detalle de `build_blocked` no nombra el proyecto que no se resuelve — Abierta (2026-12-16) · i-7985ee-74d737
+En el servidor desplegado, el 409 de `build_create` repite «sin versión para <versión> con fabric en los canales release;
+pedido por admin» una vez por proyecto, sin decir cuál. La versión con `problems` y `undecided` estructurados lo
+arregla para un programa; queda el texto, que una persona lee. Que cada línea empiece por el título o el id. Unos 20 min.
+
 ### Docker y podman más estrechos fuera del sandbox — Planeada, sin decidir (2026-12-08) · i-7985ee-77b400
 `bundle.py check-local` avisa que `docker *` y `podman *` corren fuera del sandbox (`excludedCommands`), donde un
 comando podría leer un secreto (un volumen montado desde `~/.ssh`, por ejemplo). Opciones: nombrar solo los
