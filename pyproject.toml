@@ -49,6 +49,12 @@ tests = "pytest {args}"
 # El gate: lo que corre CI (.github/workflows/check.yml) y scripts/check.sh. Nada aquí
 # escribe en el árbol ni sale a la red.
 gate = ["bundle", "audit", "typecheck", "tests"]
+# El gate del CLI (d-7985ee-b2857f): para un cambio que solo toca clients/modpack/ y sus tests. Corre los tests del CLI
+# que no necesitan la app del servidor; los marcados `server` (los del harness, tests/conftest.py) y los de MongoDB
+# quedan en el gate completo, que los sigue corriendo todos.
+typecheck-cli = "mypy clients/modpack/modpack_cli"
+tests-cli = "pytest tests/test_cli_*.py -m 'not server and not network' {args}"
+gate-cli = ["typecheck-cli", "tests-cli"]
 
 # La revisión visual del panel (scripts/visual-sweep.sh): a mano, fuera del gate y de
 # requirements.txt, así que ni CI ni la imagen descargan un navegador.
@@ -64,5 +70,6 @@ pythonpath = ["."]
 # recorre la raíz al recolectar: ignorarlo por nombre lo salta antes de mirarlo.
 addopts = "--ignore=.env.yaml"
 # tests/conftest.py rechaza toda conexión salvo en los tests con este marcador.
-markers = ["network: usa a propósito un servidor en localhost (MongoDB, un servidor aiohttp)"]
+markers = ["network: usa a propósito un servidor en localhost (MongoDB, un servidor aiohttp)",
+           "server: un test del CLI que necesita la app del servidor; corre en el gate completo, no en el del CLI (d-7985ee-b2857f)"]
 strict_markers = true

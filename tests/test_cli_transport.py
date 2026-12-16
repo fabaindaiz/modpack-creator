@@ -61,6 +61,7 @@ def test_an_answer_maps_to_its_exit_code(status: int, code: str | None, expected
     assert exit_code(status, code) == expected
 
 
+@pytest.mark.server  # it reads the server's own list of codes
 def test_every_code_the_api_answers_is_known_here() -> None:
     """The mapping reads the status, and `upstream_error` over it: a code the API adds is still mapped by its status,
     but it must be looked at here. The list is `src/exceptions.py`'s (`tests/test_error_data.py` keeps it true)."""

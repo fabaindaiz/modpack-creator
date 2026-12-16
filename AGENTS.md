@@ -147,6 +147,9 @@ revisa los assets y el compose); el despliegue real sigue sin verificarse. Skill
 **El gate va en dos niveles** (d-7985ee-4f24d6): por tarea, `hatch run typecheck` y los tests de lo tocado,
 encadenados al commit; el gate completo (`scripts/check.sh`, y `scripts/test-mongo.sh` con la VM encendida) en cada
 punto de integración (fin de un hito, merge, push de `main`, cierre), corrido en segundo plano. Un commit se reporta solo después de leer su hash nuevo.
+**El CLI tiene su propio gate** (d-7985ee-b2857f): un cambio que solo toca `clients/modpack/` y sus tests pasa por
+`./scripts/check-cli.sh` (`hatch run gate-cli`), y no por el completo. Los tests del CLI que usan la app del servidor
+están marcados `server` y corren solo en el gate completo, que se corre al sacar un release del CLI.
 
 Un cambio de comportamiento lee `.agents/method/topics/implementation.md` mientras se escribe.
 Un texto nuevo o cambiado, del panel o de `/v1`, sigue `docs/guia-de-textos.md` y entra como «sin ver» hasta que el

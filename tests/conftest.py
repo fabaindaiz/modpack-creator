@@ -124,3 +124,12 @@ def mongo(request: pytest.FixtureRequest) -> MongoRunner:
         return asyncio.run(main())
 
     return run
+
+
+def pytest_collection_modifyitems(items: list) -> None:  # type: ignore[type-arg]
+    """A CLI test that uses the server's app (the `harness` fixture, `tests/cli_harness.py`) is marked `server`: the
+    CLI's own gate (`hatch run gate-cli`, d-7985ee-b2857f) leaves it to the full gate."""
+    import pytest
+    for item in items:
+        if "harness" in getattr(item, "fixturenames", ()):
+            item.add_marker(pytest.mark.server)
