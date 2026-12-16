@@ -139,6 +139,16 @@ def test_a_body_that_cannot_go_is_a_usage_error(calls: Calls, args: tuple[str, .
     assert calls.sent == []
 
 
+def test_a_relative_body_file_that_is_missing_names_where_it_was_looked_for(calls: Calls, tmp_path: Path,
+                                                                           monkeypatch: pytest.MonkeyPatch) -> None:
+    # The owner ran a command with `@.scratch/body.json` from another directory: the error named the path as given,
+    # and not the directory it was read against.
+    monkeypatch.chdir(tmp_path)
+    result = calls.run("project_add", f"id={PACK_A}", "--body", "@missing/body.json")
+    assert result.exit_code == Exit.USAGE
+    assert str(tmp_path.resolve() / "missing" / "body.json") in result.stderr
+
+
 # Files: an upload and a binary answer
 
 def test_a_file_is_uploaded_multipart(calls: Calls, tmp_path: Path) -> None:

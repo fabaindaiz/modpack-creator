@@ -98,10 +98,12 @@ def _body(op: Operation, body: str | None) -> bytes | None:
         text = sys.stdin.read()
     elif body.startswith("@"):
         try:
-            text = Path(body[1:]).read_text(encoding="utf-8")
+            text = Path(body[1:]).expanduser().read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError) as error:
             reason = error.strerror if isinstance(error, OSError) else "not UTF-8 text"
-            raise CliError(Exit.USAGE, f"Cannot read the body file {body[1:]}: {reason}") from None
+            # The absolute path too: a relative one is read against the directory the command ran in.
+            where = Path(body[1:]).expanduser().absolute()
+            raise CliError(Exit.USAGE, f"Cannot read the body file {body[1:]} ({where}): {reason}") from None
     else:
         text = body
     try:
