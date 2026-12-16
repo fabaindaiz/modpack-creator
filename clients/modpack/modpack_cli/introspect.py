@@ -9,8 +9,8 @@ from typing import Annotated, Any
 import typer
 
 from modpack_cli import output
-from modpack_cli.errors import EXIT_CODES
-from modpack_cli.schema import SCHEMA_PATH, docs_prefix
+from modpack_cli.errors import EXIT_CODES, CliError, Exit
+from modpack_cli.schema import SCHEMA_PATH, cut, docs_prefix
 from modpack_cli.transport import Connection
 
 
@@ -33,8 +33,19 @@ def register(app: typer.Typer) -> None:
         """Print one operation's page from the server: parameters, body, answers, errors and marks."""
         connection = _connection(ctx)
         connection.schema.operation(operation_id)
-        prefix = docs_prefix(connection.schema.current().guide)
-        connection.printer.text(connection.client.request("GET", f"{prefix}/op/{operation_id}.md").text)
+        current = connection.schema.current()
+        try:
+            page = connection.client.request("GET", f"{docs_prefix(current.guide)}/op/{operation_id}.md").text
+        except CliError as missing:
+            if missing.exit != Exit.NOT_FOUND:
+                raise
+            # An older server has no operation pages: the operation's schema says the same, less readably.
+            printer = connection.output(force_json=True)
+            printer.warning(f"{connection.schema.url} has no page for {operation_id} (an older server); "
+                            f"this is its schema, as `modpack schema --operation {operation_id}` gives it", "no_page")
+            printer.emit(cut(current.schema, operation=operation_id))
+            return
+        connection.printer.text(page)
 
     @app.command("guide")
     def guide(ctx: typer.Context) -> None:
@@ -53,7 +64,13 @@ def register(app: typer.Typer) -> None:
             printer.emit(connection.schema.current().schema)
             return
         params = {name: value for name, value in (("tag", tag), ("operation", operation)) if value is not None}
-        printer.emit(connection.client.request("GET", SCHEMA_PATH, params=params).json())
+        # Cut again here: an older server ignores the query and answers the whole schema. On a server that
+        # cut it, cutting again changes nothing.
+        part = cut(connection.client.request("GET", SCHEMA_PATH, params=params).json(), tag, operation)
+        if part is None:
+            detail = f"No operation for tag '{tag}' and operation '{operation}'"
+            raise CliError(Exit.NOT_FOUND, detail, body={"detail": detail, "code": "not_found"})
+        printer.emit(part)
 
     @app.command("refresh")
     def refresh(ctx: typer.Context, as_json: output.JsonOption = False) -> None:

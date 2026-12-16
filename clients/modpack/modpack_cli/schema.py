@@ -9,6 +9,7 @@
 - Without a cache directory (`Config.cache_dir` None) the schema lives for the run only.
 
 The commands that read it (`ops`, `describe`, `guide`, `schema`, `refresh`, `help`) are in `introspect.py`."""
+import copy
 import hashlib
 import json
 import os
@@ -46,6 +47,60 @@ class Download:
 
     def as_json(self) -> dict[str, Any]:
         return {"url": self.url, "fetched_at": self.fetched_at, "schema": self.schema, "guide": self.guide}
+
+
+_SCHEMA_REF = re.compile(r'"\$ref":\s*"#/components/schemas/([^"]+)"')
+_RESPONSE_REF = re.compile(r'"\$ref":\s*"#/components/responses/([^"]+)"')
+
+
+def cut(schema: dict[str, Any], tag: str | None = None, operation: str | None = None) -> dict[str, Any] | None:
+    """The schema with only the operations of `tag` (or the one `operation`), as the server's `?tag=`/`?operation=`
+    cuts it (`src/routers/v1/llm_docs.py::tag_schema`; `tests/test_cli_schema.py` keeps the two equal); None when no
+    operation matches. An older server ignores the query and sends the whole schema: the CLI cuts it here."""
+    def refs(value: Any) -> set[str]:
+        return set(_SCHEMA_REF.findall(json.dumps(value)))
+
+    def wanted(op: dict[str, Any]) -> bool:
+        return (tag is None or tag in op.get("tags", [])) and (operation is None or op.get("operationId") == operation)
+
+    paths: dict[str, Any] = {}
+    for path, item in schema.get("paths", {}).items():
+        kept = {method: op for method, op in item.items() if method in METHODS and wanted(op)}
+        if kept:
+            paths[path] = kept
+    if not paths:
+        return None
+    every = schema.get("components", {}).get("schemas", {})
+    answers = schema.get("components", {}).get("responses", {})
+    shared = {name: answers[name] for name in sorted(set(_RESPONSE_REF.findall(json.dumps(paths)))) if name in answers}
+    if operation is not None:
+        # One operation shares with nothing: its answers go back in place.
+        paths = {path: {method: {**op, "responses": {status: shared.get(str(answer.get("$ref", "")).rsplit("/", 1)[-1],
+                                                                         answer)
+                                                     for status, answer in op.get("responses", {}).items()}}
+                        for method, op in item.items()}
+                 for path, item in paths.items()}
+        shared = {}
+    needed: set[str] = set()
+    todo = refs(paths) | refs(shared)
+    while todo:
+        name = todo.pop()
+        if name in needed or name not in every:
+            continue
+        needed.add(name)
+        todo |= refs(every[name])
+    part = {key: value for key, value in schema.items() if key not in ("paths", "components", "tags")}
+    part["paths"] = copy.deepcopy(paths)
+    components = {key: value for key, value in schema.get("components", {}).items()
+                  if key not in ("schemas", "responses")}
+    components["schemas"] = {name: every[name] for name in sorted(needed)}
+    if shared:
+        components["responses"] = shared
+    part["components"] = copy.deepcopy(components)
+    used = {name for item in paths.values() for op in item.values() for name in op.get("tags", [])}
+    known = [t for t in schema.get("tags", []) if t.get("name") in used]
+    part["tags"] = known or [{"name": name} for name in sorted(used)]
+    return part
 
 
 def docs_prefix(guide: str) -> str:

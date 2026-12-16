@@ -31,10 +31,10 @@ The operations of the API, by their `operationId`:
 | Command | What it does |
 |---|---|
 | `modpack ops [--tag T]` | lists the operations, with `x-access` (who may call it) and `x-safety` (what it does) |
-| `modpack describe <operationId>` | prints the operation's page: parameters, body, answers, errors, marks |
+| `modpack describe <operationId>` | prints the operation's page: parameters, body, answers, errors, marks; on an older server without pages, its schema and a warning |
 | `modpack call <operationId> [name=value ...]` | calls any operation (below) |
 | `modpack guide` | prints the server's guide for agents, `/llms.txt` |
-| `modpack schema [--tag T] [--operation ID]` | prints the OpenAPI schema, whole or cut |
+| `modpack schema [--tag T] [--operation ID]` | prints the OpenAPI schema, whole or cut (cut by the CLI when the server does not) |
 | `modpack refresh` | downloads the schema and the guide again |
 | `modpack help [--json]` | the help; with `--json`, every command and its arguments |
 
@@ -46,7 +46,7 @@ The shortcuts, for the usual flow:
 | `modpack modpack <id>` | `bundle_get`, with every server the modpack is on (`server_find`) |
 | `modpack mods <id>` | `mod_list` |
 | `modpack resolve <id> [--wait]` | `modpack_resolve`; with `--wait`, a 202 is followed and the modpack resolved again |
-| `modpack add <id> <ref>...` | `project_add` |
+| `modpack add <id> <ref>...` | `project_add`; a ref may hold several, split by spaces or commas |
 | `modpack build <id> [--wait]` | `build_create` |
 | `modpack job <id> [--wait]` | `job_get` |
 | `modpack servers [--modpack <id>]` | `server_find`; with `--modpack`, every server that modpack is on |

@@ -10,6 +10,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
 from typer.testing import CliRunner
 
@@ -244,3 +245,60 @@ def test_no_command_writes_outside_its_cache_directory(harness: Harness, tmp_pat
     for args in (("ops",), ("describe", "bundle_find"), ("guide",), ("schema",), ("refresh",)):
         assert run(connect(harness, cache), *args).exit_code == 0, args
     assert sorted(os.listdir(tmp_path)) == ["cache"]
+
+
+# A server older than the CLI: no operation pages, and `/openapi.json` ignores `?tag=` and `?operation=`.
+
+class OlderServer(httpx.BaseTransport):
+    """The harness's app as an older server answered: `/docs/op/*` is a 404, and the schema comes whole whatever the
+    query asks."""
+
+    def __init__(self, inner: httpx.BaseTransport) -> None:
+        self.inner = inner
+
+    def handle_request(self, request: httpx.Request) -> httpx.Response:
+        if "/op/" in request.url.path:
+            return httpx.Response(404, json={"detail": "Not Found"}, request=request)
+        if request.url.path == "/openapi.json":
+            request = httpx.Request(request.method, request.url.copy_with(query=None), headers=request.headers)
+        return self.inner.handle_request(request)
+
+
+def older(harness: Harness, cache: Path) -> Connection:
+    return Connection(Config(url=URL, api_key=harness.key, cache_dir=cache), transport=OlderServer(harness.transport),
+                      clock=Clock())
+
+
+@pytest.mark.parametrize("cut", ["tag", "operation"])
+def test_schema_cut_on_a_server_that_does_not_cut_is_cut_as_the_server_would(harness: Harness, tmp_path: Path,
+                                                                              cut: str) -> None:
+    value = "modpack" if cut == "tag" else "bundle_find"
+    result = run(older(harness, tmp_path), "schema", f"--{cut}", value)
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.stdout) == server(harness, "/openapi.json", **{cut: value}).json()
+
+
+def test_schema_of_an_unknown_tag_on_a_server_that_does_not_cut_is_not_found(harness: Harness,
+                                                                              tmp_path: Path) -> None:
+    result = run(older(harness, tmp_path), "schema", "--tag", "nothing-has-this")
+    assert result.exit_code == Exit.NOT_FOUND
+
+
+def test_describe_on_a_server_without_pages_prints_the_operations_schema_and_says_why(harness: Harness,
+                                                                                      tmp_path: Path) -> None:
+    result = run(older(harness, tmp_path), "describe", "bundle_find")
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.stdout) == server(harness, "/openapi.json", operation="bundle_find").json()
+    assert "no page" in result.stderr and "bundle_find" in result.stderr
+
+
+def test_the_clis_cut_is_the_servers_for_every_operation_and_tag(harness: Harness) -> None:
+    from src.routers.v1.llm_docs import tag_schema
+    whole = server(harness, "/openapi.json").json()
+    ids = [op["operationId"] for item in whole["paths"].values() for op in item.values()]
+    tags = {t for item in whole["paths"].values() for op in item.values() for t in op.get("tags", [])}
+    for operation in ids:
+        assert cli_schema.cut(whole, operation=operation) == tag_schema(whole, operation=operation), operation
+    for tag in tags:
+        assert cli_schema.cut(whole, tag=tag) == tag_schema(whole, tag=tag), tag
+    assert cli_schema.cut(whole, tag="nothing-has-this") is None

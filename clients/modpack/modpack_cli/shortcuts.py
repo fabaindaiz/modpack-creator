@@ -110,9 +110,15 @@ def register(app: typer.Typer) -> None:
     def add(ctx: typer.Context, modpack_id: ModpackId,
             refs: Annotated[list[str], typer.Argument(help="Modrinth projects, by slug or id.")],
             as_json: JsonOption = False, fields: FieldsOption = None) -> None:
-        """Add Modrinth projects to a modpack; all or nothing. Resolve again to see the result."""
+        """Add Modrinth projects to a modpack; all or nothing. Resolve again to see the result. A ref may hold several,
+        split by spaces or commas."""
         connection, printer = _start(ctx, as_json, fields)
-        call.run(connection, printer, Request("project_add", [f"id={modpack_id}"], body=json.dumps(refs)))
+        # A shell that does not split a variable (zsh) hands a whole list as one argument; no slug or id holds a
+        # space or a comma.
+        split = [part for ref in refs for part in ref.replace(",", " ").split()]
+        if not split:
+            raise CliError(Exit.USAGE, "add needs at least one Modrinth project, by slug or id")
+        call.run(connection, printer, Request("project_add", [f"id={modpack_id}"], body=json.dumps(split)))
 
     @app.command("build")
     def build(ctx: typer.Context, modpack_id: ModpackId, wait: WaitOption = False,

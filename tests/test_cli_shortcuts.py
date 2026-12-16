@@ -203,3 +203,15 @@ def test_no_link_or_another_rel_is_the_last_page() -> None:
 
     assert next_query(httpx.Headers({}), "/v1/modpack", None) is None
     assert next_query(httpx.Headers({"Link": '</v1/modpack?before=x>; rel="prev"'}), "/v1/modpack", None) is None
+
+
+def test_add_splits_a_ref_that_holds_several(harness: Harness) -> None:
+    # A shell that does not split a variable (zsh) hands the whole list as one argument.
+    ok(run(harness, "add", PACK_A, "sodium lithium", "iris,  modmenu"))
+    assert harness.modpacks.calls[-1][1][:2] == (PACK_A, ["sodium", "lithium", "iris", "modmenu"])
+
+
+def test_add_of_blank_refs_is_a_usage_error_before_anything_is_sent(harness: Harness) -> None:
+    sent = len(harness.transport.requests)
+    assert run(harness, "add", PACK_A, " ", ",").exit_code == Exit.USAGE
+    assert len(harness.transport.requests) == sent
