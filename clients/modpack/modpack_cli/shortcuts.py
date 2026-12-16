@@ -9,6 +9,7 @@ import typer
 from modpack_cli import call, jobs, paging
 from modpack_cli.call import Request, WaitOption, fetch_operation
 from modpack_cli.errors import CliError, Exit
+from modpack_cli.summary import summarize
 from modpack_cli.output import FieldsOption, JsonOption, Printer
 from modpack_cli.transport import Connection
 
@@ -17,7 +18,7 @@ SHORTCUTS: dict[str, tuple[str, ...]] = {
     "modpacks": ("bundle_find",),
     "modpack": ("bundle_get", "server_find"),
     "mods": ("mod_list",),
-    "resolve": ("modpack_resolve", "job_get"),
+    "resolve": ("modpack_resolve", "job_get", "mod_list"),
     "add": ("project_add",),
     "build": ("build_create", "job_get"),
     "job": ("job_get",),
@@ -99,12 +100,20 @@ def register(app: typer.Typer) -> None:
 
     @app.command("resolve")
     def resolve_(ctx: typer.Context, modpack_id: ModpackId, wait: WaitOption = False,
-                 timeout: jobs.TimeoutOption = jobs.DEFAULT_TIMEOUT, as_json: JsonOption = False,
-                 fields: FieldsOption = None) -> None:
+                 timeout: jobs.TimeoutOption = jobs.DEFAULT_TIMEOUT,
+                 summary: Annotated[bool, typer.Option(
+                     "--summary", help="Print the problems, the mods waiting for a server decision and the "
+                     "suggestions by title, and whether it is ready to build, instead of the lock.")] = False,
+                 as_json: JsonOption = False, fields: FieldsOption = None) -> None:
         """Resolve a modpack from the catalog. With --wait, when the catalog lacks something, follow the job that
         brings it and resolve again."""
         connection, printer = _start(ctx, as_json, fields)
-        printer.emit(resolve(connection, modpack_id, wait, timeout))
+        lock = resolve(connection, modpack_id, wait, timeout)
+        if summary and isinstance(lock, dict) and "entries" in lock:
+            _, _, listed = fetch_operation(connection, "mod_list", [f"id={modpack_id}"])
+            titles = listed.get("titles") if isinstance(listed, dict) else None
+            lock = summarize(lock, titles if isinstance(titles, dict) else {})
+        printer.emit(lock)
 
     @app.command("add")
     def add(ctx: typer.Context, modpack_id: ModpackId,
