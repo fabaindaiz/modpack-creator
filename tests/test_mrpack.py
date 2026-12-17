@@ -69,7 +69,11 @@ def test_each_type_goes_to_its_folder() -> None:
     built = index(entry("m"), entry("s", type="shader", env=None, server="exclude", filename="s.zip"),
                   entry("r", type="resourcepack", env=None, server="exclude", filename="r.zip"),
                   entry("d", type="datapack", env=None, filename="d.zip"))
-    assert [f["path"] for f in built["files"]] == ["mods/m.jar", "shaderpacks/s.zip", "resourcepacks/r.zip", "datapacks/d.zip"]
+    # A datapack goes into the world, where Minecraft loads it: `world` is the default level-name and Pterodactyl's
+    # (d-7985ee-94848e). The root's `datapacks/` was never loaded.
+    assert [f["path"] for f in built["files"]] == ["mods/m.jar", "shaderpacks/s.zip", "resourcepacks/r.zip",
+                                                   "world/datapacks/d.zip"]
+    assert validate_index(built) == []
 
 
 def test_the_server_side_is_the_builds_decision_and_the_client_side_comes_from_modrinth() -> None:

@@ -19,7 +19,8 @@ INDEX = "modrinth.index.json"
 ALLOWED_DOMAINS = {"cdn.modrinth.com", "github.com", "raw.githubusercontent.com", "gitlab.com"}
 DEPENDENCY_KEYS = {"fabric": "fabric-loader", "quilt": "quilt-loader", "neoforge": "neoforge", "forge": "forge"}
 KNOWN_DEPENDENCIES = {"minecraft", *DEPENDENCY_KEYS.values()}
-FOLDERS = {"mod": "mods", "shader": "shaderpacks", "resourcepack": "resourcepacks", "datapack": "datapacks"}
+# A datapack goes into the world, where Minecraft loads it; `world` is the default level-name (d-7985ee-94848e).
+FOLDERS = {"mod": "mods", "shader": "shaderpacks", "resourcepack": "resourcepacks", "datapack": "world/datapacks"}
 ENV_VALUES = {"required", "optional", "unsupported"}
 
 # The client side from Modrinth's environment. The server side is the build's own decision
