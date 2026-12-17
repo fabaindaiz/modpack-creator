@@ -562,3 +562,43 @@ def test_a_blocked_build_names_each_mod_by_its_title_and_by_its_id_without_one()
     assert caught.value.detail == ("This lock cannot be frozen: Supplementaries: sin versión para la versión del pack; "
                                    "Xaero's Minimap: whether it goes on the server is not decided yet; "
                                    "BBBB: whether it goes on the server is not decided yet")
+
+
+# d-7985ee-91fca5 (i-7985ee-f6a3f1): a required dependency for no loader the pack accepts.
+
+def foreign_dependency(**overrides: Any) -> Any:
+    """Zoomify's case: A (Fabric) requires K, whose project exists for Forge and NeoForge only."""
+    versions = [cand("A", "a", deps=(("K", None, "required"),)), cand("K", "k", loader="neoforge")]
+    found = catalog(*versions)
+    found.by_project["K"] = []  # its versions for Fabric: none
+    found.loaders = {"A": {"fabric"}, "K": {"forge", "neoforge"}}
+    return resolve(request("A", **overrides), found)
+
+
+def test_a_required_dependency_for_no_accepted_loader_is_left_out_with_a_notice() -> None:
+    lock = foreign_dependency()
+    assert lock.problems == [] and chosen(lock) == {"A": "a"}
+    [left] = lock.omitted
+    assert (left.project_id, left.requested_by) == ("K", ["A"])
+    assert "fabric" in left.detail
+
+
+def test_a_pack_that_requires_it_gets_the_problem_back() -> None:
+    lock = foreign_dependency(required={"K"})
+    assert lock.omitted == [] and [(p.kind, p.project_id) for p in lock.problems] == [("unresolvable", "K")]
+
+
+def test_a_dependency_whose_loaders_are_unknown_stays_a_problem() -> None:
+    # With no word from Modrinth on its loaders, it is not known to be foreign: nothing is left out silently.
+    versions = [cand("A", "a", deps=(("K", None, "required"),))]
+    found = catalog(*versions)
+    found.by_project["K"], found.types["K"] = [], "mod"
+    lock = resolve(request("A"), found)
+    assert lock.omitted == [] and [p.project_id for p in lock.problems] == ["K"]
+
+
+def test_a_mod_the_pack_asked_for_is_never_left_out() -> None:
+    found = catalog()
+    found.by_project["K"], found.types["K"], found.loaders = [], "mod", {"K": {"neoforge"}}
+    lock = resolve(request("K"), found)
+    assert lock.omitted == [] and [p.project_id for p in lock.problems] == ["K"]

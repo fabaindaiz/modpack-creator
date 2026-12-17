@@ -146,3 +146,16 @@ def test_deleting_a_rule_the_pack_does_not_have_is_refused(mongo: MongoRunner, p
     status, after = mongo(scenario)
     assert after == {"XXXX": "yyyy"}
     assert status == (404 if project_id == "NONE" else 422)
+
+
+# d-7985ee-91fca5: the dependencies a pack requires even when they exist for no loader it accepts.
+
+def test_required_dependencies_are_replaced_whole_and_checked_as_modrinth_ids(mongo: MongoRunner) -> None:
+    async def scenario() -> tuple[list[str], int, list[str]]:
+        service, bundle_id, _ = await bundle()
+        first = await service.bundle_update(bundle_id, ModpackBundlePatch(required_dependencies=["1vrSzlao"]), EDITOR)
+        with pytest.raises(HTTPException) as error:
+            await service.bundle_update(bundle_id, ModpackBundlePatch(required_dependencies=["a.b"]), EDITOR)
+        return first.required_dependencies, error.value.status_code, (await stored(bundle_id)).required_dependencies
+
+    assert mongo(scenario) == (["1vrSzlao"], 422, ["1vrSzlao"])

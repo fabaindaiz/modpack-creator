@@ -327,3 +327,29 @@ def test_a_datapack_modrinth_types_mod_resolves_as_a_datapack_on_the_server(mong
     problems, entries = mongo(scenario)
     assert problems == []
     assert entries == {"VoVJ47kN": ("datapack", "include")}
+
+
+def test_a_required_dependency_for_no_accepted_loader_is_left_out_unless_the_pack_requires_it(
+        mongo: MongoRunner) -> None:
+    # d-7985ee-91fca5, with Modrinth's recorded answers: Iris's versions require Sodium; here Sodium's project says it
+    # exists for NeoForge only, as KotlinLangForge does for the Fabric version of Zoomify.
+    async def scenario() -> tuple[list[str], list[str], list[str]]:
+        api = RecordedModrinthAPI()
+        for key in (SODIUM, "sodium"):
+            api.projects[key] = {**api.projects[key], "loaders": ["neoforge"]}
+        api.versions = [v for v in api.versions if v["project_id"] != SODIUM]
+        for version in api.versions:
+            if version["project_id"] == IRIS:
+                version["dependencies"] = [{"project_id": SODIUM, "version_id": None, "file_name": None,
+                                            "dependency_type": "required"}]
+        service, bundle_id = await bundle(api, "iris")
+        lock = await service.resolve_fetching(bundle_id)
+        from src.model.modpack import ModpackBundlePatch
+        await service.bundle_update(bundle_id, ModpackBundlePatch(required_dependencies=[SODIUM]), EDITOR)
+        again = await service.resolve_fetching(bundle_id)
+        return ([o.project_id for o in lock.omitted], [p.project_id or "" for p in lock.problems],
+                [p.project_id or "" for p in again.problems])
+
+    omitted, problems, required = mongo(scenario)
+    assert (omitted, problems) == ([SODIUM], [])
+    assert required == [SODIUM]

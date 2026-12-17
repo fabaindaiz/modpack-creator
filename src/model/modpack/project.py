@@ -128,6 +128,8 @@ class ModpackBundlePatch(BaseModel):
     server_decisions: Optional[dict[str, Optional[bool]]] = None
     # The bridges turned on (batch C, d-7985ee-a8d395): the whole list is replaced.
     secondary_loaders: Optional[list[str]] = None
+    # The dependencies required even for no accepted loader (d-7985ee-91fca5): the whole list is replaced.
+    required_dependencies: Optional[list[str]] = None
 
 # The fields of ModpackBundlePatch written key by key, and those where a null value removes the key.
 BUNDLE_KEYED_FIELDS = ("pins", "replacements", "server_decisions")
@@ -198,6 +200,13 @@ class ModpackBundle(AnswersItsId, Document):
     # Mods moved to their native versions («Pasar a nativa», d-7985ee-8e5f9e).
     native_only: list[str] = Field(default_factory=list, description="The Modrinth project ids of the mods moved "
                                    "from a bridge to their native versions.")
+    # Dependencies required even when they exist for no loader the pack accepts (d-7985ee-91fca5): left out with a
+    # notice by default, they stay problems while listed here.
+    required_dependencies: list[str] = Field(default_factory=list, description="The Modrinth project ids of "
+                                             "dependencies the modpack requires even when they exist for no loader "
+                                             "it accepts. By default such a dependency is left out with a notice "
+                                             "(the lock's `omitted`); listed here, it stays a problem that blocks the "
+                                             "build.")
 
     # Build pointers (i-7985ee-098611): latest follows the newest build; recommended moves only
     # when the admin moves it, and going back is moving it to an older build.

@@ -195,6 +195,9 @@ class Catalog:
     # The projects whose versions for the active bridges' loaders were fetched (d-7985ee-4fd88e):
     # only those with no native version that fits.
     bridged_loaded: set[str] = field(default_factory=set)
+    # Each known project's loaders on Modrinth, any version (d-7985ee-91fca5): a required dependency for none the
+    # pack accepts is left out with a notice. A project missing here has unknown loaders, and is never left out.
+    loaders: dict[str, set[str]] = field(default_factory=dict)
 
     @classmethod
     def of(cls, candidates: Iterable[Candidate], types: Optional[Mapping[str, str]] = None) -> "Catalog":
@@ -243,6 +246,11 @@ class ResolveRequest(BaseModel):
     # Projects the admin moved to their native versions («Pasar a nativa», d-7985ee-8e5f9e).
     native_only: set[str] = Field(default=set(), description="The Modrinth project ids moved from a bridge to their "
                                   "native versions.")
+    # Dependencies the pack requires even when they exist for no loader it accepts (d-7985ee-91fca5): they stay
+    # problems instead of being left out.
+    required: set[str] = Field(default=set(), description="The Modrinth project ids of dependencies the modpack "
+                               "requires even when they exist for no loader it accepts: they stay problems instead of "
+                               "being left out with a notice.")
     # Pinned projects whose version in use is the imported pack's own (O2): taken even when Modrinth
     # does not mark it for this Minecraft version or loader, and marked in the lock (`off_tags`).
     # An admin's pin that does not fit is still a problem.
@@ -359,6 +367,12 @@ class Suggestion(BaseModel):
                                     "or a shader that needs its loader.")
 
 
+class Omitted(BaseModel):
+    project_id: str = Field(description="The Modrinth project id left out.")
+    requested_by: list[str] = Field(description="The Modrinth project ids that declare it required.")
+    detail: str = Field(description="Why it was left out, in Spanish for people to read.")
+
+
 class Lock(BaseModel):
     entries: list[LockEntry] = Field(description="Every mod chosen, with its version and file, dependencies "
                                      "included.")
@@ -378,6 +392,10 @@ class Lock(BaseModel):
     # Projects resolved to a version outside the pack's channels through their channel exception.
     excepted: list[str] = Field(default=[], description="The Modrinth project ids resolved to a version outside the "
                                 "modpack's channels through their channel exception.")
+    # Required dependencies that exist for no loader the pack accepts, left out with a notice (d-7985ee-91fca5).
+    omitted: list[Omitted] = Field(default=[], description="Required dependencies left out because they exist for no "
+                                   "loader the modpack accepts, with who requires them: a notice, not a problem. "
+                                   "`required` in the modpack makes one a problem again.")
     # Projects with no native version that fits, whose versions for the active bridges' loaders
     # are still to fetch (d-7985ee-4fd88e).
     needs_bridged: set[str] = Field(default=set(), description="Modrinth project ids whose versions for the bridges' "
@@ -440,6 +458,7 @@ class _Run:
         self.exact = {project: _Exact(e.version_id, list(e.requested_by)) for project, e in exact.items()}
         self.chosen: dict[str, _Chosen] = {}
         self.problems: list[Problem] = []
+        self.omitted: list[Omitted] = []
         self.suggested: dict[str, list[str]] = {}
         self.incompatible: list[tuple[str, CandidateDependency]] = []
         self.needs_projects: set[str] = set()
@@ -544,6 +563,11 @@ class _Run:
             return self._take_from_floor(project_id, project_type, floor, allowed, reason, requester)
         if not allowed and project_id in self.request.channel_exceptions:
             allowed = self._excepted(project_id, project_type)
+        if not allowed and self._foreign(project_id, project_type, requester):
+            self.omitted.append(Omitted(project_id=project_id, requested_by=_asked(requester), detail=(
+                f"no existe para {', '.join(sorted(target.loaders_with_bridges(project_type)))}; se omitió. La pide "
+                f"{requester}")))
+            return None
         if not allowed:
             fitting = [c for c in self.catalog.by_project[project_id]
                        if self.request.target.fits(c, project_type)]
@@ -563,6 +587,14 @@ class _Run:
                 detail=f"{project_id} solo existe para {', '.join(sorted(best.loaders))}; la pide {requester}"))
             return None
         return self._take(best, reason, requester, exact=False)
+
+    def _foreign(self, project_id: str, project_type: str, requester: str) -> bool:
+        """A dependency (never what the pack asked for) whose project exists, on Modrinth, for no loader the pack
+        accepts, and that the pack does not require anyway (d-7985ee-91fca5). Unknown loaders are not foreign."""
+        loaders = self.catalog.loaders.get(project_id) or set()
+        return (requester != ADMIN and project_id not in self.request.projects and bool(loaders)
+                and project_id not in self.request.required
+                and not loaders & self.request.target.loaders_with_bridges(project_type))
 
     def _take_from_floor(self, project_id: str, project_type: str, floor: Candidate, allowed: list[Candidate],
                          reason: str, requester: str) -> Optional[Candidate]:
@@ -795,7 +827,7 @@ class _Run:
                     needs_projects=self.needs_projects, needs_types=self.needs_types,
                     needs_versions=self.needs_versions, needs_bridged=self.needs_bridged,
                     native_available=self.native_available, native_behind=self.native_behind,
-                    excepted=[p for p in self.chosen if p in self.excepted])
+                    excepted=[p for p in self.chosen if p in self.excepted], omitted=self.omitted)
 
 
 def resolve(request: ResolveRequest, catalog: Catalog) -> Lock:

@@ -58,7 +58,8 @@ BLOCKED_BUILD_RECENT = timedelta(minutes=1)
 # One request decides at most this many mods: a bigger one is a mistake or abuse.
 MAX_DECISIONS = 500
 # Fields of a bundle that a patch may leave out but never set to null: the bundle would not load.
-BUNDLE_NOT_NULL = ("name", "description", "version", "loader", "channels", "secondary_loaders", *BUNDLE_KEYED_FIELDS)
+BUNDLE_NOT_NULL = ("name", "description", "version", "loader", "channels", "secondary_loaders",
+                   "required_dependencies", *BUNDLE_KEYED_FIELDS)
 
 # What a catalog job hears as it goes: what it processes, done and total.
 Report = Callable[[str, int, int], Awaitable[None]]
@@ -664,6 +665,9 @@ class ModpackService():
             for key in sent.get(name) or {}:
                 if not MODRINTH_ID.fullmatch(key):
                     raise HTTP_422_UNPROCESSABLE_ENTITY(f"'{key}' is not a Modrinth project id")
+        for key in sent.get("required_dependencies") or []:
+            if not MODRINTH_ID.fullmatch(key):
+                raise HTTP_422_UNPROCESSABLE_ENTITY(f"'{key}' is not a Modrinth project id")
         new_pins = {p: v for p, v in (sent.get("pins") or {}).items() if v is not None}
         current = await self.modpackDB.bundle_get(bundle_id) \
             if is_key(actor) or sent.get("secondary_loaders") or new_pins else None
@@ -1359,6 +1363,9 @@ class ModpackService():
             # Who asked for a problem's mod and the other side of an incompatibility: its text names them.
             named += [r for x in resolution.lock.problems for r in x.requested_by]
             named += [x.conflict_with for x in resolution.lock.problems if x.conflict_with]
+            # The dependencies left out with a notice (d-7985ee-91fca5), and who requires them.
+            named += [x.project_id for x in resolution.lock.omitted]
+            named += [r for x in resolution.lock.omitted for r in x.requested_by]
         catalog = await fill_catalog(self.modrinthDB, self.modrinthAPI,
                                      [*pack, *dependencies, *sorted(requesters), *named], self.icon_deadline)
         # The newer versions are against the build the check looked at: only shown next to that
@@ -1934,7 +1941,7 @@ class ModpackService():
                           channels=frozenset(bundle.channels),
                           bridges=frozenset(k for k in bundle.secondary_loaders
                                             if find_bridge(k, str(bundle.loader.value), bundle.version))),
-            native_only=set(bundle.native_only),
+            native_only=set(bundle.native_only), required=set(bundle.required_dependencies),
             projects=[p.project_id for p in bundle.projects],
             origins={p.project_id: p.origin.value for p in bundle.projects},
             pins=bundle.pins, server_decisions=bundle.server_decisions, channel_exceptions=bundle.channel_exceptions,
@@ -2265,6 +2272,8 @@ class ModpackService():
             for project_id in wanted_types:
                 found = fetched.get(project_id) or stored.get(project_id)
                 catalog.types[project_id] = project_kind(found.project_type.value, found.loaders) if found else "unknown"
+                if found is not None and found.loaders:
+                    catalog.loaders[project_id] = set(found.loaders)
         if lock.needs_projects:
             needed = sorted(lock.needs_projects)
             if check:
