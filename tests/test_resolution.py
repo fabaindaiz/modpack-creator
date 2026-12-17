@@ -638,3 +638,12 @@ def test_a_blocked_detail_that_starts_with_the_id_gets_the_title_in_its_place() 
     with pytest.raises(BuildBlocked) as caught:
         _refuse_blocked(lock, {"AANobbMI": "Sodium"})
     assert caught.value.detail == "This lock cannot be frozen: Sodium solo existe para neoforge; la pide X"
+
+
+def test_a_fixed_request_keeps_the_digest_main_gave_it() -> None:
+    # The second round of the branch's review: the other digest tests rebuild the old digest from today's model, so a
+    # field added to ResolveRequest and left in the digest passes them. This value was computed with main's code
+    # (2026-12-17); a field that changes it makes every saved resolution read as stale.
+    fixed = ResolveRequest(target=Target(game_version="26.3", loader="fabric"), projects=["b", "a"],
+                           pins={"a": "a1"}, server_decisions={"b": True})
+    assert request_digest(fixed) == "32ef0b8b57131c3158ed372f3cf16fca978bffbdc280ba94eb1f7b0ea81bac01"
