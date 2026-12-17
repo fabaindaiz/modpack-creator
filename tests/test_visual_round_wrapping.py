@@ -170,7 +170,7 @@ def test_a_short_token_never_breaks_in_the_server_comparison() -> None:
         in_sync=False, client_only=set(),
         different_version=[(_Entry("sodium", "sod-1", "/mods/mod-10.jar"), _Entry("sodium", "sod-2"))],
         missing=[], extra=[_Entry("gone-mod", "gone-1", "/mods/mod-11.jar"), _Entry("other", "o-1", long_path)],
-        unknown=[], matching=[])
+        unknown=[], matching=[], untouched=[])
     html = templates.env.get_template("servers/_compare.html").render(
         comparison=comparison, titles={"gone-mod": "gone-mod"}, versions={}, build_number=2)
     for text in ("/mods/mod-10.jar", "/mods/mod-11.jar", "gone-mod", "sod-2"):

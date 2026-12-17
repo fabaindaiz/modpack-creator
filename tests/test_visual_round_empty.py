@@ -254,7 +254,7 @@ def render_template(name: str, **context: object) -> str:
 
 def test_the_compare_partial_says_there_is_no_difference() -> None:
     comparison = {"in_sync": True, "different_version": [], "missing": [], "extra": [], "unknown": [],
-                  "matching": [], "client_only": set()}
+                  "matching": [], "client_only": set(), "untouched": []}
     html = render_template("servers/_compare.html", comparison=comparison, build_number=4, titles={}, versions={})
     assert "Ninguna diferencia con el build 4." in html and "#git-compare" in html
     assert 'id="compare"' in html

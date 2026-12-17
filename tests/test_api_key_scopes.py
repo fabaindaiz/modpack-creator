@@ -190,6 +190,7 @@ INVENTORY: dict[str, tuple[tuple[Area, ...], Optional[str], Optional[str], bool]
     "ModpackService.bundle_get": ((M,), "read", "bundle_id", False),  # 3
     "ModpackService.bundle_update": ((M,), "edit", "bundle_id", False),  # 4 to 15 (the dangerous ones: task 6)
     "ModpackService.via_set": ((M,), "edit", "bundle_id", False),  # 16, 17
+    "ModpackService.required_dependency_set": ((M,), "edit", "bundle_id", False),  # 0.4.2, as bundle_update
     "ModpackService.bundle_replacement_delete": ((M,), "edit", "bundle_id", False),  # 18
     "ModpackService.project_find": ((M,), "read", "bundle_id", False),  # 19
     "ModpackService.project_add": ((M,), "edit", "bundle_id", False),  # 20, 21

@@ -116,6 +116,7 @@ NEUTRAL_USES: dict[str, str] = {
     "_macros.html:sin probar": "estado",  # VERDICTS["untested"] (d-7985ee-377535)
     "base.html:\"Operador\"": "dato",  # a role
     "base.html:\"Editor\"": "dato",
+    "servers/_compare.html:\"Del mundo\" if in_world else \"Sin tocar\"": "estado",  # Comparison.untouched (0.4.2)
     "home.html:Sin comparar": "estado",  # DRIFT["unknown"] (d-7985ee-377535)
     "home.html:Sin escaneo": "estado",  # DRIFT["none"]
     "modpacks/list.html:LOADERS.get(bundle.loader.value, bundle.loader.value | capitalize)": "dato",
