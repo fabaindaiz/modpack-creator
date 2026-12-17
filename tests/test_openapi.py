@@ -1058,3 +1058,15 @@ def test_a_document_read_from_the_base_always_answers_its_id() -> None:
     assert "_id" not in answered["PterodactylServer"].get("required", [])
     bodies = [ref for _, _, op in operations(schema()) for ref in _refs(op.get("requestBody", {}))]
     assert [b for b in bodies if b in READ_FROM_THE_BASE] == []
+
+
+def test_a_replacement_is_described_as_acting_on_dependencies() -> None:
+    """d-7985ee-1187f0: a null replacement does not take out a mod the pack asked for; the descriptions said it «drops
+    the mod». They say what it does, and send a mod of the pack to `project_remove`."""
+    ops = by_operation_id()
+    for op_id in ("bundle_update", "bundle_replacement_delete"):
+        description = ops[op_id]["description"]
+        assert "drop the mod" not in description, op_id
+        assert "dependenc" in description and "project_remove" in description, op_id
+    field = schema()["components"]["schemas"]["ModpackBundle"]["properties"]["replacements"]["description"]
+    assert "dependenc" in field and "project_remove" in field

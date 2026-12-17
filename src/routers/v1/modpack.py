@@ -123,7 +123,8 @@ async def bundle_update(
         actor: Actor = Depends(get_current_actor)
         ):
     """Change the fields sent and leave the rest; in `pins` and `server_decisions` a null removes the key, and in
-    `replacements` a null means «drop the mod». Needs a session, or an API key with edit in Modpacks that reaches this
+    `replacements` a null leaves that dependency out of the resolution; a replacement acts on dependencies only, so a
+    mod the pack asked for is taken out with `project_remove`. Needs a session, or an API key with edit in Modpacks that reaches this
     modpack. A pin older than the mod's floor (the build in force, a linked server) is a 409 `downgrade_refused` unless
     `confirm_downgrade=true`. No API key changes the loader, the Minecraft version, a loader version already set or the
     bridges, confirms a step back, or makes client-only a mod that runs: each is a 403 `dangerous_action`."""
@@ -168,7 +169,8 @@ async def bundle_replacement_delete(
         ):
     """Remove the modpack's own replacement rule for one mod, so the global rule, if any, applies again. Needs a
     session, or an API key with edit in Modpacks that reaches this modpack. It does not touch the global rules; and in
-    `bundle_update`, a null replacement means «drop the mod», not «remove the rule»."""
+    `bundle_update`, a null replacement means «leave this dependency out», not «remove the rule». A replacement acts on
+    dependencies only: a mod the pack asked for is taken out with `project_remove`."""
     return await modpack.bundle_replacement_delete(bundle_id=id, project_id=project_id, actor=actor)
 
 @router.get("/modpack/{id}/project", response_model=list[PackProject], responses=errors(403, 404, 422))

@@ -176,11 +176,12 @@ class ModpackBundle(AnswersItsId, Document):
     # the removal carries (review, 2026-10-26). Absent (every pack stored before) reads as 0.
     pin_revs: dict[str, int] = Field(default_factory=dict, description="The last revision of each pin record, by "
                                      "Modrinth project id; kept when the mod is removed.")
-    # Modrinth project id → substitute project id, or None to drop it. Added to the global
+    # Modrinth project id of a dependency → substitute project id, or None to drop it (d-7985ee-1187f0). Added to the global
     # rules, and wins over them for the same project (d-7985ee-86fffa).
     replacements: dict[str, Optional[str]] = Field(default_factory=dict, description="This modpack's replacement "
-                                                   "rules: Modrinth project id to the project used instead, or null to "
-                                                   "leave it out; they win over the global ones.")
+                                                   "rules for dependencies: Modrinth project id to the project used "
+                                                   "instead, or null to leave it out; they win over the global ones. A "
+                                                   "mod the pack asked for is taken out with `project_remove`.")
     # Modrinth project id → whether an ambiguous mod goes on the server (d-7985ee-f0c7a6).
     server_decisions: dict[str, bool] = Field(default_factory=dict, description="Whether each mod that may or may "
                                               "not run on a server goes on it, by Modrinth project id.")
