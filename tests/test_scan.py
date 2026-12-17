@@ -242,6 +242,15 @@ def test_a_world_datapack_modrinth_knows_of_a_project_outside_the_bundle_is_left
     assert unexplained(result, ["A"], []).foreign == []
 
 
+def test_a_datapack_the_resolution_added_as_a_dependency_counts_as_the_builds() -> None:
+    # A dependency is in the lock, not in the bundle's projects: its datapack is the build's own, not untouched.
+    dep = in_world("dep.zip", project_id="DEP", version_id="d1")
+    result = compare([dep], [lock_entry("TOP", "t1"), {**lock_entry("DEP", "d1"), "project_type": "datapack"}],
+                     bundle_projects=["TOP"])
+    assert result.untouched == [] and [e.project_id for e in result.missing] == ["TOP"]
+    assert [f.path for f in result.matching] == ["/world/datapacks/dep.zip"]
+
+
 def test_an_unknown_zip_in_mods_is_left_untouched_and_does_not_block() -> None:
     stray = scanned("stray.zip", status="unknown", project_id=None, version_id=None)
     big = scanned("big.zip", status="too_large", project_id=None, version_id=None, sha1=None, sha512=None)

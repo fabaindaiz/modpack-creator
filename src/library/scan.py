@@ -215,14 +215,15 @@ def compare(files: Iterable[ScanFile], lock_entries: Iterable[Any],
     :param local_files: The build's local files: a file with one of their sha512 is explained.
     :param claimed: Jars the admin confirmed as a project: compared as that project, at a version
         that is never the build's.
-    :param bundle_projects: The bundle's project ids; by default, those of the build's lock.
+    :param bundle_projects: The bundle's project ids, added to those of the build's lock (its dependencies included).
     """
     local = {f.sha512 for f in local_files}
     claims = {c.sha512: c.project_id for c in claimed}
     expected = [ExpectedEntry.model_validate(e if isinstance(e, Mapping) else e.model_dump())
                 for e in lock_entries]
     by_project = {e.project_id: e for e in expected if e.server == "include"}
-    ours = set(bundle_projects) if bundle_projects is not None else {e.project_id for e in expected}
+    # The build's own projects count too: a dependency the resolution added is in the lock, not in the bundle.
+    ours = {e.project_id for e in expected} | set(bundle_projects or [])
     seen: set[str] = set()
     result = Comparison(matching=[], different_version=[], missing=[], extra=[], unknown=[])
     for file in files:
