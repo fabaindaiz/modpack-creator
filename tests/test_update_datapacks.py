@@ -149,15 +149,15 @@ def test_a_dry_run_logs_the_world_folders_it_would_make() -> None:
 
 def test_the_scan_lists_a_jar_datapack_in_world_datapacks_and_a_zip_in_mods() -> None:
     # A datapack whose file is a .jar goes to world/datapacks too, so the scan lists it there; and a .zip
-    # in mods/ (0.4.1 put datapacks there) is listed, so the comparison reports it.  # privacy-allow: versión propia del proyecto (d-7985ee-05e5f5)
+    # in mods/ (0.4.1 put datapacks there) is listed, so the comparison reports it. # privacy-allow: versión propia del proyecto (d-7985ee-05e5f5)
     panel = StatefulPanel({"/mods/a.jar": b"a", "/mods/d.zip": b"d", "/world/datapacks/j.jar": b"j"})
     servers = PterodactylService(cast(Any, panel), *(cast(Any, None) for _ in range(5)))
     listing = asyncio.run(servers._listing("1a2b", "/mods"))
     assert [f.path for f in listing] == ["/mods/a.jar", "/mods/d.zip", "/world/datapacks/j.jar"]
 
 
-# Solo los archivos de los proyectos del bundle frenan una actualización o se mueven (0.4.2): lo demás que el  # privacy-allow: versión propia del proyecto (d-7985ee-05e5f5)
-# escaneo ve en `world/datapacks`, y todo `.zip` de mods/ que no es del bundle, antes de 0.4.2 ni se listaba, y  # privacy-allow: versión propia del proyecto (d-7985ee-05e5f5)
+# Solo los archivos de los proyectos del bundle frenan una actualización o se mueven (0.4.2): lo demás que el # privacy-allow: versión propia del proyecto (d-7985ee-05e5f5)
+# escaneo ve en `world/datapacks`, y todo `.zip` de mods/ que no es del bundle, antes de 0.4.2 ni se listaba, y # privacy-allow: versión propia del proyecto (d-7985ee-05e5f5)
 # una actualización pasaba. Sigue pasando, y no se toca.
 
 

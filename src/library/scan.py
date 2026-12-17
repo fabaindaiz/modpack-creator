@@ -25,7 +25,7 @@ DATAPACK_DIRECTORY = f"/{folder('datapack')}"
 
 # The file types a scan lists in each folder. The update puts a datapack's file in the datapacks folder
 # whatever its name, so that folder lists every type a Modrinth datapack ships (`.zip`, and a `.jar` of a
-# datapack packaged as a mod); /mods lists `.zip` too, where 0.4.1 put datapacks and Forge loads mods.  # privacy-allow: versión propia del proyecto (d-7985ee-05e5f5)
+# datapack packaged as a mod); /mods lists `.zip` too, where 0.4.1 put datapacks and Forge loads mods. # privacy-allow: versión propia del proyecto (d-7985ee-05e5f5)
 SCANNED_SUFFIXES: dict[str, tuple[str, ...]] = {"/mods": (".jar", ".zip"), DATAPACK_DIRECTORY: (".zip", ".jar")}
 
 ScanStatus = Literal["identified", "unknown", "too_large"]
@@ -181,7 +181,7 @@ class Comparison(BaseModel):
     # The projects whose files the update compares, moves and waits for (compare's `ours`), so that `unexplained`
     # explains the same ones; not part of the answer.
     _own: set[str] = PrivateAttr(default_factory=set)
-    # What the update never touches nor waits for (0.4.2): before it, the scan read only the jars of /mods, and  # privacy-allow: versión propia del proyecto (d-7985ee-05e5f5)
+    # What the update never touches nor waits for (0.4.2): before it, the scan read only the jars of /mods, and # privacy-allow: versión propia del proyecto (d-7985ee-05e5f5)
     # none of these stopped an update. Never in `unexplained` nor in `in_sync`, nor in the drift message.
     untouched: list[ScanFile] = Field(default=[], description="The files that are not of a bundle project and that "
                                       "the scan reads beyond the jars of /mods: in the world's datapacks folder, "
@@ -232,7 +232,7 @@ def compare(files: Iterable[ScanFile], lock_entries: Iterable[Any],
     seen: set[str] = set()
     result = Comparison(matching=[], different_version=[], missing=[], extra=[], unknown=[])
     result._own = ours
-    # The jars of /mods first, as before 0.4.2: a file read beyond them never takes a jar's place (sorted is stable).  # privacy-allow: versión propia del proyecto (d-7985ee-05e5f5)
+    # The jars of /mods first, as before 0.4.2: a file read beyond them never takes a jar's place (sorted is stable). # privacy-allow: versión propia del proyecto (d-7985ee-05e5f5)
     for file in sorted(files, key=_beyond_mod_jars):
         if file.status == "unknown" and file.sha512 in claims:
             file = file.model_copy(update={"status": "identified", "project_id": claims[file.sha512]})
@@ -294,7 +294,7 @@ def unexplained(comparison: Comparison, bundle_projects: Iterable[str], kept_sha
     What stops an update to the compared build, and what importing would bring.
 
     :param bundle_projects: The bundle's project ids: an extra of one of them is a copy to remove,
-        explained; so is an extra the scan read beyond the jars of /mods (0.4.2) of a project the  # privacy-allow: versión propia del proyecto (d-7985ee-05e5f5)
+        explained; so is an extra the scan read beyond the jars of /mods (0.4.2) of a project the # privacy-allow: versión propia del proyecto (d-7985ee-05e5f5)
         comparison counted as the modpack's own. The jars of /mods keep the rule they had.
     :param kept_sha512s: The sha512 of the bundle's local and claimed files: an unknown jar with
         one of them is in the pack, though not in this build.

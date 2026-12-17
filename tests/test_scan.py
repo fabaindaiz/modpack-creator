@@ -234,7 +234,7 @@ def test_a_world_datapack_modrinth_does_not_know_is_left_untouched() -> None:
 
 
 def test_a_world_datapack_modrinth_knows_of_a_project_outside_the_bundle_is_left_untouched() -> None:
-    # A world's datapack downloaded from Modrinth by hand: before 0.4.2 the scan never saw it, and an update  # privacy-allow: versión propia del proyecto (d-7985ee-05e5f5)
+    # A world's datapack downloaded from Modrinth by hand: before 0.4.2 the scan never saw it, and an update # privacy-allow: versión propia del proyecto (d-7985ee-05e5f5)
     # went through. It neither blocks nor moves.
     theirs = in_world("terralith.zip", project_id="T", version_id="t1")
     result = compare([theirs], [lock_entry("A", "a1")], bundle_projects=["A"])
@@ -271,7 +271,7 @@ def test_a_client_only_dependency_datapack_on_the_server_is_left_untouched() -> 
 
 
 def test_a_second_jar_of_a_dependency_in_mods_still_blocks_as_before() -> None:
-    # The jars of /mods keep the rule they had before 0.4.2: an extra of a project outside the bundle blocks.  # privacy-allow: versión propia del proyecto (d-7985ee-05e5f5)
+    # The jars of /mods keep the rule they had before 0.4.2: an extra of a project outside the bundle blocks. # privacy-allow: versión propia del proyecto (d-7985ee-05e5f5)
     dep, old = scanned("dep.jar", project_id="DEP", version_id="d1"), scanned("dep-old.jar", project_id="DEP", version_id="d0")
     result = compare([dep, old], [lock_entry("TOP", "t1"), lock_entry("DEP", "d1")], bundle_projects=["TOP"])
     assert [f.path for f in result.extra] == ["/mods/dep-old.jar"]
@@ -306,7 +306,7 @@ def test_a_zip_in_mods_of_a_project_outside_the_bundle_is_left_untouched_and_doe
 
 
 def test_a_datapack_of_the_bundle_the_build_dropped_left_in_mods_is_extra() -> None:
-    # 0.4.1 put datapacks in mods/: one of the bundle the build no longer has is reported as extra, as a  # privacy-allow: versión propia del proyecto (d-7985ee-05e5f5)
+    # 0.4.1 put datapacks in mods/: one of the bundle the build no longer has is reported as extra, as a # privacy-allow: versión propia del proyecto (d-7985ee-05e5f5)
     # dropped mod is, so the update moves it to mods.old.
     result = compare([scanned("gone.zip", project_id="G", version_id="g1")], [lock_entry("A", "a1")],
                      bundle_projects=["A", "G"])
