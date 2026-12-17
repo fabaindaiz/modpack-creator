@@ -885,7 +885,7 @@ así que el datapack bloquea el build. El arreglo propuesto: un proyecto cuyos l
   Modrinth. Lo prueban `tests/test_resolution.py` y `tests/test_resolution_service.py`, con la respuesta grabada de
   BlazeandCave. Que el datapack funcione en un servidor depende de i-7985ee-1b2d15.
 
-### Un datapack del `.mrpack` queda donde el servidor no lo carga — Decidida (2026-12-17), por hacer en el próximo release (d-7985ee-d2ef16) · i-7985ee-1b2d15
+### Un datapack del `.mrpack` queda donde el servidor no lo carga — Hecha en la rama (2026-12-17), sale en el próximo release (d-7985ee-d2ef16) · i-7985ee-1b2d15
 `mrpack_index` pone un datapack en `datapacks/`, en la raíz de la instancia (`FOLDERS` en `src/library/mrpack.py`).
 Minecraft solo carga los datapacks de `<level-name>/datapacks/`, y ni un servidor ni un cliente miran la carpeta de la
 raíz. Hoy el datapack llega al servidor, pero no hace nada. Opciones: (1, la recomendada) `world/datapacks/` en el
@@ -895,7 +895,7 @@ pero un servidor con otro `level-name` no lo carga. (2) Que la actualización de
 raíz y que el pack incluya un mod de datapacks globales; no cuesta código, pero agrega una dependencia a cada pack que
 use un datapack.
 
-### Una dependencia requerida de otro loader bloquea el lock — Decidida (2026-12-17), por hacer en el próximo release (d-7985ee-d2ef16) · i-7985ee-f6a3f1
+### Una dependencia requerida de otro loader bloquea el lock — Hecha en la rama (2026-12-17), sale en el próximo release (d-7985ee-d2ef16) · i-7985ee-f6a3f1
 Del mismo pack: la versión `fabric`+`neoforge` de Zoomify declara como requerido KotlinLangForge
 (`1vrSzlao`), que solo existe para Forge y NeoForge. En un pack Fabric, el resolvedor lo pide y queda `unresolvable`,
 y el build se bloquea por una dependencia que el loader del pack nunca carga. Opciones: (1, la recomendada) una
@@ -903,12 +903,12 @@ dependencia requerida cuyo proyecto no tiene ningún loader que el pack acepte s
 no como problema; unos 60 min con test. (2) Dejarlo como problema y que el dueño lo salve con un reemplazo que quita el
 mod; no cuesta código, pero cada pack Fabric con un mod multi-loader así lo vuelve a encontrar.
 
-### El detalle de `build_blocked` no nombra el proyecto que no se resuelve — Decidida (2026-12-17), por hacer en el próximo release (d-7985ee-d2ef16) · i-7985ee-74d737
+### El detalle de `build_blocked` no nombra el proyecto que no se resuelve — Hecha en la rama (2026-12-17), sale en el próximo release (d-7985ee-d2ef16) · i-7985ee-74d737
 En el servidor desplegado, el 409 de `build_create` repite «sin versión para <versión> con fabric en los canales release;
 pedido por admin» una vez por proyecto, sin decir cuál. La versión con `problems` y `undecided` estructurados lo
 arregla para un programa; queda el texto, que una persona lee. Que cada línea empiece por el título o el id. Unos 20 min.
 
-### Un reemplazo `null` no quita un mod que pidió el pack — Decidida (2026-12-17), por hacer en el próximo release (d-7985ee-d2ef16) · i-7985ee-762ae8
+### Un reemplazo `null` no quita un mod que pidió el pack — Hecha en la rama (2026-12-17), sale en el próximo release (d-7985ee-d2ef16) · i-7985ee-762ae8
 `bundle_update` dice que en `replacements` un `null` significa «quitar el mod». Pero un `null` sobre un proyecto que
 el pack pidió (origen `admin`) no lo quita: la resolución sigue intentando resolverlo y el problema sigue. Solo
 funciona con una dependencia. Lo encontró el primer pack armado con el CLI, que tuvo que usar `project_remove`.
@@ -919,6 +919,21 @@ pack se quita con `project_remove`; unos 10 min. (2) Que el resolvedor también 
 ### El error de un `--body @archivo` no dice dónde buscó — Hecha en la rama `cli/older-server-and-refs` (2026-12-16) · i-7985ee-9766cf
 Con una ruta relativa corrida desde otra carpeta, «Cannot read the body file x.json» no decía contra qué carpeta se
 leyó. Ahora el error da también la ruta absoluta, y `~` se expande. Test en `tests/test_cli_call.py`.
+
+### La instalación desde el panel pone un datapack en `/mods` — Abierta, sin decidir (2026-12-17) · i-7985ee-95f006
+Lo encontró la implementación de d-7985ee-94848e. La actualización de un servidor (`src/services/update.py`) compara
+y copia a `/mods` todo lo que el build lleva al servidor, datapacks incluidos (`compare` en `src/library/scan.py`
+cuenta cada entrada con `server` `include`). Hasta el arreglo de i-7985ee-479112 ningún datapack se resolvía como
+tal, así que nunca pasó. Ahora un datapack terminaría como `.zip` en `/mods`, donde Fabric no lo carga, y el escaneo lo
+vería faltar siempre. Opciones: (1, la recomendada) que la actualización lleve los datapacks a `/world/datapacks`, como
+el `.mrpack` (d-7985ee-94848e), y que el escaneo mire esa carpeta para ellos; unos 2 h con tests, porque toca la
+preparación, el cambio de carpetas y el escaneo. (2) Que la actualización los deje fuera y avise, y que el dueño los
+suba a mano; unos 30 min, pero un datapack nunca queda al día solo.
+
+### El aviso de una dependencia omitida no se ve en el panel — Abierta (2026-12-17) · i-7985ee-fdbb5b
+d-7985ee-91fca5 deja la omisión en el lock (`omitted`) y en `modpack resolve --summary`, y el pack la puede exigir con
+`required_dependencies` en `bundle_update`. El panel todavía no la muestra, ni tiene un botón «exigirla». Unos 90 min:
+un aviso en la lista de mods, junto a los problemas, con el botón.
 
 ### Docker y podman más estrechos fuera del sandbox — Planeada, sin decidir (2026-12-08) · i-7985ee-77b400
 `bundle.py check-local` avisa que `docker *` y `podman *` corren fuera del sandbox (`excludedCommands`), donde un
