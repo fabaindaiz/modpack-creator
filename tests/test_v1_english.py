@@ -62,6 +62,9 @@ PANEL_SAME: list[tuple[str, str]] = [
      "No se puede congelar este lock: la resolución no terminó"),
     ("This lock cannot be frozen: P3: whether it goes on the server is not decided yet",
      "No se puede congelar este lock: P3: falta decidir si va en el servidor"),
+    # d-7985ee-dc3f20: the mod by its title, which may hold spaces and an apostrophe.
+    ("This lock cannot be frozen: Xaero's Minimap: whether it goes on the server is not decided yet",
+     "No se puede congelar este lock: Xaero's Minimap: falta decidir si va en el servidor"),
     ("This lock cannot be frozen: sin versión para 1.21.1",
      "No se puede congelar este lock: sin versión para 1.21.1"),
     ("A normal build is already in progress: wait for it to finish to build an unapproved one.",

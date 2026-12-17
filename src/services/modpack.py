@@ -68,12 +68,16 @@ class _NeedsModrinth(Exception):
     """Resolving from the catalog alone is not enough: something must come from Modrinth."""
 
 
-def _refuse_blocked(lock: Lock) -> None:
+def _refuse_blocked(lock: Lock, titles: Optional[dict[str, str]] = None) -> None:
     """BuildBlocked if the lock is not complete, has problems, or has mods whose place on the server
-    waits for the admin: a build is something that can be deployed as it is."""
+    waits for the admin: a build is something that can be deployed as it is. Each reason starts with its mod's title,
+    its id when `titles` lacks it (d-7985ee-dc3f20)."""
     if not lock.complete or lock.problems or lock.undecided:
-        reasons = [p.detail for p in lock.problems]
-        reasons += [f"{e.project_id}: whether it goes on the server is not decided yet" for e in lock.undecided]
+        def named(project_id: Optional[str]) -> str:
+            return (titles or {}).get(project_id or "", project_id or "")
+
+        reasons = [f"{named(p.project_id)}: {p.detail}" if p.project_id else p.detail for p in lock.problems]
+        reasons += [f"{named(e.project_id)}: whether it goes on the server is not decided yet" for e in lock.undecided]
         if not lock.complete:
             reasons.append("the resolution did not finish")
         raise BuildBlocked("This lock cannot be frozen: " + "; ".join(reasons), lock,
@@ -2393,7 +2397,7 @@ class ModpackService():
             pass
         else:
             await self._resolution_save(bundle, request, lock)
-            _refuse_blocked(lock)
+            _refuse_blocked(lock, await self._blocked_titles(lock))
         key = f"build:{bundle_id}"
         payload: dict[str, Any] = {"bundle_id": bundle_id, **({"test": True} if test else {})}
         try:
@@ -2456,6 +2460,13 @@ class ModpackService():
 
         await context.step("build", run)
 
+    async def _blocked_titles(self, lock: Lock) -> dict[str, str]:
+        """The catalog's titles of the mods a blocked build names (d-7985ee-dc3f20); none when it is not blocked."""
+        named = {p.project_id for p in lock.problems if p.project_id} | {e.project_id for e in lock.undecided}
+        if not named:
+            return {}
+        return {p.project_id: p.title for p in await self.modrinthDB.project_find_by_modrinth_id(sorted(named))}
+
     async def build_create(self, bundle_id: str, actor: Actor, report: Optional[Report] = None,
                            job_id: Optional[str] = None, test: bool = False) -> ModpackBuild:
         """
@@ -2481,7 +2492,7 @@ class ModpackService():
         if await self._reread_versions([e.version_id for e in lock.entries]):
             lock = await self._resolve(request, report=report)
         await self._resolution_save(bundle, request, lock)
-        _refuse_blocked(lock)
+        _refuse_blocked(lock, await self._blocked_titles(lock))
         if report is not None:
             await report("Congelando el build", 1, 1)
         loader_version = bundle.loader_version or await self._loader_version(str(bundle.loader.value), bundle.version)

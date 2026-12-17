@@ -213,7 +213,7 @@ MESSAGES: list[tuple[re.Pattern[str], str]] = [
     # entry passes the problems as they are. Several undecided mods, or a mix, keep their English pieces.
     (re.compile(r"This lock cannot be frozen: the resolution did not finish"),
      "No se puede congelar este lock: la resolución no terminó"),
-    (re.compile(r"This lock cannot be frozen: (\S+): whether it goes on the server is not decided yet"),
+    (re.compile(r"This lock cannot be frozen: ([^;]+): whether it goes on the server is not decided yet"),
      "No se puede congelar este lock: {0}: falta decidir si va en el servidor"),
     (re.compile(r"This lock cannot be frozen: (.+)"), "No se puede congelar este lock: {0}"),
     (re.compile(r"A normal build is already in progress: wait for it to finish to build an unapproved one"),

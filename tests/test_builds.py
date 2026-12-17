@@ -215,18 +215,22 @@ def test_undecided_build_raises_build_blocked_still_a_409(mongo: MongoRunner) ->
 
     status, only_undecided, undecided, detail, _ = mongo(scenario)
     assert status == 409 and only_undecided and undecided == [IRIS]
-    assert detail == f"This lock cannot be frozen: {IRIS}: whether it goes on the server is not decided yet"
+    # d-7985ee-dc3f20: by its title, from the catalog.
+    assert detail == "This lock cannot be frozen: Iris Shaders: whether it goes on the server is not decided yet"
 
 
 def test_a_lock_with_problems_is_blocked_but_not_only_undecided(mongo: MongoRunner) -> None:
-    async def scenario() -> bool:
+    async def scenario() -> tuple[bool, str]:
         service, bundle_id = await empty_bundle(pins={IRIS: "no-such-version"})
         await service.project_add(bundle_id, ["iris"], ProjectOrigin.pack, actor=EDITOR)
         with pytest.raises(BuildBlocked) as caught:
             await service.build_create(bundle_id, actor=EDITOR)
-        return caught.value.only_undecided
+        return caught.value.only_undecided, caught.value.detail
 
-    assert mongo(scenario) is False
+    only_undecided, detail = mongo(scenario)
+    assert only_undecided is False
+    # d-7985ee-dc3f20: each problem starts with its mod's title.
+    assert detail.startswith("This lock cannot be frozen: Iris Shaders: ")
 
 
 def test_two_builds_created_at_once_get_different_numbers(mongo: MongoRunner) -> None:

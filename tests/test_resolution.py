@@ -542,3 +542,23 @@ def test_a_project_whose_only_loader_is_datapack_is_a_datapack_whatever_modrinth
     assert project_kind("mod", ["datapack", "fabric"]) == "mod"
     assert project_kind("mod", []) == "mod"
     assert project_kind("shader", ["iris"]) == "shader"
+
+
+def test_a_blocked_build_names_each_mod_by_its_title_and_by_its_id_without_one() -> None:
+    # d-7985ee-dc3f20.
+    import pytest
+
+    from src.exceptions import BuildBlocked
+    from src.library.resolution import Lock, LockEntry, Problem
+    from src.services.modpack import _refuse_blocked
+    lock = Lock(entries=[LockEntry(project_id="AAAA", version_id="v", version_number="1", file=None,
+                                   environment="client_or_server", server="admin", reason="pedido", requested_by=[]),
+                         LockEntry(project_id="BBBB", version_id="v", version_number="1", file=None,
+                                   environment="client_or_server", server="admin", reason="pedido", requested_by=[])],
+                problems=[Problem(kind="unresolvable", project_id="CCCC", detail="sin versión para la versión del pack")],
+                suggestions=[], needs_projects=set(), needs_types=set(), needs_versions=set())
+    with pytest.raises(BuildBlocked) as caught:
+        _refuse_blocked(lock, {"AAAA": "Xaero's Minimap", "CCCC": "Supplementaries"})
+    assert caught.value.detail == ("This lock cannot be frozen: Supplementaries: sin versión para la versión del pack; "
+                                   "Xaero's Minimap: whether it goes on the server is not decided yet; "
+                                   "BBBB: whether it goes on the server is not decided yet")
