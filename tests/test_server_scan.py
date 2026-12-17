@@ -118,7 +118,7 @@ def test_a_scan_identifies_known_jars_and_reports_the_rest(mongo: MongoRunner) -
     assert files == {"/mods/fabric-api.jar": ("identified", FABRIC_API_VERSIONS[0]),
                      "/mods/handmade.jar": ("unknown", None)}
     # Solo lecturas: listar y bajar los dos jars; el .txt y el directorio, ni se bajan.
-    assert calls == ["list /mods", "download /mods/fabric-api.jar", "download /mods/handmade.jar"]
+    assert calls == ["list /mods", "list /world/datapacks", "download /mods/fabric-api.jar", "download /mods/handmade.jar"]
     assert FABRIC_API_VERSIONS[0] in stored
 
 
@@ -449,8 +449,8 @@ def test_a_restore_since_the_last_scan_makes_the_next_scan_full(mongo: MongoRunn
         return quiet_calls, list(panel.calls), quiet.full, restored.full
 
     quiet_calls, restored_calls, quiet_full, restored_full = mongo(scenario)
-    assert quiet_calls == ["activity", "list /mods"] and quiet_full is False
-    assert restored_calls == ["activity", "list /mods", "download /mods/fabric-api.jar"] and restored_full is True
+    assert quiet_calls == ["activity", "list /mods", "list /world/datapacks"] and quiet_full is False
+    assert restored_calls == ["activity", "list /mods", "list /world/datapacks", "download /mods/fabric-api.jar"] and restored_full is True
 
 
 def test_when_the_activity_cannot_be_read_the_scan_is_full(mongo: MongoRunner) -> None:

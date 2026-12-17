@@ -16,7 +16,7 @@ from src.library.jarmeta import ModMetadata, read_mod_metadata
 from src.library.pins import PIN_WRITE_TRIES, pack_target, server_origins, server_origins_dropped
 from src.library.resolution import CHANNEL_RANK, EXCEPTION_CHANNELS, Candidate
 from src.library.utils import MODRINTH_ID
-from src.library.scan import ClaimedFile, Comparison, ListedFile, LocalFile, ScanFile, compare, drift_message, plan_scan
+from src.library.scan import DATAPACK_DIRECTORY, ClaimedFile, Comparison, ListedFile, LocalFile, ScanFile, compare, drift_message, plan_scan
 from src.model.modpack import ModpackBundle, PackProject, ProjectOrigin
 from src.model.modrinth import ModrinthProject, ModrinthVersion
 from src.model.pterodactyl import BundleForServer, PanelServers, ImportCandidate, ImportResult, ProjectCandidate, PterodactylFile, PterodactylServer, ServerScan
@@ -310,10 +310,7 @@ class PterodactylService():
         else:
             reason = await self._restored_since(server.identifier, previous)
         full = reason is not None
-        listing = [ListedFile(path=f"{directory.rstrip('/')}/{f.name}", size=f.size, modified_at=f.modified_at,
-                              created_at=f.created_at)
-                   for f in await self.pterodactylAPI.server_files(server.identifier, directory)
-                   if f.is_file and not f.is_symlink and f.name.endswith(".jar")]
+        listing = await self._listing(server.identifier, directory)
         kept, to_hash, too_large = plan_scan(listing, previous.files if previous else [], full, SCAN_MAX_BYTES)
         seeded = [ScanFile(**f.model_dump(), status="unknown", sha1=seeds[f.path][1], sha512=seeds[f.path][2],
                            confirmed=False)
@@ -337,6 +334,24 @@ class PterodactylService():
         if actor is not None:
             await self.audit.record(actor, "server.scan", _target(server_id), {"directory": directory, "full": full})
         return stored
+
+    async def _listing(self, identifier: str, directory: str) -> list[ListedFile]:
+        """The files a scan of `directory` reads: its jars and, for /mods, the zips of the world's
+        datapacks folder, where the update puts a build's datapacks (d-7985ee-af0efd). A server with no
+        such folder (Wings' 404) has no datapacks."""
+        async def files(folder: str, suffix: str) -> list[ListedFile]:
+            return [ListedFile(path=f"{folder.rstrip('/')}/{f.name}", size=f.size, modified_at=f.modified_at,
+                               created_at=f.created_at)
+                    for f in await self.pterodactylAPI.server_files(identifier, folder)
+                    if f.is_file and not f.is_symlink and f.name.endswith(suffix)]
+        listing = await files(directory, ".jar")
+        if directory == SCAN_DIRECTORY:
+            try:
+                listing += await files(DATAPACK_DIRECTORY, ".zip")
+            except UpstreamError as error:
+                if error.upstream_status != 404:
+                    raise
+        return listing
 
     async def _node(self, server: PterodactylServer) -> Optional[str]:
         """The server's node now, from `GET /api/client/servers/{id}` (one read; the panel answers it

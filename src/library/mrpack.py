@@ -23,6 +23,12 @@ KNOWN_DEPENDENCIES = {"minecraft", *DEPENDENCY_KEYS.values()}
 FOLDERS = {"mod": "mods", "shader": "shaderpacks", "resourcepack": "resourcepacks", "datapack": "world/datapacks"}
 ENV_VALUES = {"required", "optional", "unsupported"}
 
+
+def folder(project_type: str) -> str:
+    """Where a file of this type goes in an instance, relative to its root: the .mrpack, the update
+    and the scan read it here (d-7985ee-94848e, d-7985ee-af0efd). Anything unknown is a mod."""
+    return FOLDERS.get(project_type, "mods")
+
 # The client side from Modrinth's environment. The server side is the build's own decision
 # (d-7985ee-f0c7a6), so it is not read from here.
 CLIENT_ENV = {
@@ -56,7 +62,7 @@ def mrpack_index(name: str, version_id: str, summary: str, game_version: str, lo
         if entry.file is None:
             raise ValueError(f"{entry.project_id} has no file")
         files.append({
-            "path": f"{FOLDERS.get(entry.project_type, 'mods')}/{entry.file.filename}",
+            "path": f"{folder(entry.project_type)}/{entry.file.filename}",
             "hashes": {"sha1": entry.file.sha1, "sha512": entry.file.sha512},
             "env": {"client": client_env(entry.environment, entry.project_type),
                     "server": "required" if entry.server == "include" else "unsupported"},

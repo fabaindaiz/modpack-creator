@@ -184,3 +184,44 @@ def test_a_kept_jar_keeps_its_metadata() -> None:
                       metadata=meta, metadata_read=True)
     kept, _, _ = plan_scan([ListedFile(path="/mods/a.jar", size=1, modified_at=T_CREATED)], [before], False, 100)
     assert kept[0].metadata == meta and kept[0].metadata_read is True
+
+
+# Los datapacks viven en el mundo, no en mods/ (i-7985ee-95f006, d-7985ee-af0efd opción 1): la misma
+# carpeta que el .mrpack (d-7985ee-94848e).
+
+
+def in_world(name: str, **fields: Any) -> ScanFile:
+    return scanned(name, **{"path": f"/world/datapacks/{name}", **fields})
+
+
+def datapack_entry(project: str, version: str) -> dict[str, Any]:
+    return {**lock_entry(project, version), "project_type": "datapack"}
+
+
+def test_a_datapack_in_world_datapacks_is_present_and_one_in_mods_is_not() -> None:
+    lock = [datapack_entry("D", "d1"), lock_entry("A", "a1")]
+    there = compare([in_world("d.zip", project_id="D", version_id="d1"),
+                     scanned("a.jar", project_id="A", version_id="a1")], lock)
+    assert [f.path for f in there.matching] == ["/world/datapacks/d.zip", "/mods/a.jar"] and there.in_sync
+    misplaced = compare([scanned("d.zip", project_id="D", version_id="d1"),
+                         scanned("a.jar", project_id="A", version_id="a1")], lock)
+    assert [e.project_id for e in misplaced.missing] == ["D"]
+    assert [f.path for f in misplaced.extra] == ["/mods/d.zip"]  # the update moves it out of mods/
+
+
+def test_a_mod_is_not_found_in_world_datapacks() -> None:
+    result = compare([in_world("a.jar", project_id="A", version_id="a1")], [lock_entry("A", "a1")])
+    assert [e.project_id for e in result.missing] == ["A"] and [f.path for f in result.extra] == ["/world/datapacks/a.jar"]
+
+
+def test_a_datapack_the_build_dropped_is_extra_in_world_datapacks() -> None:
+    # As a mod the build dropped: the update removes it (to mods.old), as it does with mods/.
+    result = compare([in_world("old.zip", project_id="O", version_id="o1")], [])
+    assert [f.path for f in result.extra] == ["/world/datapacks/old.zip"]
+
+
+def test_a_world_datapack_modrinth_does_not_know_is_the_worlds_own() -> None:
+    # A hand-made datapack of the world is not the build's business: neither unknown nor in the way.
+    own = in_world("recipes.zip", status="unknown", project_id=None, version_id=None, sha512="r" * 128)
+    result = compare([own], [])
+    assert result.unknown == [] and result.extra == [] and result.in_sync

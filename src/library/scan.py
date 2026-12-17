@@ -13,6 +13,12 @@ from datetime import datetime, timezone
 from typing import Any, Literal, Optional, Protocol
 from pydantic import BaseModel, Field, field_validator
 from src.library.jarmeta import ModMetadata
+from src.library.mrpack import folder
+
+# Where a server keeps its datapacks: the world, as the .mrpack puts them (d-7985ee-94848e). The scan of
+# /mods lists it too, and a datapack counts only there (d-7985ee-af0efd). ASSUMPTION: the world folder is
+# `world`, the default level-name; the app does not read server.properties.
+DATAPACK_DIRECTORY = f"/{folder('datapack')}"
 
 ScanStatus = Literal["identified", "unknown", "too_large"]
 
@@ -148,6 +154,8 @@ class ExpectedEntry(BaseModel):
     version_id: str = Field(description="The Modrinth version id the build has.")
     server: str = Field(description="Whether it goes on the server: `include`, `exclude`, or `admin` while it waits "
                         "for a decision.")
+    project_type: str = Field(default="mod", description="What it is, which decides the folder it is looked for in: "
+                              "a `datapack` in the world, anything else outside it.")
     version_number: Optional[str] = Field(default=None, description="That version's number, for people to read; null "
                                           "when not known.")
 
@@ -161,7 +169,7 @@ class Comparison(BaseModel):
     extra: list[ScanFile] = Field(description="The files Modrinth knows that the build does not put on the server, "
                                   "or a second file of one mod.")
     unknown: list[ScanFile] = Field(description="The files Modrinth does not know, or too large to read: reported, "
-                                    "never guessed or deleted.")
+                                    "never guessed or deleted. A world's own datapacks are not among them.")
     # Files the build explains as its local files.
     local: list[ScanFile] = Field(default=[], description="The files the build explains as its local files.")
     # Projects of the extra files that the build has but keeps off the server (client only).
@@ -180,7 +188,9 @@ def compare(files: Iterable[ScanFile], lock_entries: Iterable[Any],
 
     Only the build's server entries count: a client-only mod is expected to be absent. A second
     file of the same project is extra; a file Modrinth does not know, or too large to hash, is
-    unknown: it is reported, never guessed or deleted.
+    unknown: it is reported, never guessed or deleted. A datapack counts only in the world's
+    datapacks folder and anything else only outside it: elsewhere the file is extra and the entry
+    missing. A file of that folder Modrinth does not know is the world's own, and left out.
 
     :param files: The files of a scan.
     :param lock_entries: The entries of a build's lock (LockEntry objects or mappings).
@@ -201,8 +211,10 @@ def compare(files: Iterable[ScanFile], lock_entries: Iterable[Any],
         if file.sha512 is not None and file.sha512 in local:
             result.local.append(file)
         elif file.status != "identified" or file.project_id is None:
-            result.unknown.append(file)
-        elif file.project_id not in by_project or file.project_id in seen:
+            if not _in_world(file):
+                result.unknown.append(file)
+        elif file.project_id not in by_project or file.project_id in seen \
+                or _in_world(file) != (f"/{folder(by_project[file.project_id].project_type)}" == DATAPACK_DIRECTORY):
             result.extra.append(file)
         else:
             seen.add(file.project_id)
@@ -215,6 +227,10 @@ def compare(files: Iterable[ScanFile], lock_entries: Iterable[Any],
     excluded = {e.project_id for e in expected if e.server == "exclude"}
     result.client_only = sorted({f.project_id for f in result.extra if f.project_id is not None and f.project_id in excluded})
     return result
+
+
+def _in_world(file: ScanFile) -> bool:
+    return file.path.rsplit("/", 1)[0] == DATAPACK_DIRECTORY
 
 
 def drift_message(server: str, bundle: str, build: int, comparison: Comparison) -> str:

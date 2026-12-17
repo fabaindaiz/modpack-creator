@@ -28,7 +28,8 @@ from src.database.pterodactyl import PterodactylDatabase
 from src.exceptions import *
 from src.library.api.client.download import Downloader
 from src.library.api.client.pterodactyl import PterodactylAPI
-from src.library.mrpack import ALLOWED_DOMAINS
+from src.library.mrpack import ALLOWED_DOMAINS, folder
+from src.library.resolution import LockEntry
 from src.library.scan import Unexplained, compare, unexplained_for
 from src.model.jobs import Job, is_real_update
 from src.model.pterodactyl import PterodactylFile, PterodactylServer
@@ -37,7 +38,7 @@ from src.model.audit import AuditTarget
 from src.model.users import Actor
 from src.services.audit import AuditSink
 from src.services.jobs import Handler, JobContext, JobFailed, NotificationSink, done_rollback
-from src.services.pterodactyl import SCAN_DIRECTORY, PterodactylService
+from src.services.pterodactyl import PterodactylService
 
 import functools
 import hashlib
@@ -242,15 +243,14 @@ class UpdateService():
             for entry in install:
                 if entry.file is None or urlparse(entry.file.url).hostname not in ALLOWED_DOMAINS:
                     raise refuse(f"{entry.project_id} has no file from an allowed domain")
-            staying = {f.path.rsplit("/", 1)[-1] for f in scan.files if f.path not in remove}
-            clashes = [e.file.filename for e in install if e.file and e.file.filename in staying]
+            items = [install_item(e) for e in install]
+            staying = {f.path for f in scan.files if f.path not in remove}
+            clashes = [i["filename"] for i in items if f"/{i['folder']}/{i['filename']}" in staying]
             if clashes:
                 raise refuse(f"new jars would overwrite files that stay: {', '.join(clashes)}")
             # bundle_id: the panel's real run from this plan is refused if the server was relinked since.
             plan = {"build": build.number, "bundle": bundle.name, "bundle_id": str(bundle.id), "remove": remove,
-                    "install": [{"project_id": e.project_id, "filename": e.file.filename, "url": e.file.url,
-                                 "sha512": e.file.sha512, "sha1": e.file.sha1, "size": e.file.size}
-                                for e in install if e.file]}
+                    "install": items}
             if not install and not remove:
                 return plan
             state = await self.api.server_state(server.identifier)
@@ -380,28 +380,41 @@ class UpdateService():
         raise JobFailed(reason)
 
     async def _swap(self, job: Job, ident: str, plan: dict[str, Any], ops: Ops) -> dict[str, Any]:
-        """Old jars out to mods.old/<job>, then the new ones in from staging. Out first: a crash
-        between the two leaves mods/ without either, and a retry finishes it from staging."""
+        """Old files out to mods.old/<job>, then the new ones in from staging, each to its folder: mods/,
+        or the world's datapacks folder for a datapack (d-7985ee-af0efd). Out first: a crash between
+        the two leaves the folder without either, and a retry finishes it from staging. The checkpoint
+        keeps each file's folder, for rollback A."""
         old = f"mods.old/{job.id}"
         await ops.write("mkdir /mods.old", lambda: self.api.files_create_folder(ident, "/", "mods.old"))
         await ops.write(f"mkdir /{old}", lambda: self.api.files_create_folder(ident, "/mods.old", str(job.id)))
-        in_mods = set() if ops.dry_run else {f.name for f in await self.api.server_files(ident, "/mods")}
+        out = [(p.strip("/").rsplit("/", 1)[0], p.rsplit("/", 1)[-1]) for p in plan["remove"]]
+        into = [(_folder(i), i["filename"]) for i in plan["install"]]
+        present = {} if ops.dry_run else await self._names_in(ident, {f for f, _ in out + into})
         staged = set() if ops.dry_run else {f.name for f in await self._files_if_any(ident, f"/mods.staging/{job.id}")}
         if not ops.dry_run:
-            # Every new jar is staged, or already in /mods (a retry after the move): otherwise the
-            # old jars must not go out with nothing to put in (code review, 2026-10-09).
-            lost = [i["filename"] for i in plan["install"] if i["filename"] not in staged and i["filename"] not in in_mods]
+            # Every new file is staged, or already in its folder (a retry after the move): otherwise the
+            # old ones must not go out with nothing to put in (code review, 2026-10-09).
+            lost = [n for f, n in into if n not in staged and n not in present[f]]
             if lost:
                 raise JobFailed(f"the staging folder no longer holds {', '.join(lost)}: nothing was installed")
-        names_out = [p.rsplit("/", 1)[-1] for p in plan["remove"]]
-        moves_out = [(f"mods/{n}", f"{old}/{n}") for n in names_out if ops.dry_run or n in in_mods]
-        moves_in = [(f"mods.staging/{job.id}/{i['filename']}", f"mods/{i['filename']}") for i in plan["install"]
-                    if ops.dry_run or i["filename"] in staged]
+        moves_out = [(f"{f}/{n}", f"{old}/{n}") for f, n in out if ops.dry_run or n in present[f]]
         if moves_out:
             await ops.write(f"rename {len(moves_out)} old jars to /{old}", lambda: self.api.files_rename(ident, "/", moves_out))
-        if moves_in:
-            await ops.write(f"rename {len(moves_in)} new jars into /mods", lambda: self.api.files_rename(ident, "/", moves_in))
-        return {"old": old, "moved_out": names_out, "moved_in": [i["filename"] for i in plan["install"]]}
+        for target in dict.fromkeys(f for f, _ in into):
+            moves_in = [(f"mods.staging/{job.id}/{n}", f"{f}/{n}") for f, n in into
+                        if f == target and (ops.dry_run or n in staged)]
+            if moves_in:
+                # One rename per folder, so the log names where each went; Wings makes a missing one.
+                rename = functools.partial(self.api.files_rename, ident, "/", moves_in)
+                await ops.write(f"rename {len(moves_in)} new jars into /{target}", rename)
+        return {"old": old, "moved_out": [n for _, n in out], "moved_in": [n for _, n in into],
+                "folders_out": {n: f for f, n in out}, "folders_in": {n: f for f, n in into}}
+
+    async def _names_in(self, ident: str, folders: set[str]) -> dict[str, set[str]]:
+        """The file names in each folder; /mods is always there, any other may not exist yet (Wings' 404)."""
+        return {f: {x.name for x in await (self.api.server_files(ident, "/mods") if f == "mods"
+                                          else self._files_if_any(ident, f"/{f}"))}
+                for f in sorted(folders | {"mods"})}
 
     async def _start(self, ident: str, ops: Ops) -> dict[str, Any]:
         await ops.write("power start", lambda: self.api.server_power(ident, "start"))
@@ -444,8 +457,7 @@ class UpdateService():
         of its own: the update already succeeded, so a failure here is logged, never the job's."""
         # U3 (owner, 2026-10-09): what this update uploaded was verified against the build before the
         # stop, so its jars take the build's hashes when the listing shows them with that size.
-        seeds = {f"{SCAN_DIRECTORY}/{i['filename']}": (i["size"], i["sha1"], i["sha512"])
-                 for i in (plan or {}).get("install", []) if i.get("sha1")}
+        seeds = rescan_seeds(plan or {})
         try:
             await self.servers.scan(str(server.id), actor=None, record_drift=True, seeds=seeds)
         except Exception:
@@ -478,14 +490,17 @@ class UpdateService():
         await self._notify(f"↩️ {server.name}: instalación deshecha {done}; el servidor corre.", False)
 
     async def _rollback_files(self, ident: str, update: Job, ops: Ops) -> dict[str, Any]:
-        """Rollback A: the new jars out to mods.old/<job>/new, the old ones back into mods/."""
+        """Rollback A: the new files out to mods.old/<job>/new, the old ones back where they were. A swap
+        recorded before datapacks had folders moved only mods/."""
         swap = update.checkpoint["swap"]
         old = swap["old"]
+        folders_in, folders_out = swap.get("folders_in", {}), swap.get("folders_out", {})
         await ops.write(f"mkdir /{old}/new", lambda: self.api.files_create_folder(ident, f"/{old}", "new"))
-        in_mods = {f.name for f in await self.api.server_files(ident, "/mods")}
+        present = await self._names_in(ident, set(folders_in.values()))
         kept = {f.name for f in await self._files_if_any(ident, f"/{old}")}
-        out = [(f"mods/{n}", f"{old}/new/{n}") for n in swap["moved_in"] if n in in_mods]
-        back = [(f"{old}/{n}", f"mods/{n}") for n in swap["moved_out"] if n in kept]
+        out = [(f"{folders_in.get(n, 'mods')}/{n}", f"{old}/new/{n}") for n in swap["moved_in"]
+               if n in present[folders_in.get(n, "mods")]]
+        back = [(f"{old}/{n}", f"{folders_out.get(n, 'mods')}/{n}") for n in swap["moved_out"] if n in kept]
         if out:
             await ops.write("rename new jars out", lambda: self.api.files_rename(ident, "/", out))
         if back:
@@ -507,6 +522,27 @@ class UpdateService():
     async def _notify(self, text: str, dry_run: bool) -> None:
         if self.notifier is not None and not dry_run:
             await self.notifier.notify(text)
+
+def install_item(entry: LockEntry) -> dict[str, Any]:
+    """What the plan keeps of a file to install, with the folder it goes in: the .mrpack's (`folder`), so a
+    datapack goes to the world and not to mods/, where Fabric does not load it (d-7985ee-af0efd). Only for
+    an entry with a file (the preflight refused the others)."""
+    assert entry.file is not None
+    return {"project_id": entry.project_id, "filename": entry.file.filename, "url": entry.file.url,
+            "sha512": entry.file.sha512, "sha1": entry.file.sha1, "size": entry.file.size,
+            "folder": folder(entry.project_type)}
+
+
+def _folder(item: dict[str, Any]) -> str:
+    """An install item's folder: a plan made before datapacks had one put everything in mods/."""
+    return str(item.get("folder") or "mods")
+
+
+def rescan_seeds(plan: dict[str, Any]) -> dict[str, tuple[int, str, str]]:
+    """Path → (size, sha1, sha512) of what an update installed, where it put it (U3)."""
+    return {f"/{_folder(i)}/{i['filename']}": (i["size"], i["sha1"], i["sha512"])
+            for i in plan.get("install", []) if i.get("sha1")}
+
 
 async def _value(value: dict[str, Any]) -> dict[str, Any]:
     return value
