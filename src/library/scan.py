@@ -232,7 +232,8 @@ def compare(files: Iterable[ScanFile], lock_entries: Iterable[Any],
     seen: set[str] = set()
     result = Comparison(matching=[], different_version=[], missing=[], extra=[], unknown=[])
     result._own = ours
-    for file in files:
+    # The jars of /mods first, as before 0.4.2: a file read beyond them never takes a jar's place (sorted is stable).  # privacy-allow: versión propia del proyecto (d-7985ee-05e5f5)
+    for file in sorted(files, key=_beyond_mod_jars):
         if file.status == "unknown" and file.sha512 in claims:
             file = file.model_copy(update={"status": "identified", "project_id": claims[file.sha512]})
         if file.sha512 is not None and file.sha512 in local:

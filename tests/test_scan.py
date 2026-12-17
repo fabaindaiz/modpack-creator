@@ -203,7 +203,8 @@ def test_a_datapack_in_world_datapacks_is_present_and_one_in_mods_is_not() -> No
     lock = [datapack_entry("D", "d1"), lock_entry("A", "a1")]
     there = compare([in_world("d.zip", project_id="D", version_id="d1"),
                      scanned("a.jar", project_id="A", version_id="a1")], lock)
-    assert [f.path for f in there.matching] == ["/world/datapacks/d.zip", "/mods/a.jar"] and there.in_sync
+    # The jars of /mods are compared first.
+    assert [f.path for f in there.matching] == ["/mods/a.jar", "/world/datapacks/d.zip"] and there.in_sync
     misplaced = compare([scanned("d.zip", project_id="D", version_id="d1"),
                          scanned("a.jar", project_id="A", version_id="a1")], lock)
     assert [e.project_id for e in misplaced.missing] == ["D"]
@@ -275,6 +276,17 @@ def test_a_second_jar_of_a_dependency_in_mods_still_blocks_as_before() -> None:
     result = compare([dep, old], [lock_entry("TOP", "t1"), lock_entry("DEP", "d1")], bundle_projects=["TOP"])
     assert [f.path for f in result.extra] == ["/mods/dep-old.jar"]
     assert unexplained(result, ["TOP"], []).foreign == ["/mods/dep-old.jar"]
+
+
+def test_a_zip_of_a_mod_never_takes_its_jar_s_place_whatever_the_order() -> None:
+    # The jars of /mods are compared first: a zip of the same mod read before its jar is the copy, not the jar.
+    stray, jar = scanned("a.zip", project_id="A", version_id="a1"), scanned("a.jar", project_id="A", version_id="a1")
+    result = compare([stray, jar], [lock_entry("A", "a1")], bundle_projects=["A"])
+    assert [f.path for f in result.matching] == ["/mods/a.jar"] and [f.path for f in result.extra] == ["/mods/a.zip"]
+    dep_zip, dep_jar = scanned("d.zip", project_id="D", version_id="d1"), scanned("d.jar", project_id="D", version_id="d1")
+    result = compare([dep_zip, dep_jar], [lock_entry("T", "t1"), lock_entry("D", "d1")], bundle_projects=["T"])
+    assert [f.path for f in result.matching] == ["/mods/d.jar"]
+    assert unexplained(result, ["T"], []).foreign == []
 
 
 def test_an_unknown_zip_in_mods_is_left_untouched_and_does_not_block() -> None:
