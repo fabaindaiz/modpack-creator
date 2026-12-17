@@ -11,7 +11,7 @@ boots, and that changes it.
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import datetime, timezone
 from typing import Any, Literal, Optional, Protocol
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, PrivateAttr, field_validator
 from src.library.jarmeta import ModMetadata
 from src.library.mrpack import folder
 
@@ -178,6 +178,9 @@ class Comparison(BaseModel):
                                   "or a second file of one mod.")
     unknown: list[ScanFile] = Field(description="The files Modrinth does not know, or too large to read: reported, "
                                     "never guessed or deleted. The `untouched` files are not among them.")
+    # The projects whose files the update compares, moves and waits for (compare's `ours`), so that `unexplained`
+    # explains the same ones; not part of the answer.
+    _own: set[str] = PrivateAttr(default_factory=set)
     # What the update never touches nor waits for (0.4.2): before it, the scan read only the jars of /mods, and  # privacy-allow: versión propia del proyecto (d-7985ee-05e5f5)
     # none of these stopped an update. Never in `unexplained` nor in `in_sync`, nor in the drift message.
     untouched: list[ScanFile] = Field(default=[], description="The files that are not of a bundle project and that "
@@ -206,7 +209,8 @@ def compare(files: Iterable[ScanFile], lock_entries: Iterable[Any],
     file of the same project is extra; a file Modrinth does not know, or too large to hash, is
     unknown: it is reported, never guessed or deleted. A datapack counts only in the world's
     datapacks folder and anything else only outside it: elsewhere the file is extra and the entry
-    missing. Only the bundle's projects take part beyond the jars of /mods: a file of the world's
+    missing. Beyond the jars of /mods only the modpack's own projects take part (the bundle's, and what the build
+    puts on the server, its dependencies included): a file of the world's
     datapacks folder, or a `.zip` in /mods, that Modrinth does not know or that is of a project outside
     the bundle is `untouched`: reported apart, never a difference, never moved.
 
@@ -215,17 +219,19 @@ def compare(files: Iterable[ScanFile], lock_entries: Iterable[Any],
     :param local_files: The build's local files: a file with one of their sha512 is explained.
     :param claimed: Jars the admin confirmed as a project: compared as that project, at a version
         that is never the build's.
-    :param bundle_projects: The bundle's project ids, added to those of the build's lock (its dependencies included).
+    :param bundle_projects: The bundle's project ids, added to what the build puts on the server.
     """
     local = {f.sha512 for f in local_files}
     claims = {c.sha512: c.project_id for c in claimed}
     expected = [ExpectedEntry.model_validate(e if isinstance(e, Mapping) else e.model_dump())
                 for e in lock_entries]
     by_project = {e.project_id: e for e in expected if e.server == "include"}
-    # The build's own projects count too: a dependency the resolution added is in the lock, not in the bundle.
-    ours = {e.project_id for e in expected} | set(bundle_projects or [])
+    # The modpack's own: its projects, and what the build puts on the server, a dependency the resolution added
+    # included (it is in the lock, not in the bundle). A project the build keeps off the server is not.
+    ours = set(by_project) | set(bundle_projects or [])
     seen: set[str] = set()
     result = Comparison(matching=[], different_version=[], missing=[], extra=[], unknown=[])
+    result._own = ours
     for file in files:
         if file.status == "unknown" and file.sha512 in claims:
             file = file.model_copy(update={"status": "identified", "project_id": claims[file.sha512]})
@@ -286,12 +292,12 @@ def unexplained(comparison: Comparison, bundle_projects: Iterable[str], kept_sha
     """
     What stops an update to the compared build, and what importing would bring.
 
-    :param bundle_projects: The bundle's project ids: an extra of one of them is a copy to remove,
-        explained.
+    :param bundle_projects: The bundle's project ids: an extra of one of them, or of a project the
+        comparison counted as the build's own, is a copy to remove, explained.
     :param kept_sha512s: The sha512 of the bundle's local and claimed files: an unknown jar with
         one of them is in the pack, though not in this build.
     """
-    projects, kept = set(bundle_projects), set(kept_sha512s)
+    projects, kept = set(bundle_projects) | comparison._own, set(kept_sha512s)
     in_pack = [f.path for f in comparison.unknown if f.sha512 is not None and f.sha512 in kept]
     foreign = ([f.path for f in comparison.unknown if f.sha512 is None or f.sha512 not in kept]
                + [f.path for f in comparison.extra if f.project_id not in projects])

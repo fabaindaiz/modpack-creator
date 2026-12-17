@@ -251,6 +251,24 @@ def test_a_datapack_the_resolution_added_as_a_dependency_counts_as_the_builds() 
     assert [f.path for f in result.matching] == ["/world/datapacks/dep.zip"]
 
 
+def test_a_second_copy_of_a_dependency_datapack_is_extra_and_explained() -> None:
+    # Two versions of a dependency the resolution added: the old one is the build's to move out, never foreign.
+    dep, old = in_world("dep.zip", project_id="DEP", version_id="d1"), in_world("dep-old.zip", project_id="DEP", version_id="d0")
+    result = compare([dep, old], [lock_entry("TOP", "t1"), {**lock_entry("DEP", "d1"), "project_type": "datapack"}],
+                     bundle_projects=["TOP"])
+    assert [f.path for f in result.extra] == ["/world/datapacks/dep-old.zip"]
+    assert unexplained(result, ["TOP"], []).foreign == []
+
+
+def test_a_client_only_dependency_datapack_on_the_server_is_left_untouched() -> None:
+    # A dependency the build keeps off the server is not the server's to compare: it neither blocks nor moves.
+    dep = in_world("dep.zip", project_id="DEP", version_id="d1")
+    result = compare([dep], [lock_entry("TOP", "t1"), {**lock_entry("DEP", "d1", "exclude"), "project_type": "datapack"}],
+                     bundle_projects=["TOP"])
+    assert result.extra == [] and [f.path for f in result.untouched] == ["/world/datapacks/dep.zip"]
+    assert unexplained(result, ["TOP"], []).foreign == []
+
+
 def test_an_unknown_zip_in_mods_is_left_untouched_and_does_not_block() -> None:
     stray = scanned("stray.zip", status="unknown", project_id=None, version_id=None)
     big = scanned("big.zip", status="too_large", project_id=None, version_id=None, sha1=None, sha512=None)
@@ -276,13 +294,14 @@ def test_a_datapack_of_the_bundle_the_build_dropped_left_in_mods_is_extra() -> N
     assert unexplained(result, ["A", "G"], []).foreign == []
 
 
-def test_without_the_bundle_s_projects_the_build_s_say_what_is_the_bundle_s() -> None:
+def test_without_the_bundle_s_projects_what_the_build_puts_on_the_server_is_the_modpack_s() -> None:
+    # A project the build keeps off the server (X) is not the server's to compare: untouched, like a foreign one.
     lock = [datapack_entry("D", "d1"), lock_entry("X", "x1", server="exclude")]
     result = compare([scanned("d.zip", project_id="D", version_id="d1"),
                       scanned("x.zip", project_id="X", version_id="x1"),
                       scanned("f.zip", project_id="F", version_id="f1")], lock)
-    assert [f.path for f in result.extra] == ["/mods/d.zip", "/mods/x.zip"]
-    assert [f.path for f in result.untouched] == ["/mods/f.zip"]
+    assert [f.path for f in result.extra] == ["/mods/d.zip"]
+    assert [f.path for f in result.untouched] == ["/mods/x.zip", "/mods/f.zip"]
 
 
 def test_an_unknown_jar_in_mods_still_blocks_and_a_foreign_one_too() -> None:
