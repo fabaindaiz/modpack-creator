@@ -17,8 +17,16 @@ from src.library.mrpack import folder
 
 # Where a server keeps its datapacks: the world, as the .mrpack puts them (d-7985ee-94848e). The scan of
 # /mods lists it too, and a datapack counts only there (d-7985ee-af0efd). ASSUMPTION: the world folder is
-# `world`, the default level-name; the app does not read server.properties.
+# `world`, the default level-name; the app does not read server.properties. A server with another
+# `level-name` loads its datapacks from that world, not from here: the update still puts the build's in
+# `world/datapacks`, where the game does not load them, and the scan reads them there, so it reports the
+# server in sync while its world lacks them.
 DATAPACK_DIRECTORY = f"/{folder('datapack')}"
+
+# The file types a scan lists in each folder. The update puts a datapack's file in the datapacks folder
+# whatever its name, so that folder lists every type a Modrinth datapack ships (`.zip`, and a `.jar` of a
+# datapack packaged as a mod); /mods lists `.zip` too, where 0.4.1 put datapacks and Forge loads mods.  # privacy-allow: versión propia del proyecto (d-7985ee-05e5f5)
+SCANNED_SUFFIXES: dict[str, tuple[str, ...]] = {"/mods": (".jar", ".zip"), DATAPACK_DIRECTORY: (".zip", ".jar")}
 
 ScanStatus = Literal["identified", "unknown", "too_large"]
 
@@ -170,6 +178,11 @@ class Comparison(BaseModel):
                                   "or a second file of one mod.")
     unknown: list[ScanFile] = Field(description="The files Modrinth does not know, or too large to read: reported, "
                                     "never guessed or deleted. A world's own datapacks are not among them.")
+    # Unknown files of the world's datapacks folder: reported, never deleted, and never in the way of an
+    # update (`unexplained` does not read them) nor a difference (`in_sync`).
+    world_own: list[ScanFile] = Field(default=[], description="The files of the world's datapacks folder that "
+                                      "Modrinth does not know, or too large to read: the world's own datapacks, "
+                                      "reported, never deleted, and never in the way of an update.")
     # Files the build explains as its local files.
     local: list[ScanFile] = Field(default=[], description="The files the build explains as its local files.")
     # Projects of the extra files that the build has but keeps off the server (client only).
@@ -190,7 +203,8 @@ def compare(files: Iterable[ScanFile], lock_entries: Iterable[Any],
     file of the same project is extra; a file Modrinth does not know, or too large to hash, is
     unknown: it is reported, never guessed or deleted. A datapack counts only in the world's
     datapacks folder and anything else only outside it: elsewhere the file is extra and the entry
-    missing. A file of that folder Modrinth does not know is the world's own, and left out.
+    missing. A file of that folder Modrinth does not know is the world's own (`world_own`): reported
+    apart, never a difference.
 
     :param files: The files of a scan.
     :param lock_entries: The entries of a build's lock (LockEntry objects or mappings).
@@ -211,8 +225,7 @@ def compare(files: Iterable[ScanFile], lock_entries: Iterable[Any],
         if file.sha512 is not None and file.sha512 in local:
             result.local.append(file)
         elif file.status != "identified" or file.project_id is None:
-            if not _in_world(file):
-                result.unknown.append(file)
+            (result.world_own if _in_world(file) else result.unknown).append(file)
         elif file.project_id not in by_project or file.project_id in seen \
                 or _in_world(file) != (f"/{folder(by_project[file.project_id].project_type)}" == DATAPACK_DIRECTORY):
             result.extra.append(file)
@@ -235,14 +248,15 @@ def _in_world(file: ScanFile) -> bool:
 
 def drift_message(server: str, bundle: str, build: int, comparison: Comparison) -> str:
     """What a server differs in from its build, for a person to read."""
+    own = [f"- datapack propio del mundo {f.path}" for f in comparison.world_own]
     if comparison.in_sync:
-        return f"✅ {server} coincide con {bundle}, build {build}."
+        return "\n".join([f"✅ {server} coincide con {bundle}, build {build}.", *own])
     lines = [f"⚠️ {server} no coincide con {bundle}, build {build}:"]
     lines += [f"- {f.path}: otra versión ({f.version_id}; el build pide {e.version_id})" for f, e in comparison.different_version]
     lines += [f"- falta {e.project_id} ({e.version_id})" for e in comparison.missing]
     lines += [f"- sobra {f.path}" for f in comparison.extra]
     lines += [f"- desconocido {f.path}" for f in comparison.unknown]
-    return "\n".join(lines)
+    return "\n".join(lines + own)
 
 
 class Unexplained(BaseModel):

@@ -16,7 +16,7 @@ from src.library.jarmeta import ModMetadata, read_mod_metadata
 from src.library.pins import PIN_WRITE_TRIES, pack_target, server_origins, server_origins_dropped
 from src.library.resolution import CHANNEL_RANK, EXCEPTION_CHANNELS, Candidate
 from src.library.utils import MODRINTH_ID
-from src.library.scan import DATAPACK_DIRECTORY, ClaimedFile, Comparison, ListedFile, LocalFile, ScanFile, compare, drift_message, plan_scan
+from src.library.scan import DATAPACK_DIRECTORY, SCANNED_SUFFIXES, ClaimedFile, Comparison, ListedFile, LocalFile, ScanFile, compare, drift_message, plan_scan
 from src.model.modpack import ModpackBundle, PackProject, ProjectOrigin
 from src.model.modrinth import ModrinthProject, ModrinthVersion
 from src.model.pterodactyl import BundleForServer, PanelServers, ImportCandidate, ImportResult, ProjectCandidate, PterodactylFile, PterodactylServer, ServerScan
@@ -336,18 +336,19 @@ class PterodactylService():
         return stored
 
     async def _listing(self, identifier: str, directory: str) -> list[ListedFile]:
-        """The files a scan of `directory` reads: its jars and, for /mods, the zips of the world's
-        datapacks folder, where the update puts a build's datapacks (d-7985ee-af0efd). A server with no
-        such folder (Wings' 404) has no datapacks."""
-        async def files(folder: str, suffix: str) -> list[ListedFile]:
+        """The files a scan of `directory` reads, of the types `SCANNED_SUFFIXES` names for it; for /mods,
+        also those of the world's datapacks folder, where the update puts a build's datapacks
+        (d-7985ee-af0efd). A server with no such folder (Wings' 404) has no datapacks."""
+        async def files(folder: str) -> list[ListedFile]:
+            suffixes = SCANNED_SUFFIXES.get(folder.rstrip("/"), (".jar",))
             return [ListedFile(path=f"{folder.rstrip('/')}/{f.name}", size=f.size, modified_at=f.modified_at,
                                created_at=f.created_at)
                     for f in await self.pterodactylAPI.server_files(identifier, folder)
-                    if f.is_file and not f.is_symlink and f.name.endswith(suffix)]
-        listing = await files(directory, ".jar")
+                    if f.is_file and not f.is_symlink and f.name.endswith(suffixes)]
+        listing = await files(directory)
         if directory == SCAN_DIRECTORY:
             try:
-                listing += await files(DATAPACK_DIRECTORY, ".zip")
+                listing += await files(DATAPACK_DIRECTORY)
             except UpstreamError as error:
                 if error.upstream_status != 404:
                     raise

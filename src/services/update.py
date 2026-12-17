@@ -389,6 +389,14 @@ class UpdateService():
         await ops.write(f"mkdir /{old}", lambda: self.api.files_create_folder(ident, "/mods.old", str(job.id)))
         out = [(p.strip("/").rsplit("/", 1)[0], p.rsplit("/", 1)[-1]) for p in plan["remove"]]
         into = [(_folder(i), i["filename"]) for i in plan["install"]]
+        # Every folder a new file goes to exists before anything moves: a fresh server may have no world/
+        # nor world/datapacks, and a rename into a missing folder fails on a Wings older than the one that
+        # makes it. Failing then would leave the old files out and no swap checkpoint for rollback A. Wings'
+        # create-folder is a mkdir -p, so one that exists is no error (docs/references.md).
+        for path in _folders_to_make({f for f, _ in into} - {"mods"}):
+            parent, name = f"/{path}".rsplit("/", 1)
+            make = functools.partial(self.api.files_create_folder, ident, parent or "/", name)
+            await ops.write(f"mkdir /{path}", make)
         present = {} if ops.dry_run else await self._names_in(ident, {f for f, _ in out + into})
         staged = set() if ops.dry_run else {f.name for f in await self._files_if_any(ident, f"/mods.staging/{job.id}")}
         if not ops.dry_run:
@@ -404,17 +412,18 @@ class UpdateService():
             moves_in = [(f"mods.staging/{job.id}/{n}", f"{f}/{n}") for f, n in into
                         if f == target and (ops.dry_run or n in staged)]
             if moves_in:
-                # One rename per folder, so the log names where each went; Wings makes a missing one.
+                # One rename per folder, so the log names where each went; the folder was made above.
                 rename = functools.partial(self.api.files_rename, ident, "/", moves_in)
                 await ops.write(f"rename {len(moves_in)} new jars into /{target}", rename)
         return {"old": old, "moved_out": [n for _, n in out], "moved_in": [n for _, n in into],
                 "folders_out": {n: f for f, n in out}, "folders_in": {n: f for f, n in into}}
 
     async def _names_in(self, ident: str, folders: set[str]) -> dict[str, set[str]]:
-        """The file names in each folder; /mods is always there, any other may not exist yet (Wings' 404)."""
+        """The file names in each of `folders`, and only those; /mods is always there, any other may not
+        exist yet (Wings' 404)."""
         return {f: {x.name for x in await (self.api.server_files(ident, "/mods") if f == "mods"
                                           else self._files_if_any(ident, f"/{f}"))}
-                for f in sorted(folders | {"mods"})}
+                for f in sorted(folders)}
 
     async def _start(self, ident: str, ops: Ops) -> dict[str, Any]:
         await ops.write("power start", lambda: self.api.server_power(ident, "start"))
@@ -496,7 +505,7 @@ class UpdateService():
         old = swap["old"]
         folders_in, folders_out = swap.get("folders_in", {}), swap.get("folders_out", {})
         await ops.write(f"mkdir /{old}/new", lambda: self.api.files_create_folder(ident, f"/{old}", "new"))
-        present = await self._names_in(ident, set(folders_in.values()))
+        present = await self._names_in(ident, {folders_in.get(n, "mods") for n in swap["moved_in"]})
         kept = {f.name for f in await self._files_if_any(ident, f"/{old}")}
         out = [(f"{folders_in.get(n, 'mods')}/{n}", f"{old}/new/{n}") for n in swap["moved_in"]
                if n in present[folders_in.get(n, "mods")]]
@@ -531,6 +540,13 @@ def install_item(entry: LockEntry) -> dict[str, Any]:
     return {"project_id": entry.project_id, "filename": entry.file.filename, "url": entry.file.url,
             "sha512": entry.file.sha512, "sha1": entry.file.sha1, "size": entry.file.size,
             "folder": folder(entry.project_type)}
+
+
+def _folders_to_make(folders: set[str]) -> list[str]:
+    """Each of `folders` and every folder above it, parents first: `world/datapacks` makes `world`, then
+    `world/datapacks`."""
+    paths = {"/".join(f.split("/")[:i + 1]) for f in folders for i in range(len(f.split("/")))}
+    return sorted(paths, key=lambda p: (p.count("/"), p))
 
 
 def _folder(item: dict[str, Any]) -> str:

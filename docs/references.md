@@ -120,6 +120,11 @@ bien escrita. Cada entrada dice cuándo se leyó; las que no lo dicen, el 2026-1
     backup exitoso, y responde 204.
   - **Archivos:** `FileController::rename` (PUT, `{root, files: [{from, to}]}`) y `create`
     (POST, `{root, name}`) responden 204.
+  - **Crear una carpeta que ya existe** (Wings `develop`, leído el 2026-12-17): `postServerCreateDirectory` llama a
+    `Filesystem.CreateDirectory`, que es `mkdirAll` (`server/filesystem/filesystem.go`): una carpeta que ya existe no
+    es error y se crean las de arriba que falten. El `Rename` de `internal/ufs/fs_unix.go` de esa versión crea la
+    carpeta de destino que falte; que una versión anterior de Wings también lo haga es una ASSUMPTION sin verificar, y por eso la actualización crea
+    `world` y `world/datapacks` antes de mover nada (`UpdateService._swap`), y no cuenta con el rename.
   - **Estado:** `ResourceUtilizationController` cachea 20 s y da `current_state` y
     `resources.uptime`.
 

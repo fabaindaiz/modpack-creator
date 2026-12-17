@@ -46,6 +46,15 @@
     <td data-label="Detalle" class="text-xs text-muted">{{ "demasiado grande para leerlo" if file.status == "too_large" else "Modrinth no lo conoce" }}</td>
   </tr>
   {% endfor %}
+  {# The world's own datapacks: not a difference, never in the way of an update, never removed. #}
+  {% for file in comparison.world_own %}
+  <tr data-category="world_own">
+    <td data-label="Estado">{{ ui.badge("Del mundo", "inactive") }}</td>
+    <td data-label="Mod" class="text-muted">Ninguno</td>
+    <td data-label="Archivo" class="font-mono text-xs {{ path_class(file.path) }}">{{ file.path }}</td>
+    <td data-label="Detalle" class="text-xs text-muted">Datapack propio del mundo: no es del build y la actualización no lo toca</td>
+  </tr>
+  {% endfor %}
   {% endcall %}
   {% if comparison.matching %}
   <details class="text-sm">

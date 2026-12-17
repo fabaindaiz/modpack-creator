@@ -7,7 +7,8 @@ vuelve a bajar si cambió su ruta, tamaño o fecha, como hace la Modrinth App.
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from src.library.scan import ListedFile, ScanFile, compare, plan_scan
+from src.library.scan import (DATAPACK_DIRECTORY, SCANNED_SUFFIXES, ListedFile, ScanFile, Unexplained, compare,
+                              drift_message, plan_scan, unexplained)
 
 T0 = datetime(2026, 9, 1, tzinfo=timezone.utc)
 LIMIT = 1000
@@ -221,7 +222,46 @@ def test_a_datapack_the_build_dropped_is_extra_in_world_datapacks() -> None:
 
 
 def test_a_world_datapack_modrinth_does_not_know_is_the_worlds_own() -> None:
-    # A hand-made datapack of the world is not the build's business: neither unknown nor in the way.
+    # A hand-made datapack of the world is not the build's business: reported apart, never in the way of an
+    # update, never removed (unknown files are reported, never guessed or deleted).
     own = in_world("recipes.zip", status="unknown", project_id=None, version_id=None, sha512="r" * 128)
-    result = compare([own], [])
+    big = in_world("huge.zip", status="too_large", project_id=None, version_id=None, sha1=None, sha512=None)
+    result = compare([own, big], [])
     assert result.unknown == [] and result.extra == [] and result.in_sync
+    assert [f.path for f in result.world_own] == ["/world/datapacks/recipes.zip", "/world/datapacks/huge.zip"]
+    assert unexplained(result, [], []) == Unexplained(in_pack=[], foreign=[], too_large=[])
+
+
+def test_an_unknown_zip_in_mods_is_unknown_not_the_worlds() -> None:
+    stray = scanned("stray.zip", status="unknown", project_id=None, version_id=None)
+    result = compare([stray], [])
+    assert [f.path for f in result.unknown] == ["/mods/stray.zip"] and result.world_own == []
+
+
+def test_a_datapack_the_build_dropped_left_in_mods_is_extra() -> None:
+    # 0.4.1 put datapacks in mods/: one the build no longer has is reported as extra, as a dropped mod is.  # privacy-allow: versión propia del proyecto (d-7985ee-05e5f5)
+    result = compare([scanned("gone.zip", project_id="G", version_id="g1")], [lock_entry("A", "a1")])
+    assert [f.path for f in result.extra] == ["/mods/gone.zip"]
+
+
+def test_the_drift_message_lists_the_worlds_own_datapacks_apart() -> None:
+    own = in_world("recipes.zip", status="unknown", project_id=None, version_id=None)
+    in_sync = drift_message("Survival", "pack", 3, compare([own], []))
+    assert in_sync.startswith("✅") and "- datapack propio del mundo /world/datapacks/recipes.zip" in in_sync
+    drifted = drift_message("Survival", "pack", 3, compare([own], [lock_entry("A", "a1")]))
+    assert drifted.startswith("⚠️") and "- datapack propio del mundo /world/datapacks/recipes.zip" in drifted
+
+
+def test_the_servers_comparison_shows_the_worlds_own_datapacks_apart() -> None:
+    from src.web import templates
+    own = in_world("recipes.zip", status="unknown", project_id=None, version_id=None)
+    html = templates.env.get_template("servers/_compare.html").render(
+        comparison=compare([own], []), titles={}, versions={}, build_number=3)
+    assert 'data-category="world_own"' in html and "/world/datapacks/recipes.zip" in html
+    assert "Del mundo" in html and "Datapack propio del mundo: no es del build y la actualización no lo toca" in html
+    assert 'data-category="unknown"' not in html and "El servidor coincide con el build 3." in html
+
+
+def test_the_scan_lists_in_the_datapacks_folder_what_the_update_puts_there() -> None:
+    # Whatever a datapack's file is called, the update puts it in world/datapacks; the scan lists those types.
+    assert {".zip", ".jar"} <= set(SCANNED_SUFFIXES[DATAPACK_DIRECTORY]) and ".zip" in SCANNED_SUFFIXES["/mods"]

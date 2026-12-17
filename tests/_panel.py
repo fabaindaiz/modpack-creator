@@ -16,6 +16,10 @@ from src.model.pterodactyl import PterodactylBackup, PterodactylFile, Pterodacty
 T0 = datetime(2026, 9, 1, tzinfo=timezone.utc)
 
 
+def _parent(path: str) -> str:
+    return path.rstrip("/").rsplit("/", 1)[0] or "/"
+
+
 def sha512(data: bytes) -> str:
     return hashlib.sha512(data).hexdigest()
 
@@ -24,7 +28,8 @@ class StatefulPanel:
     def __init__(self, files: dict[str, bytes], backup_limit: int = 2, crash_after_start: Optional[int] = None,
                  ignores_stop: bool = False, backup_fails: bool = False) -> None:
         self.files: dict[str, bytes] = dict(files)
-        self.folders: set[str] = {"/", "/mods"}
+        # Las carpetas siguen ahí aunque queden vacías; la de cada archivo existe desde el principio.
+        self.folders: set[str] = {"/", "/mods"} | {_parent(p) for p in files}
         self.downloads: list[str] = []
         self.state = "running"
         self.uptime = 1_000_000
@@ -133,20 +138,30 @@ class StatefulPanel:
         return True
 
     async def files_create_folder(self, server_id: str, root: str, name: str) -> bool:
-        self.writes.append(f"mkdir {root.rstrip('/')}/{name}")
-        self.folders.add(f"{root.rstrip('/')}/{name}")
+        # As Wings: `CreateDirectory` is a mkdir -p, so a folder that exists is no error, and its
+        # parents are made too (wings server/filesystem/filesystem.go, docs/references.md).
+        path = f"{root.rstrip('/')}/{name}"
+        self.writes.append(f"mkdir {path}")
+        while path not in ("", "/"):
+            self.folders.add(path)
+            path = _parent(path)
         return True
 
     async def server_files_upload_many(self, server_id: str, directory: str, files: list[tuple[str, bytes]]) -> bool:
         self.writes.append(f"upload {directory}: {', '.join(name for name, _ in files)}")
         for filename, fileraw in files:
             self.files[f"{directory.rstrip('/')}/{filename}"] = fileraw
+        self.folders.add(directory.rstrip("/") or "/")
         return True
 
     async def files_rename(self, server_id: str, root: str, pairs: list[tuple[str, str]]) -> bool:
         for source, target in pairs:
-            self.writes.append(f"rename {source} -> {target}")
             base = root.rstrip("/")
+            # A rename into a folder that does not exist fails: an older Wings does not make it, and
+            # the update never counts on it.
+            if _parent(f"{base}/{target}") not in self.folders:
+                raise UpstreamError("Pterodactyl", 500, f"{target}: no such directory")
+            self.writes.append(f"rename {source} -> {target}")
             self.files[f"{base}/{target}"] = self.files.pop(f"{base}/{source}")
         return True
 
