@@ -1049,6 +1049,14 @@ concurrente puede pisar el cuerpo de otro (por lectura, sin reproducir).
 
 ## Operación
 
+### Errores que dicen qué pasó — Planeada, diseño aprobado (2026-12-17) · i-7985ee-5ccf45
+- **Qué:** todo error trae a cualquier usuario una versión reducida (frase, `code`, tipo, `request_id`), y al operador
+  el detalle completo (traceback, causas, la respuesta del servicio externo), también en los trabajos fallidos y
+  buscable por id (d-7985ee-4a7337). Diseño: `docs/superpowers/specs/2026-12-17-errores-design.md`.
+- **Sigue:** el plan con la plantilla del bundle y la implementación con el test primero; 1,5 a 2 sesiones.
+- **Choca con:** la forma `{detail, code}` de `/v1` (se agregan campos, no se cambia ninguno) y el barrido de roles
+  (una ruta nueva de operador).
+
 ### Importar un servidor: sus jars ajenos al bundle — Hecha (2026-10-01) · i-7985ee-17745b
 - **En qué quedó** (d-7985ee-c8a15d): `POST /v1/server/{id}/import` recorre el último escaneo.
   - Lo identificado por hash y ajeno al bundle entra como del admin.
@@ -1571,7 +1579,11 @@ JSON con `request_id` y `job_id`.
   servidor con avance por jar, y leer la metadata de los jars durante el escaneo para juntar las
   búsquedas (R7).
 
-### Asistente para configurar el servidor de un pack — Planeada, por diseñar (2026-12-17) · i-7985ee-364ff1
+### Asistente para configurar el servidor de un pack — Planeada, espera la revisión de la guía (2026-12-17) · i-7985ee-364ff1
+- **Orden que fijó el dueño (2026-12-17):** primero una investigación de los ajustes y de qué hacer al crear un
+  servidor, escrita como guía (`docs/research/2026-12-17-ajustes-y-preparacion-de-servidor.md`); el dueño la revisa;
+  recién después se diseña el asistente. La sesión del 2026-12-17 cerró sin él. El inventario de decisiones (A1–A7,
+  B1–B9, C1–C3) que se le mostró sigue en el registro de esa sesión (s-7985ee-83b7ec).
 - **Qué es (lo pidió el dueño):** una base de conocimiento de qué mods necesitan configurarse en el servidor y cómo, y
   para cada servidor una checklist con la ayuda para hacer cada paso. «Que aparezca un checklist con asistencias para
   realizarlo».
