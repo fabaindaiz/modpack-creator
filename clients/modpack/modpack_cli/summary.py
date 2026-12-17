@@ -1,7 +1,8 @@
 """`modpack resolve --summary`: a resolution named by titles. The lock names each problem, suggestion and mod waiting
 for a server decision by its Modrinth project id only; `mod_list` answers a title for every id the resolution names
 (`titles`). The summary joins the two and says whether the modpack is ready to build: no problem, no mod waiting for a
-person, nothing the catalog still lacks (what `build_create` checks before it answers 409 `build_blocked`)."""
+person, nothing the catalog still lacks (what `build_create` checks before it answers 409 `build_blocked`). It lists
+too the dependencies the resolution left out with a notice, which do not block."""
 from typing import Any
 
 
@@ -26,6 +27,11 @@ def summarize(lock: dict[str, Any], titles: dict[str, str]) -> dict[str, Any]:
                  for e in entries if e.get("server") == "admin"]
     suggestions = [{**named(s.get("project_id")), "requested_by": requesters(s)}
                    for s in lock.get("suggestions") or []]
+    # Required dependencies left out because they exist for no loader the pack accepts: a notice, not a problem
+    # (d-7985ee-91fca5). A server older than that answers no `omitted`.
+    omitted = [{**named(o.get("project_id")), "detail": o.get("detail"), "requested_by": requesters(o)}
+               for o in lock.get("omitted") or []]
     pending = {kind: len(lock.get(f"needs_{kind}") or []) for kind in ("projects", "types", "versions")}
     return {"ready": not problems and not undecided and not any(pending.values()), "entries": len(entries),
-            "problems": problems, "undecided": undecided, "suggestions": suggestions, "pending": pending}
+            "problems": problems, "undecided": undecided, "omitted": omitted, "suggestions": suggestions,
+            "pending": pending}

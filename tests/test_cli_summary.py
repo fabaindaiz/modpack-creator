@@ -93,3 +93,16 @@ def test_resolve_summary_reads_the_titles_from_mod_list(harness: Harness) -> Non
     assert summary["ready"] is False
     assert summary["problems"][0]["title"] == "Gamma"
     assert summary["suggestions"][0]["requested_by"] == [{"project_id": "AAAA", "title": "Alpha"}]
+
+
+def test_the_summary_shows_what_was_left_out_and_it_does_not_block() -> None:
+    # d-7985ee-91fca5: a required dependency for no accepted loader is left out with a notice, not a problem.
+    body = lock_body()
+    body["problems"], body["entries"][1]["server"] = [], "include"
+    body["omitted"] = [{"project_id": "EEEE", "requested_by": ["AAAA"], "detail": "no existe para fabric; se omitió"}]
+    summary = summarize(body, TITLES)
+    assert summary["ready"] is True
+    assert summary["omitted"] == [{"project_id": "EEEE", "title": "Epsilon", "detail": "no existe para fabric; se omitió",
+                                   "requested_by": [{"project_id": "AAAA", "title": "Alpha"}]}]
+    # A server older than the omission answers no `omitted`: the summary says none.
+    assert summarize(lock_body(), TITLES)["omitted"] == []

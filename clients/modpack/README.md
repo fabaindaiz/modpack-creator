@@ -45,7 +45,7 @@ The shortcuts, for the usual flow:
 | `modpack modpacks` | `bundle_find`, every page |
 | `modpack modpack <id>` | `bundle_get`, with every server the modpack is on (`server_find`) |
 | `modpack mods <id>` | `mod_list` |
-| `modpack resolve <id> [--wait] [--summary]` | `modpack_resolve`; with `--wait`, a 202 is followed and the modpack resolved again; with `--summary`, the problems, the mods waiting for a server decision and the suggestions by title (`mod_list`), and whether it is ready to build |
+| `modpack resolve <id> [--wait] [--summary]` | `modpack_resolve`; with `--wait`, a 202 is followed and the modpack resolved again; with `--summary`, the problems, the mods waiting for a server decision, the dependencies left out with a notice and the suggestions by title (`mod_list`), and whether it is ready to build |
 | `modpack add <id> <ref>...` | `project_add`; a ref may hold several, split by spaces or commas |
 | `modpack build <id> [--wait]` | `build_create` |
 | `modpack job <id> [--wait]` | `job_get` |
