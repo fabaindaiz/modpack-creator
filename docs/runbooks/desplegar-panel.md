@@ -12,6 +12,46 @@ Antes de empezar, si el servidor aún corre la versión anterior a la fase 0, se
 `MONGO_VERSION` y las contraseñas, y el volumen `mongodb-data` ya en uso. Nunca
 `docker compose … down -v` (d-7985ee-398653).
 
+## De 0.4.0 a 0.4.1 (2026-12-17) <!-- privacy-allow: versión propia del proyecto (d-7985ee-05e5f5) -->
+
+La 0.4.1 trae la rama `cli/older-server-and-refs`: lo que encontró el primer pack armado con el CLI y las decisiones <!-- privacy-allow: versión propia del proyecto (d-7985ee-05e5f5) -->
+del dueño del 2026-12-17 (d-7985ee-d2ef16). **Sigue de solo lectura.** El servidor desplegado era la 0.3.2: la 0.4.0 <!-- privacy-allow: versión propia del proyecto (d-7985ee-05e5f5) -->
+nunca se desplegó, así que **primero van los pasos de la sección de abajo** (MongoDB 6.0 o más, `API_KEYS`), con el
+tag `v0.4.1` en vez de `v0.4.0`.
+
+**Desplegar.** Igual que la 0.4.0, con el tag: <!-- privacy-allow: versión propia del proyecto (d-7985ee-05e5f5) -->
+
+```bash
+git fetch --tags
+git checkout v0.4.1  # privacy-allow: versión propia del proyecto (d-7985ee-05e5f5)
+./scripts/build.sh && ./scripts/run.sh
+```
+
+**Configuración, Docker y MongoDB.** Nada nuevo: ninguna variable, el Dockerfile, el compose y las dependencias no
+cambiaron, y nada se migra. Un modpack guardado carga sin `required_dependencies` (vacío por defecto) y un lock
+guardado sin `omitted`. El digest de una resolución guardada no cambia: ninguna se ve vieja después del despliegue
+(lo prueba `tests/test_resolution.py`, con el valor que daba `main`).
+
+**Lo que cambia para un script o un cliente de `/v1`:**
+- Un proyecto cuyo único loader en Modrinth es `datapack` se resuelve como datapack, aunque Modrinth lo tipe `mod`
+  (i-7985ee-479112). En el `.mrpack`, un datapack va a `world/datapacks/` (d-7985ee-94848e). **Ojo:** la instalación
+  desde el panel todavía lo copia a `/mods`, donde no carga (i-7985ee-95f006); hasta resolverlo, un pack que se instala
+  desde el panel no debería llevar datapacks.
+- Una dependencia requerida que no existe para ningún loader que el pack acepta se omite, y el lock lo dice en
+  `omitted`; `required_dependencies` en `bundle_update` la vuelve a exigir (d-7985ee-91fca5). El panel todavía no muestra
+  el aviso (i-7985ee-fdbb5b).
+- El `detail` de `build_blocked` nombra cada mod por su título (d-7985ee-dc3f20).
+- Las descripciones de los reemplazos dicen que actúan sobre las dependencias; un mod del pack se quita con
+  `project_remove` (d-7985ee-1187f0).
+
+**El CLI** (`clients/modpack`, 0.1.1) no va en la imagen: se instala con `uv tool install --force ./clients/modpack`.
+Trae `resolve --summary`; `describe` y `schema --operation` también funcionan con un servidor viejo.
+
+**Comprobar después.** `modpack describe project_add` imprime la página de la operación (no el aviso de un servidor
+viejo), y `modpack resolve <id> --summary` responde con `omitted`.
+
+**Volver atrás.** A la imagen anterior, como en la 0.4.0: los campos nuevos que haya escrito la 0.4.1 se ignoran. <!-- privacy-allow: versión propia del proyecto (d-7985ee-05e5f5) -->
+
 ## De 0.3.2 a 0.4.0 (2026-12-09)
 
 La 0.4.0 trae todo lo hecho desde el tag `v0.3.2`: la ronda 3 y O8/O9 (las dos secciones de abajo, que nunca se
