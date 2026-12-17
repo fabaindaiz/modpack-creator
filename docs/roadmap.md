@@ -12,10 +12,11 @@ y tokens, con en qué se apoya (bundle 0.0.30); `close` la compara después con 
 
 **El release del 2026-12-17: etiquetado, sin desplegar.** Lo que encontró el primer pack armado con el CLI
 (s-7985ee-617751). El despliegue es del dueño, con su sección en `docs/runbooks/desplegar-panel.md`;
-el servidor sigue dos releases atrás, así que antes van los pasos del anterior. Abiertas: i-7985ee-95f006 (el panel copia un
-datapack a `/mods`; recomendado llevarlo a `/world/datapacks`, unas 2 h) e i-7985ee-fdbb5b (el aviso de una dependencia
-omitida en el panel, unos 90 min). *Sin ver:* la etiqueta «(vacío: la dependencia se quita sin sustituto)» de los
-reemplazos.
+el servidor sigue tres releases atrás, así que antes van los pasos de las secciones anteriores. **Después, un parche en la rama
+`fix/0.4.2`** (d-7985ee-af0efd): la instalación lleva los datapacks a `world/datapacks` (i-7985ee-95f006) y el panel
+muestra las dependencias omitidas (i-7985ee-fdbb5b); revisado en seis rondas en contexto limpio, sin cortar todavía.
+*Sin ver:* la etiqueta «(vacío: la dependencia se quita sin sustituto)» de los reemplazos, y los textos nuevos del parche
+(entrada s-7985ee del 2026-12-17 del registro).
 
 **Bundle de agentes (2026-12-09):** 0.0.45 activado (d-7985ee-4f24d6, s-7985ee-11f3c3): los hooks nuevos cableados una
 vez, el plugin ag-core en 0.0.45 en esta máquina. La cosecha va hasta el 2026-12-08 (`harvested_through`), el hook contra stdin está instalado (d-7985ee-cd52fa) y los datos de uso funcionan
@@ -927,7 +928,7 @@ pack se quita con `project_remove`; unos 10 min. (2) Que el resolvedor también 
 Con una ruta relativa corrida desde otra carpeta, «Cannot read the body file x.json» no decía contra qué carpeta se
 leyó. Ahora el error da también la ruta absoluta, y `~` se expande. Test en `tests/test_cli_call.py`.
 
-### La instalación desde el panel pone un datapack en `/mods` — Abierta, sin decidir (2026-12-17) · i-7985ee-95f006
+### La instalación desde el panel pone un datapack en `/mods` — Hecha en `fix/0.4.2` (2026-12-17) · i-7985ee-95f006
 Lo encontró la implementación de d-7985ee-94848e. La actualización de un servidor (`src/services/update.py`) compara
 y copia a `/mods` todo lo que el build lleva al servidor, datapacks incluidos (`compare` en `src/library/scan.py`
 cuenta cada entrada con `server` `include`). Hasta el arreglo de i-7985ee-479112 ningún datapack se resolvía como
@@ -937,7 +938,24 @@ el `.mrpack` (d-7985ee-94848e), y que el escaneo mire esa carpeta para ellos; un
 preparación, el cambio de carpetas y el escaneo. (2) Que la actualización los deje fuera y avise, y que el dueño los
 suba a mano; unos 30 min, pero un datapack nunca queda al día solo.
 
-### El aviso de una dependencia omitida no se ve en el panel — Abierta (2026-12-17) · i-7985ee-fdbb5b
+### Lo que dejó la revisión del parche de datapacks — Planeada (2026-12-17) · i-7985ee-e09b36
+Menores de las seis rondas en contexto limpio del parche, diferidos con su motivo:
+- **La carpeta del mundo se supone `world`.** La app no lee `level-name` de `server.properties`: con otro nombre, la
+  instalación deja los datapacks donde el juego no los carga y el escaneo los ve en su lugar. Arreglo: leer
+  `level-name` (una descarga de `server.properties`) y usar esa carpeta; unos 60 min.
+- **«Volver a omitirla» desaparece si el problema cambia de tipo.** El botón sale solo en el problema `unresolvable` en
+  que se convierte una omisión; si Modrinth publica después una versión que no cabe en los canales, la exigencia queda
+  y solo `/v1` la quita. Arreglo: un campo en `Problem` que diga que viene de `required_dependencies` (cambia el
+  esquema de `/v1`, del dueño); unos 60 min.
+- **Un datapack o `.zip` con el sha512 de un archivo local o reclamado del pack, que no es de este build**, antes salía
+  como `in_pack` (frenaba y pedía un build nuevo) y ahora queda «sin tocar». Coherente con la regla (no es un proyecto),
+  pero sin decisión ni test.
+- **`/v1` no tiene un alta o baja de una sola dependencia exigida**: solo reemplaza la lista entera con `bundle_update`,
+  así que dos clientes de `/v1` a la vez pueden pisarse (el panel ya no). Unos 45 min con su fila de roles.
+- **Falta un test de punta a punta** de la lista de borrado de la actualización con un datapack del pack que el build
+  dejó; los tests prueban la comparación y el swap por separado.
+
+### El aviso de una dependencia omitida no se ve en el panel — Hecha en `fix/0.4.2` (2026-12-17) · i-7985ee-fdbb5b
 d-7985ee-91fca5 deja la omisión en el lock (`omitted`) y en `modpack resolve --summary`, y el pack la puede exigir con
 `required_dependencies` en `bundle_update`. El panel todavía no la muestra, ni tiene un botón «exigirla». Unos 90 min:
 un aviso en la lista de mods, junto a los problemas, con el botón.

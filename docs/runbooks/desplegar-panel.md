@@ -12,6 +12,44 @@ Antes de empezar, si el servidor aún corre la versión anterior a la fase 0, se
 `MONGO_VERSION` y las contraseñas, y el volumen `mongodb-data` ya en uso. Nunca
 `docker compose … down -v` (d-7985ee-398653).
 
+## De 0.4.1 a 0.4.2 (2026-12-17) <!-- privacy-allow: versión propia del proyecto (d-7985ee-05e5f5) -->
+
+La 0.4.2 es un release de parche con dos arreglos (d-7985ee-af0efd). **Sigue de solo lectura.** Si el servidor todavía <!-- privacy-allow: versión propia del proyecto (d-7985ee-05e5f5) -->
+corre la 0.3.2, **primero van los pasos de las dos secciones de abajo** (MongoDB 6.0 o más, `API_KEYS`), con el tag <!-- privacy-allow: versión propia del proyecto (d-7985ee-05e5f5) -->
+`v0.4.2`. <!-- privacy-allow: versión propia del proyecto (d-7985ee-05e5f5) -->
+
+**Desplegar.** Con el tag, como las anteriores:
+
+```bash
+git fetch --tags
+git checkout v0.4.2  # privacy-allow: versión propia del proyecto (d-7985ee-05e5f5)
+./scripts/build.sh && ./scripts/run.sh
+```
+
+**Configuración, Docker y MongoDB.** Nada nuevo: ninguna variable, el Dockerfile, el compose y las dependencias no
+cambiaron, y nada se migra.
+
+**Lo que cambia en un servidor:**
+- **La instalación desde el panel lleva los datapacks a `world/datapacks`**, no a `/mods` (i-7985ee-95f006). Antes de
+  mover nada crea `world` y `world/datapacks` si faltan. Supone que la carpeta del mundo se llama `world` (el
+  `level-name` por defecto): con otro nombre, el datapack queda en `world/datapacks`, donde el juego no lo carga, y el
+  escaneo lo ve igual en su lugar. Un pack con datapacks se instala solo en servidores con `level-name=world`.
+- **El escaneo lee también `world/datapacks` y los `.zip` de `/mods`.** Solo los archivos de los proyectos del pack
+  (los del modpack y lo que el build pone en el servidor, sus dependencias incluidas) se comparan, se mueven o frenan una
+  actualización. Cualquier otro archivo de esas dos carpetas (un datapack puesto a mano, un respaldo `.zip`) aparece en
+  la comparación del panel como «Del mundo» o «Sin tocar»: nunca frena una actualización, nunca se mueve y no entra en
+  el aviso de deriva de Discord. Los `.jar` de `/mods` se comparan igual que antes.
+- **El panel muestra las dependencias omitidas** junto a los problemas, con «Exigirla» y «Volver a omitirla»
+  (i-7985ee-fdbb5b). Cada clic cambia solo esa dependencia en `required_dependencies`.
+
+**Comprobar después:** en un servidor con datapacks en su build, instalar el build desde el panel y ver en el
+explorador de archivos de Pterodactyl que quedaron en `world/datapacks` y no en `/mods`; el escaneo siguiente lo
+muestra en sincronía.
+
+**Volver atrás:** con la imagen anterior, como dice «Volver atrás» al final de este runbook. La 0.4.1 no lee <!-- privacy-allow: versión propia del proyecto (d-7985ee-05e5f5) -->
+`world/datapacks`: un datapack que la 0.4.2 instaló ahí lo verá faltar, y su instalación desde el panel lo volvería a <!-- privacy-allow: versión propia del proyecto (d-7985ee-05e5f5) -->
+copiar a `/mods`.
+
 ## De 0.4.0 a 0.4.1 (2026-12-17) <!-- privacy-allow: versión propia del proyecto (d-7985ee-05e5f5) -->
 
 La 0.4.1 trae la rama `cli/older-server-and-refs`: lo que encontró el primer pack armado con el CLI y las decisiones <!-- privacy-allow: versión propia del proyecto (d-7985ee-05e5f5) -->

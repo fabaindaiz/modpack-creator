@@ -5,6 +5,127 @@ introducción. Los commits de este repositorio fueron `wip` sin cuerpo: el *por 
 no quedaba en ninguna parte, y una sesión no ve lo que otra aprendió. La referencia del formato
 está al final del archivo, para que nada entre este párrafo y la primera entrada capture texto.
 
+## 2026-12-17 · s-7985ee-83b7ec — The patch release: datapacks into world/datapacks and the omitted-dependency notice; the debugging request
+
+**Qué.** La rama `fix/0.4.2` (desde `main` 812a250), un release de parche decidido por el dueño con «1»
+(d-7985ee-af0efd). Lleva dos cosas:
+
+- **La instalación desde el panel lleva los datapacks a `world/datapacks`** (i-7985ee-95f006). Antes crea las carpetas
+  `world` y `world/datapacks` (Wings: create-folder es mkdirAll). El swap y el rollback trabajan por carpeta, y un
+  checkpoint viejo vuelve a `/mods`.
+- **El escaneo lee `world/datapacks` y los `.zip` de `/mods`.** Solo los archivos de los proyectos propios del modpack se
+  comparan, se mueven o frenan una actualización; propios son los del bundle y lo que el build pone en el servidor, sus
+  dependencias incluidas. Todo lo demás va a la lista nueva `Comparison.untouched`, que se muestra en el panel como «Del
+  mundo» o «Sin tocar», nunca frena, nunca se mueve y no entra en el mensaje de deriva. Los `.jar` de `/mods` se comparan
+  igual que antes y van primero. La vista previa de la actualización usa la misma regla.
+- **El panel muestra las dependencias omitidas** (i-7985ee-fdbb5b), con «Exigirla» y «Volver a omitirla». Ambos pasan por
+  `ModpackService.required_dependency_set`, que hace un `$addToSet`/`$pull` atómico, con su fila en `## Acciones y roles`.
+
+Lo acompañan su sección en el runbook de despliegue y la versión del parche en `pyproject.toml`; el CLI no cambió. En la misma
+sesión quedaron abiertos el inventario de decisiones del asistente de configuración del servidor (i-7985ee-364ff1) y los
+ajustes calculados del cliente (i-7985ee-943b5e), más el pedido de mejorar la depuración. Los tres esperan una respuesta
+del dueño.
+
+**Áreas.**
+- Código: `src/library/scan.py`, `src/library/mrpack.py`, `src/services/update.py`, `src/services/pterodactyl.py`,
+  `src/services/modpack.py`, `src/database/modpack.py`, `src/routers/web/modpacks.py`.
+- Plantillas: `src/web/templates/modpacks/_omitted.html`, `_mods.html`, `_problem.html` y
+  `src/web/templates/servers/_compare.html`.
+- Tests: `tests/`, incluidos `tests/_panel.py` y `tests/test_update_datapacks.py`.
+- Documentos: `docs/references.md`, `docs/decisions.md`, `docs/roadmap.md`, `docs/runbooks/desplegar-panel.md`.
+- `pyproject.toml`.
+
+**Por qué.** Lo pidió el dueño: los dos ítems abiertos del release anterior van en un parche (≈3,5 h estimadas). El release anterior
+copiaba un datapack a `/mods`, donde el juego no lo carga, y el aviso de una dependencia omitida solo existía en `/v1`.
+
+**Arquitectura.** ✅ Cumple. Las escrituras siguen pasando por `PterodactylAPI._write`, sin reintentos. El permiso nuevo vive
+en el servicio, con su fila de roles. No se migra nada: los campos nuevos del checkpoint tienen su valor por defecto y uno
+viejo se lee como antes.
+
+**Qué salió mal en el camino.** La regla de qué archivos del escaneo cuentan como propios necesitó cinco rondas de
+revisión. Cada arreglo cerraba un caso y abría el siguiente:
+1. Leer `world/datapacks` y los `.zip` sin filtro hacía que un `.zip` de respaldo o un datapack puesto a mano frenaran
+   actualizaciones que antes pasaban.
+2. Filtrar por los proyectos del bundle dejaba fuera las dependencias que agrega la resolución: su datapack salía «sin
+   tocar» y faltante a la vez, y eso frenaba toda actualización.
+3. Sumarles el lock hizo que la comparación y `unexplained` usaran conjuntos distintos.
+4. Unificar los conjuntos cambió también la regla de los `.jar`.
+5. Un `.zip` podía quitarle el lugar al `.jar` según el orden de los archivos.
+
+La causa fue que la regla se escribió por partes, sin su invariante de una línea («los `.jar` de `/mods`, exactamente
+como antes; lo demás, solo si es propio»). Ese invariante solo apareció en la cuarta ronda. La sonda que compara caso por
+caso contra la versión anterior (19 escenarios) fue lo que la cerró, y debió ser lo primero. Además:
+- `74d3afe` entró con `tests/test_redesign_copy.py` en rojo (una comilla recta de más) porque el nivel por tarea no corrió
+  ese test.
+- El gate completo atrapó cuatro tests que el nivel por tarea no tocaba: el inventario de alcances de claves, la
+  clasificación de la insignia nueva y dos fixtures de la comparación.
+- Corrieron dos gates completos a la vez hasta que detuve el viejo.
+- En algún momento de la sesión corrieron cuatro agentes a la vez, sobre el tope de tres de `[delegates]` (lo cuenta
+  `bundle.py close`): un lanzamiento no contó los que seguían vivos.
+
+**Qué quedó sin hacer.**
+- Los menores diferidos con su motivo, en i-7985ee-e09b36: `level-name` supuesto `world`, «Volver a omitirla» que puede
+  desaparecer, un archivo local del pack que ya no frena, la falta de un alta o baja de una sola dependencia exigida en
+  `/v1`, y un test de punta a punta de la lista de borrado.
+- Cortar el release (merge, tag, push) espera al gate final y a los chequeos de privacidad y trailers.
+- Limpiar los worktrees de los agentes: `.git/worktrees` es de solo lectura en el sandbox.
+- El pedido de depuración y el diseño del asistente esperan respuesta del dueño.
+
+**Desvío del plan.** La decisión no preveía que el escaneo leyera más que `/mods`. Tenía que leer más para ver el datapack
+en su lugar nuevo, y la regla de qué cuenta como propio fue un fallo mío por ser reversible y estar dentro del alcance. El
+estimado era ≈3,5 h; el trabajo pasó por seis rondas de revisión.
+
+**No verificado.**
+- Los tests de MongoDB no corrieron en local (la VM de podman estaba apagada): la actualización con datapacks y
+  `bundle_required_dependency_set` quedan para CI.
+- Nada corrió contra un Pterodactyl real: que Wings cree `world/datapacks` con create-folder sale de la documentación
+  (`docs/references.md`).
+- No se miró el aspecto del panel: la lista «sin tocar» y el bloque de dependencias omitidas no pasaron por el barrido
+  visual.
+
+**Medido.** Gate completo sobre 9b0c1c7: 3253 passed, 583 skipped. La sonda de la sexta ronda: 19 escenarios de `.jar` con <!-- privacy-allow: agent: conteo de tests del gate, no un dato de nadie -->
+resultados idénticos a 9b0c1c7. El gate final se anota al cortar el release.
+
+**Tarjetas y chequeos.** an-isolated-copy-is-not-the-working-checkout: un worktree de agente salió de `main`, y desde
+entonces cada encargo empieza con `git merge --ff-only fix/0.4.2`. report-coverage-before-findings: la lista
+`untouched` existe para que lo no comparado se informe en vez de desaparecer. `hatch run typecheck` y los tests de lo
+tocado en cada commit.
+
+**Revisión.** Seis rondas en contexto limpio con subagentes `general-purpose` de solo lectura; la sexta repitió su sonda
+sobre el último arreglo.
+
+| Hallazgo | Gravedad | Destino |
+|---|---|---|
+| mover a una carpeta del mundo que no existe dependía de un supuesto sin comprobar | important | fixed in f1988ab |
+| «Exigirla» leía y reescribía la lista y podía perder un cambio | important | fixed in 74d3afe |
+| un datapack desconocido del mundo desaparecía del informe | minor | fixed in f1988ab |
+| el test del `.zip` en `/mods` no era realista; el caso de un datapack `.jar` | minor | fixed in f1988ab |
+| el botón «Volver a omitirla» salía de más; `_names_in` hacía llamadas de más | nit | fixed in 74d3afe |
+| un `.zip` en `/mods` o un datapack ajeno conocido frenaban actualizaciones | important | fixed in a5b9dc3 |
+| las líneas nuevas del mensaje de deriva disparaban avisos en Discord | minor | fixed in a5b9dc3 |
+| la vista previa no pasaba los proyectos del pack | minor | fixed in a5b9dc3 |
+| la línea base de comillas (15→16) | nit | fixed in a5b9dc3 |
+| el datapack de una dependencia salía sin tocar y faltante a la vez | important | fixed in defc707 |
+| una segunda copia del datapack de una dependencia frenaba como ajena | important | fixed in 0cdc922 |
+| un `.jar` duplicado de una dependencia dejaba de frenar | important | fixed in 707eee3 |
+| un `.zip` le quitaba el lugar al `.jar` según el orden | important | fixed in 302ece5 |
+| «Volver a omitirla» desaparece si el problema cambia de tipo | minor | roadmap i-7985ee-e09b36 |
+| un archivo local del pack que no es de este build ya no frena | minor | roadmap i-7985ee-e09b36 |
+| la carpeta del mundo se supone `world` | minor | roadmap i-7985ee-e09b36 |
+| falta un test de punta a punta de la lista de borrado | minor | roadmap i-7985ee-e09b36 |
+| `_own` se pierde al validar una comparación desde un dict | minor | declined: ningún camino valida una comparación antes de `unexplained`, y perderlo solo vuelve a frenar más |
+
+**Aprendido.**
+- **General:** una regla que cambia el alcance de un escaneo y debe conservar el comportamiento anterior en una parte
+  necesita dos cosas. Primero, su invariante escrito en una línea. Segundo, una sonda que compare la versión anterior y
+  la nueva caso por caso. Los arreglos sucesivos de a un hallazgo tardaron cinco rondas en converger; la sonda cerró la
+  pregunta en una.
+- **Local:** los tests de inventario (alcances de claves, insignias neutras, fixtures de la comparación) solo los ve el
+  gate completo, así que un campo nuevo de `Comparison` o un método de servicio nuevo los rompe en silencio en el nivel
+  por tarea. Quedó aquí.
+
+Captured: aquí.
+
 ## 2026-12-17 · s-7985ee-617751 — El release del 2026-12-17: lo que encontró el primer pack armado con el CLI
 
 **Qué.** La rama `cli/older-server-and-refs` (20 commits, cb64e63..1533a76), mezclada en `main` y etiquetada con el tag del
