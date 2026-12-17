@@ -272,13 +272,22 @@ class ResolveRequest(BaseModel):
 def request_digest(request: ResolveRequest) -> str:
     """A stable sha256 of what a resolution was asked for: the same request, in any order of
     projects, keys or channels, gives the same digest; any change to it gives another."""
+    text = json.dumps(digest_data(request), sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def digest_data(request: ResolveRequest) -> dict[str, Any]:
+    """What `request_digest` hashes: the request with its sets sorted, and the fields added later left out while
+    empty, so a resolution saved before them keeps its digest."""
     data = request.model_dump(mode="json")
     # Left out when empty: every resolution saved before the field existed keeps its digest.
     if not data["channel_exceptions"]:
         del data["channel_exceptions"]
     # Batch C's too (final review): a pack with no bridge and no mod moved to native keeps its digest.
     # And O2's: a pack whose pins have no origin but the admin keeps its digest.
-    for parent, key in ((data["target"], "bridges"), (data, "native_only"), (data, "unchecked"), (data, "free")):
+    # And d-7985ee-91fca5's `required` (the branch's review): a pack that requires nothing keeps its digest.
+    for parent, key in ((data["target"], "bridges"), (data, "native_only"), (data, "unchecked"), (data, "free"),
+                        (data, "required")):
         if parent[key]:
             parent[key] = sorted(parent[key])
         else:
@@ -288,8 +297,7 @@ def request_digest(request: ResolveRequest) -> str:
     del data["floors"]
     data["projects"] = sorted(data["projects"])
     data["target"]["channels"] = sorted(data["target"]["channels"])
-    text = json.dumps(data, sort_keys=True, separators=(",", ":"))
-    return hashlib.sha256(text.encode()).hexdigest()
+    return data
 
 
 class LockEntry(BaseModel):
@@ -562,9 +570,7 @@ class _Run:
         if not allowed and project_id in self.request.channel_exceptions:
             allowed = self._excepted(project_id, project_type)
         if not allowed and self._foreign(project_id, project_type, requester):
-            self.omitted.append(Omitted(project_id=project_id, requested_by=_asked(requester), detail=(
-                f"no existe para {', '.join(sorted(target.loaders_with_bridges(project_type)))}; se omitió. La pide "
-                f"{requester}")))
+            self._omit(project_id, project_type, requester)
             return None
         if not allowed:
             fitting = [c for c in self.catalog.by_project[project_id]
@@ -585,6 +591,11 @@ class _Run:
                 detail=f"{project_id} solo existe para {', '.join(sorted(best.loaders))}; la pide {requester}"))
             return None
         return self._take(best, reason, requester, exact=False)
+
+    def _omit(self, project_id: str, project_type: str, requester: str) -> None:
+        loaders = ", ".join(sorted(self.request.target.loaders_with_bridges(project_type)))
+        self.omitted.append(Omitted(project_id=project_id, requested_by=_asked(requester),
+                                    detail=f"no existe para {loaders}; se omitió. La pide {requester}"))
 
     def _foreign(self, project_id: str, project_type: str, requester: str) -> bool:
         """A dependency (never what the pack asked for) whose project exists, on Modrinth, for no loader the pack
@@ -656,6 +667,10 @@ class _Run:
             self.needs_types.add(project_id)
             return None
         if not self.request.target.fits(candidate, self.catalog.types[project_id]):
+            if self._foreign(project_id, self.catalog.types[project_id], requester):
+                # A dependency for no loader the pack accepts, named by its version (the branch's review).
+                self._omit(project_id, self.catalog.types[project_id], requester)
+                return None
             self.problems.append(Problem(kind="pin_mismatch", project_id=project_id,
                 requested_by=_asked(requester), pinned=False, detail=(
                 f"{requester} pide {version_id}, que no es para "

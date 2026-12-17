@@ -27,7 +27,7 @@ from src.database.knowledge import KnowledgeDatabase
 from src.database.note import NoteDatabase
 from src.model.jobs import Job
 from src.library.bridges import BRIDGES, REPLACES, VIA_RISK_EN, bridge as find_bridge, companions, guest_of
-from src.library.resolution import CHANNEL_RANK, EXCEPTION_CHANNELS, Candidate, Catalog, Lock, LockEntry, ResolveRequest, Target, free_request, project_kind, merge_replacements, request_digest, resolve
+from src.library.resolution import CHANNEL_RANK, EXCEPTION_CHANNELS, Candidate, Catalog, Lock, LockEntry, Problem, ResolveRequest, Target, free_request, project_kind, merge_replacements, request_digest, resolve
 from src.model.modpack import BUNDLE_KEYED_FIELDS, AvailableUpdate, LoaderVersion, UpdateCheck, ModpackBuild, ModpackBundle, ModpackBundleCreate, ModpackBundlePatch, ModpackReplacement, ModpackResolution, PackProject, PinOrigin, PinRecord, PinSource, ProjectOrigin
 from src.library.pins import ORIGIN_LABEL, PIN_WRITE_TRIES, PinView, import_is_safe, import_selects, pack_target, pin_view, resolution_inputs, version_problem
 from src.model.modrinth import ModrinthProject, ModrinthVersion, ModrinthVersionList, VersionBrief
@@ -77,7 +77,15 @@ def _refuse_blocked(lock: Lock, titles: Optional[dict[str, str]] = None) -> None
         def named(project_id: Optional[str]) -> str:
             return (titles or {}).get(project_id or "", project_id or "")
 
-        reasons = [f"{named(p.project_id)}: {p.detail}" if p.project_id else p.detail for p in lock.problems]
+        def problem(p: Problem) -> str:
+            if not p.project_id:
+                return p.detail
+            # A detail that starts with the id (`via_change`, `bridge_dependency`) gets the title in its place.
+            if p.detail.startswith(p.project_id):
+                return named(p.project_id) + p.detail[len(p.project_id):]
+            return f"{named(p.project_id)}: {p.detail}"
+
+        reasons = [problem(p) for p in lock.problems]
         reasons += [f"{named(e.project_id)}: whether it goes on the server is not decided yet" for e in lock.undecided]
         if not lock.complete:
             reasons.append("the resolution did not finish")

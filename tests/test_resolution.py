@@ -440,7 +440,7 @@ def test_floors_leave_the_digest_as_it_was_before_they_existed() -> None:
 
     plain = digest_request()
     data = plain.model_dump(mode="json")
-    del data["floors"], data["target"]["bridges"], data["native_only"], data["unchecked"], data["free"]  # batch C and O2 keep it too
+    del data["floors"], data["target"]["bridges"], data["native_only"], data["unchecked"], data["free"], data["required"]  # batch C and O2 keep it too
     if not data["channel_exceptions"]:
         del data["channel_exceptions"]
     data["projects"] = sorted(data["projects"])
@@ -456,7 +456,7 @@ def test_digest_without_exceptions_is_the_one_stored_before_they_existed() -> No
 
     plain = digest_request()
     data = plain.model_dump(mode="json")
-    del data["channel_exceptions"], data["floors"], data["target"]["bridges"], data["native_only"], data["unchecked"], data["free"]  # none existed then
+    del data["channel_exceptions"], data["floors"], data["target"]["bridges"], data["native_only"], data["unchecked"], data["free"], data["required"]  # none existed then
     data["projects"] = sorted(data["projects"])
     data["target"]["channels"] = sorted(data["target"]["channels"])
     before = hashlib.sha256(json_module.dumps(data, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
@@ -602,3 +602,39 @@ def test_a_mod_the_pack_asked_for_is_never_left_out() -> None:
     found.by_project["K"], found.types["K"], found.loaders = [], "mod", {"K": {"neoforge"}}
     lock = resolve(request("K"), found)
     assert lock.omitted == [] and [p.project_id for p in lock.problems] == ["K"]
+
+
+# The fresh-context review of the branch (2026-12-17).
+
+def test_an_empty_required_set_leaves_every_saved_digest_as_it_was_and_a_full_one_is_sorted() -> None:
+    # Finding 1: `required` went into the digest even when empty (every saved resolution read as stale after the
+    # deploy) and unsorted (a set's order changes with the process's hash seed).
+    from src.library.resolution import digest_data
+    assert "required" not in digest_data(request("A"))
+    assert digest_data(request("A", required={"C", "A", "B"}))["required"] == ["A", "B", "C"]
+
+
+def test_a_foreign_dependency_that_names_its_version_is_left_out_too() -> None:
+    # Finding 2: a dependency with a version id took the exact path, which never asked `_foreign`.
+    versions = [cand("A", "a", deps=(("K", "k", "required"),)), cand("K", "k", loader="neoforge")]
+    found = catalog(*versions)
+    found.loaders = {"A": {"fabric"}, "K": {"forge", "neoforge"}}
+    lock = resolve(request("A"), found)
+    assert lock.problems == [] and [o.project_id for o in lock.omitted] == ["K"]
+    lock = resolve(request("A", required={"K"}), found)
+    assert lock.omitted == [] and [p.kind for p in lock.problems] == ["pin_mismatch"]
+
+
+def test_a_blocked_detail_that_starts_with_the_id_gets_the_title_in_its_place() -> None:
+    # Finding 5 (nit): `via_change` and `bridge_dependency` details start with the id; the title replaces it.
+    import pytest
+
+    from src.exceptions import BuildBlocked
+    from src.library.resolution import Lock, Problem
+    from src.services.modpack import _refuse_blocked
+    lock = Lock(entries=[], problems=[Problem(kind="bridge_dependency", project_id="AANobbMI",
+                                              detail="AANobbMI solo existe para neoforge; la pide X")],
+                suggestions=[], needs_projects=set(), needs_types=set(), needs_versions=set())
+    with pytest.raises(BuildBlocked) as caught:
+        _refuse_blocked(lock, {"AANobbMI": "Sodium"})
+    assert caught.value.detail == "This lock cannot be frozen: Sodium solo existe para neoforge; la pide X"
