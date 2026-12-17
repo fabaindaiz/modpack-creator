@@ -248,9 +248,8 @@ class ResolveRequest(BaseModel):
                                   "native versions.")
     # Dependencies the pack requires even when they exist for no loader it accepts (d-7985ee-91fca5): they stay
     # problems instead of being left out.
-    required: set[str] = Field(default=set(), description="The Modrinth project ids of dependencies the modpack "
-                               "requires even when they exist for no loader it accepts: they stay problems instead of "
-                               "being left out with a notice.")
+    required: set[str] = Field(default=set(), description="Dependencies kept as problems instead of left out "
+                               "(`required_dependencies`).")
     # Pinned projects whose version in use is the imported pack's own (O2): taken even when Modrinth
     # does not mark it for this Minecraft version or loader, and marked in the lock (`off_tags`).
     # An admin's pin that does not fit is still a problem.
@@ -368,9 +367,9 @@ class Suggestion(BaseModel):
 
 
 class Omitted(BaseModel):
-    project_id: str = Field(description="The Modrinth project id left out.")
-    requested_by: list[str] = Field(description="The Modrinth project ids that declare it required.")
-    detail: str = Field(description="Why it was left out, in Spanish for people to read.")
+    project_id: str = Field(description="The project left out.")
+    requested_by: list[str] = Field(description="Who requires it.")
+    detail: str = Field(description="Why, in Spanish.")
 
 
 class Lock(BaseModel):
@@ -393,9 +392,8 @@ class Lock(BaseModel):
     excepted: list[str] = Field(default=[], description="The Modrinth project ids resolved to a version outside the "
                                 "modpack's channels through their channel exception.")
     # Required dependencies that exist for no loader the pack accepts, left out with a notice (d-7985ee-91fca5).
-    omitted: list[Omitted] = Field(default=[], description="Required dependencies left out because they exist for no "
-                                   "loader the modpack accepts, with who requires them: a notice, not a problem. "
-                                   "`required` in the modpack makes one a problem again.")
+    omitted: list[Omitted] = Field(default=[], description="Required dependencies for no loader the modpack "
+                                   "accepts, left out: a notice, not a problem.")
     # Projects with no native version that fits, whose versions for the active bridges' loaders
     # are still to fetch (d-7985ee-4fd88e).
     needs_bridged: set[str] = Field(default=set(), description="Modrinth project ids whose versions for the bridges' "

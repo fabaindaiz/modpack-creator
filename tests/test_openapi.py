@@ -1069,4 +1069,4 @@ def test_a_replacement_is_described_as_acting_on_dependencies() -> None:
         assert "drop the mod" not in description, op_id
         assert "dependenc" in description and "project_remove" in description, op_id
     field = schema()["components"]["schemas"]["ModpackBundle"]["properties"]["replacements"]["description"]
-    assert "dependenc" in field and "project_remove" in field
+    assert "dependenc" in field

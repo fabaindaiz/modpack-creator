@@ -661,11 +661,8 @@ class ModpackService():
         for name in BUNDLE_NOT_NULL:
             if name in sent and sent[name] is None:
                 raise HTTP_422_UNPROCESSABLE_ENTITY(f"'{name}' cannot be empty")
-        for name in BUNDLE_KEYED_FIELDS:
-            for key in sent.get(name) or {}:
-                if not MODRINTH_ID.fullmatch(key):
-                    raise HTTP_422_UNPROCESSABLE_ENTITY(f"'{key}' is not a Modrinth project id")
-        for key in sent.get("required_dependencies") or []:
+        ids = [key for name in BUNDLE_KEYED_FIELDS for key in sent.get(name) or {}]
+        for key in ids + list(sent.get("required_dependencies") or []):
             if not MODRINTH_ID.fullmatch(key):
                 raise HTTP_422_UNPROCESSABLE_ENTITY(f"'{key}' is not a Modrinth project id")
         new_pins = {p: v for p, v in (sent.get("pins") or {}).items() if v is not None}

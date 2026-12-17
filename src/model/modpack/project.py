@@ -182,8 +182,7 @@ class ModpackBundle(AnswersItsId, Document):
     # rules, and wins over them for the same project (d-7985ee-86fffa).
     replacements: dict[str, Optional[str]] = Field(default_factory=dict, description="This modpack's replacement "
                                                    "rules for dependencies: Modrinth project id to the project used "
-                                                   "instead, or null to leave it out; they win over the global ones. A "
-                                                   "mod the pack asked for is taken out with `project_remove`.")
+                                                   "instead, or null to leave it out; they win over the global ones.")
     # Modrinth project id → whether an ambiguous mod goes on the server (d-7985ee-f0c7a6).
     server_decisions: dict[str, bool] = Field(default_factory=dict, description="Whether each mod that may or may "
                                               "not run on a server goes on it, by Modrinth project id.")
@@ -202,11 +201,8 @@ class ModpackBundle(AnswersItsId, Document):
                                    "from a bridge to their native versions.")
     # Dependencies required even when they exist for no loader the pack accepts (d-7985ee-91fca5): left out with a
     # notice by default, they stay problems while listed here.
-    required_dependencies: list[str] = Field(default_factory=list, description="The Modrinth project ids of "
-                                             "dependencies the modpack requires even when they exist for no loader "
-                                             "it accepts. By default such a dependency is left out with a notice "
-                                             "(the lock's `omitted`); listed here, it stays a problem that blocks the "
-                                             "build.")
+    required_dependencies: list[str] = Field(default_factory=list, description="Dependencies kept as problems "
+                                             "even for no accepted loader, instead of left out (`omitted`).")
 
     # Build pointers (i-7985ee-098611): latest follows the newest build; recommended moves only
     # when the admin moves it, and going back is moving it to an older build.
