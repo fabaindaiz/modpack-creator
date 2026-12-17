@@ -15,7 +15,7 @@ from dependency_injector import providers
 from fastapi.testclient import TestClient
 
 from src.exceptions import CatalogPending, BuildBlocked, DowngradeRefused, ViaChangeRefused, HTTP_404_NOT_FOUND, HTTP_409_CONFLICT, UpstreamError
-from src.library.resolution import Alternative, Lock, LockEntry, Problem, ResolveRequest, Suggestion, Target
+from src.library.resolution import Alternative, Lock, LockEntry, Omitted, Problem, ResolveRequest, Suggestion, Target
 from src.library.scan import LocalFile
 from src.model.modpack import (AvailableUpdate, ModpackBuild, ModpackBundle, ModpackReplacement, ModpackResolution,
                                PackProject, ProjectOrigin, UpdateCheck)
@@ -332,7 +332,10 @@ class FakeModpack:
         named = [s.project_id for s in self.saved.lock.suggestions] if self.saved else []
         named += [p.project_id for p in problems if p.project_id] + [r for p in problems for r in p.requested_by]
         named += [p.conflict_with for p in problems if p.conflict_with]
-        titles = {i: self.titles.get(i, i) for i in named + orphan_pins} | {r.project_id: r.title for r in rows}
+        # The dependencies left out with a notice, and who requires them (d-7985ee-91fca5).
+        omitted = self.saved.lock.omitted if self.saved else []
+        named += [o.project_id for o in omitted] + [r for o in omitted for r in o.requested_by]
+        titles ={i: self.titles.get(i, i) for i in named + orphan_pins} | {r.project_id: r.title for r in rows}
         # A card for each problem's mod without a row, as `cards` says (or a bare one).
         problem_cards = {p.project_id: self.cards.get(p.project_id) or row(p.project_id, titles[p.project_id], None)
                          for p in problems if p.project_id and p.project_id not in shown}
@@ -3712,3 +3715,132 @@ def test_recommend_the_last_stable_is_only_for_this_minecraft_version() -> None:
     modpack.builds = [build(3), build(2), build(1, stable=True, request=old)]
     modpack.bundle.recommended_build = 3
     assert "Recomendar el último estable" not in client.get(f"/modpacks/{BUNDLE_ID}").text
+
+
+# A dependency omitted with a notice (d-7985ee-91fca5), shown next to the problems with «Exigirla»
+# (i-7985ee-fdbb5b, d-7985ee-af0efd).
+
+OMITTED = Omitted(project_id="K1", requested_by=["P1"], detail="no existe para fabric; se omitió. La pide P1")
+
+
+def omitted_item(text: str, project_id: str) -> str:
+    """The HTML of one omitted dependency's notice, up to the next one's."""
+    return text.split(f'data-omitted="{project_id}"')[1].split("data-omitted=")[0]
+
+
+@pytest.mark.parametrize("problems", [[], [Problem(kind="no_file", project_id="P2", detail="x")]])
+def test_an_omitted_dependency_is_shown_next_to_the_problems_with_exigirla(problems: list[Problem]) -> None:
+    client, modpack, _ = setup()
+    modpack.titles["K1"] = "KotlinLangForge"
+    saved = lock(entry("P1"), entry("P2"), problems=problems)
+    saved.omitted = [OMITTED]
+    modpack.saved = resolution(saved)
+    shown = view(client.get(f"/modpacks/{BUNDLE_ID}", params={"vista": "problemas"}).text, "problemas")
+    notice = omitted_item(shown, "K1")
+    # Which mod, which dependency and why: by title, each opening its card from this pack.
+    assert mod_link("K1") in notice and mod_link("P1") in notice
+    assert "Sodium la pide, pero no existe para Fabric: se omitió." in said(notice)
+    form = notice[notice.index(f'hx-post="/modpacks/{BUNDLE_ID}/required-dependencies"'):]
+    form = form[:form.index("</form>")]
+    assert 'name="project_id" value="K1"' in form and 'name="contexto" value="problemas"' in form
+    assert 'hx-target="#mods"' in form and 'hx-swap="outerHTML"' in form and ">Exigirla<" in form
+    if problems:
+        assert shown.index('data-problem="P2"') < shown.index('data-omitted="K1"')
+
+
+def test_without_an_omitted_dependency_there_is_no_notice() -> None:
+    client, modpack, _ = setup()
+    problems_text = problems_page(modpack, client, Problem(kind="no_file", project_id="P2", detail="x"))
+    assert "data-omitted" not in problems_text and "required-dependencies" not in problems_text
+    assert "Dependencias omitidas" not in problems_text
+
+
+def test_a_stale_resolution_shows_no_omitted_notice() -> None:
+    client, modpack, _ = setup()
+    saved = lock(entry("P1"))
+    saved.omitted = [OMITTED]
+    modpack.saved, modpack.stale = resolution(saved), True
+    shown = view(client.get(f"/modpacks/{BUNDLE_ID}", params={"vista": "problemas"}).text, "problemas")
+    assert "data-omitted" not in shown
+
+
+@pytest.mark.parametrize("actor", [EDITOR, OPERATOR])
+def test_exigirla_adds_the_dependency_to_required_dependencies_and_resolves_again(actor: Actor) -> None:
+    """Through bundle_update, as `/v1` does: the list keeps what it had, and the pack is resolved
+    again where it was clicked (#mods in «Con problemas»), the dependency now one of its problems."""
+    client, modpack, _ = setup(actor)
+    modpack.resolves_by_itself = True
+    modpack.bundle.required_dependencies = ["X0"]
+    modpack.titles["K1"] = "KotlinLangForge"
+    modpack.lock = lock(entry("P1"), problems=[Problem(kind="unresolvable", project_id="K1", requested_by=["P1"],
+                                                       detail="sin versión")])
+    response = client.post(f"/modpacks/{BUNDLE_ID}/required-dependencies", headers=HTMX,
+                           data={"project_id": "K1", "contexto": "problemas"})
+    assert response.status_code == 200
+    _, bundle_id, patch, by = call(modpack, "bundle_update")
+    assert bundle_id == str(BUNDLE_ID) and by == actor
+    assert patch.model_dump(exclude_unset=True) == {"required_dependencies": ["X0", "K1"]}
+    assert [c[0] for c in modpack.calls] == ["bundle_update", "resolve_current"]
+    assert modpack.bundle.required_dependencies == ["X0", "K1"]
+    shown = view(response.text, "problemas")
+    assert 'data-problem="K1"' in shown and "data-omitted" not in shown
+    assert "Dependencia exigida" in said(response.text)
+
+
+def test_exigirla_twice_keeps_one() -> None:
+    client, modpack, _ = setup()
+    modpack.bundle.required_dependencies = ["K1"]
+    response = client.post(f"/modpacks/{BUNDLE_ID}/required-dependencies", headers=HTMX,
+                           data={"project_id": "K1", "contexto": "problemas"})
+    assert response.status_code == 200 and "bundle_update" not in [c[0] for c in modpack.calls]
+    assert modpack.bundle.required_dependencies == ["K1"]
+
+
+@pytest.mark.parametrize("headers,data", [
+    ({"HX-Request": "true", "Sec-Fetch-Site": "cross-site"}, {"project_id": "K1", "contexto": "problemas"}),
+    (HTMX, {"project_id": "no válido", "contexto": "problemas"}),
+    (HTMX, {"project_id": "K1", "contexto": "otro"}),
+])
+def test_exigirla_from_another_site_or_with_bad_data_writes_nothing(headers: dict[str, str],
+                                                                   data: dict[str, str]) -> None:
+    client, modpack, _ = setup()
+    response = client.post(f"/modpacks/{BUNDLE_ID}/required-dependencies", headers=headers, data=data)
+    assert response.status_code in (403, 422) and "bundle_update" not in [c[0] for c in modpack.calls]
+
+
+def test_exigirla_without_a_session_writes_nothing() -> None:
+    client, modpack, _ = setup(None)
+    response = client.post(f"/modpacks/{BUNDLE_ID}/required-dependencies", headers=HTMX,
+                           data={"project_id": "K1", "contexto": "problemas"})
+    assert response.status_code in (302, 303, 401, 403) and "bundle_update" not in [c[0] for c in modpack.calls]
+
+
+def test_a_required_dependency_s_problem_offers_to_omit_it_again() -> None:
+    """«Exigirla» has no confirm (P13): its undo is on the problem it becomes."""
+    client, modpack, _ = setup()
+    modpack.bundle.required_dependencies = ["K1"]
+    shown = problems_page(modpack, client,
+                          Problem(kind="unresolvable", project_id="K1", requested_by=["P1"], detail="sin versión"),
+                          Problem(kind="unresolvable", project_id="K2", requested_by=["P1"], detail="sin versión"))
+    assert (f'hx-delete="/modpacks/{BUNDLE_ID}/required-dependencies/K1?contexto=problemas"'
+            in problem_card(shown, "K1")) and "Volver a omitirla" in said(problem_card(shown, "K1"))
+    assert "required-dependencies" not in problem_card(shown, "K2")
+
+
+@pytest.mark.parametrize("contexto", ["problemas", "dialogo"])
+def test_omitting_it_again_takes_it_out_of_required_dependencies_and_resolves_again(contexto: str) -> None:
+    client, modpack, _ = setup()
+    modpack.resolves_by_itself = True
+    modpack.bundle.required_dependencies = ["X0", "K1"]
+    response = client.delete(f"/modpacks/{BUNDLE_ID}/required-dependencies/K1", params={"contexto": contexto},
+                             headers=HTMX)
+    assert response.status_code == 200
+    _, _, patch, by = call(modpack, "bundle_update")
+    assert by == EDITOR and patch.model_dump(exclude_unset=True) == {"required_dependencies": ["X0"]}
+    assert [c[0] for c in modpack.calls][0] == "bundle_update"
+    assert "Dependencia omitida otra vez" in said(response.text)
+    # One the pack does not require writes nothing.
+    modpack.calls.clear()
+    assert client.delete(f"/modpacks/{BUNDLE_ID}/required-dependencies/K9", params={"contexto": contexto},
+                         headers=HTMX).status_code == 200
+    assert "bundle_update" not in [c[0] for c in modpack.calls]

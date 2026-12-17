@@ -1,0 +1,42 @@
+{# The dependencies the current resolution omitted with a notice (d-7985ee-91fca5), under the problems
+   of the «Con problemas» view (i-7985ee-fdbb5b): which one, who requires it and why, from the lock's
+   `omitted`, and «Exigirla», which adds it to the pack's `required_dependencies` (bundle_update) and
+   resolves again in this view, where it becomes a problem that blocks the build, whose card offers
+   «Volver a omitirla» (_problem.html). A notice, not a
+   problem: the tab does not count it. Part of _mods.html; `titles` names every project, and each
+   opens its card from this pack. #}
+{% import "_macros.html" as ui %}
+{% set bridge = active_bridge(bundle) %}
+{# The loaders it was looked for: the pack's and, with a bridge on, the one the bridge runs. #}
+{% set loaders = [bundle.loader.value] + ([bridge.guest] if bridge else []) %}
+{% macro names(ids) %}{% for i in ids %}{{ ui.mod_link(i, titles.get(i, i), pack=bundle_id) }}{% if not loop.last %}, {% endif %}{% endfor %}{% endmacro %}
+<section class="space-y-2" aria-labelledby="omitted-title">
+  <h3 id="omitted-title" class="text-sm font-semibold text-warning-ink">Dependencias omitidas</h3>
+  <p class="text-xs text-muted">Las pide otro mod del modpack, pero no existen para su loader: se omiten y no bloquean el build. Exige una si su mod no funciona sin ella: pasa a ser un problema que bloquea el build.</p>
+  <ul class="space-y-2">
+    {% for omitted in saved.omitted %}
+    {% set name = titles.get(omitted.project_id, omitted.project_id) %}
+    <li data-omitted="{{ omitted.project_id }}" class="flex flex-wrap items-start gap-2 rounded-xl border border-warning-line bg-raised p-3 text-sm">
+      <div class="min-w-0 flex-1 space-y-0.5">
+        <p class="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span class="font-medium wrap-anywhere">{{ ui.mod_link(omitted.project_id, name, pack=bundle_id) }}</span>
+          {{ ui.badge("Omitida", "warning") }}
+        </p>
+        <p class="break-words text-ink">
+          {%- if omitted.requested_by -%}
+          {{ names(omitted.requested_by) }} la pide, pero no existe para {{ loaders | map("loader_name") | join(" ni para ") }}: se omitió.
+          {%- else -%}
+          {{ humanize(omitted.detail, titles) }}
+          {%- endif -%}
+        </p>
+      </div>
+      {# No confirm (P13): its problem's card offers «Volver a omitirla». #}
+      <form hx-post="/modpacks/{{ bundle_id }}/required-dependencies" hx-target="#mods" hx-swap="outerHTML">
+        <input type="hidden" name="project_id" value="{{ omitted.project_id }}">
+        <input type="hidden" name="contexto" value="problemas">
+        {{ ui.button("Exigirla", type="submit", kind="secondary", small=True) }}
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+</section>

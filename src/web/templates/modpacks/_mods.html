@@ -62,6 +62,8 @@
       {% endfor %}
     </ul>
     {% endif %}
+    {# The dependencies omitted with a notice, after the problems (i-7985ee-fdbb5b). #}
+    {% if current and saved.omitted %}{% with titles=mods.titles %}{% include "modpacks/_omitted.html" %}{% endwith %}{% endif %}
   </div>
   {% else %}
   <div data-vista="todos" class="space-y-2">

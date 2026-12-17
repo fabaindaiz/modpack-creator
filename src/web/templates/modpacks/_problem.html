@@ -142,6 +142,12 @@
       {{ ui.button("Reactivar el puente", type="submit", small=True) }}
     </form>
     {% endif %}
+    {% if pid and pid in bundle.required_dependencies %}
+    {# «Exigirla» undone (i-7985ee-fdbb5b): the dependency is omitted again, with its notice. #}
+    {{ ui.button("Volver a omitirla", kind="secondary", small=True, attrs={
+      "hx-delete": "/modpacks/" ~ bundle_id ~ "/required-dependencies/" ~ pid ~ "?contexto=" ~ contexto,
+      "hx-target": target, "hx-swap": swap}) }}
+    {% endif %}
     {% for removal in removals %}
     {% set removal_name = titles.get(removal, removal) %}
     {{ ui.button("Quitar del modpack" if removal == pid and problem.kind not in ("incompatible", "bridge_conflict") else "Quitar " ~ removal_name,
