@@ -1062,13 +1062,10 @@ async def required_dependency_add(
         updateCheckService: UpdateCheckService = Depends(Provide[Dependences.updateCheckService]),
         ):
     """«Exigirla» on a dependency the lock omitted with a notice (d-7985ee-91fca5, i-7985ee-fdbb5b):
-    the pack requires it through `bundle_update`, as `/v1` does, keeping the ones it had (the list
-    is replaced whole); one already required writes nothing. Then resolve again where it was
-    clicked, where it is now a problem that blocks the build."""
-    bundle = await modpackService.bundle_get(bundle_id, actor=actor)
-    if project_id not in bundle.required_dependencies:
-        patch = ModpackBundlePatch(required_dependencies=[*bundle.required_dependencies, project_id])
-        await modpackService.bundle_update(bundle_id, patch, actor)
+    the pack requires it, that id added to the stored list (`required_dependency_set`), so a change
+    made meanwhile in another tab or through `/v1` is kept; one already required stays one. Then
+    resolve again where it was clicked, where it is now a problem that blocks the build."""
+    await modpackService.required_dependency_set(bundle_id, project_id, True, actor)
     return await _acted(request, actor, modpackService, updateCheckService, bundle_id, contexto, "Dependencia exigida")
 
 @router.delete("/modpacks/{bundle_id}/required-dependencies/{project_id}")
@@ -1082,13 +1079,10 @@ async def required_dependency_remove(
         modpackService: ModpackService = Depends(Provide[Dependences.modpackService]),
         updateCheckService: UpdateCheckService = Depends(Provide[Dependences.updateCheckService]),
         ):
-    """«Volver a omitirla» on the problem a required dependency became: «Exigirla» undone, through
-    `bundle_update` with the others kept; one the pack does not require writes nothing. Then
-    resolve again where it was clicked."""
-    bundle = await modpackService.bundle_get(bundle_id, actor=actor)
-    if project_id in bundle.required_dependencies:
-        patch = ModpackBundlePatch(required_dependencies=[p for p in bundle.required_dependencies if p != project_id])
-        await modpackService.bundle_update(bundle_id, patch, actor)
+    """«Volver a omitirla» on the problem a required dependency became: «Exigirla» undone, only that
+    id taken out of the stored list (`required_dependency_set`); one the pack does not require leaves
+    it as it was. Then resolve again where it was clicked."""
+    await modpackService.required_dependency_set(bundle_id, project_id, False, actor)
     return await _acted(request, actor, modpackService, updateCheckService, bundle_id, contexto,
                         "Dependencia omitida otra vez")
 

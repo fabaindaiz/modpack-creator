@@ -142,8 +142,10 @@
       {{ ui.button("Reactivar el puente", type="submit", small=True) }}
     </form>
     {% endif %}
-    {% if pid and pid in bundle.required_dependencies %}
-    {# «Exigirla» undone (i-7985ee-fdbb5b): the dependency is omitted again, with its notice. #}
+    {% if pid and pid in bundle.required_dependencies and problem.kind == "unresolvable" and dependency and requesters %}
+    {# «Exigirla» undone (i-7985ee-fdbb5b): the dependency is omitted again, with its notice. Only on what
+       an omission becomes once required: a dependency's «Sin versión», asked for by another mod; a mod
+       of the pack, or another kind of problem, was never an omitted dependency. #}
     {{ ui.button("Volver a omitirla", kind="secondary", small=True, attrs={
       "hx-delete": "/modpacks/" ~ bundle_id ~ "/required-dependencies/" ~ pid ~ "?contexto=" ~ contexto,
       "hx-target": target, "hx-swap": swap}) }}

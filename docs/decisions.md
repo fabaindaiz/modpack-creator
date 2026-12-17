@@ -167,6 +167,7 @@ los dos, o una fila mal formada, hace fallar el test. El nombre del método no s
 | `ModpackService.via_set` | editor | Pasa un mod del pack a sus versiones nativas o lo devuelve al puente (tanda C, d-7985ee-8e5f9e); siempre pide confirmación antes (d-7985ee-7e602f), sin ella es un 409 que describe el cambio |
 | `ModpackService.channel_exception_set` | editor | Deja que un mod del bundle, o una dependencia que nombra su última resolución, acepte beta o alpha mientras ninguna versión suya quepa en los canales del pack. |
 | `ModpackService.channel_exception_unset` | editor | Quita la excepción de canal de un mod. |
+| `ModpackService.required_dependency_set` | editor | Exige una dependencia aunque no exista para ningún loader del pack, o la vuelve a omitir («Exigirla» y «Volver a omitirla» del panel, d-7985ee-91fca5): cambia solo ese id en la lista guardada, así que un cambio hecho mientras tanto se conserva. El mismo permiso que `bundle_update`. |
 | `ModpackService.catalog_refresh` | editor | «Actualizar desde Modrinth»: deja el trabajo de catálogo del pack (o muestra el que corre), una vez por minuto por pack. |
 | `ModpackService.build_request` | editor | «Crear build» en el panel: rechaza al instante un pack bloqueado (resuelto desde el catálogo) o deja el trabajo de build, que revisa Modrinth, resuelve y congela. |
 | `ModpackService.project_add` | editor | Agrega mods al bundle. |

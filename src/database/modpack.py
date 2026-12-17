@@ -351,6 +351,12 @@ class ModpackDatabase():
         op = "$addToSet" if native else "$pull"
         return await self._bundle_key(bundle_id, {op: {"native_only": project_id}})
 
+    async def bundle_required_dependency_set(self, bundle_id: str, project_id: str, required: bool) -> ModpackBundle:
+        """Add a project to (or remove it from) the dependencies the pack requires, atomically, on the
+        stored list: two requests that read it before each other's write both count (d-7985ee-91fca5)."""
+        op = "$addToSet" if required else "$pull"
+        return await self._bundle_key(bundle_id, {op: {"required_dependencies": project_id}})
+
     async def bundle_keys_set_missing(self, bundle_id: str, field: str, values: dict[str, Any]) -> dict[str, Any]:
         """Set each key of a bundle's map (`server_decisions`, `channel_exceptions`) only where it is
         absent, key by key: a value someone set, even at the same time, is never overwritten. The

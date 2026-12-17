@@ -159,3 +159,25 @@ def test_required_dependencies_are_replaced_whole_and_checked_as_modrinth_ids(mo
         return first.required_dependencies, error.value.status_code, (await stored(bundle_id)).required_dependencies
 
     assert mongo(scenario) == (["1vrSzlao"], 422, ["1vrSzlao"])
+
+
+def test_one_required_dependency_is_added_or_removed_alone_so_two_stale_reads_keep_both(mongo: MongoRunner) -> None:
+    """The review of 9b0c1c7: «Exigirla» read the list and wrote it whole, so two tabs that read it before
+    each other's click lost one. `required_dependency_set` changes one id on the stored list ($addToSet, $pull)."""
+    async def scenario() -> tuple[list[str], list[str], int, list[tuple[str, Any]]]:
+        service, bundle_id, audit = await bundle(required_dependencies=["XXXX"])
+        first, second = await stored(bundle_id), await stored(bundle_id)  # two tabs, read before either click
+        assert first.required_dependencies == second.required_dependencies == ["XXXX"]
+        await service.required_dependency_set(bundle_id, "AAAA", True, EDITOR)
+        await service.required_dependency_set(bundle_id, "BBBB", True, EDITOR)
+        await service.required_dependency_set(bundle_id, "AAAA", True, EDITOR)  # twice: still one
+        added = (await stored(bundle_id)).required_dependencies
+        await service.required_dependency_set(bundle_id, "XXXX", False, EDITOR)
+        with pytest.raises(HTTPException) as error:
+            await service.required_dependency_set(bundle_id, "a.b", True, EDITOR)
+        events = [(e[0], e[2]) for e in audit.events if e[0] == "bundle.update"]
+        return added, (await stored(bundle_id)).required_dependencies, error.value.status_code, events
+
+    added, after, status, events = mongo(scenario)
+    assert added == ["XXXX", "AAAA", "BBBB"] and after == ["AAAA", "BBBB"] and status == 422
+    assert events[-1] == ("bundle.update", {"project_id": "XXXX", "required_dependency": False})

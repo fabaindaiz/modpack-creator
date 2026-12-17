@@ -261,6 +261,18 @@ class FakeModpack:
         self.bundle.channel_exceptions = {**self.bundle.channel_exceptions, project_id: channel}
         return self.bundle
 
+    async def required_dependency_set(self, bundle_id: str, project_id: str, required: bool,
+                                      actor: Actor) -> ModpackBundle:
+        self._record("required_dependency_set", bundle_id, project_id, required, actor)
+        # Like the base's $addToSet / $pull: on the stored list, never on one the caller read.
+        stored = self.bundle.required_dependencies
+        if required:
+            after = stored if project_id in stored else [*stored, project_id]
+        else:
+            after = [p for p in stored if p != project_id]
+        self.bundle = self.bundle.model_copy(update={"required_dependencies": after})
+        return self.bundle
+
     async def channel_exception_unset(self, bundle_id: str, project_id: str, actor: Actor) -> ModpackBundle:
         self._record("channel_exception_unset", bundle_id, project_id, actor)
         self.bundle.channel_exceptions = {k: v for k, v in self.bundle.channel_exceptions.items() if k != project_id}
@@ -3766,8 +3778,9 @@ def test_a_stale_resolution_shows_no_omitted_notice() -> None:
 
 @pytest.mark.parametrize("actor", [EDITOR, OPERATOR])
 def test_exigirla_adds_the_dependency_to_required_dependencies_and_resolves_again(actor: Actor) -> None:
-    """Through bundle_update, as `/v1` does: the list keeps what it had, and the pack is resolved
-    again where it was clicked (#mods in «Con problemas»), the dependency now one of its problems."""
+    """Through `required_dependency_set`, which adds that one id to the stored list: the list keeps
+    what it had, and the pack is resolved again where it was clicked (#mods in «Con problemas»), the
+    dependency now one of its problems."""
     client, modpack, _ = setup(actor)
     modpack.resolves_by_itself = True
     modpack.bundle.required_dependencies = ["X0"]
@@ -3777,10 +3790,9 @@ def test_exigirla_adds_the_dependency_to_required_dependencies_and_resolves_agai
     response = client.post(f"/modpacks/{BUNDLE_ID}/required-dependencies", headers=HTMX,
                            data={"project_id": "K1", "contexto": "problemas"})
     assert response.status_code == 200
-    _, bundle_id, patch, by = call(modpack, "bundle_update")
-    assert bundle_id == str(BUNDLE_ID) and by == actor
-    assert patch.model_dump(exclude_unset=True) == {"required_dependencies": ["X0", "K1"]}
-    assert [c[0] for c in modpack.calls] == ["bundle_update", "resolve_current"]
+    _, bundle_id, project_id, required, by = call(modpack, "required_dependency_set")
+    assert (bundle_id, project_id, required, by) == (str(BUNDLE_ID), "K1", True, actor)
+    assert [c[0] for c in modpack.calls] == ["required_dependency_set", "resolve_current"]
     assert modpack.bundle.required_dependencies == ["X0", "K1"]
     shown = view(response.text, "problemas")
     assert 'data-problem="K1"' in shown and "data-omitted" not in shown
@@ -3796,6 +3808,27 @@ def test_exigirla_twice_keeps_one() -> None:
     assert modpack.bundle.required_dependencies == ["K1"]
 
 
+def test_two_tabs_read_before_each_other_s_click_keep_both_changes() -> None:
+    """The review of 9b0c1c7: the route read the whole list and wrote it back, so a second tab whose
+    page (and whose read) came before the first one's click wrote the list without the first's
+    dependency. Each click now changes only its own id on the stored list."""
+    client, modpack, _ = setup()
+    stale = modpack.bundle.model_copy(deep=True)  # what both tabs read: nothing required yet
+
+    async def bundle_get(bundle_id: str, *, actor: Any = None) -> ModpackBundle:
+        return stale
+
+    modpack.bundle_get = bundle_get  # type: ignore[method-assign]
+    for project_id in ("K1", "K2"):
+        assert client.post(f"/modpacks/{BUNDLE_ID}/required-dependencies", headers=HTMX,
+                           data={"project_id": project_id, "contexto": "problemas"}).status_code == 200
+    assert modpack.bundle.required_dependencies == ["K1", "K2"]
+    # «Volver a omitirla» from a tab that never saw K1 required still takes it out, and only it.
+    assert client.delete(f"/modpacks/{BUNDLE_ID}/required-dependencies/K1", params={"contexto": "problemas"},
+                         headers=HTMX).status_code == 200
+    assert modpack.bundle.required_dependencies == ["K2"]
+
+
 @pytest.mark.parametrize("headers,data", [
     ({"HX-Request": "true", "Sec-Fetch-Site": "cross-site"}, {"project_id": "K1", "contexto": "problemas"}),
     (HTMX, {"project_id": "no válido", "contexto": "problemas"}),
@@ -3805,14 +3838,14 @@ def test_exigirla_from_another_site_or_with_bad_data_writes_nothing(headers: dic
                                                                    data: dict[str, str]) -> None:
     client, modpack, _ = setup()
     response = client.post(f"/modpacks/{BUNDLE_ID}/required-dependencies", headers=headers, data=data)
-    assert response.status_code in (403, 422) and "bundle_update" not in [c[0] for c in modpack.calls]
+    assert response.status_code in (403, 422) and modpack.calls == []
 
 
 def test_exigirla_without_a_session_writes_nothing() -> None:
     client, modpack, _ = setup(None)
     response = client.post(f"/modpacks/{BUNDLE_ID}/required-dependencies", headers=HTMX,
                            data={"project_id": "K1", "contexto": "problemas"})
-    assert response.status_code in (302, 303, 401, 403) and "bundle_update" not in [c[0] for c in modpack.calls]
+    assert response.status_code in (302, 303, 401, 403) and modpack.calls == []
 
 
 def test_a_required_dependency_s_problem_offers_to_omit_it_again() -> None:
@@ -3827,6 +3860,24 @@ def test_a_required_dependency_s_problem_offers_to_omit_it_again() -> None:
     assert "required-dependencies" not in problem_card(shown, "K2")
 
 
+@pytest.mark.parametrize("problem", [
+    # A mod of the pack itself: the pack asked for it, so it was never an omitted dependency.
+    Problem(kind="unresolvable", project_id="P2", requested_by=[], detail="sin versión"),
+    # Another kind: an omission turns into «Sin versión» only.
+    Problem(kind="no_file", project_id="K1", requested_by=["P1"], detail="sin archivo"),
+    Problem(kind="incompatible", project_id="K1", requested_by=["P1"], conflict_with="P1", detail="incompatible"),
+])
+def test_omit_it_again_is_only_on_the_problem_an_omission_becomes(problem: Problem) -> None:
+    """The review of 9b0c1c7: a project required through `/v1` showed «Volver a omitirla» on any problem
+    card. An omitted dependency, once required, is a dependency's «Sin versión» (`unresolvable`,
+    asked for by another mod, not one of the pack's)."""
+    client, modpack, _ = setup()
+    modpack.bundle.required_dependencies = ["K1", "P2"]
+    shown = problems_page(modpack, client, problem)
+    assert "required-dependencies" not in problem_card(shown, str(problem.project_id))
+    assert "Volver a omitirla" not in said(problem_card(shown, str(problem.project_id)))
+
+
 @pytest.mark.parametrize("contexto", ["problemas", "dialogo"])
 def test_omitting_it_again_takes_it_out_of_required_dependencies_and_resolves_again(contexto: str) -> None:
     client, modpack, _ = setup()
@@ -3835,12 +3886,12 @@ def test_omitting_it_again_takes_it_out_of_required_dependencies_and_resolves_ag
     response = client.delete(f"/modpacks/{BUNDLE_ID}/required-dependencies/K1", params={"contexto": contexto},
                              headers=HTMX)
     assert response.status_code == 200
-    _, _, patch, by = call(modpack, "bundle_update")
-    assert by == EDITOR and patch.model_dump(exclude_unset=True) == {"required_dependencies": ["X0"]}
-    assert [c[0] for c in modpack.calls][0] == "bundle_update"
+    _, bundle_id, project_id, required, by = call(modpack, "required_dependency_set")
+    assert (bundle_id, project_id, required, by) == (str(BUNDLE_ID), "K1", False, EDITOR)
+    assert [c[0] for c in modpack.calls][0] == "required_dependency_set"
+    assert modpack.bundle.required_dependencies == ["X0"]
     assert "Dependencia omitida otra vez" in said(response.text)
-    # One the pack does not require writes nothing.
-    modpack.calls.clear()
+    # One the pack does not require leaves the list as it was.
     assert client.delete(f"/modpacks/{BUNDLE_ID}/required-dependencies/K9", params={"contexto": contexto},
                          headers=HTMX).status_code == 200
-    assert "bundle_update" not in [c[0] for c in modpack.calls]
+    assert modpack.bundle.required_dependencies == ["X0"]

@@ -1028,6 +1028,21 @@ class ModpackService():
                                 {"project_id": project_id, "to": "nativa" if native else "puente"})
         return updated
 
+    @key_area(Area.MODPACKS, "edit", pack="bundle_id")
+    async def required_dependency_set(self, bundle_id: str, project_id: str, required: bool,
+                                      actor: Actor) -> ModpackBundle:
+        """Require one dependency even where it exists for no loader the pack accepts (`required`), or
+        omit it again (d-7985ee-91fca5, i-7985ee-fdbb5b): the panel's «Exigirla» and «Volver a omitirla».
+        Only that id changes, on the stored list: unlike a `bundle_update` built from a list read before,
+        a change made meanwhile is kept. The same permission as `bundle_update`, which sets the whole list.
+        422 for an id that is not a Modrinth id; audited as `bundle.update`."""
+        if not MODRINTH_ID.fullmatch(project_id):
+            raise HTTP_422_UNPROCESSABLE_ENTITY(f"'{project_id}' is not a Modrinth project id")
+        updated = await self.modpackDB.bundle_required_dependency_set(bundle_id, project_id, required)
+        await self.audit.record(actor, "bundle.update", _bundle(bundle_id),
+                                {"project_id": project_id, "required_dependency": required})
+        return updated
+
     async def channel_exception_set(self, bundle_id: str, project_id: str, channel: str, actor: Actor) -> ModpackBundle:
         """Let one project also take versions of `channel` ("beta" or "alpha") while none of its
         versions fits in the pack's channels ("Usar la beta"); only that key changes, atomically.
