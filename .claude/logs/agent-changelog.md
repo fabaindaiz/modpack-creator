@@ -22,9 +22,21 @@ está al final del archivo, para que nada entre este párrafo y la primera entra
   `ModpackService.required_dependency_set`, que hace un `$addToSet`/`$pull` atómico, con su fila en `## Acciones y roles`.
 
 Lo acompañan su sección en el runbook de despliegue y la versión del parche en `pyproject.toml`; el CLI no cambió. En la misma
-sesión quedaron abiertos el inventario de decisiones del asistente de configuración del servidor (i-7985ee-364ff1) y los
-ajustes calculados del cliente (i-7985ee-943b5e), más el pedido de mejorar la depuración. Los tres esperan una respuesta
-del dueño.
+sesión, ya publicado el parche:
+- **Depuración:** el dueño eligió la versión reducida del error para todo usuario y la completa para los operadores
+  (d-7985ee-4a7337) y aprobó el diseño (`docs/superpowers/specs/2026-12-17-errores-design.md`, i-7985ee-5ccf45). Falta el
+  plan y la implementación.
+- **Asistente de configuración del servidor (i-7985ee-364ff1):** se mostró el inventario de 19 decisiones, junto con los
+  ajustes calculados del cliente (i-7985ee-943b5e):
+  - A1–A7, los ajustes del cliente: guardar o calcular, cómo se expresa la intención, solo el primer arranque, archivo o
+    clave, los lados, importar, la capa del `.mrpack`;
+  - B1–B9, la checklist: alcance, quién escribe la base, dónde aparece, pasos genéricos, orden, comandos de una vez, textos
+    del dueño, pasos manuales, dónde se guarda;
+  - C1–C3, lo que une a los dos: paso de checklist u override del server pack, una base compartida, una intención
+    común.
+
+  El dueño cambió el orden: primero una guía investigada de ajustes y de qué hacer al crear un servidor
+  (`docs/research/2026-12-17-ajustes-y-preparacion-de-servidor.md`), que él revisa; el asistente se diseña después.
 
 **Áreas.**
 - Código: `src/library/scan.py`, `src/library/mrpack.py`, `src/services/update.py`, `src/services/pterodactyl.py`,
@@ -70,9 +82,11 @@ caso contra la versión anterior (19 escenarios) fue lo que la cerró, y debió 
 - Los menores diferidos con su motivo, en i-7985ee-e09b36: `level-name` supuesto `world`, «Volver a omitirla» que puede
   desaparecer, un archivo local del pack que ya no frena, la falta de un alta o baja de una sola dependencia exigida en
   `/v1`, y un test de punta a punta de la lista de borrado.
-- Cortar el release (merge, tag, push) espera al gate final y a los chequeos de privacidad y trailers.
-- Limpiar los worktrees de los agentes: `.git/worktrees` es de solo lectura en el sandbox.
-- El pedido de depuración y el diseño del asistente esperan respuesta del dueño.
+- Limpiar los worktrees de los agentes: `.git/worktrees` es de solo lectura en el sandbox; el dueño tiene el script.
+- La release de GitHub (`gh` falla en el sandbox) y el despliegue, del dueño.
+- El plan de depuración (i-7985ee-5ccf45).
+- La revisión de la guía del servidor por el dueño, y lo que ella misma lista como pendiente de verificar (§10). La
+  investigación no pudo abrir GitHub ni varias páginas oficiales.
 
 **Desvío del plan.** La decisión no preveía que el escaneo leyera más que `/mods`. Tenía que leer más para ver el datapack
 en su lugar nuevo, y la regla de qué cuenta como propio fue un fallo mío por ser reversible y estar dentro del alcance. El
