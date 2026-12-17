@@ -269,6 +269,14 @@ def test_a_client_only_dependency_datapack_on_the_server_is_left_untouched() -> 
     assert unexplained(result, ["TOP"], []).foreign == []
 
 
+def test_a_second_jar_of_a_dependency_in_mods_still_blocks_as_before() -> None:
+    # The jars of /mods keep the rule they had before 0.4.2: an extra of a project outside the bundle blocks.  # privacy-allow: versión propia del proyecto (d-7985ee-05e5f5)
+    dep, old = scanned("dep.jar", project_id="DEP", version_id="d1"), scanned("dep-old.jar", project_id="DEP", version_id="d0")
+    result = compare([dep, old], [lock_entry("TOP", "t1"), lock_entry("DEP", "d1")], bundle_projects=["TOP"])
+    assert [f.path for f in result.extra] == ["/mods/dep-old.jar"]
+    assert unexplained(result, ["TOP"], []).foreign == ["/mods/dep-old.jar"]
+
+
 def test_an_unknown_zip_in_mods_is_left_untouched_and_does_not_block() -> None:
     stray = scanned("stray.zip", status="unknown", project_id=None, version_id=None)
     big = scanned("big.zip", status="too_large", project_id=None, version_id=None, sha1=None, sha512=None)

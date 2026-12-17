@@ -211,8 +211,8 @@ def compare(files: Iterable[ScanFile], lock_entries: Iterable[Any],
     datapacks folder and anything else only outside it: elsewhere the file is extra and the entry
     missing. Beyond the jars of /mods only the modpack's own projects take part (the bundle's, and what the build
     puts on the server, its dependencies included): a file of the world's
-    datapacks folder, or a `.zip` in /mods, that Modrinth does not know or that is of a project outside
-    the bundle is `untouched`: reported apart, never a difference, never moved.
+    datapacks folder, or a `.zip` in /mods, that Modrinth does not know or that is of a project outside the modpack's own
+    projects is `untouched`: reported apart, never a difference, never moved.
 
     :param files: The files of a scan.
     :param lock_entries: The entries of a build's lock (LockEntry objects or mappings).
@@ -292,15 +292,17 @@ def unexplained(comparison: Comparison, bundle_projects: Iterable[str], kept_sha
     """
     What stops an update to the compared build, and what importing would bring.
 
-    :param bundle_projects: The bundle's project ids: an extra of one of them, or of a project the
-        comparison counted as the build's own, is a copy to remove, explained.
+    :param bundle_projects: The bundle's project ids: an extra of one of them is a copy to remove,
+        explained; so is an extra the scan read beyond the jars of /mods (0.4.2) of a project the  # privacy-allow: versión propia del proyecto (d-7985ee-05e5f5)
+        comparison counted as the modpack's own. The jars of /mods keep the rule they had.
     :param kept_sha512s: The sha512 of the bundle's local and claimed files: an unknown jar with
         one of them is in the pack, though not in this build.
     """
-    projects, kept = set(bundle_projects) | comparison._own, set(kept_sha512s)
+    projects, kept = set(bundle_projects), set(kept_sha512s)
     in_pack = [f.path for f in comparison.unknown if f.sha512 is not None and f.sha512 in kept]
     foreign = ([f.path for f in comparison.unknown if f.sha512 is None or f.sha512 not in kept]
-               + [f.path for f in comparison.extra if f.project_id not in projects])
+               + [f.path for f in comparison.extra if f.project_id not in projects
+                  and not (_beyond_mod_jars(f) and f.project_id in comparison._own)])
     too_large = [f.path for f in comparison.unknown if f.status == "too_large"]
     return Unexplained(in_pack=in_pack, foreign=foreign, too_large=too_large)
 
