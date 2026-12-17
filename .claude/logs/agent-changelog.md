@@ -55,11 +55,14 @@ revisión. Cada arreglo cerraba un caso y abría el siguiente:
 La causa fue que la regla se escribió por partes, sin su invariante de una línea («los `.jar` de `/mods`, exactamente
 como antes; lo demás, solo si es propio»). Ese invariante solo apareció en la cuarta ronda. La sonda que compara caso por
 caso contra la versión anterior (19 escenarios) fue lo que la cerró, y debió ser lo primero. Además:
-- `74d3afe` entró con `tests/test_redesign_copy.py` en rojo (una comilla recta de más) porque el nivel por tarea no corrió
+- `6a19991` entró con `tests/test_redesign_copy.py` en rojo (una comilla recta de más) porque el nivel por tarea no corrió
   ese test.
 - El gate completo atrapó cuatro tests que el nivel por tarea no tocaba: el inventario de alcances de claves, la
   clasificación de la insignia nueva y dos fixtures de la comparación.
 - Corrieron dos gates completos a la vez hasta que detuve el viejo.
+- La rama se reescribió antes del push (`git filter-branch --index-filter`, sin forzar nada: no estaba en el remoto) para
+  poner el marcador de privacidad en cada línea con la versión del proyecto (d-7985ee-05e5f5, ampliada por el dueño);
+  los hashes de esta entrada son los nuevos. El `--tree-filter` falló primero: el sandbox no deja escribir `.claude/agents`.
 - En algún momento de la sesión corrieron cuatro agentes a la vez, sobre el tope de tres de `[delegates]` (lo cuenta
   `bundle.py close`): un lanzamiento no contó los que seguían vivos.
 
@@ -83,8 +86,8 @@ estimado era ≈3,5 h; el trabajo pasó por seis rondas de revisión.
 - No se miró el aspecto del panel: la lista «sin tocar» y el bloque de dependencias omitidas no pasaron por el barrido
   visual.
 
-**Medido.** Gate completo sobre 9b0c1c7: 3253 passed, 583 skipped. La sonda de la sexta ronda: 19 escenarios de `.jar` con <!-- privacy-allow: agent: conteo de tests del gate, no un dato de nadie -->
-resultados idénticos a 9b0c1c7. El gate final se anota al cortar el release.
+**Medido.** Gate completo sobre 6eb5833: 3253 passed, 583 skipped. La sonda de la sexta ronda: 19 escenarios de `.jar` con <!-- privacy-allow: agent: conteo de tests del gate, no un dato de nadie -->
+resultados idénticos a 6eb5833. El gate final se anota al cortar el release.
 
 **Tarjetas y chequeos.** an-isolated-copy-is-not-the-working-checkout: un worktree de agente salió de `main`, y desde
 entonces cada encargo empieza con `git merge --ff-only fix/0.4.2`. report-coverage-before-findings: la lista
@@ -96,19 +99,19 @@ sobre el último arreglo.
 
 | Hallazgo | Gravedad | Destino |
 |---|---|---|
-| mover a una carpeta del mundo que no existe dependía de un supuesto sin comprobar | important | fixed in f1988ab |
-| «Exigirla» leía y reescribía la lista y podía perder un cambio | important | fixed in 74d3afe |
-| un datapack desconocido del mundo desaparecía del informe | minor | fixed in f1988ab |
-| el test del `.zip` en `/mods` no era realista; el caso de un datapack `.jar` | minor | fixed in f1988ab |
-| el botón «Volver a omitirla» salía de más; `_names_in` hacía llamadas de más | nit | fixed in 74d3afe |
-| un `.zip` en `/mods` o un datapack ajeno conocido frenaban actualizaciones | important | fixed in a5b9dc3 |
-| las líneas nuevas del mensaje de deriva disparaban avisos en Discord | minor | fixed in a5b9dc3 |
-| la vista previa no pasaba los proyectos del pack | minor | fixed in a5b9dc3 |
-| la línea base de comillas (15→16) | nit | fixed in a5b9dc3 |
-| el datapack de una dependencia salía sin tocar y faltante a la vez | important | fixed in defc707 |
-| una segunda copia del datapack de una dependencia frenaba como ajena | important | fixed in 0cdc922 |
-| un `.jar` duplicado de una dependencia dejaba de frenar | important | fixed in 707eee3 |
-| un `.zip` le quitaba el lugar al `.jar` según el orden | important | fixed in 302ece5 |
+| mover a una carpeta del mundo que no existe dependía de un supuesto sin comprobar | important | fixed in cbae888 |
+| «Exigirla» leía y reescribía la lista y podía perder un cambio | important | fixed in 6a19991 |
+| un datapack desconocido del mundo desaparecía del informe | minor | fixed in cbae888 |
+| el test del `.zip` en `/mods` no era realista; el caso de un datapack `.jar` | minor | fixed in cbae888 |
+| el botón «Volver a omitirla» salía de más; `_names_in` hacía llamadas de más | nit | fixed in 6a19991 |
+| un `.zip` en `/mods` o un datapack ajeno conocido frenaban actualizaciones | important | fixed in c036ddd |
+| las líneas nuevas del mensaje de deriva disparaban avisos en Discord | minor | fixed in c036ddd |
+| la vista previa no pasaba los proyectos del pack | minor | fixed in c036ddd |
+| la línea base de comillas (15→16) | nit | fixed in c036ddd |
+| el datapack de una dependencia salía sin tocar y faltante a la vez | important | fixed in 80260d4 |
+| una segunda copia del datapack de una dependencia frenaba como ajena | important | fixed in ce62326 |
+| un `.jar` duplicado de una dependencia dejaba de frenar | important | fixed in d766173 |
+| un `.zip` le quitaba el lugar al `.jar` según el orden | important | fixed in 5aae644 |
 | «Volver a omitirla» desaparece si el problema cambia de tipo | minor | roadmap i-7985ee-e09b36 |
 | un archivo local del pack que no es de este build ya no frena | minor | roadmap i-7985ee-e09b36 |
 | la carpeta del mundo se supone `world` | minor | roadmap i-7985ee-e09b36 |
