@@ -31,7 +31,8 @@ def summarize(lock: dict[str, Any], titles: dict[str, str]) -> dict[str, Any]:
     # (d-7985ee-91fca5). A server older than that answers no `omitted`.
     omitted = [{**named(o.get("project_id")), "detail": o.get("detail"), "requested_by": requesters(o)}
                for o in lock.get("omitted") or []]
-    pending = {kind: len(lock.get(f"needs_{kind}") or []) for kind in ("projects", "types", "versions")}
+    # `needs_bridged` too: the lock is not complete while it waits, and a build refuses it (the branch's review).
+    pending = {kind: len(lock.get(f"needs_{kind}") or []) for kind in ("projects", "types", "versions", "bridged")}
     return {"ready": not problems and not undecided and not any(pending.values()), "entries": len(entries),
             "problems": problems, "undecided": undecided, "omitted": omitted, "suggestions": suggestions,
             "pending": pending}

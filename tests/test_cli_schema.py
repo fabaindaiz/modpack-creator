@@ -302,3 +302,25 @@ def test_the_clis_cut_is_the_servers_for_every_operation_and_tag(harness: Harnes
     for tag in tags:
         assert cli_schema.cut(whole, tag=tag) == tag_schema(whole, tag=tag), tag
     assert cli_schema.cut(whole, tag="nothing-has-this") is None
+
+
+def test_the_cut_keeps_one_operation_its_types_and_its_shared_answers_inline() -> None:
+    # Finding 4 of the branch's review: the comparison with the server's cut needs the app, so the CLI's own gate
+    # never ran it. This one does: a small schema, the cut checked by hand.
+    whole = {
+        "info": {"title": "t"}, "tags": [{"name": "a"}, {"name": "b"}],
+        "paths": {"/x": {"get": {"operationId": "x_get", "tags": ["a"], "responses": {
+                     "200": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/X"}}}},
+                     "404": {"$ref": "#/components/responses/NotFound"}}}},
+                  "/y": {"get": {"operationId": "y_get", "tags": ["b"], "responses": {}}}},
+        "components": {"schemas": {"X": {"properties": {"y": {"$ref": "#/components/schemas/Y"}}}, "Y": {},
+                                   "Z": {}},
+                       "responses": {"NotFound": {"description": "gone"}}}}
+    part = cli_schema.cut(whole, operation="x_get")
+    assert part is not None
+    assert list(part["paths"]) == ["/x"] and sorted(part["components"]["schemas"]) == ["X", "Y"]
+    assert part["paths"]["/x"]["get"]["responses"]["404"] == {"description": "gone"}
+    assert "responses" not in part["components"] and part["tags"] == [{"name": "a"}]
+    tagged = cli_schema.cut(whole, tag="a")
+    assert tagged is not None and tagged["components"]["responses"] == {"NotFound": {"description": "gone"}}
+    assert cli_schema.cut(whole, operation="nothing") is None

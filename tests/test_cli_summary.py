@@ -58,7 +58,7 @@ def test_a_resolution_without_problems_undecided_or_pending_catalog_is_ready() -
     assert summarize(body, TITLES)["ready"] is True
     body["needs_versions"] = ["x"]
     summary = summarize(body, TITLES)
-    assert summary["ready"] is False and summary["pending"] == {"projects": 0, "types": 0, "versions": 1}
+    assert summary["ready"] is False and summary["pending"] == {"projects": 0, "types": 0, "versions": 1, "bridged": 0}
 
 
 @pytest.fixture
@@ -106,3 +106,12 @@ def test_the_summary_shows_what_was_left_out_and_it_does_not_block() -> None:
                                    "requested_by": [{"project_id": "AAAA", "title": "Alpha"}]}]
     # A server older than the omission answers no `omitted`: the summary says none.
     assert summarize(lock_body(), TITLES)["omitted"] == []
+
+
+def test_a_lock_that_still_waits_for_bridged_versions_is_not_ready() -> None:
+    # Finding 3 of the branch's review: `Lock.complete` counts `needs_bridged`, and a build refuses on it.
+    body = lock_body()
+    body["problems"], body["entries"][1]["server"] = [], "include"
+    body["needs_bridged"] = ["x"]
+    summary = summarize(body, TITLES)
+    assert summary["ready"] is False and summary["pending"]["bridged"] == 1
