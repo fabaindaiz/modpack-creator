@@ -215,50 +215,97 @@ def test_a_mod_is_not_found_in_world_datapacks() -> None:
     assert [e.project_id for e in result.missing] == ["A"] and [f.path for f in result.extra] == ["/world/datapacks/a.jar"]
 
 
-def test_a_datapack_the_build_dropped_is_extra_in_world_datapacks() -> None:
+def test_a_datapack_of_the_bundle_the_build_dropped_is_extra_in_world_datapacks() -> None:
     # As a mod the build dropped: the update removes it (to mods.old), as it does with mods/.
-    result = compare([in_world("old.zip", project_id="O", version_id="o1")], [])
-    assert [f.path for f in result.extra] == ["/world/datapacks/old.zip"]
+    result = compare([in_world("old.zip", project_id="O", version_id="o1")], [], bundle_projects=["O"])
+    assert [f.path for f in result.extra] == ["/world/datapacks/old.zip"] and result.untouched == []
 
 
-def test_a_world_datapack_modrinth_does_not_know_is_the_worlds_own() -> None:
+def test_a_world_datapack_modrinth_does_not_know_is_left_untouched() -> None:
     # A hand-made datapack of the world is not the build's business: reported apart, never in the way of an
     # update, never removed (unknown files are reported, never guessed or deleted).
     own = in_world("recipes.zip", status="unknown", project_id=None, version_id=None, sha512="r" * 128)
     big = in_world("huge.zip", status="too_large", project_id=None, version_id=None, sha1=None, sha512=None)
     result = compare([own, big], [])
     assert result.unknown == [] and result.extra == [] and result.in_sync
-    assert [f.path for f in result.world_own] == ["/world/datapacks/recipes.zip", "/world/datapacks/huge.zip"]
+    assert [f.path for f in result.untouched] == ["/world/datapacks/recipes.zip", "/world/datapacks/huge.zip"]
     assert unexplained(result, [], []) == Unexplained(in_pack=[], foreign=[], too_large=[])
 
 
-def test_an_unknown_zip_in_mods_is_unknown_not_the_worlds() -> None:
+def test_a_world_datapack_modrinth_knows_of_a_project_outside_the_bundle_is_left_untouched() -> None:
+    # A world's datapack downloaded from Modrinth by hand: before 0.4.2 the scan never saw it, and an update  # privacy-allow: versión propia del proyecto (d-7985ee-05e5f5)
+    # went through. It neither blocks nor moves.
+    theirs = in_world("terralith.zip", project_id="T", version_id="t1")
+    result = compare([theirs], [lock_entry("A", "a1")], bundle_projects=["A"])
+    assert result.extra == [] and result.unknown == []
+    assert [f.path for f in result.untouched] == ["/world/datapacks/terralith.zip"]
+    assert unexplained(result, ["A"], []).foreign == []
+
+
+def test_an_unknown_zip_in_mods_is_left_untouched_and_does_not_block() -> None:
     stray = scanned("stray.zip", status="unknown", project_id=None, version_id=None)
-    result = compare([stray], [])
-    assert [f.path for f in result.unknown] == ["/mods/stray.zip"] and result.world_own == []
+    big = scanned("big.zip", status="too_large", project_id=None, version_id=None, sha1=None, sha512=None)
+    result = compare([stray, big], [])
+    assert result.unknown == [] and result.extra == [] and result.in_sync
+    assert [f.path for f in result.untouched] == ["/mods/stray.zip", "/mods/big.zip"]
+    assert unexplained(result, [], []) == Unexplained(in_pack=[], foreign=[], too_large=[])
 
 
-def test_a_datapack_the_build_dropped_left_in_mods_is_extra() -> None:
-    # 0.4.1 put datapacks in mods/: one the build no longer has is reported as extra, as a dropped mod is.  # privacy-allow: versión propia del proyecto (d-7985ee-05e5f5)
-    result = compare([scanned("gone.zip", project_id="G", version_id="g1")], [lock_entry("A", "a1")])
-    assert [f.path for f in result.extra] == ["/mods/gone.zip"]
+def test_a_zip_in_mods_of_a_project_outside_the_bundle_is_left_untouched_and_does_not_block() -> None:
+    other = scanned("other.zip", project_id="F", version_id="f1")
+    result = compare([other], [lock_entry("A", "a1")], bundle_projects=["A"])
+    assert result.extra == [] and [f.path for f in result.untouched] == ["/mods/other.zip"]
+    assert unexplained(result, ["A"], []).foreign == []
 
 
-def test_the_drift_message_lists_the_worlds_own_datapacks_apart() -> None:
-    own = in_world("recipes.zip", status="unknown", project_id=None, version_id=None)
-    in_sync = drift_message("Survival", "pack", 3, compare([own], []))
-    assert in_sync.startswith("✅") and "- datapack propio del mundo /world/datapacks/recipes.zip" in in_sync
-    drifted = drift_message("Survival", "pack", 3, compare([own], [lock_entry("A", "a1")]))
-    assert drifted.startswith("⚠️") and "- datapack propio del mundo /world/datapacks/recipes.zip" in drifted
+def test_a_datapack_of_the_bundle_the_build_dropped_left_in_mods_is_extra() -> None:
+    # 0.4.1 put datapacks in mods/: one of the bundle the build no longer has is reported as extra, as a  # privacy-allow: versión propia del proyecto (d-7985ee-05e5f5)
+    # dropped mod is, so the update moves it to mods.old.
+    result = compare([scanned("gone.zip", project_id="G", version_id="g1")], [lock_entry("A", "a1")],
+                     bundle_projects=["A", "G"])
+    assert [f.path for f in result.extra] == ["/mods/gone.zip"] and result.untouched == []
+    assert unexplained(result, ["A", "G"], []).foreign == []
 
 
-def test_the_servers_comparison_shows_the_worlds_own_datapacks_apart() -> None:
+def test_without_the_bundle_s_projects_the_build_s_say_what_is_the_bundle_s() -> None:
+    lock = [datapack_entry("D", "d1"), lock_entry("X", "x1", server="exclude")]
+    result = compare([scanned("d.zip", project_id="D", version_id="d1"),
+                      scanned("x.zip", project_id="X", version_id="x1"),
+                      scanned("f.zip", project_id="F", version_id="f1")], lock)
+    assert [f.path for f in result.extra] == ["/mods/d.zip", "/mods/x.zip"]
+    assert [f.path for f in result.untouched] == ["/mods/f.zip"]
+
+
+def test_an_unknown_jar_in_mods_still_blocks_and_a_foreign_one_too() -> None:
+    hand = scanned("hand.jar", status="unknown", project_id=None, version_id=None)
+    other = scanned("other.jar", project_id="F", version_id="f1")
+    result = compare([hand, other], [lock_entry("A", "a1")], bundle_projects=["A"])
+    assert [f.path for f in result.unknown] == ["/mods/hand.jar"] and [f.path for f in result.extra] == ["/mods/other.jar"]
+    assert result.untouched == []
+    assert unexplained(result, ["A"], []).foreign == ["/mods/hand.jar", "/mods/other.jar"]
+
+
+def test_the_drift_message_does_not_change_with_the_untouched_files() -> None:
+    # The scan job notifies whenever the message changes: a file the update never touches is no news.
+    untouched = [in_world("recipes.zip", status="unknown", project_id=None, version_id=None),
+                 in_world("terralith.zip", project_id="T", version_id="t1"),
+                 scanned("stray.zip", status="unknown", project_id=None, version_id=None)]
+    for lock in ([], [lock_entry("A", "a1")]):
+        assert drift_message("Survival", "pack", 3, compare(untouched, lock)) \
+            == drift_message("Survival", "pack", 3, compare([], lock))
+
+
+def test_the_servers_comparison_shows_the_untouched_files_apart() -> None:
     from src.web import templates
     own = in_world("recipes.zip", status="unknown", project_id=None, version_id=None)
+    theirs = in_world("terralith.zip", project_id="T", version_id="t1")
+    stray = scanned("stray.zip", status="unknown", project_id=None, version_id=None)
     html = templates.env.get_template("servers/_compare.html").render(
-        comparison=compare([own], []), titles={}, versions={}, build_number=3)
-    assert 'data-category="world_own"' in html and "/world/datapacks/recipes.zip" in html
+        comparison=compare([own, theirs, stray], []), titles={"T": "Terralith"}, versions={}, build_number=3)
+    assert html.count('data-category="untouched"') == 3 and "/world/datapacks/recipes.zip" in html
     assert "Del mundo" in html and "Datapack propio del mundo: no es del build y la actualización no lo toca" in html
+    assert "Terralith" in html and "/mods/stray.zip" in html
+    assert "Sin tocar" in html and "Archivo .zip en mods: no es del build y la actualización no lo toca" in html
     assert 'data-category="unknown"' not in html and "El servidor coincide con el build 3." in html
 
 

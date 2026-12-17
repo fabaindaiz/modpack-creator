@@ -2826,7 +2826,8 @@ class ModpackService():
         preview = await self._preview(before, after, {e.version_id: e.version_number for e in build.lock.entries},
                                       pins=bundle.pins)
         # What the real update's preflight would refuse (update.py), from this scan rather than a fresh one.
-        jars = unexplained_for(compare(scan.files, build.lock.entries, build.local_files, bundle.claimed_files), bundle)
+        jars = unexplained_for(compare(scan.files, build.lock.entries, build.local_files, bundle.claimed_files,
+                                       bundle_projects=[p.project_id for p in bundle.projects]), bundle)
         if jars.in_pack or jars.foreign:
             preview.unexplained, preview.scanned_at = jars, scan.scanned_at
         labels = {b.key: b.label for b in BRIDGES}

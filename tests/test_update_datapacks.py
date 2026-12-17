@@ -5,10 +5,15 @@ el .mrpack (d-7985ee-94848e), y el escaneo lo busca ahí. Sin MongoDB: el panel 
 pasos de la actualización que mueven archivos.
 """
 import asyncio
+from datetime import datetime, timezone
 from types import SimpleNamespace
-from typing import Any, cast
+from typing import Any, Optional, cast
+
+import pytest
 
 from src.library.resolution import CandidateFile, LockEntry
+from src.library.scan import ScanFile, ScanStatus
+from src.services.jobs import JobFailed
 from src.services.pterodactyl import PterodactylService
 from src.services.update import Ops, UpdateService, install_item, rescan_seeds
 from tests._panel import StatefulPanel
@@ -149,3 +154,63 @@ def test_the_scan_lists_a_jar_datapack_in_world_datapacks_and_a_zip_in_mods() ->
     servers = PterodactylService(cast(Any, panel), *(cast(Any, None) for _ in range(5)))
     listing = asyncio.run(servers._listing("1a2b", "/mods"))
     assert [f.path for f in listing] == ["/mods/a.jar", "/mods/d.zip", "/world/datapacks/j.jar"]
+
+
+# Solo los archivos de los proyectos del bundle frenan una actualización o se mueven (0.4.2): lo demás que el  # privacy-allow: versión propia del proyecto (d-7985ee-05e5f5)
+# escaneo ve en `world/datapacks`, y todo `.zip` de mods/ que no es del bundle, antes de 0.4.2 ni se listaba, y  # privacy-allow: versión propia del proyecto (d-7985ee-05e5f5)
+# una actualización pasaba. Sigue pasando, y no se toca.
+
+
+def found(path: str, project: Optional[str], status: ScanStatus = "identified") -> ScanFile:
+    name = path.rsplit("/", 1)[-1]
+    return ScanFile(path=path, size=3, modified_at=datetime(2026, 12, 1, tzinfo=timezone.utc), status=status,
+                    sha1=name, sha512=name * 2, project_id=project, version_id=f"old-{project}" if project else None)
+
+
+def preflight(files: list[ScanFile], entries: list[LockEntry], projects: list[str]) -> dict[str, Any]:
+    bundle = SimpleNamespace(id="b1", name="pack", projects=[SimpleNamespace(project_id=p) for p in projects],
+                             local_files=[], claimed_files=[])
+    build = SimpleNamespace(number=2, lock=SimpleNamespace(entries=entries), local_files=[])
+
+    async def bundle_get(bundle_id: str) -> Any:
+        return bundle
+
+    async def build_get(bundle_id: str, number: int) -> Any:
+        return build
+
+    async def scan(server_id: str, **kw: Any) -> Any:
+        return SimpleNamespace(files=files)
+    updates = service(StatefulPanel({}))
+    updates.modpackDB = cast(Any, SimpleNamespace(bundle_get=bundle_get, build_get=build_get))
+    updates.servers = cast(Any, SimpleNamespace(scan=scan))
+    job = cast(Any, SimpleNamespace(id="j1", payload={"build": 2}))
+    server = cast(Any, SimpleNamespace(id="s1", name="Survival", bundle_id="b1", identifier="1a2b"))
+    return asyncio.run(updates._preflight(job, server, dry_run=False))
+
+
+def test_an_update_is_not_blocked_by_a_zip_in_mods_modrinth_does_not_know_nor_by_a_foreign_one() -> None:
+    files = [found("/mods/a.jar", "A"), found("/mods/stray.zip", None, "unknown"),
+             found("/mods/big.zip", None, "too_large"), found("/mods/other.zip", "F")]
+    plan = preflight(files, [entry("A", "a.jar")], ["A"])
+    assert plan["remove"] == ["/mods/a.jar"]
+
+
+def test_an_update_is_not_blocked_by_a_foreign_datapack_in_the_world_and_does_not_move_it() -> None:
+    files = [found("/mods/a.jar", "A"), found("/world/datapacks/terralith.zip", "T"),
+             found("/world/datapacks/recipes.zip", None, "unknown")]
+    plan = preflight(files, [entry("A", "a.jar")], ["A"])
+    assert plan["remove"] == ["/mods/a.jar"]
+
+
+def test_an_update_moves_a_datapack_of_the_bundle_left_in_mods_to_mods_old() -> None:
+    plan = preflight([found("/mods/d.zip", "D")], [entry("D", "d.zip", "datapack")], ["D"])
+    assert plan["remove"] == ["/mods/d.zip"] and [i["folder"] for i in plan["install"]] == ["world/datapacks"]
+    panel = StatefulPanel({"/mods/d.zip": b"old", "/mods.staging/j1/d.zip": b"new"})
+    asyncio.run(service(panel)._swap(JOB, "1a2b", plan, Ops(dry_run=False)))
+    assert "/mods.old/j1/d.zip" in panel.files and "/world/datapacks/d.zip" in panel.files
+    assert "/mods/d.zip" not in panel.files
+
+
+def test_an_unknown_jar_in_mods_still_blocks_an_update() -> None:
+    with pytest.raises(JobFailed):
+        preflight([found("/mods/a.jar", "A"), found("/mods/hand.jar", None, "unknown")], [entry("A", "a.jar")], ["A"])

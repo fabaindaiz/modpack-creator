@@ -537,7 +537,8 @@ class PterodactylService():
             raise HTTP_409_CONFLICT(f"Bundle '{bundle_id}' has no build to compare with")
         frozen = await self.modpackDB.build_get(bundle_id, number)
         scan = await self.scan_latest(server_id, directory, actor=None)
-        return compare(scan.files, frozen.lock.entries, frozen.local_files, bundle.claimed_files)
+        return compare(scan.files, frozen.lock.entries, frozen.local_files, bundle.claimed_files,
+                       [p.project_id for p in bundle.projects])
 
     async def compare_names(self, comparison: Comparison) -> dict[str, str]:
         """

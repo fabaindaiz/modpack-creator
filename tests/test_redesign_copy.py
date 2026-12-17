@@ -68,7 +68,8 @@ QUOTE_BASELINE: dict[str, int] = {
     # T6: the Spanish moved from src/services into the catalog, word for word.
     "src/web/messages.py": 4,
     "src/services/audit.py": 1,
-    "src/services/modpack.py": 15,
+    # 16 since required_dependency_set (0.4.2): the API's own "'<id>' is not a Modrinth project id", translated in messages.py.
+    "src/services/modpack.py": 16,
     "src/services/modpack_import.py": 1,
     "src/services/pterodactyl.py": 6,
     "src/services/update.py": 7,

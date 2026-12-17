@@ -46,13 +46,15 @@
     <td data-label="Detalle" class="text-xs text-muted">{{ "demasiado grande para leerlo" if file.status == "too_large" else "Modrinth no lo conoce" }}</td>
   </tr>
   {% endfor %}
-  {# The world's own datapacks: not a difference, never in the way of an update, never removed. #}
-  {% for file in comparison.world_own %}
-  <tr data-category="world_own">
-    <td data-label="Estado">{{ ui.badge("Del mundo", "inactive") }}</td>
-    <td data-label="Mod" class="text-muted">Ninguno</td>
+  {# What is not of the bundle and the update leaves alone (the world's datapacks, a zip in mods/): not a
+     difference, never in the way of an update, never moved. #}
+  {% for file in comparison.untouched %}
+  {% set in_world = file.path.startswith("/world/datapacks/") %}
+  <tr data-category="untouched">
+    <td data-label="Estado">{{ ui.badge("Del mundo" if in_world else "Sin tocar", "inactive") }}</td>
+    <td data-label="Mod" class="wrap-break-word{{ '' if file.project_id else ' text-muted' }}">{{ name(file.project_id) }}</td>
     <td data-label="Archivo" class="font-mono text-xs {{ path_class(file.path) }}">{{ file.path }}</td>
-    <td data-label="Detalle" class="text-xs text-muted">Datapack propio del mundo: no es del build y la actualización no lo toca</td>
+    <td data-label="Detalle" class="text-xs text-muted">{{ "Datapack propio del mundo: no es del build y la actualización no lo toca" if in_world else "Archivo .zip en mods: no es del build y la actualización no lo toca" }}</td>
   </tr>
   {% endfor %}
   {% endcall %}

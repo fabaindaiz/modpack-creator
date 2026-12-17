@@ -232,7 +232,8 @@ class UpdateService():
             build = await self.modpackDB.build_get(str(bundle.id), job.payload["build"])
             # A real update changes the server right after: this scan's drift would be stale at once.
             scan = await self.servers.scan(str(server.id), actor=None, record_drift=dry_run)
-            comparison = compare(scan.files, build.lock.entries, build.local_files, bundle.claimed_files)
+            comparison = compare(scan.files, build.lock.entries, build.local_files, bundle.claimed_files,
+                                 [p.project_id for p in bundle.projects])
             jars = unexplained_for(comparison, bundle)
             if jars.in_pack or jars.foreign:
                 raise refuse(_unexplained_reason(jars))

@@ -177,12 +177,14 @@ class Comparison(BaseModel):
     extra: list[ScanFile] = Field(description="The files Modrinth knows that the build does not put on the server, "
                                   "or a second file of one mod.")
     unknown: list[ScanFile] = Field(description="The files Modrinth does not know, or too large to read: reported, "
-                                    "never guessed or deleted. A world's own datapacks are not among them.")
-    # Unknown files of the world's datapacks folder: reported, never deleted, and never in the way of an
-    # update (`unexplained` does not read them) nor a difference (`in_sync`).
-    world_own: list[ScanFile] = Field(default=[], description="The files of the world's datapacks folder that "
-                                      "Modrinth does not know, or too large to read: the world's own datapacks, "
-                                      "reported, never deleted, and never in the way of an update.")
+                                    "never guessed or deleted. The `untouched` files are not among them.")
+    # What the update never touches nor waits for (0.4.2): before it, the scan read only the jars of /mods, and  # privacy-allow: versión propia del proyecto (d-7985ee-05e5f5)
+    # none of these stopped an update. Never in `unexplained` nor in `in_sync`, nor in the drift message.
+    untouched: list[ScanFile] = Field(default=[], description="The files that are not of a bundle project and that "
+                                      "the scan reads beyond the jars of /mods: in the world's datapacks folder, "
+                                      "those Modrinth does not know, too large to read, or of a project outside the "
+                                      "bundle; in /mods, such `.zip` files. Reported apart: never a difference, never "
+                                      "in the way of an update, never moved nor deleted.")
     # Files the build explains as its local files.
     local: list[ScanFile] = Field(default=[], description="The files the build explains as its local files.")
     # Projects of the extra files that the build has but keeps off the server (client only).
@@ -195,7 +197,8 @@ class Comparison(BaseModel):
 
 
 def compare(files: Iterable[ScanFile], lock_entries: Iterable[Any],
-            local_files: Iterable[LocalFile] = (), claimed: Iterable[ClaimedFile] = ()) -> Comparison:
+            local_files: Iterable[LocalFile] = (), claimed: Iterable[ClaimedFile] = (),
+            bundle_projects: Optional[Iterable[str]] = None) -> Comparison:
     """
     Compare what a server has with what a build puts on the server.
 
@@ -203,20 +206,23 @@ def compare(files: Iterable[ScanFile], lock_entries: Iterable[Any],
     file of the same project is extra; a file Modrinth does not know, or too large to hash, is
     unknown: it is reported, never guessed or deleted. A datapack counts only in the world's
     datapacks folder and anything else only outside it: elsewhere the file is extra and the entry
-    missing. A file of that folder Modrinth does not know is the world's own (`world_own`): reported
-    apart, never a difference.
+    missing. Only the bundle's projects take part beyond the jars of /mods: a file of the world's
+    datapacks folder, or a `.zip` in /mods, that Modrinth does not know or that is of a project outside
+    the bundle is `untouched`: reported apart, never a difference, never moved.
 
     :param files: The files of a scan.
     :param lock_entries: The entries of a build's lock (LockEntry objects or mappings).
     :param local_files: The build's local files: a file with one of their sha512 is explained.
     :param claimed: Jars the admin confirmed as a project: compared as that project, at a version
         that is never the build's.
+    :param bundle_projects: The bundle's project ids; by default, those of the build's lock.
     """
     local = {f.sha512 for f in local_files}
     claims = {c.sha512: c.project_id for c in claimed}
     expected = [ExpectedEntry.model_validate(e if isinstance(e, Mapping) else e.model_dump())
                 for e in lock_entries]
     by_project = {e.project_id: e for e in expected if e.server == "include"}
+    ours = set(bundle_projects) if bundle_projects is not None else {e.project_id for e in expected}
     seen: set[str] = set()
     result = Comparison(matching=[], different_version=[], missing=[], extra=[], unknown=[])
     for file in files:
@@ -224,8 +230,10 @@ def compare(files: Iterable[ScanFile], lock_entries: Iterable[Any],
             file = file.model_copy(update={"status": "identified", "project_id": claims[file.sha512]})
         if file.sha512 is not None and file.sha512 in local:
             result.local.append(file)
+        elif _beyond_mod_jars(file) and (file.status != "identified" or file.project_id not in ours):
+            result.untouched.append(file)
         elif file.status != "identified" or file.project_id is None:
-            (result.world_own if _in_world(file) else result.unknown).append(file)
+            result.unknown.append(file)
         elif file.project_id not in by_project or file.project_id in seen \
                 or _in_world(file) != (f"/{folder(by_project[file.project_id].project_type)}" == DATAPACK_DIRECTORY):
             result.extra.append(file)
@@ -246,17 +254,21 @@ def _in_world(file: ScanFile) -> bool:
     return file.path.rsplit("/", 1)[0] == DATAPACK_DIRECTORY
 
 
+def _beyond_mod_jars(file: ScanFile) -> bool:
+    """Whether the scan reads `file` only since 0.4.2: it is in the world's datapacks folder, or a `.zip`."""  # privacy-allow: versión propia del proyecto (d-7985ee-05e5f5)
+    return _in_world(file) or file.path.endswith(".zip")
+
+
 def drift_message(server: str, bundle: str, build: int, comparison: Comparison) -> str:
     """What a server differs in from its build, for a person to read."""
-    own = [f"- datapack propio del mundo {f.path}" for f in comparison.world_own]
     if comparison.in_sync:
-        return "\n".join([f"✅ {server} coincide con {bundle}, build {build}.", *own])
+        return f"✅ {server} coincide con {bundle}, build {build}."
     lines = [f"⚠️ {server} no coincide con {bundle}, build {build}:"]
     lines += [f"- {f.path}: otra versión ({f.version_id}; el build pide {e.version_id})" for f, e in comparison.different_version]
     lines += [f"- falta {e.project_id} ({e.version_id})" for e in comparison.missing]
     lines += [f"- sobra {f.path}" for f in comparison.extra]
     lines += [f"- desconocido {f.path}" for f in comparison.unknown]
-    return "\n".join(lines + own)
+    return "\n".join(lines)
 
 
 class Unexplained(BaseModel):
