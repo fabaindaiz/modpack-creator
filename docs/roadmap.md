@@ -1553,6 +1553,62 @@ JSON con `request_id` y `job_id`.
   servidor con avance por jar, y leer la metadata de los jars durante el escaneo para juntar las
   búsquedas (R7).
 
+### Asistente para configurar el servidor de un pack — Planeada, por diseñar (2026-12-17) · i-7985ee-364ff1
+- **Qué es (lo pidió el dueño):** una base de conocimiento de qué mods necesitan configurarse en el servidor y cómo, y
+  para cada servidor una checklist con la ayuda para hacer cada paso. «Que aparezca un checklist con asistencias para
+  realizarlo».
+- **De dónde sale:** el primer pack armado con el CLI, un vanilla+ para un servidor de amigos, terminó con una lista de
+  pasos a mano que nadie le recuerda a quien instala:
+  - el puerto UDP de Simple Voice Chat, que es otra asignación en Pterodactyl y la misma en su configuración;
+  - la versión de Java que pide el loader;
+  - los datapacks puestos antes del primer arranque;
+  - `view-distance` y `simulation-distance` en `server.properties`;
+  - pre-generar el mundo con Chunky y después `/dh pregen` de Distant Horizons (la wiki de Distant Horizons dice que
+    Chunky solo puede dejar huecos);
+  - el texto de MiniMOTD y de First Join Message (si no se escribe, sale el de ejemplo, en inglés);
+  - el borde de Chunky Border;
+  - spark antes de abrir.
+- **Lo que ya existe y se reutiliza:**
+  - `KnownIssue` es una base de conocimiento global, por mod y por rango de versiones, con estados (sugerida,
+    confirmada, descartada) y un operador que confirma. Una entrada de configuración tiene la misma forma.
+  - El cliente de Pterodactyl ya lista y descarga archivos de un servidor (`server_files`, `server_files_download`),
+    así que leer un archivo para ver si un paso ya está hecho no necesita escribir nada.
+  - Escribir pasa por `PTERODACTYL_WRITES` y por `dangerous_action`.
+  - Las notas por build (`VersionNote`) y el escaneo del servidor saben qué mods tiene instalados.
+- **Lo que falta construir:**
+  1. **La base:** una entrada por mod, con su rango de versiones, el loader y el lado, más el tipo de paso:
+     - un puerto o asignación;
+     - una clave de un archivo de configuración;
+     - un comando que se corre una vez;
+     - un archivo puesto antes del primer arranque;
+     - una variable de arranque, como Java;
+     - un texto que escribe el dueño.
+
+     Cada entrada lleva sus instrucciones y, si se puede, cómo comprobarla: el archivo y la clave por leer, o «manual».
+  2. **La checklist del servidor:** se calcula cruzando el lock instalado con la base, más los pasos que valen para
+     cualquier pack (Java según el loader, `server.properties`). Guarda el estado de cada paso: pendiente, hecho,
+     comprobado solo u omitido con su motivo. Cada build nuevo la recalcula, y un mod nuevo trae sus pasos.
+  3. **La asistencia de cada paso:** el comando para copiar, el valor y el enlace a la página del mod. La comprobación
+     automática lee el archivo por Pterodactyl. Aplicarlo, escribiendo, va detrás de `PTERODACTYL_WRITES`.
+  4. **La API y el CLI:** leer la checklist de un servidor y marcar un paso, para que una IA lo guíe.
+  5. **El contenido inicial:** los pasos del pack que lo originó.
+- **Decisiones abiertas, para su revisión de decisiones antes de un plan:**
+  - **El alcance de la primera entrega:** solo la checklist con instrucciones, o también la comprobación automática, o
+    también aplicar los pasos.
+  - **Quién escribe la base:** un editor la sugiere y un operador la confirma, como `KnownIssue`; o una IA la propone
+    leyendo la página del mod, con el texto de terceros tratado como dato.
+  - **La relación con los overrides (i-7985ee-943b5e):** un valor de configuración del servidor puede ser un paso de la
+    checklist o un override del pack de servidor (O4). Hay que elegir uno, para no tener dos mecanismos para lo mismo.
+  - **Dónde aparece:** en la página del servidor, en el flujo de instalación de un build, o en los dos.
+  - **Qué le falta al cliente de Pterodactyl:** leer las variables de arranque (`/startup`) y las asignaciones de red
+    (`/network/allocations`), para comprobar Java y el puerto.
+- **Estimación (supuesta, sin medir):**
+  - la base y la checklist con instrucciones: unas 2 a 3 sesiones;
+  - la comprobación automática: 1 más;
+  - aplicar los pasos: 2 más, con su revisión de seguridad.
+
+  Se corta en esas tres entregas.
+
 ### Guardar overrides para crear y exportar modpacks — Planeada, con decisiones abiertas · i-7985ee-943b5e
 - **Investigación:** `docs/research/2026-10-09-guardar-overrides.md`.
 - **Decidido (2026-10-09):** en MongoDB por sha512 (O2); al desplegar se respeta una edición hecha
