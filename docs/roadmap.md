@@ -10,10 +10,11 @@ y tokens, con en qué se apoya (bundle 0.0.30); `close` la compara después con 
 
 ## Dónde estamos
 
-**En pausa el 2026-12-21, antes de escribir código** (el dueño: «resolvamos todas las dudas y pausa antes de
-iniciar el desarrollo»). Decididas las claves de operador (i-7985ee-fbe0d3) y la versión (un parche, d-7985ee-8ff9cd).
-**Para seguir:** escribir el plan de i-7985ee-fbe0d3 e i-7985ee-5ccf45 con la plantilla del bundle
-(`docs/superpowers/plans/`), y correrlo con el test primero, claves antes que errores. Nada local hace falta.
+**El 2026-12-21, el plan `docs/superpowers/plans/2026-12-21-claves-operador-y-errores.md` corrido solo** (el dueño:
+«continua»): claves de operador (i-7985ee-fbe0d3) y errores que dicen qué pasó (i-7985ee-5ccf45), en la rama
+`feat/claves-y-errores`. Salen en el próximo parche, sin subir el minor (d-7985ee-8ff9cd); el corte y el despliegue son
+del dueño. *Sin ver:* la casilla «De operador» y su ayuda, la etiqueta «Operador», el aviso de error con su tipo, el
+identificador y «Copiar id», «Ver la traza» de un trabajo y la página «Buscar un error por su id».
 
 **El release del 2026-12-17: etiquetado, sin desplegar.** Lo que encontró el primer pack armado con el CLI
 (s-7985ee-617751). El despliegue es del dueño, con su sección en `docs/runbooks/desplegar-panel.md`;
@@ -1054,31 +1055,32 @@ concurrente puede pisar el cuerpo de otro (por lectura, sin reproducir).
 
 ## Operación
 
-### Claves de operador — Hecha en `feat/claves-y-errores`, en revisión (2026-12-21) · i-7985ee-fbe0d3
+### Claves de operador — Hecha (2026-12-21) · i-7985ee-fbe0d3
 - **Qué:** una API key puede ser de operador si su dueño lo es (d-7985ee-8c565a, que reemplaza d-7985ee-4c05dc). Se
   marca al crearla, solo un operador ve la casilla (d-7985ee-1488b6); cada uso revisa los grupos del último login contra
   `OIDC_OPERATOR_GROUPS` y, si ya no pasa, sirve como editor (d-7985ee-8333a3); hace todo lo de operador, también
   escribir en Pterodactyl (d-7985ee-734fba); confirma una acción peligrosa con su confirm explícito (d-7985ee-ac53bb,
   enmienda d-7985ee-a6964a); caduca como toda clave (d-7985ee-42c2d7); lo menor, d-7985ee-207f52. Sale como parche, sin subir el minor
   (d-7985ee-8ff9cd).
-- **Sigue:** el plan con la plantilla del bundle, junto con el de i-7985ee-5ccf45 y antes que él (los errores dan
-  `debug` a `actor.is_operator`, que una clave de operador cumple). Las piezas: el campo `operator` de la clave y su
-  migración nula, la casilla y la etiqueta «Operador» («sin ver»), `Actor.__post_init__` deja pasar la clave marcada
-  cuyo dueño sigue en el grupo, `key_dangerous` acepta el confirm de una clave de operador, y los barridos
-  (`tests/test_routes_key_scopes.py`, `tests/test_api_key_scopes.py`, `tests/test_api_key_auth.py`,
-  `tests/test_api_key_dangerous.py`) cambian de «toda clave da 403» a «solo la marcada pasa».
-- **Estimación:** una entrega, unos 2,5 horas (45 + 20 + 30 + 30 min de las decisiones, más los barridos y la
-  revisión); sin calibrar (`plan calibrate` no encuentra planes con lo real anotado).
-- **Choca con:** d-7985ee-8b8143 (ninguna clave escribía en Pterodactyl) y la documentación de las claves
-  (`llms.txt`, el README del CLI, `/v1` 403 «a key is never an operator» en `src/routers/v1/openapi.py`).
+- **En qué quedó:** K1 a K4 del plan (a5af43f..1c84587), revisado en dos rondas en contexto limpio. Un trabajo que
+  una clave de operador encoló (importar, actualizar, rollback, escanear) vuelve a revisar al correr que la clave siga
+  siendo de operador (a0ead2d, 1c84587). En el esquema, `x-access: operator` reemplaza a `panel-only`: una clave marcada
+  llega, y el CLI ya no las rechaza sin enviar (178641b); con un servidor viejo que dice `panel-only`, sigue rechazándolas.
+- **Pendiente (menor, de la segunda ronda):** una clave sin el área de lectura de su trabajo no lo puede leer con
+  `job_get` aunque lo haya encolado ella: `@key_area(AREAS, "read")` corre antes que `_key_sees`. No se arregla ahora
+  porque toda clave que encola un trabajo tiene, en la práctica, lectura en el área de ese trabajo; si aparece una
+  que no, `job_get` mira primero si el trabajo es suyo.
 
-### Errores que dicen qué pasó — Planeada, diseño aprobado (2026-12-17) · i-7985ee-5ccf45
+### Errores que dicen qué pasó — Hecha en `feat/claves-y-errores`, en revisión (2026-12-21) · i-7985ee-5ccf45
 - **Qué:** todo error trae a cualquier usuario una versión reducida (frase, `code`, tipo, `request_id`), y al operador
   el detalle completo (traceback, causas, la respuesta del servicio externo), también en los trabajos fallidos y
   buscable por id (d-7985ee-4a7337). Diseño: `docs/superpowers/specs/2026-12-17-errores-design.md`.
-- **Sigue:** el plan con la plantilla del bundle y la implementación con el test primero; 1,5 a 2 sesiones.
-- **Desde el 2026-12-21:** el CLI recibe `debug` y `modpack error <id>` funciona con una clave de operador
-  (i-7985ee-fbe0d3), que va primero. Sale como parche, sin subir el minor (d-7985ee-8ff9cd).
+- **En qué quedó:** E1 a E5 del plan. `/v1` responde un error inesperado en JSON con `error_type` y `request_id`, y
+  `debug` solo al operador (d39bb62). Un trabajo fallido guarda su error redactado, su tipo, la traza y la petición
+  que lo encoló (19cc4b1). `GET /v1/diagnostics/errors/{request_id}` lo busca (6cd4be1). El panel muestra el tipo y el
+  id con «Copiar id», y la traza al operador; Auditoría busca un error por su id en `/audit/error` (9d846b1). El CLI
+  dice `request id:` y la traza, y `modpack error <id>` (178641b). Sale como parche, sin subir el minor
+  (d-7985ee-8ff9cd).
 - **Choca con:** la forma `{detail, code}` de `/v1` (se agregan campos, no se cambia ninguno) y el barrido de roles
   (una ruta nueva de operador).
 

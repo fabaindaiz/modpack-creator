@@ -70,8 +70,9 @@ Branch on `code`. What to do for each:
 - `not_authenticated`, `invalid_token` (401): the key is missing, wrong, expired or revoked, or keys are off on this
   server. Stop and ask a person for a key.
 - `insufficient_scope` (403): the key lacks the area or level; a person can give it more. `forbidden`: the operator
-  role, which no key has. `dangerous_action`: no key does it; a person does it in the panel. `cross_origin`: a write
-  came with another site's `Origin`; send it from code, not from a web page.
+  role, which only a key marked as operator has. `dangerous_action`: a key not marked as operator does not do it; a
+  person does it in the panel. `cross_origin`: a write came with another site's `Origin`; send it from code, not
+  from a web page.
 - `not_found` (404): it does not exist, or the key does not reach it. List again before guessing.
 - `conflict` (409): the state changed or another job is active; read it again, then decide.
 - `build_blocked`: resolve the modpack and fix its problems; undecided mods are decided in the panel.
@@ -83,6 +84,9 @@ Branch on `code`. What to do for each:
 - `upstream_error`, `bad_gateway`, `gateway_timeout`, `unavailable`, `request_timeout`: Modrinth, the game panel or
   CurseForge failed. Retry a read after a pause; before retrying a write, read the state, since it may have happened.
 - `internal_error`, `not_implemented`, `method_not_allowed`, `error`: a bug or a wrong route; do not retry in a loop.
+  An unexpected error says its `error_type`. Every error carries `request_id` (also the `X-Request-ID` header):
+  quote it to an operator, who finds what happened with `modpack error <request_id>`. A key marked as operator also
+  gets `debug`, with the traceback, the causes and the route.
 - `api_keys_disabled`, `key_active`, `key_limit_reached`, `recent_login_required`: the routes that manage API keys,
   which no key calls; a person handles them in the panel.
 
