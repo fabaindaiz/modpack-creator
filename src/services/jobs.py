@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Awaitable, Callable, Literal, Optional, Protocol, runtime_checkable
 from uuid import uuid4
 from src.database.jobs import JobDatabase
+from src.library.diagnostics import MAX_MESSAGE, clip, error_text, redact
 from src.database.pterodactyl import PterodactylDatabase
 from fastapi import HTTPException
 from src.exceptions import HTTP_404_NOT_FOUND, HTTP_409_CONFLICT
@@ -126,6 +127,11 @@ class WorkerBeat:
             return True
         return not self._stopped and self._clock() - self._last <= self._max_age
 
+def _said(failure: Exception) -> str:
+    """A controlled failure's words, redacted and bounded: they may quote an external service."""
+    return clip(redact(str(failure)), MAX_MESSAGE)
+
+
 class JobWorker:
     """Claims and runs jobs. Several workers, in one process or many, share the queue safely."""
     def __init__(self, jobs: JobDatabase, handlers: dict[str, Handler], owner: Optional[str] = None,
@@ -161,25 +167,31 @@ class JobWorker:
         token = ON_WAIT.set(on_wait)
         try:
             await handler(job, context)
-            await self.jobs.finish(job.id, self.owner, self.clock(), error=None)
+            # A success clears what a failed attempt left.
+            await self.jobs.finish(job.id, self.owner, self.clock(), error=None, error_type=None, traceback=None)
         except LeaseLost:
             logger.warning("lease lost", extra={"job_id": str(job.id), "kind": job.kind})
         except JobFailed as failed:
             logger.warning("job failed for good", extra={"job_id": str(job.id), "kind": job.kind, "reason": str(failed)})
-            await self.jobs.finish(job.id, self.owner, self.clock(), error=str(failed))
+            await self.jobs.finish(job.id, self.owner, self.clock(), error=_said(failed))
         except RetryLater as later:
             if job.attempts >= job.max_attempts:
-                await self.jobs.finish(job.id, self.owner, self.clock(), error=str(later))
+                await self.jobs.finish(job.id, self.owner, self.clock(), error=_said(later))
             else:
-                await self.jobs.release(job.id, self.owner, error=str(later), now=self.clock(),
+                await self.jobs.release(job.id, self.owner, error=_said(later), now=self.clock(),
                                         attempts=job.attempts, wait=later.wait)
         except Exception as error:
-            message = f"{type(error).__name__}: {error}"
+            # What a failed request keeps (d-7985ee-4a7337): the type and the traceback, redacted; never a secret.
+            message, trace = error_text(error)
+            kind = type(error).__name__
+            message = clip(f"{kind}: {message}", MAX_MESSAGE)
             logger.exception("job failed", extra={"job_id": str(job.id), "kind": job.kind, "attempt": job.attempts})
             if job.attempts >= job.max_attempts:
-                await self.jobs.finish(job.id, self.owner, self.clock(), error=message)
+                await self.jobs.finish(job.id, self.owner, self.clock(), error=message, error_type=kind,
+                                       traceback=trace)
             else:
-                await self.jobs.release(job.id, self.owner, error=message, now=self.clock(), attempts=job.attempts)
+                await self.jobs.release(job.id, self.owner, error=message, now=self.clock(), attempts=job.attempts,
+                                        error_type=kind, traceback=trace)
         finally:
             ON_WAIT.reset(token)
             beat.cancel()
@@ -257,6 +269,9 @@ class JobService():
         job = await self.jobDB.get(job_id)
         if actor is not None and actor.key is not None and not await self._key_sees(job, actor):
             raise not_found("Job", job_id)
+        if job.traceback is not None and not (actor is None or actor.is_operator):
+            # The traceback is an operator's (d-7985ee-4a7337): anyone else reads the type and the message.
+            job = job.model_copy(update={"traceback": None})
         return job
 
     async def _key_sees(self, job: Job, actor: Actor) -> bool:

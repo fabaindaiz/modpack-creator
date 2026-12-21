@@ -7,6 +7,7 @@ from typing import Any, Optional
 from src.model.jobs import Job, JobProgress
 from src.model.users.actor import ActorRef
 from src.exceptions import *
+from src.library.logging import request_id as current_request_id
 
 # After a failed attempt, the next one waits RETRY_BASE * 2**(attempts - 1), at most RETRY_MAX:
 # a panel that is down is not hammered.
@@ -25,7 +26,8 @@ class JobDatabase():
         """Queue a job; 409 if its key already has an active one."""
         # available_at stays unset: a new job waits for nothing; only a retry sets it.
         job = Job(kind=kind, key=key, payload=payload, max_attempts=max_attempts,
-                  created_at=now or datetime.now(timezone.utc), requested_by=requested_by)
+                  created_at=now or datetime.now(timezone.utc), requested_by=requested_by,
+                  request_id=current_request_id())
         try:
             return await Job.insert(job)
         except DuplicateKeyError as error:
@@ -209,15 +211,19 @@ class JobDatabase():
             raise ValueError(f"Invalid step name {step!r}")
         return await self._owned(job_id, owner, {"$set": {"step": step, f"checkpoint.{step}": data}})
 
-    async def finish(self, job_id: Any, owner: str, now: datetime, error: Optional[str]) -> bool:
-        """Done, or failed with `error`; frees the job's key."""
+    async def finish(self, job_id: Any, owner: str, now: datetime, error: Optional[str],
+                     error_type: Optional[str] = None, traceback: Optional[str] = None) -> bool:
+        """Done, or failed with `error` (and an unexpected error's type and traceback); frees the job's key."""
         return await self._owned(job_id, owner, {"$set": {
-            "status": "failed" if error else "done", "active": False, "finished_at": now, "error": error}})
+            "status": "failed" if error else "done", "active": False, "finished_at": now, "error": error,
+            "error_type": error_type, "traceback": traceback}})
 
     async def release(self, job_id: Any, owner: str, error: str, now: datetime, attempts: int,
-                      wait: Optional[timedelta] = None) -> bool:
+                      wait: Optional[timedelta] = None, error_type: Optional[str] = None,
+                      traceback: Optional[str] = None) -> bool:
         """Back to the queue for another attempt, keeping its checkpoint and key: after `wait` if
         given, else after a wait that doubles each time."""
         wait = wait if wait is not None else min(RETRY_BASE * 2 ** max(attempts - 1, 0), RETRY_MAX)
         return await self._owned(job_id, owner, {"$set": {
-            "status": "queued", "owner": None, "lease_until": None, "error": error, "available_at": now + wait}})
+            "status": "queued", "owner": None, "lease_until": None, "error": error, "error_type": error_type,
+            "traceback": traceback, "available_at": now + wait}})

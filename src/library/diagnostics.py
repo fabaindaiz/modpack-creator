@@ -81,6 +81,8 @@ SCHEMA: dict[str, dict[str, str]] = {
         "outcome": "\"done\", \"retry\" (failed, will run again), \"failed\" (for good) or \"lease_lost\" (another worker took it)",
         "duration_ms": "the run's duration in milliseconds",
         "message": "the error that ended the run, if any (redacted, bounded)",
+        "error_type": "that error's class, if any",
+        "request_id": "the id of the request that queued the job, if one did",
     },
 }
 
@@ -154,7 +156,8 @@ def request_event(scope: Scope, status: int, duration_ms: float, key: Optional[b
             "duration_ms": round(duration_ms, 2)}
 
 
-def _error_text(error: BaseException) -> tuple[str, str]:
+def error_text(error: BaseException) -> tuple[str, str]:
+    """An error's message and traceback, each redacted and bounded as the diagnostics keep them."""
     message = clip(redact(str(error)), MAX_MESSAGE)
     trace = "".join(traceback.format_exception(type(error), error, error.__traceback__))
     return message, clip_tail(redact(trace), MAX_TRACEBACK)
@@ -183,7 +186,7 @@ def error_debug(error: BaseException, scope: Scope) -> dict[str, Any]:
     """The full detail of an error, for an operator only (d-7985ee-4a7337): the traceback, redacted and bounded as
     in the diagnostics; the chain of causes; the route template and method; and, for an external service's error
     (`UpstreamError`), its name, status and raw answer, redacted and bounded."""
-    _, trace = _error_text(error)
+    _, trace = error_text(error)
     debug: dict[str, Any] = {"traceback": trace, "causes": error_causes(error), "route": route_of(scope),
                              "method": str(scope.get("method", ""))}
     service, status, raw = (getattr(error, name, None) for name in ("service", "upstream_status", "raw"))
@@ -223,7 +226,7 @@ class DiagnosticsRecorder:
         rid = request_id()
         path = str(scope.get("path", ""))
         if error is not None:
-            message, trace = _error_text(error)
+            message, trace = error_text(error)
             self.add({"at": now, "kind": "error", "source": "request", "request_id": rid,
                       "user": session_user(scope, self.key), "route": route_of(scope),
                       "error_type": type(error).__name__, "message": message, "traceback": trace})
@@ -231,11 +234,14 @@ class DiagnosticsRecorder:
             self.add(request_event(scope, status, duration_ms, self.key, now, rid))
 
     def job(self, *, job_kind: str, job_id: str, attempt: int, outcome: str, duration_ms: float,
-            error: Optional[BaseException] = None) -> None:
+            error: Optional[BaseException] = None, request_id: Optional[str] = None) -> None:
         event: Event = {"at": self.clock(), "kind": "job", "job_kind": job_kind, "job_id": job_id,
                         "attempt": attempt, "outcome": outcome, "duration_ms": round(duration_ms, 2)}
+        if request_id:
+            event["request_id"] = request_id
         if error is not None:
             event["message"] = clip(redact(f"{type(error).__name__}: {error}"), MAX_MESSAGE)
+            event["error_type"] = type(error).__name__
         self.add(event)
 
     async def flush(self, sink: Sink, batch: int = BATCH_MAX) -> int:
@@ -279,7 +285,7 @@ class DiagnosticsLogHandler(logging.Handler):
             if record.name.startswith("uvicorn") or record.name == logger.name:
                 return
             error = record.exc_info[1]
-            _, trace = _error_text(error)
+            _, trace = error_text(error)
             event: Event = {"at": self.recorder.clock(), "kind": "error", "source": "log", "logger": record.name,
                             "request_id": request_id(), "error_type": type(error).__name__,
                             "message": clip(redact(f"{record.getMessage()}: {error}"), MAX_MESSAGE),

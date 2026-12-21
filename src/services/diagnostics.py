@@ -86,7 +86,8 @@ def observed(handlers: dict[str, Handler], recorder: DiagnosticsRecorder) -> dic
             finally:
                 try:
                     recorder.job(job_kind=job.kind, job_id=str(job.id), attempt=job.attempts, outcome=outcome,
-                                 duration_ms=(time.perf_counter() - start) * 1000, error=error)
+                                 duration_ms=(time.perf_counter() - start) * 1000, error=error,
+                                 request_id=getattr(job, "request_id", None))
                 except Exception:
                     logger.warning("recording a job run failed", exc_info=True)
         return run

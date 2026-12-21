@@ -49,7 +49,15 @@ class Job(AnswersItsId, Document):
     checkpoint: dict[str, Any] = Field(default_factory=dict, description="What each finished step recorded, by step "
                                        "name: a retry starts after them.")
     error: Optional[str] = Field(default=None, description="Why the last attempt failed; null while none has, and again "
-                                 "once a later attempt succeeds.")
+                                 "once a later attempt succeeds. Secrets are redacted.")
+    # What a failed request keeps, kept for a failed job too (d-7985ee-4a7337).
+    error_type: Optional[str] = Field(default=None, description="The exception's class when the last attempt failed "
+                                      "with an error nothing expected, as `KeyError`; null for a controlled failure "
+                                      "(its `error` says it) and while none has failed.")
+    traceback: Optional[str] = Field(default=None, description="That unexpected error's traceback, redacted and "
+                                     "bounded. Only an operator reads it: null for anyone else.")
+    request_id: Optional[str] = Field(default=None, description="The id of the request that queued it (its "
+                                      "`X-Request-ID`); null for the jobs this API queues on its own.")
     created_at: datetime = Field(description="When it was queued.")
     # Not claimed before this time: a failed attempt waits before the next (JobDatabase.release).
     available_at: Optional[datetime] = Field(default=None, description="Not started again before this time, after a "
