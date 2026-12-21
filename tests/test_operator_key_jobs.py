@@ -144,3 +144,28 @@ def test_an_update_or_rollback_whose_key_no_longer_holds_fails_before_any_step(k
     with pytest.raises(JobFailed):
         asyncio.run(cast(Any, svc.handlers()[kind](job(kind, KEY_REF), cast(Any, context))))
     assert context.steps == []
+
+
+@pytest.mark.parametrize("kind", ["server_update", "server_rollback"])
+def test_a_session_s_update_or_rollback_goes_past_the_check_without_asking_the_keys(kind: str) -> None:
+    """Second review of M1: the check stops only a key's job; a session's reaches its first read (here the server)."""
+    keys = Keys(None)
+    svc = update(keys)
+    with pytest.raises(AssertionError, match="read the server"):
+        asyncio.run(cast(Any, svc.handlers()[kind](job(kind, OPERATOR.ref()), cast(Any, Context()))))
+    assert keys.asked == []
+
+
+@pytest.mark.parametrize("answer", [None, key_actor(operator=False)], ids=["key-gone", "owner-not-operator"])
+def test_a_scan_whose_key_no_longer_holds_fails_before_reading_the_server(answer: Optional[Actor]) -> None:
+    from src.services.jobs import JobService
+
+    class NoScan:
+        async def scan(self, *args: Any, **kwargs: Any) -> Any:
+            raise AssertionError("the scan ran")
+
+    svc = JobService(cast(Any, None), cast(Any, NoScan()), cast(Any, None), cast(Any, None), keys=cast(Any, Keys(answer)))
+    context = Context()
+    with pytest.raises(JobFailed):
+        asyncio.run(cast(Any, svc.handlers()["server_scan"](job("server_scan", KEY_REF), cast(Any, context))))
+    assert context.steps == []

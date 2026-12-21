@@ -7,10 +7,11 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Awaitable, Callable, Literal, Optional, Protocol, runtime_checkable
 from uuid import uuid4
 from src.database.jobs import JobDatabase
+from src.services.api_keys import OPERATOR_KEY_SPENT, ApiKeyService, operator_job_actor
 from src.library.diagnostics import MAX_MESSAGE, clip, error_text, redact
 from src.database.pterodactyl import PterodactylDatabase
 from fastapi import HTTPException
-from src.exceptions import HTTP_404_NOT_FOUND, HTTP_409_CONFLICT
+from src.exceptions import HTTP_404_NOT_FOUND, HTTP_409_CONFLICT, InvalidToken
 from src.model.jobs import Job, JobProgress, RollbackState, UpdateState, is_real_update
 from src.library.api.limiter import ON_WAIT
 from src.model.audit import AuditTarget
@@ -237,8 +238,11 @@ class JobService():
             pterodactylDB: PterodactylDatabase,
             audit: AuditSink,
             notifier: Optional[NotificationSink] = None,
+            keys: Optional[ApiKeyService] = None,
             ) -> None:
         self.jobDB = jobDB
+        # A scan an operator key queued runs only while the key still is an operator's (second review of M1).
+        self.keys = keys
         self.pterodactylService = pterodactylService
         self.pterodactylDB = pterodactylDB
         self.audit = audit
@@ -418,6 +422,13 @@ class JobService():
         return handlers
 
     async def _server_scan(self, job: Job, context: JobContext) -> None:
+        asked = job.requested_by
+        if asked is not None and asked.key_id is not None:
+            # Only an operator key queues a scan (`key_closed`): it still has to be one when the scan runs.
+            try:
+                await operator_job_actor(asked, self.keys)
+            except InvalidToken:
+                raise JobFailed(OPERATOR_KEY_SPENT) from None
         server_id = job.payload["server_id"]
         directory = str(job.payload.get("directory") or SCAN_DIRECTORY)
 

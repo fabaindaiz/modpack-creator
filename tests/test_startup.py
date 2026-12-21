@@ -49,7 +49,26 @@ def test_di_wiring_matches_constructor_types() -> None:
             assert issubclass(injected, expected), (
                 f"{name}: {param.name} expects {expected.__name__}, gets {injected.__name__}")
             checked += 1
+        # The keyword ones too (second review of M1): a wrong name fails only when it is called.
+        by_name = {p.name: p for p in params}
+        for key, arg in provider.kwargs.items():
+            assert key in by_name, f"{name}: no parameter {key}"
+            hint = hints[key]
+            expected = typing.get_args(hint)[0] if typing.get_origin(hint) in (typing.Union, __import__("types").UnionType) else hint
+            injected = getattr(arg, "provides", None)
+            if isinstance(injected, type) and isinstance(expected, type) and expected is not typing.Any:
+                assert issubclass(injected, expected), f"{name}: {key} expects {expected.__name__}, gets {injected.__name__}"
+                checked += 1
     assert checked > 0
+
+
+def test_every_service_that_runs_an_operator_key_s_job_gets_the_key_service() -> None:
+    """Without it, every import, update, rollback or scan an operator key queued fails closed (d-7985ee-8333a3)."""
+    from src.dependences import Dependences
+
+    for name in ("pterodactylService", "updateService", "jobService", "modpackService", "modpackImportService"):
+        provider = typing.cast(providers.Singleton[typing.Any], Dependences.providers[name])
+        assert provider.kwargs.get("keys") is Dependences.apiKeyService, name
 
 
 def test_shutdown_closes_the_session_of_every_http_client() -> None:
