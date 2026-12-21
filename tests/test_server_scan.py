@@ -15,6 +15,7 @@ from fastapi import HTTPException
 from src.database.modpack import ModpackDatabase
 from src.database.modrinth import ModrinthDatabase
 from src.database.pterodactyl import PterodactylDatabase
+from src.library.scan import DATAPACK_DIRECTORY
 from src.model.modpack import ModpackBundle, ProjectOrigin
 from src.model.modrinth import ModrinthVersion
 from src.model.pterodactyl import PterodactylFile, PterodactylServer
@@ -42,6 +43,9 @@ class FakePanel:
 
     def __init__(self) -> None:
         self.files: dict[str, tuple[bytes, datetime]] = {}
+        # The world's datapacks folder, which the scan of /mods lists too (1a9e4c0, d-7985ee-af0efd): a folder of its
+        # own, empty unless a test puts zips in it. Answering /mods' files there counted every jar twice.
+        self.datapacks: dict[str, tuple[bytes, datetime]] = {}
         self.calls: list[str] = []
         self.activity: list[tuple[str, datetime]] = []
         self.activity_error: Exception | None = None
@@ -55,16 +59,18 @@ class FakePanel:
 
     async def server_files(self, server_id: str, directory: str) -> list[PterodactylFile]:
         self.calls.append(f"list {directory}")
+        listed = self.datapacks if directory == DATAPACK_DIRECTORY else self.files
         entries = [PterodactylFile(name=name, size=len(data), mode_bits="644", is_file=True, is_symlink=False,
                                    mimetype="application/jar", created_at=T0, modified_at=modified)
-                   for name, (data, modified) in self.files.items()]
+                   for name, (data, modified) in listed.items()]
         entries.append(PterodactylFile(name="config", size=0, mode_bits="755", is_file=False, is_symlink=False,
                                        mimetype="inode/directory", created_at=T0, modified_at=T0))
         return entries
 
     async def server_files_download(self, server_id: str, filepath: str) -> bytes:
         self.calls.append(f"download {filepath}")
-        return self.files[filepath.rsplit("/", 1)[-1]][0]
+        folder = self.datapacks if filepath.startswith(DATAPACK_DIRECTORY + "/") else self.files
+        return folder[filepath.rsplit("/", 1)[-1]][0]
 
     async def server_activity(self, server_id: str, events: list[str]) -> list[tuple[str, datetime]]:
         self.calls.append("activity")
