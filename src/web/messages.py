@@ -55,6 +55,12 @@ MESSAGES: list[tuple[re.Pattern[str], str]] = [
      "Solo un operador gestiona la clave de API de otra persona."),
     (re.compile(r"Only an operator sees every API key"), "Solo un operador ve todas las claves de API."),
     (re.compile(r"API key (.+) not found"), "No se encontró la clave de API."),
+    (re.compile(r"That is not a request id: copy it from the error or its X-Request-ID"),
+     "Eso no es un identificador de petición: cópialo del aviso de error."),
+    (re.compile(r"Nothing is recorded under request id (.+): events are kept (\d+) days, and a request the app did not "
+                r"see has none"),
+     "No hay nada guardado con ese identificador: los eventos se guardan 30 días, y una petición que no llegó al "
+     "panel no tiene ninguno."),
     (re.compile(r"Choose either a number of days or a date for the key to expire"),
      "Elige en cuántos días caduca la clave o una fecha, no las dos cosas."),
     (re.compile(r"An API key expires in 7, 30, 90 or 365 days"),

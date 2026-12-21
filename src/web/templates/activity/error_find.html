@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% set nav_active = "audit" %}
+{% block title %}Buscar un error{% endblock %}
+
+{# An error found by the id a person quotes (d-7985ee-4a7337), for operators: what was recorded under it, oldest first.
+   Texts «sin ver». #}
+{% block content %}
+{{ ui.page_header("Buscar un error por su id", "El identificador que muestra un aviso de error. Se guarda " ~ retention ~ " días.") }}
+<form method="get" action="/audit/error" class="flex flex-wrap items-end gap-2">
+  <div>
+    <label for="error-id" class="block text-xs font-medium text-muted">Identificador</label>
+    <input id="error-id" name="id" type="text" required maxlength="64" autocomplete="off" value="{{ request_id or '' }}"
+      class="mt-1 block rounded-md border-0 bg-raised px-2.5 py-1.5 font-mono text-sm ring-1 ring-inset ring-control focus-visible:outline-2 focus-visible:outline-focus">
+  </div>
+  {{ ui.button("Buscar", kind="secondary", type="submit") }}
+</form>
+{% if trail %}
+<ol class="mt-4 space-y-3">
+  {% for event in trail.events %}
+  <li class="rounded-xl border border-subtle p-3 text-sm">
+    <p class="font-medium">{{ event.kind }}{% if event.get('error_type') %} · <span class="font-mono">{{ event.get('error_type') }}</span>{% endif %}{% if event.get('route') %} · <span class="font-mono">{{ event.get('method') }} {{ event.get('route') }}</span>{% endif %}{% if event.get('status') %} · {{ event.get('status') }}{% endif %}{% if event.get('job_kind') %} · {{ event.get('job_kind') }} {{ event.get('outcome') }}{% endif %}</p>
+    <p class="text-xs text-muted">{{ ui.when(event.at, absolute=True, article=False) }}</p>
+    {% if event.get('message') %}<p class="mt-1 break-words font-mono text-xs">{{ event.get('message') }}</p>{% endif %}
+    {% if event.get('traceback') %}<pre class="mt-1 max-h-96 overflow-auto whitespace-pre-wrap break-words font-mono text-xs text-muted">{{ event.get('traceback') }}</pre>{% endif %}
+  </li>
+  {% endfor %}
+</ol>
+{% endif %}
+{% endblock %}

@@ -1,3 +1,4 @@
+from typing import Any
 from src.library.utils import load_env, getenv, getenv_opt, strToBool
 load_env(".env.yaml")
 
@@ -148,4 +149,13 @@ app.add_middleware(SameOriginMiddleware)
 app.add_middleware(SecurityHeadersMiddleware, exempt_prefixes=csp_exempt_paths(DOCS_PATH, REDOCS_PATH))
 
 # Added last, so it runs first: every request, including the session's 401s, gets an id and a line.
-app.add_middleware(RequestIdMiddleware, on_finish=RECORDER.observe_request, error_response=unexpected_error_response)
+def error_response(scope: Any, error: BaseException) -> Any:
+    """The answer to an exception no handler answered (d-7985ee-4a7337): JSON on /v1, a notice in the panel."""
+    from src.web import panel_error_response
+
+    if str(scope.get("path", "")).startswith("/v1"):
+        return unexpected_error_response(scope, error)
+    return panel_error_response(scope, error)
+
+
+app.add_middleware(RequestIdMiddleware, on_finish=RECORDER.observe_request, error_response=error_response)

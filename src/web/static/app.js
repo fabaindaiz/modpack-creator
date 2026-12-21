@@ -81,6 +81,12 @@
       // The notice replaces the previous one, whatever the triggering element asked for.
       evt.detail.swapOverride = 'innerHTML';
       evt.detail.selectOverride = 'unset';
+    } else if (status >= 500 && isHtml(evt.detail.xhr) && noticeTarget(elt)) {
+      // An unexpected error the server explains (its type, the id to copy, an operator's trace: d-7985ee-4a7337).
+      evt.detail.shouldSwap = true;
+      evt.detail.target = noticeTarget(elt);
+      evt.detail.swapOverride = 'innerHTML';
+      evt.detail.selectOverride = 'unset';
     } else if (status >= 500) {
       evt.detail.shouldSwap = false;
       showTemplate('notice-server-error', evt.detail.xhr.getResponseHeader('X-Request-ID') || 'sin identificador', elt);

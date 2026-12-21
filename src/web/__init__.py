@@ -356,6 +356,33 @@ def _notice_response(request: Request, message: str, status: int, detail: Option
                                       status_code=status)
 
 
+# What an unexpected error says in the panel (d-7985ee-4a7337; text «sin ver»): its type, and the id to quote.
+UNEXPECTED = "Error inesperado del servidor ({kind}). Si se repite, avisa con este identificador."
+
+
+def panel_error_response(scope: Any, error: BaseException) -> Response:
+    """The panel's answer to an exception no handler answered, for `RequestIdMiddleware`: a notice with the error's
+    type and the request's id, and for an operator its redacted traceback under «Ver detalle» (d-7985ee-4a7337). An
+    htmx request gets the fragment; a page, the error page. Without a signed-in actor (the session's dependency did not
+    run, or failed) the plain text it always was."""
+    from src.library.diagnostics import error_debug
+
+    state = scope.get("state") if isinstance(scope, dict) else None
+    actor = state.get("actor") if isinstance(state, dict) else None
+    plain = Response("Internal Server Error", status_code=500, media_type="text/plain",
+                     headers={"X-Content-Type-Options": "nosniff"})
+    if not isinstance(actor, Actor):
+        return plain
+    request = Request(scope)
+    context = {"message": UNEXPECTED.format(kind=type(error).__name__), "tone": "error", "detail": None,
+               "request_id": current_request_id(),
+               "trace": error_debug(error, scope)["traceback"] if actor.is_operator else None}
+    if request.headers.get("HX-Request"):
+        return templates.TemplateResponse(request, "_notice.html", context, status_code=500)
+    return templates.TemplateResponse(request, "error.html", {**context, "actor": actor, "status": 500},
+                                      status_code=500)
+
+
 class WebRoute(APIRoute):
     """A panel route: a 403, 404, 409 or 422 from a service (or a 429/502/503/504 from upstream), or a request that fails validation
     (422, with a fixed message), is shown as a notice: a fragment for htmx (static/app.js swaps

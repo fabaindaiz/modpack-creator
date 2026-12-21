@@ -1,0 +1,141 @@
+"""The panel's side of errors that say what happened (i-7985ee-5ccf45, E4; d-7985ee-4a7337). Texts «sin ver».
+
+- An unexpected error answers a notice with its type and the request's id, with «Copiar id»; an operator also gets
+  «Ver detalle» with the redacted traceback. No secret in any of it.
+- A failed job says its type and request id; its traceback opens only for an operator (the service hides it from
+  anyone else).
+- An operator finds an error by its id in Auditoría.
+"""
+import re
+from datetime import datetime, timezone
+from typing import Any, Optional
+
+import pytest
+from fastapi import Depends, FastAPI, Request
+from fastapi.testclient import TestClient
+
+from src.library.logging import RequestIdMiddleware
+from src.model.jobs import Job
+from src.model.users.actor import Actor
+from tests._actors import EDITOR, OPERATOR, session_for
+from tests._session import session_cookie
+
+SECRET = "hunter2-SECRET-xyz"
+RID = "3f2a9c0d4e5b4a6f8e7d6c5b4a392817"
+
+
+def crashing(actor: Optional[Actor]) -> TestClient:
+    from main import error_response
+
+    app = FastAPI()
+
+    async def who(request: Request) -> Optional[Actor]:
+        request.state.actor = actor  # what get_web_actor does
+        return actor
+
+    @app.get("/packs/boom")
+    async def boom(caller: Optional[Actor] = Depends(who)) -> None:
+        raise RuntimeError(f"failed with token={SECRET}")
+
+    app.add_middleware(RequestIdMiddleware, error_response=error_response)
+    return TestClient(app, base_url="https://testserver", raise_server_exceptions=False)
+
+
+HTMX = {"HX-Request": "true"}
+
+
+@pytest.mark.parametrize("headers", [HTMX, {}], ids=["htmx", "page"])
+def test_an_unexpected_panel_error_says_its_type_and_id_with_a_copy_button(headers: dict[str, str]) -> None:
+    response = crashing(EDITOR).get("/packs/boom", headers=headers)
+    assert response.status_code == 500 and "text/html" in response.headers["content-type"]
+    rid = response.headers["X-Request-ID"]
+    assert "RuntimeError" in response.text and rid in response.text
+    assert re.search(rf'<input[^>]*id="request-id-{rid}"[^>]*value="{rid}"[^>]*readonly', response.text)
+    assert f'data-copy="request-id-{rid}"' in response.text
+    assert "Traceback" not in response.text and SECRET not in response.text
+
+
+def test_an_operator_also_gets_the_redacted_traceback() -> None:
+    response = crashing(OPERATOR).get("/packs/boom", headers=HTMX)
+    assert "Traceback" in response.text and "boom" in response.text
+    assert SECRET not in response.text
+
+
+def test_without_an_actor_the_panel_error_stays_plain_text() -> None:
+    response = crashing(None).get("/packs/boom")
+    assert response.status_code == 500 and response.text == "Internal Server Error"
+
+
+def render_row(job: Job, actor: Actor) -> str:
+    from src.web import templates
+
+    return templates.env.get_template("activity/_job_row.html").render(job=job, actor=actor)
+
+
+def failed(traceback: Optional[str]) -> Job:
+    return Job.model_construct(id="j" * 24, kind="server_scan", payload={}, status="failed", active=False,
+                               created_at=datetime(2026, 12, 21, tzinfo=timezone.utc), attempts=3, max_attempts=3,
+                               error="RuntimeError: boom", error_type="RuntimeError", traceback=traceback,
+                               request_id=RID, requested_by=None, progress=None)
+
+
+def test_a_failed_job_says_its_type_and_request_id() -> None:
+    text = render_row(failed(None), EDITOR)
+    assert "RuntimeError" in text and RID in text and "Traceback" not in text
+
+
+def test_an_operator_opens_a_failed_job_s_traceback() -> None:
+    text = render_row(failed('Traceback (most recent call last):\n  File "x.py"'), OPERATOR)
+    assert "Traceback (most recent call last)" in text
+
+
+class Trail:
+    def __init__(self) -> None:
+        self.asked: list[str] = []
+
+    async def error_find(self, request_id: str, actor: Actor) -> Any:
+        from src.exceptions import HTTP_403_FORBIDDEN
+        from src.model.diagnostics import ErrorTrail
+
+        if not actor.is_operator:
+            raise HTTP_403_FORBIDDEN("This action requires the operator role")
+        self.asked.append(request_id)
+        return ErrorTrail(request_id=request_id, events=[
+            {"at": datetime(2026, 12, 21, tzinfo=timezone.utc), "kind": "error", "error_type": "KeyError",
+             "message": "'x'", "traceback": "Traceback (most recent call last): boom"}])
+
+
+def audit_client(actor: Actor) -> Any:
+    import main
+    from dependency_injector import providers
+
+    trail = Trail()
+    main.container.diagnosticsService.override(providers.Object(trail))
+    client = TestClient(main.app, base_url="https://testserver", follow_redirects=False)
+    client.cookies.set("session", session_cookie(session_for(actor)))
+    return client, trail
+
+
+def test_an_operator_finds_an_error_by_its_id_in_the_audit_page() -> None:
+    import main
+
+    client, trail = audit_client(OPERATOR)
+    try:
+        page = client.get(f"/audit/error?id={RID}")
+        assert page.status_code == 200 and trail.asked == [RID]
+        assert "KeyError" in page.text and "Traceback (most recent call last): boom" in page.text
+    finally:
+        main.container.diagnosticsService.reset_override()
+
+
+def test_the_search_page_offers_the_form_to_an_operator_and_refuses_an_editor() -> None:
+    import main
+
+    client, trail = audit_client(OPERATOR)
+    try:
+        form = client.get("/audit/error")
+        assert form.status_code == 200 and 'action="/audit/error"' in form.text and trail.asked == []
+        client, trail = audit_client(EDITOR)
+        assert client.get(f"/audit/error?id={RID}").status_code == 403
+    finally:
+        main.container.diagnosticsService.reset_override()

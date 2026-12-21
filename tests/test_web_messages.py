@@ -185,7 +185,8 @@ def test_a_spanish_error_still_shows_its_request_id() -> None:
     fakes = (FailingPterodactyl(HTTP_422_UNPROCESSABLE_ENTITY("Elige un modpack primero.")), modpack, jobs)
     for headers in (HX, {}):
         response = client(EDITOR, fakes).get("/", headers=headers)
-        assert "Ver detalle" in response.text and response.headers["X-Request-ID"] in response.text
+        # The id is in sight with «Copiar id» (d-7985ee-4a7337), no longer under «Ver detalle».
+        assert "Copiar id" in response.text and response.headers["X-Request-ID"] in response.text
 
 
 def test_a_short_spanish_message_passes_as_it_is() -> None:

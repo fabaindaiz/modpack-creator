@@ -19,6 +19,7 @@
   </div>
   {{ ui.button("Descargar diagnóstico (.jsonl)", kind="secondary", type="submit", attrs={"title": "Peticiones, errores y trabajos de esos días, para revisar el uso o pasárselo a un agente. Sin correos ni nombres: cada persona va como un código."}) }}
 </form>
+{{ ui.link_button("Buscar un error por su id", "/audit/error", kind="secondary") }}
 {% endcall %}
 {% else %}
 {{ ui.page_header("Auditoría", AUDIT_SUBTITLE) }}

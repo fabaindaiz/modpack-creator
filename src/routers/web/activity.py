@@ -4,7 +4,7 @@ from typing import Annotated, Any, Optional
 from dependency_injector.wiring import Provide, inject
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, Response, StreamingResponse
-from src.exceptions import HTTP_404_NOT_FOUND, HTTP_422_UNPROCESSABLE_ENTITY
+from src.exceptions import HTTP_403_FORBIDDEN, HTTP_404_NOT_FOUND, HTTP_422_UNPROCESSABLE_ENTITY
 from src.dependences import AuditService, Dependences, DiagnosticsService, JobService, ModpackService, ModrinthService, PterodactylService
 from src.services.modpack_import import ImportReport
 from src.model.jobs import Job, is_real_update
@@ -13,7 +13,7 @@ from src.model.users import Actor
 from src.routers.web.servers import preview_context
 from src.web import WebRoute, get_web_actor, render
 from src.web.audit_labels import ACTIONS as AUDIT_ACTIONS, parse_target
-from src.library.diagnostics import DEFAULT_EXPORT_DAYS, EXPORT_DAYS
+from src.library.diagnostics import DEFAULT_EXPORT_DAYS, EXPORT_DAYS, RETENTION_DAYS
 from src.library.utils import utcnow
 
 logger = logging.getLogger("modpack.web")
@@ -255,6 +255,22 @@ async def audit_log(
                   action_counts={facet.value: facet.count for facet in page.actions},
                   names=await auditService.names_for(events), nav_active="audit",
                   export_days=EXPORT_DAYS, default_export_days=DEFAULT_EXPORT_DAYS)
+
+@router.get("/audit/error")
+@inject
+async def error_find(
+        request: Request,
+        id: Annotated[Optional[str], Query(max_length=64)] = None,
+        actor: Actor = Depends(get_web_actor),
+        diagnosticsService: DiagnosticsService = Depends(Provide[Dependences.diagnosticsService]),
+        ):
+    """«Buscar un error por su id» (d-7985ee-4a7337): the form, and what was recorded under the id. Operators only:
+    the service checks it on a search, and the form alone is refused here too, so an editor never gets the page."""
+    if not actor.is_operator:
+        raise HTTP_403_FORBIDDEN("This action requires the operator role")
+    trail = await diagnosticsService.error_find(id.strip(), actor=actor) if id and id.strip() else None
+    return render(request, "activity/error_find.html", actor, trail=trail, request_id=id, retention=RETENTION_DAYS,
+                  nav_active="audit")
 
 @router.get("/audit/diagnostico")
 @inject
