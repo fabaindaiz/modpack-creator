@@ -21,6 +21,7 @@ from src.model.modpack import ModpackBundle, PackProject, ProjectOrigin
 from src.model.modrinth import ModrinthProject, ModrinthVersion
 from src.model.pterodactyl import BundleForServer, PanelServers, ImportCandidate, ImportResult, ProjectCandidate, PterodactylFile, PterodactylServer, ServerScan
 from src.exceptions import *
+from src.services.api_keys import OPERATOR_KEY_SPENT, ApiKeyService, operator_job_actor
 from src.library.auth.roles import operator_only
 from src.library.auth.scopes import Area, in_scope, key_area, key_closed, key_packs, not_found
 from src.model.audit import AuditTarget
@@ -96,8 +97,11 @@ class PterodactylService():
             audit: AuditSink,
             jobDB: Optional[JobDatabase] = None,
             clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+            keys: Optional[ApiKeyService] = None,
             ) -> None:
         self.clock = clock
+        # To run an import an API key queued as that key again, while it is still an operator's (d-7985ee-8333a3).
+        self.keys = keys
         self.jobDB = jobDB or JobDatabase()
         self.pterodactylAPI = pterodactylAPI
         self.pterodactylDB = PterodactylDB
@@ -605,8 +609,12 @@ class PterodactylService():
         asked = job.requested_by
         if asked is None:
             raise JobFailed("An import that no one asked for does not run: it would not be in the audit")
-        # Asked by an operator: import_request is operators only, and so is importing.
-        actor = Actor(iss=asked.iss, sub=asked.sub, name=asked.name, groups=frozenset(), is_operator=True)
+        # Asked by an operator: import_request is operators only, and so is importing. An operator key is asked
+        # again whether it still is one (M1's review of the operator keys).
+        try:
+            actor = await operator_job_actor(asked, self.keys)
+        except InvalidToken:
+            raise JobFailed(OPERATOR_KEY_SPENT) from None
 
         async def run() -> dict[str, Any]:
             result = await self.import_server(job.payload["server_id"], actor, report=context.progress)

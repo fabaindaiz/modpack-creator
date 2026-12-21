@@ -269,6 +269,25 @@ class ApiKeyService:
             logger.warning("stamping an API key as used failed", exc_info=True, extra={"key_id": str(key.id)})
 
 
+# Why an operator's job that an API key queued did not run: the key no longer holds the operator role. In English,
+# as all of /v1 (d-7985ee-9352c3); the panel shows its Spanish through src/web/messages.py (text «sin ver»).
+OPERATOR_KEY_SPENT = ("The API key that asked for this job no longer holds the operator role: it was revoked, expired "
+                      "or deleted, its owner is no longer an operator, or API keys are turned off. Nothing was done.")
+
+
+async def operator_job_actor(ref: ActorRef, keys: Optional["ApiKeyService"]) -> Actor:
+    """Who runs an operator's job (an import, an update, a rollback), from who asked for it: a session's request
+    runs as that operator, as it always did (only an operator could queue it); an API key's runs as that key again,
+    and only while it is still an operator's (d-7985ee-8333a3, M1's review). `InvalidToken` otherwise, before the
+    job does anything: the handler fails it with `OPERATOR_KEY_SPENT`."""
+    if ref.key_id is None:
+        return Actor(iss=ref.iss, sub=ref.sub, name=ref.name, groups=frozenset(), is_operator=True)
+    actor = await job_actor(ref, keys)
+    if not actor.is_operator:
+        raise InvalidToken()
+    return actor
+
+
 async def job_actor(ref: ActorRef, keys: Optional["ApiKeyService"]) -> Actor:
     """Who runs a job, from who asked for it (`job.requested_by`): a session's request runs as that person, never an
     operator (each handler that needs the role says so itself); an API key's runs as that key again

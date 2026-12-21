@@ -68,9 +68,10 @@ def test_without_the_confirm_a_marked_key_gets_the_panel_s_409_that_names_the_fl
     lambda svc: svc.build_recommend(A, 10, OP_KEY),
 ], ids=["loader", "bridges", "way", "remove-installed", "client-only", "recommend-older"])
 def test_a_marked_key_does_each_dangerous_action_a_session_does(call: Any) -> None:
-    svc, _ = service()
-    status, code = outcome(call(svc))
-    assert (status, code) != DANGEROUS
+    svc, base = service()
+    # As a session: done and written (M1's review asked for more than «not refused»).
+    assert outcome(call(svc)) == (200, "")
+    assert base.writes != []
 
 
 @pytest.mark.parametrize("call", [

@@ -260,6 +260,11 @@ class JobService():
         return job
 
     async def _key_sees(self, job: Job, actor: Actor) -> bool:
+        # The job this key queued, whatever its scope: an operator key updates a server no area of it reads, and
+        # follows that job with job_get (M1's review of the operator keys).
+        asked = job.requested_by
+        if actor.key is not None and asked is not None and asked.key_id == actor.key.id:
+            return True
         area = JOB_AREAS.get(job.kind)
         if area is None or not key_allows(actor, area, "read"):
             return False

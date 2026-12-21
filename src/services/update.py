@@ -26,6 +26,7 @@ from src.database.jobs import JobDatabase
 from src.database.modpack import ModpackDatabase
 from src.database.pterodactyl import PterodactylDatabase
 from src.exceptions import *
+from src.services.api_keys import OPERATOR_KEY_SPENT, ApiKeyService, operator_job_actor
 from src.library.api.client.download import Downloader
 from src.library.api.client.pterodactyl import PterodactylAPI
 from src.library.mrpack import ALLOWED_DOMAINS, folder
@@ -86,8 +87,11 @@ class UpdateService():
             audit: AuditSink,
             notifier: Optional[NotificationSink] = None,
             timing: Optional[UpdateTiming] = None,
+            keys: Optional[ApiKeyService] = None,
             ) -> None:
         self.api = pterodactylAPI
+        # To check, when an update or a rollback an API key queued runs, that the key is still an operator's.
+        self.keys = keys
         self.servers = pterodactylService
         self.serverDB = pterodactylDB
         self.modpackDB = modpackDB
@@ -179,7 +183,19 @@ class UpdateService():
 
     # The update.
 
+    async def _asked_by_an_operator(self, job: Job) -> None:
+        """Fail the job, before it reads or writes anything, when the API key that queued it no longer holds the
+        operator role (d-7985ee-8333a3, M1's review): revoked, expired, deleted, or its owner left the role. A
+        session's job, or one stored without who asked, runs as before."""
+        if job.requested_by is None or job.requested_by.key_id is None:
+            return
+        try:
+            await operator_job_actor(job.requested_by, self.keys)
+        except InvalidToken:
+            raise JobFailed(OPERATOR_KEY_SPENT) from None
+
     async def _update(self, job: Job, context: JobContext) -> None:
+        await self._asked_by_an_operator(job)
         payload = job.payload
         dry_run = not is_real_update(job)
         ops = Ops(dry_run)
@@ -477,6 +493,7 @@ class UpdateService():
     # Rollbacks, only on request (d-7985ee-5445a0).
 
     async def _rollback(self, job: Job, context: JobContext) -> None:
+        await self._asked_by_an_operator(job)
         payload = job.payload
         ops = Ops(dry_run=False)
         server = await self.serverDB.server_get(payload["server_id"])
