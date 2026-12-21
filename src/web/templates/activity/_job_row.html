@@ -30,7 +30,7 @@
   {% if job.error_type or job.request_id %}
   <p class="break-words text-xs text-muted">{% if job.error_type %}Tipo: <span class="font-mono">{{ job.error_type }}</span>{% endif %}{% if job.error_type and job.request_id %} · {% endif %}{% if job.request_id %}Pedido en la petición <span class="font-mono">{{ job.request_id }}</span>{% endif %}</p>
   {% endif %}
-  {% if job.traceback %}
+  {% if job.traceback and actor.is_operator %}
   <details class="text-xs">
     <summary class="touch-target w-fit cursor-pointer rounded font-medium text-link hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">Ver la traza</summary>
     <pre class="mt-1 max-h-64 overflow-auto whitespace-pre-wrap break-words font-mono text-muted">{{ job.traceback }}</pre>

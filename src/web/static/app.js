@@ -81,8 +81,9 @@
       // The notice replaces the previous one, whatever the triggering element asked for.
       evt.detail.swapOverride = 'innerHTML';
       evt.detail.selectOverride = 'unset';
-    } else if (status >= 500 && isHtml(evt.detail.xhr) && noticeTarget(elt)) {
-      // An unexpected error the server explains (its type, the id to copy, an operator's trace: d-7985ee-4a7337).
+    } else if (status >= 500 && evt.detail.xhr.getResponseHeader('X-Panel-Notice') && noticeTarget(elt)) {
+      // An unexpected error the panel explains (its type, the id to copy, an operator's trace: d-7985ee-4a7337). Only
+      // its own notice, marked: a proxy's HTML error page falls to the template below.
       evt.detail.shouldSwap = true;
       evt.detail.target = noticeTarget(elt);
       evt.detail.swapOverride = 'innerHTML';

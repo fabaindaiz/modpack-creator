@@ -89,7 +89,7 @@
       <label class="touch-target flex w-fit cursor-pointer items-center gap-2 text-sm font-medium"><input type="checkbox" name="operator" value="true" aria-describedby="api-key-operator-hint"> De operador</label>
       <p id="api-key-operator-hint" class="mt-1 text-xs text-muted">Hace lo mismo que tú como operador: instalar y deshacer en los servidores, importarlos y confirmar acciones peligrosas. Márcala solo si la clave lo necesita.</p>
     </div>
-    <p class="text-xs text-muted">Sin marcar, una clave no es de operador ni escribe en un servidor. Puedes tener hasta {{ cap }}, contando las revocadas y las caducadas.</p>
+    <p class="text-xs text-muted">Si no la marcas, la clave no es de operador ni escribe en un servidor. Puedes tener hasta {{ cap }}, contando las revocadas y las caducadas.</p>
     {% else %}
     <p class="text-xs text-muted">Una clave no es de operador ni escribe en un servidor. Puedes tener hasta {{ cap }}, contando las revocadas y las caducadas.</p>
     {% endif %}

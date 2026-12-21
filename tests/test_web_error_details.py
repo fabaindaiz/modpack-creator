@@ -84,6 +84,13 @@ def test_a_failed_job_says_its_type_and_request_id() -> None:
     assert "RuntimeError" in text and RID in text and "Traceback" not in text
 
 
+def test_an_editor_never_opens_a_traceback_the_job_holds() -> None:
+    """Review of M2: a job sent back for another try keeps its traceback and is listed unstripped (a server's page,
+    the updates page); the row shows it to an operator only."""
+    text = render_row(failed('Traceback (most recent call last):\n  File "x.py"'), EDITOR)
+    assert "Traceback" not in text and "Ver la traza" not in text
+
+
 def test_an_operator_opens_a_failed_job_s_traceback() -> None:
     text = render_row(failed('Traceback (most recent call last):\n  File "x.py"'), OPERATOR)
     assert "Traceback (most recent call last)" in text
@@ -102,7 +109,9 @@ class Trail:
         self.asked.append(request_id)
         return ErrorTrail(request_id=request_id, events=[
             {"at": datetime(2026, 12, 21, tzinfo=timezone.utc), "kind": "error", "error_type": "KeyError",
-             "message": "'x'", "traceback": "Traceback (most recent call last): boom"}])
+             "message": "'x'", "traceback": "Traceback (most recent call last): boom"},
+            {"at": datetime(2026, 12, 21, 0, 1, tzinfo=timezone.utc), "kind": "job", "job_kind": "server_scan",
+             "outcome": "retry"}])
 
 
 def audit_client(actor: Actor) -> Any:
@@ -124,6 +133,7 @@ def test_an_operator_finds_an_error_by_its_id_in_the_audit_page() -> None:
         page = client.get(f"/audit/error?id={RID}")
         assert page.status_code == 200 and trail.asked == [RID]
         assert "KeyError" in page.text and "Traceback (most recent call last): boom" in page.text
+        assert "Trabajo" in page.text and "se reintenta" in page.text and "server_scan" not in page.text
     finally:
         main.container.diagnosticsService.reset_override()
 
@@ -139,3 +149,49 @@ def test_the_search_page_offers_the_form_to_an_operator_and_refuses_an_editor() 
         assert client.get(f"/audit/error?id={RID}").status_code == 403
     finally:
         main.container.diagnosticsService.reset_override()
+
+
+class Exploding(Trail):
+    async def error_find(self, request_id: str, actor: Actor) -> Any:
+        raise RuntimeError(f"failed with token={SECRET}")
+
+
+def test_a_panel_500_through_the_real_app_carries_the_csp_and_marks_its_notice() -> None:
+    """Review of M2: the answer `RequestIdMiddleware` sends never passed through `SecurityHeadersMiddleware`. The
+    notice is marked, so app.js swaps only the panel's own (never a proxy's HTML page)."""
+    import main
+    from dependency_injector import providers
+    from src.library.web_security import CSP
+
+    main.container.diagnosticsService.override(providers.Object(Exploding()))
+    try:
+        client = TestClient(main.app, base_url="https://testserver", follow_redirects=False,
+                            raise_server_exceptions=False)
+        client.cookies.set("session", session_cookie(session_for(OPERATOR)))
+        for headers in (HTMX, {}):
+            response = client.get(f"/audit/error?id={RID}", headers=headers)
+            assert response.status_code == 500 and "RuntimeError" in response.text
+            assert response.headers["Content-Security-Policy"] == CSP
+            assert response.headers["Referrer-Policy"] == "same-origin"
+            assert response.headers["X-Panel-Notice"] == "unexpected"
+            assert SECRET not in response.text
+    finally:
+        main.container.diagnosticsService.reset_override()
+
+
+def test_app_js_swaps_a_5xx_only_when_the_panel_marked_it() -> None:
+    from pathlib import Path
+
+    script = Path("src/web/static/app.js").read_text(encoding="utf-8")
+    assert "getResponseHeader('X-Panel-Notice')" in script
+
+
+def test_a_queued_job_s_answer_never_carries_a_traceback() -> None:
+    """Review of M2: every 202 with a job goes through `accepted` (a catalog refresh answers the active job, which
+    may be waiting to retry with its traceback); the traceback is read with `job_get`, by an operator."""
+    from fastapi import Response
+
+    from src.routers.v1.jobs import accepted
+
+    job = accepted(failed("Traceback (most recent call last): boom"), Response())
+    assert job.traceback is None and job.error_type == "RuntimeError"

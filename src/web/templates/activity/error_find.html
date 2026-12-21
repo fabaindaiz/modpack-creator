@@ -4,6 +4,9 @@
 
 {# An error found by the id a person quotes (d-7985ee-4a7337), for operators: what was recorded under it, oldest first.
    Texts «sin ver». #}
+{# What each recorded event is, and how a job ended (src/library/diagnostics.py); an unknown one as stored. #}
+{% set EVENT_KINDS = {"request": "Petición", "error": "Error", "job": "Trabajo"} %}
+{% set OUTCOMES = {"done": "terminado", "failed": "falló", "retry": "se reintenta", "lease_lost": "lo tomó otro proceso"} %}
 {% block content %}
 {{ ui.page_header("Buscar un error por su id", "El identificador que muestra un aviso de error. Se guarda " ~ retention ~ " días.") }}
 <form method="get" action="/audit/error" class="flex flex-wrap items-end gap-2">
@@ -18,7 +21,7 @@
 <ol class="mt-4 space-y-3">
   {% for event in trail.events %}
   <li class="rounded-xl border border-subtle p-3 text-sm">
-    <p class="font-medium">{{ event.kind }}{% if event.get('error_type') %} · <span class="font-mono">{{ event.get('error_type') }}</span>{% endif %}{% if event.get('route') %} · <span class="font-mono">{{ event.get('method') }} {{ event.get('route') }}</span>{% endif %}{% if event.get('status') %} · {{ event.get('status') }}{% endif %}{% if event.get('job_kind') %} · {{ event.get('job_kind') }} {{ event.get('outcome') }}{% endif %}</p>
+    <p class="font-medium">{{ EVENT_KINDS.get(event.kind, event.kind) }}{% if event.get('error_type') %} · <span class="font-mono">{{ event.get('error_type') }}</span>{% endif %}{% if event.get('route') %} · <span class="font-mono">{{ event.get('method') }} {{ event.get('route') }}</span>{% endif %}{% if event.get('status') %} · {{ event.get('status') }}{% endif %}{% if event.get('job_kind') %} · {{ ui.JOB_KIND.get(event.get('job_kind'), event.get('job_kind')) }}{% if event.get('outcome') %}: {{ OUTCOMES.get(event.get('outcome'), event.get('outcome')) }}{% endif %}{% endif %}</p>
     <p class="text-xs text-muted">{{ ui.when(event.at, absolute=True, article=False) }}</p>
     {% if event.get('message') %}<p class="mt-1 break-words font-mono text-xs">{{ event.get('message') }}</p>{% endif %}
     {% if event.get('traceback') %}<pre class="mt-1 max-h-96 overflow-auto whitespace-pre-wrap break-words font-mono text-xs text-muted">{{ event.get('traceback') }}</pre>{% endif %}

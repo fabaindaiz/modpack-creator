@@ -34,6 +34,11 @@ class SameOriginMiddleware:
         response = JSONResponse({"detail": "Cross-origin request refused", "code": "cross_origin"}, status_code=403)
         await response(scope, receive, send)
 
+# The headers every answer carries. An answer sent outside this middleware (the 500 `RequestIdMiddleware` builds
+# when an exception passed through here unanswered) sets them itself (review of M2, d-7985ee-4a7337).
+SECURITY_HEADERS = {"Content-Security-Policy": CSP, "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin"}
+
+
 class SecurityHeadersMiddleware:
     """Adds the CSP and two companion headers to every response, except on paths under
     `exempt_prefixes` (the API docs load scripts from a CDN)."""

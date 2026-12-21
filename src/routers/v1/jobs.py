@@ -15,7 +15,9 @@ def accepted(job: Job, response: Response) -> Job:
     `job_get`, relative to the host, as `/v1` is mounted. Every route that answers a job with 202 goes through
     here (tests/test_openapi.py); `openapi.accepted` documents the header."""
     response.headers["Location"] = f"/v1/job/{job.id}"
-    return job
+    # The job may be an active one waiting to retry, with its traceback: that is an operator's, read with `job_get`
+    # (d-7985ee-4a7337, review of M2).
+    return job.model_copy(update={"traceback": None}) if job.traceback is not None else job
 
 @router.get("/job/{id}", response_model=Job, responses={**succeeds(JOB_DONE), **errors(403, 404, 422, described={
     404: "No such job (`not_found`), or a job an API key may not see: one of an area it does not read, or of a "

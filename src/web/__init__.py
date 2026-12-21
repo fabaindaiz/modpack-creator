@@ -369,18 +369,21 @@ def panel_error_response(scope: Any, error: BaseException) -> Response:
 
     state = scope.get("state") if isinstance(scope, dict) else None
     actor = state.get("actor") if isinstance(state, dict) else None
-    plain = Response("Internal Server Error", status_code=500, media_type="text/plain",
-                     headers={"X-Content-Type-Options": "nosniff"})
+    from src.library.web_security import SECURITY_HEADERS
+
+    plain = Response("Internal Server Error", status_code=500, media_type="text/plain", headers=dict(SECURITY_HEADERS))
     if not isinstance(actor, Actor):
         return plain
     request = Request(scope)
     context = {"message": UNEXPECTED.format(kind=type(error).__name__), "tone": "error", "detail": None,
                "request_id": current_request_id(),
                "trace": error_debug(error, scope)["traceback"] if actor.is_operator else None}
+    # Marked, so app.js swaps the panel's own notice and never a proxy's HTML error page.
+    headers = {**SECURITY_HEADERS, "X-Panel-Notice": "unexpected"}
     if request.headers.get("HX-Request"):
-        return templates.TemplateResponse(request, "_notice.html", context, status_code=500)
+        return templates.TemplateResponse(request, "_notice.html", context, status_code=500, headers=headers)
     return templates.TemplateResponse(request, "error.html", {**context, "actor": actor, "status": 500},
-                                      status_code=500)
+                                      status_code=500, headers=headers)
 
 
 class WebRoute(APIRoute):

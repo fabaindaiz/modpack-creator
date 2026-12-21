@@ -98,7 +98,9 @@ def unexpected_error_response(scope: Any, error: BaseException) -> _Response:
     """The answer to an exception no handler answered, for `RequestIdMiddleware`: on `/v1`, JSON that says its type
     (`detail` «Unexpected error: <type>», `code` `internal_error`, `error_type`) and, for an operator, the `debug`
     (d-7985ee-4a7337); elsewhere (the panel) the plain text it always was."""
-    headers = {"X-Content-Type-Options": "nosniff"}
+    from src.library.web_security import SECURITY_HEADERS
+
+    headers = dict(SECURITY_HEADERS)
     if not str(scope.get("path", "")).startswith("/v1"):
         return _PlainTextResponse("Internal Server Error", status_code=500, headers=headers)
     kind = type(error).__name__
