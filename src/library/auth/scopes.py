@@ -10,6 +10,8 @@ a server's writes and its files (d-7985ee-8b8143, d-7985ee-658aa9). `key_dangero
 dangerous action to every key (403 `dangerous_action`, d-7985ee-a6964a, 058658, 658aa9): unlike the two
 decorators it runs inside the method, once the service has read whether the change is dangerous (a loader that
 differs, a mod that is installed, a build older than the one in force), and always before the first write.
+A key marked «De operador» whose owner still is one (`key_limited` false) passes both, as a session does
+(d-7985ee-734fba, d-7985ee-ac53bb).
 
 A request without a key (a session) always passes: the panel's checks are the roles. `actor=None` is an internal
 call (a job, the scheduler, another service after its own check) and passes too: every route passes its `Actor`,
@@ -144,11 +146,19 @@ def is_key(actor: Optional[Actor]) -> bool:
     return actor is not None and actor.key is not None
 
 
+def key_limited(actor: Optional[Actor]) -> bool:
+    """Whether this caller is a key that is not an operator: what no key did before operator keys
+    (d-7985ee-8c565a) stays closed to it. A key marked «De operador» whose owner still is one does what the panel
+    does (d-7985ee-734fba, ac53bb)."""
+    return is_key(actor) and not (actor is not None and actor.is_operator)
+
+
 def key_dangerous(actor: Optional[Actor], what: str) -> None:
-    """403 `dangerous_action` for any key, whatever its permissions (d-7985ee-a6964a, 058658, 658aa9): `what` says
-    the action, in English as all of /v1 (d-7985ee-9352c3). A session passes: the panel keeps asking it to confirm
-    (d-7985ee-56a529). Called by the service before it writes anything, once it knows the action is dangerous."""
-    if is_key(actor):
+    """403 `dangerous_action` for a key that is not an operator, whatever its permissions (d-7985ee-a6964a, 058658,
+    658aa9): `what` says the action, in English as all of /v1 (d-7985ee-9352c3). A session passes, and so does an
+    operator key (d-7985ee-ac53bb): the panel keeps asking both to confirm (d-7985ee-56a529). Called by the service
+    before it writes anything, once it knows the action is dangerous."""
+    if key_limited(actor):
         raise DangerousForKey(f"An API key cannot {what}: do it in the panel")
 
 
@@ -220,8 +230,8 @@ def key_area(area: Union[Area, tuple[Area, ...]], level: Level, *, pack: Optiona
 
 
 def key_closed(reason: str) -> Callable[[Callable[P, Coroutine[Any, Any, R]]], Callable[P, Coroutine[Any, Any, R]]]:
-    """Mark an async service method with an `actor` parameter that no key may call, whatever its permissions:
-    403 `insufficient_scope` with `reason`, before the body runs."""
+    """Mark an async service method with an `actor` parameter that no key may call, whatever its permissions, except
+    an operator key (d-7985ee-734fba): 403 `insufficient_scope` with `reason`, before the body runs."""
     rule = KeyRule(areas=(), level=None, reason=reason)
 
     def decorate(fn: Callable[P, Coroutine[Any, Any, R]]) -> Callable[P, Coroutine[Any, Any, R]]:
@@ -230,7 +240,7 @@ def key_closed(reason: str) -> Callable[[Callable[P, Coroutine[Any, Any, R]]], C
         @functools.wraps(fn)
         async def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
             actor, _ = _caller(signature, args, kwargs)
-            if actor is not None and actor.key is not None:
+            if key_limited(actor):
                 raise InsufficientScope(reason)
             return await fn(*args, **kwargs)
 

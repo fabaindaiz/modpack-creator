@@ -35,7 +35,7 @@ from src.model.modrinth.version import ModrinthDependencyType
 from src.model.pterodactyl import PterodactylServer, ServerScan
 from src.model.audit import AuditTarget
 from src.model.users import Actor
-from src.library.auth.scopes import Area, is_key, key_area, key_dangerous, key_packs, key_require
+from src.library.auth.scopes import Area, key_area, key_dangerous, key_limited, key_packs, key_require
 from src.services.audit import AuditSink
 from src.services.api_keys import KEY_SPENT, ApiKeyService, job_actor
 from src.services.modrinth import FILL_DEADLINE, fill_catalog
@@ -229,7 +229,7 @@ def _confirm_hint(actor: Optional[Actor], intent: str, flag: str, action: str) -
     """How a 409 that asks to confirm ends (T2 of d-7985ee-bba5b4): a session repeats with `flag`; a key never
     confirms a dangerous action (d-7985ee-a6964a), so «repeat with» would lead it into a 403 `dangerous_action`:
     it is told that a person does it in the panel."""
-    if is_key(actor):
+    if key_limited(actor):
         return f"An API key cannot confirm {action}: {intent[0].lower() + intent[1:]}, a person does it in the panel."
     return f"{intent}, repeat with {flag}=true."
 
@@ -675,8 +675,8 @@ class ModpackService():
                 raise HTTP_422_UNPROCESSABLE_ENTITY(f"'{key}' is not a Modrinth project id")
         new_pins = {p: v for p, v in (sent.get("pins") or {}).items() if v is not None}
         current = await self.modpackDB.bundle_get(bundle_id) \
-            if is_key(actor) or sent.get("secondary_loaders") or new_pins else None
-        if current is not None and is_key(actor):
+            if key_limited(actor) or sent.get("secondary_loaders") or new_pins else None
+        if current is not None and key_limited(actor):
             await self._refuse_dangerous_patch(current, sent, actor)
         if sent.get("secondary_loaders"):
             # Only the bridges of the pack's loader (batch C, d-7985ee-a8d395); one that does not
@@ -692,7 +692,7 @@ class ModpackService():
             for project_id, version_id in sorted(new_pins.items()):
                 await self._pin_checked(current, project_id, version_id, confirm_downgrade, downgrade=False)
             # A session that confirms needs no floor; a key's confirmation is asked what it confirms.
-            downgrades = await self.pin_downgrades(current, new_pins) if not confirm_downgrade or is_key(actor) else {}
+            downgrades = await self.pin_downgrades(current, new_pins) if not confirm_downgrade or key_limited(actor) else {}
             if downgrades and confirm_downgrade:
                 key_dangerous(actor, "pin a mod below the version in use (" +
                               "; ".join(f"{d.title} {d.floor_number} → {d.pin_number}" for _, d in sorted(downgrades.items()))
@@ -727,7 +727,7 @@ class ModpackService():
         d-7985ee-658aa9: a content mod that stops loading takes its blocks out of the world). Deciding a mod never
         built, or keeping one on the server, is open. The floors' sources are read only for a key."""
         leaving = [p for p, server in decisions.items() if not server and bundle.server_decisions.get(p) is not False]
-        if not is_key(actor) or not leaving:
+        if not key_limited(actor) or not leaving:
             return
         running = sorted(set(leaving) & set(await self._floor_sources(bundle)))
         if running:
@@ -739,7 +739,7 @@ class ModpackService():
         (the bridge or a companion: «quitar un puente», point 4 of d-7985ee-658aa9 and A3). Removing a mod never
         built is open. Read only for a key."""
         gone = set(removed)
-        if not is_key(actor) or not gone:
+        if not key_limited(actor) or not gone:
             return
         loader = str(bundle.loader.value)
         bridged = {c for key in bundle.secondary_loaders if (b := find_bridge(key, loader, bundle.version)) is not None
@@ -764,7 +764,7 @@ class ModpackService():
         422 for an id that is not a Modrinth project id: it would become a nested key."""
         if not MODRINTH_ID.fullmatch(project_id):
             raise HTTP_422_UNPROCESSABLE_ENTITY(f"'{project_id}' is not a Modrinth project id")
-        if is_key(actor) and not server:
+        if key_limited(actor) and not server:
             await self._refuse_client_only(await self.modpackDB.bundle_get(bundle_id), {project_id: server}, actor)
         updated = await self.modpackDB.bundle_decision_set(bundle_id, project_id, server)
         await self.audit.record(actor, "bundle.decision", _bundle(bundle_id),
@@ -781,7 +781,7 @@ class ModpackService():
         for project_id in decisions:
             if not MODRINTH_ID.fullmatch(project_id):
                 raise HTTP_422_UNPROCESSABLE_ENTITY(f"'{project_id}' is not a Modrinth project id")
-        if is_key(actor) and not all(decisions.values()):
+        if key_limited(actor) and not all(decisions.values()):
             await self._refuse_client_only(await self.modpackDB.bundle_get(bundle_id), decisions, actor)
         updated = await self.modpackDB.bundle_decisions_set(bundle_id, decisions)
         await self.audit.record(actor, "bundle.decision", _bundle(bundle_id), {"decisions": decisions})
@@ -987,7 +987,7 @@ class ModpackService():
         if back is not None and not confirm_downgrade:
             # The panel asks with its dialog and /v1's description names the flag; a key is told where it is done.
             hint = " " + _confirm_hint(actor, "To pin it anyway", "confirm_downgrade", "a downgrade") \
-                if is_key(actor) else ""
+                if key_limited(actor) else ""
             raise DowngradeRefused(back.text + hint, back)
         return found, back
 
@@ -1268,7 +1268,7 @@ class ModpackService():
         The resolution is read once: the answer carries the dependents it decided with, for the
         panel's notice. The event names what was cleared, as the write found it (a pin set a moment
         before is named too). A key never removes a mod that runs or one of an active bridge (`_refuse_removal`)."""
-        if is_key(actor):
+        if key_limited(actor):
             await self._refuse_removal(await self.modpackDB.bundle_get(bundle_id), [project_id], actor)
         dependents = await self.project_dependents(bundle_id, project_id) if MODRINTH_ID.fullmatch(project_id) else None
         clear = dependents == []
@@ -2615,7 +2615,7 @@ class ModpackService():
         """403 for a key that would recommend a build older than the one in force (the recommended, else the
         latest): «Actualizar…» takes the recommended, so it is a step back waiting for the operator (point 6 of
         d-7985ee-658aa9). Forward is open. Read only for a key."""
-        if not is_key(actor):
+        if not key_limited(actor):
             return
         bundle = await self.modpackDB.bundle_get(bundle_id)
         in_force = bundle.recommended_build or bundle.latest_build

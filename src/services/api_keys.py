@@ -184,8 +184,9 @@ class ApiKeyService:
 
     async def _managed(self, actor: Actor, key_id: str) -> ApiKey:
         """The key the actor may revoke or delete: theirs, or anyone's for an operator (like `NoteService.archive`).
-        Never by a key."""
-        _refuse_a_key(actor)
+        Never by a key, except an operator key (d-7985ee-734fba)."""
+        if not actor.is_operator:
+            _refuse_a_key(actor)
         key = await self.keyDB.key_get(key_id)
         if key is None:
             raise HTTP_404_NOT_FOUND(f"API key {key_id} not found")

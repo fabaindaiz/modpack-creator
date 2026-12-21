@@ -22,21 +22,25 @@ def key_actor(actor: Actor, *, operator: bool) -> Actor:
                  key=key)
 
 
-class Guarded:
-    @operator_only
-    async def act(self, actor: Actor) -> str:
-        return "done"
+def guarded() -> Any:
+    # Declared inside a function, as tests/test_api_keys_service.py does: a `<locals>` name stays out of the inventories.
+    class Guarded:
+        @operator_only
+        async def act(self, actor: Actor) -> str:
+            return "done"
+
+    return Guarded()
 
 
 def test_an_unmarked_key_is_never_an_operator_even_if_its_owner_is() -> None:
     assert not key_actor(OPERATOR, operator=False).is_operator
     with pytest.raises(HTTP_403_FORBIDDEN):
-        run(Guarded().act(key_actor(OPERATOR, operator=False)))
+        run(guarded().act(key_actor(OPERATOR, operator=False)))
 
 
 def test_a_marked_key_of_an_operator_passes_operator_only() -> None:
     actor = key_actor(OPERATOR, operator=True)
-    assert actor.is_operator and run(Guarded().act(actor)) == "done"
+    assert actor.is_operator and run(guarded().act(actor)) == "done"
 
 
 def test_an_operator_creates_a_marked_key_and_it_resolves_as_an_operator() -> None:
@@ -71,7 +75,7 @@ def test_a_marked_key_whose_owner_left_the_operator_group_serves_as_an_editor() 
     actor = run(service.key_resolve(created.secret))
     assert actor.key is not None and actor.key.operator and not actor.is_operator
     with pytest.raises(HTTP_403_FORBIDDEN):
-        run(Guarded().act(actor))
+        run(guarded().act(actor))
 
 
 def test_a_job_a_marked_key_queued_runs_as_an_operator_again() -> None:
@@ -79,6 +83,20 @@ def test_a_job_a_marked_key_queued_runs_as_an_operator_again() -> None:
     created = run(create(service, OPERATOR, operator=True))
     ref = run(service.key_resolve(created.secret)).ref()
     assert run(service.key_rebuild(ref)).is_operator
+
+
+def test_a_marked_key_revokes_any_key_but_creates_none() -> None:
+    """d-7985ee-734fba: an operator key revokes and deletes anyone's key, as an operator does in the panel; creating a
+    key stays a session's, which needs a recent login (d-7985ee-42a7b3)."""
+    service, keys, _, _ = make(stored_user(OPERATOR, groups=OPERATOR_GROUPS), stored_user(EDITOR))
+    other = run(create(service, EDITOR))
+    by_key = key_actor(OPERATOR, operator=True)
+    assert run(service.key_revoke(by_key, str(other.key.id))).revoked_at is not None
+    run(service.key_delete(by_key, str(other.key.id)))
+    assert keys.keys == {}
+    with pytest.raises(HTTP_403_FORBIDDEN) as refused:
+        run(create(service, by_key))
+    assert refused.value.code == "insufficient_scope"
 
 
 def test_a_key_stored_before_the_mark_reads_as_unmarked(monkeypatch: Any) -> None:
