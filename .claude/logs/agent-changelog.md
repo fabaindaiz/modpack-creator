@@ -5,6 +5,84 @@ introducción. Los commits de este repositorio fueron `wip` sin cuerpo: el *por 
 no quedaba en ninguna parte, y una sesión no ve lo que otra aprendió. La referencia del formato
 está al final del archivo, para que nada entre este párrafo y la primera entrada capture texto.
 
+## 2026-12-21 · s-7985ee-0f3db3 — Claves de operador y errores que dicen qué pasó: el plan corrido solo
+
+**Qué.** El dueño dijo «continua» sobre el plan `docs/superpowers/plans/2026-12-21-claves-operador-y-errores.md`, y
+se corrió solo hasta el final (d-7985ee-681709), en la rama `feat/claves-y-errores` desde `main` 0ad683e.
+- **M1 (i-7985ee-fbe0d3):** una API key marcada «De operador» hace lo del operador si su dueño sigue en
+  `OIDC_OPERATOR_GROUPS` según su último login (K1 a K3: a5af43f, d3be7db, 706568c; documentos e3165f3). Un trabajo
+  que encoló una clave de operador vuelve a revisarla al correr (a0ead2d, 1c84587).
+- **M2 (i-7985ee-5ccf45):**
+  - `/v1` responde un error inesperado con `error_type` y `request_id`, y `debug` solo al operador (d39bb62).
+  - Un trabajo fallido guarda su error redactado, su tipo, la traza y la petición que lo encoló (19cc4b1).
+  - `GET /v1/diagnostics/errors/{request_id}` busca un error por su id (6cd4be1).
+  - El panel muestra el tipo y el id con «Copiar id», y la traza al operador, y busca en `/audit/error` (9d846b1).
+  - El CLI dice `request id:` y la traza, y `modpack error <id>`; `x-access: operator` reemplaza a `panel-only`
+    (d-7985ee-368a0b, 178641b).
+
+**Áreas.** `src/model/users`, `src/library/auth/scopes.py`, `src/services/api_keys.py`, `src/services/jobs.py`,
+`src/services/diagnostics.py`, `src/library/diagnostics.py`, `src/library/logging.py`, `src/library/web_security.py`,
+`src/exceptions.py`, `src/routers/v1/` (`diagnostics.py` nuevo, `marks.py`, `jobs.py`, `modpack.py`), `src/web/`
+(avisos, `_job_row.html`, `error_find.html`, `app.js`, `llms.md`), `clients/modpack/`, los documentos.
+
+**Por qué.** El pedido de depuración (d-7985ee-4a7337) y las claves de operador que lo hacen llegar al CLI
+(d-7985ee-8c565a).
+
+**Arquitectura.** ✅ Cumple: el rol se revisa en los servicios (`operator_only`, `key_limited`); `debug` y la traza
+salen de `actor.is_operator`; ninguna ruta pide una base ni un cliente.
+
+**Qué salió mal en el camino.**
+- Un commit de E1 entró con un test rojo por `| tail -1` sin `pipefail` (se enmendó; desde entonces, `set -o pipefail`).
+- La primera ronda de M2 encontró que la traza de un trabajo llegaba a quien no es operador por caminos distintos de
+  `job_get`, y que el 500 del panel salía sin la CSP: los tests probaban con apps de juguete y con un trabajo sin traza.
+  La segunda encontró un camino más (el 202 de `resolve`).
+- El gate completo encontró dos reglas de plantillas que los tests de lo tocado no corrían (un enum crudo en
+  `error_find.html`, y «Sin marcar…» en `_api_keys.html` leído como estado vacío): el gate completo no corrió entre K3 y
+  el final de M2.
+- Un test del barrido de roles falló una vez en el gate completo y pasa solo: es de la familia de i-7985ee-ae87ec.
+- Un heredoc y un `cat >> ... < /dev/null` (este último inofensivo) en vez de scripts escritos con Write.
+
+**Qué quedó sin hacer.** Lo menor que va al roadmap (tabla). Los valores reales de las tareas del plan quedan como
+`pending: <commits>`, a medir con `bundle.py usage measure`.
+
+**Desvío del plan.** E5 no agregó `--debug`: el CLI muestra la traza cuando la API la manda, sin opción. Se agregó
+`x-access: operator` (d-7985ee-368a0b), que el plan no preveía: sin él `modpack error` nunca se enviaba.
+
+**No verificado.** El login OIDC real, Pterodactyl, una clave de operador contra el servidor desplegado, el aspecto del
+aviso y de `/audit/error` en el navegador (la revisión visual es manual), y MongoDB real si `test-mongo` no corrió (ver
+abajo).
+
+**Medido.** Pendiente: `bundle.py usage measure` no corrió; el plan guarda los rangos de commits de cada tarea.
+
+**Tarjetas y chequeos.** `refusal-must-not-read-like-an-answer` (el commit sobre un test rojo). `bundle.py decisions` en
+0 errores; privacidad y trailers antes del push.
+
+**Revisión.** En contexto limpio, por subagente, al cerrar cada hito: M1 en dos rondas, M2 en tres; la última sin hallazgos importantes.
+
+| Hallazgo | Gravedad | Destino |
+|---|---|---|
+| M1: un trabajo de operador encolado por clave no la revisaba al correr | important | fixed in a0ead2d |
+| M1: una clave no veía el trabajo que encoló | minor | fixed in a0ead2d |
+| M1: los tests de acciones peligrosas no probaban la escritura | nit | fixed in a0ead2d |
+| M1 r2: `job_get` exige el área de lectura antes de ver si el trabajo es de la clave | minor | roadmap i-7985ee-fbe0d3 |
+| M1 r2: el test de cableado no leía los argumentos por nombre | minor | fixed in 1c84587 |
+| M1 r2: el escaneo encolado por clave no la revisaba | minor | fixed in 1c84587 |
+| M1 r2: faltaba el test de actualizar con sesión | minor | fixed in 1c84587 |
+| M2: la traza de un trabajo llegaba a quien no es operador (panel y 202) | important | fixed in 7ae54d4 |
+| M2: el 500 del panel salía sin la CSP | important | fixed in 7ae54d4 |
+| M2: los tests no probaban la traza existente ni la pila real | minor | fixed in 7ae54d4 |
+| M2: `app.js` metía en el aviso cualquier 5xx HTML | minor | fixed in 7ae54d4 |
+| M2: el cliente elige su id de petición | nit | roadmap i-7985ee-7e0de9 |
+| M2 r2: el 202 de `resolve` llevaba la traza | important | fixed in 4d5df7d |
+| M2 r2: el 500 de reserva salía sin la CSP | minor | fixed in 4d5df7d |
+| M2 r2: 502 a 504 de un proxy entran como aviso | minor | roadmap i-7985ee-ee5592 |
+| M2 r2: faltaban tests de la CSP en `/v1` y del 500 sin actor | minor | fixed in 4d5df7d |
+| M2 r2: el middleware y `SECURITY_HEADERS` podían divergir | nit | fixed in 4d5df7d |
+| gate: enum crudo en `error_find.html` y un texto leído como estado vacío | minor | fixed in 7ae54d4 |
+| gate: el barrido de roles falla según el orden | minor | roadmap i-7985ee-ae87ec |
+| M2 r3: el 500 de error lleva la CSP también en `/docs` | minor | declined: más estricta, y ese cuerpo no carga nada de un CDN |
+| M2 r3: `accepted()` quita la traza también al operador | nit | declined: el operador la lee con `job_get` |
+
 ## 2026-12-21 · s-7985ee-af20e0 — Claves de operador decididas y versión de la tanda
 
 **Qué.** Sesión de decisiones, sin código, en la rama `design/claves-operador`. El dueño pidió «revisa los nuevos

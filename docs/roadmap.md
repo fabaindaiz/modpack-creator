@@ -1071,7 +1071,21 @@ concurrente puede pisar el cuerpo de otro (por lectura, sin reproducir).
   porque toda clave que encola un trabajo tiene, en la práctica, lectura en el área de ese trabajo; si aparece una
   que no, `job_get` mira primero si el trabajo es suyo.
 
-### Errores que dicen qué pasó — Hecha en `feat/claves-y-errores`, en revisión (2026-12-21) · i-7985ee-5ccf45
+### El id de petición que manda el cliente — Planeada, menor (2026-12-21) · i-7985ee-7e0de9
+- **Qué:** `RequestIdMiddleware` (`src/library/logging.py`) conserva el `X-Request-ID` que trae una petición si
+  cumple `SAFE_ID`. Desde que un operador busca un error por su id (i-7985ee-5ccf45), cualquiera puede sumar sus
+  propios eventos al rastro de otra petición. Es ruido, no una fuga: solo un operador lee el rastro.
+- **Sigue:** confiar en ese encabezado solo si viene de `FORWARDED_ALLOW_IPS` (el proxy), y si no, acuñar uno.
+- **Origen:** la revisión de M2 en contexto limpio (s-7985ee-0f3db3).
+
+### Una página de error HTML del proxy en el aviso — Planeada, menor (2026-12-21) · i-7985ee-ee5592
+- **Qué:** `app.js` mete en los avisos toda respuesta `text/html` con 502, 503 o 504 (`NOTICE_STATUSES`), sin mirar si
+  es un aviso del panel. Un proxy (Bad Gateway, Gateway Timeout) responde con su propia página HTML, que entonces se
+  inserta como aviso. Ya pasaba antes; la CSP limita el daño. El 500 del panel ya va marcado con `X-Panel-Notice`.
+- **Sigue:** marcar también los avisos de `_notice_response` y exigir la marca en esa rama.
+- **Origen:** la segunda ronda de revisión de M2 (s-7985ee-0f3db3).
+
+### Errores que dicen qué pasó — Hecha (2026-12-21) · i-7985ee-5ccf45
 - **Qué:** todo error trae a cualquier usuario una versión reducida (frase, `code`, tipo, `request_id`), y al operador
   el detalle completo (traceback, causas, la respuesta del servicio externo), también en los trabajos fallidos y
   buscable por id (d-7985ee-4a7337). Diseño: `docs/superpowers/specs/2026-12-17-errores-design.md`.
@@ -1837,7 +1851,9 @@ sesión. Cualquier cuenta del proveedor opera los servidores de Pterodactyl.
     `tests/test_api_key_*.py` (sin los archivos nuevos de i-7985ee-fbe0d3 también): un editor recibe 200 en las rutas
     de operador;
   - `tests/test_startup.py::test_the_worker_runs_every_kind_a_service_queues`, después de los mismos: `FakeJobs` no
-    tiene `handlers`.
+    tiene `handlers`;
+  - `tests/test_routes_roles.py::test_every_write_route_reaches_a_method_of_the_table`, una vez en el gate completo del
+    2026-12-21 (s-7985ee-0f3db3): `PUT /v1/replacement/{project_id}` no llegaba a ningún método de la tabla; pasa solo.
 - **Por qué importa:** un estado global que un test deja (un override del contenedor, un monkeypatch de módulo) puede
   esconder una regresión real del barrido de roles.
 - **Chequeo:** `hatch run tests -q $(ls tests/test_api_key*.py) tests/test_routes_roles.py tests/test_startup.py` en

@@ -2,7 +2,7 @@
 
 <!-- Plantilla del bundle (`.agents/method/templates/plan.md`). `bundle.py plan page` lee los títulos en inglés. -->
 
-State on 2026-12-21: M1 hecho (K1 a K4, dos rondas de revisión) y E1 a E5 hechos; M2 en revisión en contexto limpio. Rama `feat/claves-y-errores`, desde `main` 0ad683e.
+State on 2026-12-21: M1 hecho (K1 a K4, dos rondas de revisión) y M2 hecho (E1 a E5, tres rondas; arreglos 7ae54d4 y 4d5df7d). Rama `feat/claves-y-errores`, desde `main` 0ad683e.
 
 ## The question now
 
@@ -27,7 +27,7 @@ Note: los dos salen en el próximo parche (d-7985ee-8ff9cd). El corte y el despl
 ## Milestones
 
 - **M1** · una clave marcada «De operador» hace lo del operador por `/v1` y el CLI · done — K1 a K4; dos rondas de revisión.
-- **M2** · un error dice tipo e id a todos, y el detalle al operador, en `/v1`, el panel, los trabajos y el CLI · running — E1 a E5 hechos; la revisión en curso.
+- **M2** · un error dice tipo e id a todos, y el detalle al operador, en `/v1`, el panel, los trabajos y el CLI · done — E1 a E5; tres rondas de revisión.
 
 ## Running now
 
@@ -38,8 +38,8 @@ Note: los dos salen en el próximo parche (d-7985ee-8ff9cd). El corte y el despl
 
 ### Vía B · errores
 
-- E1, E2, E3, E4, E5 · done; la revisión de M2 · running
-- → M2
+- E1, E2, E3, E4, E5 · done
+- → M2 · done
 
 ## The owner's
 
@@ -78,7 +78,7 @@ Note: los dos salen en el próximo parche (d-7985ee-8ff9cd). El corte y el despl
 | E2 | Trabajos: `error_type`, `request_id` y traceback redactado al fallar; el evento `job` los lleva; quien no es operador no ve el traceback | done (19cc4b1) | E1 | M2 | 75 | pending: 1c84587..19cc4b1 | 200 | pending | — |
 | E3 | Buscar por id: `DiagnosticsService.error_find`, `GET /v1/diagnostics/errors/{request_id}` (operador), 404 que dice la retención; barrido de roles | done (6cd4be1) | E1 | M2 | 75 | pending: 19cc4b1..6cd4be1 | 200 | pending | — |
 | E4 | Panel: aviso con tipo, id y «Copiar id»; «Ver detalle» del operador; detalle del trabajo fallido; campo de búsqueda en Actividad («sin ver») | done (9d846b1) | E2, E3 | M2 | 75 | pending: 6cd4be1..9d846b1 | 200 | pending | — |
-| E5 | CLI: muestra `debug` con `--debug` o JSON; `modpack error <id>`; revisión de M2 en contexto limpio | done (178641b) | E3 | M2 | 60 | pending: 9d846b1..178641b | 150 | pending | — |
+| E5 | CLI: muestra `debug` con `--debug` o JSON; `modpack error <id>`; revisión de M2 en contexto limpio | done (178641b) | E3 | M2 | 60 | pending: 9d846b1..178641b | 150 | pending | 3 |
 
 Calibration: uncalibrated (`bundle.py plan calibrate` sobre los planes de `docs/superpowers/plans/`: ninguno tiene lo
 real anotado junto a la estimación).
