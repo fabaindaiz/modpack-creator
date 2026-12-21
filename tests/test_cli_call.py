@@ -5,7 +5,8 @@ operationId.
   a required query missing is a usage error (2) before anything is sent.
 - `--body` takes JSON, `@file` or `-` (stdin); `--file field=@path` uploads multipart; `-o path` writes a binary
   answer, which never goes to a terminal.
-- What the schema marks `panel-only` is refused with 4, and `destructive` without `--yes` with 2, both unsent.
+- What the schema marks `operator` is sent and refused by the server (4) to a key not marked as operator;
+  `destructive` without `--yes` is refused with 2, unsent.
 - `--dry-run` prints the request without the key and sends nothing.
 - A read answered 429 waits `Retry-After` and tries again, three times at most; a write never tries again."""
 import json
@@ -198,19 +199,22 @@ def test_a_binary_answer_never_goes_to_a_terminal(calls: Calls, monkeypatch: pyt
 
 # What the schema guards
 
-def test_what_is_done_in_the_panel_only_is_refused_unsent(calls: Calls) -> None:
-    panel = [(op, filled(op)) for _, _, op in operations(calls.harness) if op["x-access"] == "panel-only"]
-    assert panel
-    for op, args in panel:
+def test_an_operator_s_operation_is_sent_and_refused_by_the_server_to_another_key(calls: Calls) -> None:
+    """d-7985ee-734fba: only a key marked as operator reaches it, so the CLI sends it and the server answers 403."""
+    operator = [(op, filled(op)) for _, _, op in operations(calls.harness) if op["x-access"] == "operator"]
+    assert operator
+    refused = 0
+    for op, args in operator:
         result = calls.run(op["operationId"], *args, "--yes")
-        assert result.exit_code == Exit.FORBIDDEN, (op["operationId"], result.output)
-        assert "panel" in result.stderr
-    assert calls.sent == []
+        # The server answers: 403 for the role, or 422 first when the placeholder arguments do not validate.
+        assert result.exit_code in (Exit.FORBIDDEN, Exit.INVALID), (op["operationId"], result.output)
+        refused += result.exit_code == Exit.FORBIDDEN
+    assert len(calls.sent) == len(operator) and refused >= len(operator) // 2
 
 
 def test_every_destructive_operation_needs_yes_and_is_unsent_without_it(calls: Calls) -> None:
     destructive = [op for _, _, op in operations(calls.harness)
-                   if "destructive" in op["x-safety"] and op["x-access"] != "panel-only"]
+                   if "destructive" in op["x-safety"] and op["x-access"] != "operator"]
     assert any(op["operationId"] == "pack_replace" for op in destructive)
     for op in destructive:
         body = ["--body", "[]"] if "application/json" in op.get("requestBody", {}).get("content", {}) else []

@@ -29,7 +29,9 @@ from fastapi.testclient import TestClient
 from modpack_cli.config import Config
 from modpack_cli.transport import Client, Connection
 from src.exceptions import HTTP_404_NOT_FOUND, CatalogPending, InsufficientScope
-from src.library.auth.scopes import KEY_METHODS, key_all_packs, key_allows, key_pack, key_require
+from src.library.auth.roles import OPERATOR_METHODS
+from src.exceptions import HTTP_403_FORBIDDEN
+from src.library.auth.scopes import key_all_packs, key_allows, key_limited, KEY_METHODS, key_pack, key_require
 from src.library.auth import api_key as api_key_module
 from src.library.paging import DEFAULT_LIMIT, Page
 from src.library.resolution import Lock
@@ -250,28 +252,41 @@ class KeyGuard:
         self._real = real
 
     def __getattr__(self, name: str) -> Any:
-        found = getattr(self._double, name)
-        rule = KEY_METHODS.get(f"{self._real.__name__}.{name}")
-        if rule is None or not callable(found):
+        qualified = f"{self._real.__name__}.{name}"
+        rule = KEY_METHODS.get(qualified)
+        operator = qualified in OPERATOR_METHODS
+        # A method closed to keys or an operator's that the double does not have still refuses who the real one would.
+        closed = operator or (rule is not None and rule.level is None)
+        found = getattr(self._double, name, None) if closed else getattr(self._double, name)
+        if (rule is None and not operator) or (found is not None and not callable(found)):
             return found
         signature = inspect.signature(inspect.unwrap(getattr(self._real, name)))
 
         async def guarded(*args: Any, **kwargs: Any) -> Any:
             bound = signature.bind(None, *args, **kwargs)
             actor = bound.arguments.get("actor")
-            if isinstance(actor, Actor) and actor.key is not None:
-                if rule.level is None:
-                    raise InsufficientScope(rule.reason or "No API key does this")
-                if not any(key_allows(actor, area, rule.level) for area in rule.areas):
-                    key_require(actor, rule.areas[0], rule.level)
-                if rule.all_packs:
-                    key_all_packs(actor)
-                if rule.pack is not None:
-                    value = bound.arguments.get(rule.pack)
-                    if value is None and rule.new_pack_if_none:
+            if operator and not (isinstance(actor, Actor) and actor.is_operator):
+                # The role, as `operator_only` asks it of the real method.
+                raise HTTP_403_FORBIDDEN("This action requires the operator role")
+            if rule is not None and isinstance(actor, Actor) and actor.key is not None:
+                level = rule.level
+                if level is None:
+                    # A key marked as operator passes, as `key_closed` lets it (d-7985ee-734fba).
+                    if key_limited(actor):
+                        raise InsufficientScope(rule.reason or "No API key does this")
+                else:
+                    if not any(key_allows(actor, area, level) for area in rule.areas):
+                        key_require(actor, rule.areas[0], level)
+                    if rule.all_packs:
                         key_all_packs(actor)
-                    elif value is not None:
-                        key_pack(actor, str(value))
+                    if rule.pack is not None:
+                        value = bound.arguments.get(rule.pack)
+                        if value is None and rule.new_pack_if_none:
+                            key_all_packs(actor)
+                        elif value is not None:
+                            key_pack(actor, str(value))
+            if found is None:
+                raise AttributeError(f"the double of {self._real.__name__} has no {name}")
             return await found(*args, **kwargs)
 
         return guarded

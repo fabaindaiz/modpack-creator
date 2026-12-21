@@ -43,7 +43,7 @@ def test_every_shortcut_calls_an_operation_of_the_schema_and_is_a_command(harnes
         assert operation_ids and set(operation_ids) <= known, (command, set(operation_ids) - known)
     commands = {c["name"] for c in json.loads(CliRunner().invoke(app, ["help", "--json"]).stdout)["commands"]}
     assert set(SHORTCUTS) <= commands
-    assert set(SHORTCUTS) == {"modpacks", "modpack", "mods", "resolve", "add", "build", "job", "servers"}
+    assert set(SHORTCUTS) == {"modpacks", "modpack", "mods", "resolve", "add", "build", "job", "servers", "error"}
 
 
 def test_modpacks_lists_them(harness: Harness) -> None:

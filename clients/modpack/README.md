@@ -49,6 +49,7 @@ The shortcuts, for the usual flow:
 | `modpack add <id> <ref>...` | `project_add`; a ref may hold several, split by spaces or commas |
 | `modpack build <id> [--wait]` | `build_create` |
 | `modpack job <id> [--wait]` | `job_get` |
+| `modpack error <request_id>` | `error_find` (a key marked as operator) |
 | `modpack servers [--modpack <id>]` | `server_find`; with `--modpack`, every server that modpack is on |
 
 ### `call`
@@ -60,8 +61,8 @@ The shortcuts, for the usual flow:
   answer is never written to a terminal.
 - `--dry-run` prints the method, URL and body, without the key, and sends nothing.
 - `--yes` runs an operation marked `destructive`; without it the CLI stops with code 2.
-- An operation marked `panel-only` is refused with code 4: no API key reaches it, and the CLI does not spend a
-  request on it.
+- An operation marked `operator` reaches only a key marked as operator; any other key gets 403 from the server (code
+  4). A schema from before operator keys marks them `panel-only`: the CLI refuses those with code 4 without sending.
 - A list answers one page, as the server sends it (`limit` items, 100 by default). For the next page, pass
   `before=<the last _id>`.
 

@@ -65,12 +65,13 @@ def service_calls(endpoint: Optional[Callable[..., Any]]) -> set[str]:
 
 
 def access(endpoint: Callable[..., Any]) -> tuple[str, dict[str, str]]:
-    """(`x-access`, `x-areas`): `panel-only` for an operator's action or one closed to keys, `any-key` when no
-    method asks for an area, else the highest level with each area's."""
+    """(`x-access`, `x-areas`): `operator` for an operator's action or one closed to other keys (only a key marked as
+    operator reaches it, d-7985ee-734fba), `any-key` when no method asks for an area, else the highest level with
+    each area's."""
     calls = service_calls(endpoint)
     rules = [KEY_METHODS[c] for c in calls if c in KEY_METHODS]
     if any(c in OPERATOR_METHODS for c in calls) or any(rule.level is None for rule in rules):
-        return "panel-only", {}
+        return "operator", {}
     areas: dict[str, str] = {}
     for rule in rules:
         for area in rule.areas:

@@ -2,8 +2,8 @@
 (docs/superpowers/specs/2026-12-07-cli-design.md, «El núcleo genérico» and «Seguridad de las acciones»).
 
 `run` is what `call` and every shortcut do, in this order, nothing sent until the last step:
-- an operation marked `panel-only` is refused (4): no API key reaches it, and asking would spend one of the key's
-  requests;
+- an operation marked `panel-only` (a server from before operator keys) is refused (4): no API key reaches it, and
+  asking would spend one of the key's requests; one marked `operator` is sent, and the server decides;
 - the arguments are made into the request (`sending.prepare`), or a usage error (2);
 - `--dry-run` prints the request, without the key, and stops;
 - an operation marked `destructive` needs `--yes` (2 without it);

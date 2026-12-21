@@ -122,7 +122,15 @@ class Printer:
                                                                      "code": self.error_code(error)}
             print(json.dumps(body, ensure_ascii=False), file=sys.stderr)
         else:
-            print(_CONTROL.sub("", error.message), file=sys.stderr)
+            lines = [error.message]
+            body = error.body if isinstance(error.body, dict) else {}
+            # The id to quote to an operator, and an operator's trace when the API sent it (d-7985ee-4a7337).
+            if isinstance(body.get("request_id"), str):
+                lines.append(f"request id: {body['request_id']}")
+            debug = body.get("debug")
+            if isinstance(debug, dict) and isinstance(debug.get("traceback"), str):
+                lines.append(debug["traceback"])
+            print(_CONTROL.sub("", "\n".join(lines)), file=sys.stderr)
 
     def warning(self, message: str, code: str) -> None:
         """A warning on stderr that does not stop the command: a JSON line in JSON mode."""

@@ -23,6 +23,7 @@ SHORTCUTS: dict[str, tuple[str, ...]] = {
     "build": ("build_create", "job_get"),
     "job": ("job_get",),
     "servers": ("server_find",),
+    "error": ("error_find",),
 }
 
 ModpackId = Annotated[str, typer.Argument(help="The modpack's _id, as `modpack modpacks` lists it.")]
@@ -66,6 +67,16 @@ def resolve(connection: Connection, modpack_id: str, wait: bool, timeout: float)
 
 def register(app: typer.Typer) -> None:
     """Add the shortcuts to the app."""
+
+    @app.command("error")
+    def error(ctx: typer.Context, request_id: Annotated[str, typer.Argument(
+                  help="The request id an error answered (`request id:` in its line, `request_id` in JSON).")],
+              as_json: JsonOption = False, fields: FieldsOption = None) -> None:
+        """Show what was recorded under a request id: the request, its error with the trace, and the jobs it
+        queued. Needs a key marked as operator."""
+        connection, printer = _start(ctx, as_json, fields)
+        _, _, found = fetch_operation(connection, "error_find", [f"request_id={request_id}"])
+        printer.emit(found)
 
     @app.command("modpacks")
     def modpacks(ctx: typer.Context, as_json: JsonOption = False, fields: FieldsOption = None) -> None:
