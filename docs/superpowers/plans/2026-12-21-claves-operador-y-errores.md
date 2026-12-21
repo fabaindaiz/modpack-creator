@@ -2,8 +2,7 @@
 
 <!-- Plantilla del bundle (`.agents/method/templates/plan.md`). `bundle.py plan page` lee los títulos en inglés. -->
 
-State on 2026-12-21: decidido todo (d-7985ee-8c565a y siguientes, d-7985ee-4a7337, d-7985ee-8ff9cd); el plan arranca
-con la vía de las claves. Rama `feat/claves-y-errores`, desde `main` 0ad683e.
+State on 2026-12-21: K1 a K3 hechos (a5af43f, d3be7db, 706568c); M1 en revisión en contexto limpio; E1 en curso. Rama `feat/claves-y-errores`, desde `main` 0ad683e.
 
 ## The question now
 
@@ -34,7 +33,7 @@ Note: los dos salen en el próximo parche (d-7985ee-8ff9cd). El corte y el despl
 
 ### Vía A · claves de operador
 
-- K1 · running
+- K1, K2, K3 · done; K4 · running (la revisión de M1)
 - → M1
 
 ### Vía B · errores
@@ -66,10 +65,10 @@ Note: los dos salen en el próximo parche (d-7985ee-8ff9cd). El corte y el despl
 
 | # | Task | State | Waits on | Milestone | Est. (min) | Actual (min) | Est. (ktok) | Actual (ktok) | Rounds |
 |---|---|---|---|---|---|---|---|---|---|
-| K1 | `ApiKey.operator`; `key_create(operator=)` la rechaza a quien no es operador; `Actor` deja pasar el operador con clave; `_actor_of` lo calcula con los grupos guardados y `OIDC_OPERATOR_GROUPS` (d-7985ee-1488b6, 8333a3) | running | — | M1 | 60 | pending | 150 | pending | — |
-| K2 | `key_closed` deja pasar la clave de operador; `key_dangerous` y los caminos `is_key` de lo peligroso la tratan como al panel (d-7985ee-734fba, ac53bb) | waiting | K1 | M1 | 60 | pending | 150 | pending | — |
-| K3 | `/v1` y el panel: el campo `operator` al crear, la casilla y la etiqueta («sin ver»); los barridos de rutas con clave marcada y sin marcar; OpenAPI, `llms.txt`, README del CLI | waiting | K2 | M1 | 60 | pending | 150 | pending | — |
-| K4 | Documentos: celdas «Se cumple en» de las filas, d-7985ee-8b8143 enmendada, roadmap; revisión de M1 en contexto limpio | waiting | K3 | M1 | 20 | pending | 60 | pending | — |
+| K1 | `ApiKey.operator`; `key_create(operator=)` la rechaza a quien no es operador; `Actor` deja pasar el operador con clave; `_actor_of` lo calcula con los grupos guardados y `OIDC_OPERATOR_GROUPS` (d-7985ee-1488b6, 8333a3) | done (a5af43f) | — | M1 | 60 | pending: b99b1b0..a5af43f | 150 | pending | — |
+| K2 | `key_closed` deja pasar la clave de operador; `key_dangerous` y los caminos `is_key` de lo peligroso la tratan como al panel (d-7985ee-734fba, ac53bb) | done (d3be7db) | K1 | M1 | 60 | pending: b99b1b0..d3be7db | 150 | pending | — |
+| K3 | `/v1` y el panel: el campo `operator` al crear, la casilla y la etiqueta («sin ver»); los barridos de rutas con clave marcada y sin marcar; OpenAPI, `llms.txt`, README del CLI | done (706568c) | K2 | M1 | 60 | pending: b99b1b0..706568c | 150 | pending | — |
+| K4 | Documentos: celdas «Se cumple en» de las filas, d-7985ee-8b8143 enmendada, roadmap; revisión de M1 en contexto limpio | running | K3 | M1 | 20 | pending | 60 | pending | — |
 
 ## Tasks: errores que dicen qué pasó (i-7985ee-5ccf45)
 

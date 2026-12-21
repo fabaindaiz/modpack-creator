@@ -1054,7 +1054,7 @@ concurrente puede pisar el cuerpo de otro (por lectura, sin reproducir).
 
 ## Operación
 
-### Claves de operador — Planeada, decidida (2026-12-21) · i-7985ee-fbe0d3
+### Claves de operador — Hecha en `feat/claves-y-errores`, en revisión (2026-12-21) · i-7985ee-fbe0d3
 - **Qué:** una API key puede ser de operador si su dueño lo es (d-7985ee-8c565a, que reemplaza d-7985ee-4c05dc). Se
   marca al crearla, solo un operador ve la casilla (d-7985ee-1488b6); cada uso revisa los grupos del último login contra
   `OIDC_OPERATOR_GROUPS` y, si ya no pasa, sirve como editor (d-7985ee-8333a3); hace todo lo de operador, también
@@ -1827,6 +1827,21 @@ sesión. Cualquier cuenta del proveedor opera los servidores de Pterodactyl.
 - **Contenido que falta:** nada de lo planeado: `LAYERING_BASELINE` está vacía.
 
 ## Proceso y herramientas
+
+### Tests que dependen del orden — Planeada (2026-12-21) · i-7985ee-ae87ec
+- **Qué:** dos tests fallan según con qué otros archivos se corren, y pasan solos y en el gate completo (que los
+  ordena distinto):
+  - `tests/test_routes_roles.py::test_no_operator_route_lets_an_editor_through`, después de
+    `tests/test_api_key_*.py` (sin los archivos nuevos de i-7985ee-fbe0d3 también): un editor recibe 200 en las rutas
+    de operador;
+  - `tests/test_startup.py::test_the_worker_runs_every_kind_a_service_queues`, después de los mismos: `FakeJobs` no
+    tiene `handlers`.
+- **Por qué importa:** un estado global que un test deja (un override del contenedor, un monkeypatch de módulo) puede
+  esconder una regresión real del barrido de roles.
+- **Chequeo:** `hatch run tests -q $(ls tests/test_api_key*.py) tests/test_routes_roles.py tests/test_startup.py` en
+  verde; después, `pytest-randomly` o un orden invertido en CI, si el dueño lo autoriza (dependencia nueva).
+- **Estimación:** 45 a 90 minutos, encontrar el estado que queda y limpiarlo en su fixture.
+
 
 Fricción vista al menos dos veces, con su costo.
 
