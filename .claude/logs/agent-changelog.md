@@ -5,6 +5,57 @@ introducción. Los commits de este repositorio fueron `wip` sin cuerpo: el *por 
 no quedaba en ninguna parte, y una sesión no ve lo que otra aprendió. La referencia del formato
 está al final del archivo, para que nada entre este párrafo y la primera entrada capture texto.
 
+## 2026-12-21 · s-7985ee-af20e0 — Claves de operador decididas y versión de la tanda
+
+**Qué.** Sesión de decisiones, sin código, en la rama `design/claves-operador`. El dueño pidió «revisa los nuevos
+cambios, corrige, mergea y continua el desarrollo»: no había cambios nuevos (`git ls-remote` por HTTPS, sin
+credenciales: `main`, `design/errores` y `fix/0.4.2` donde quedaron), así que se siguió con i-7985ee-5ccf45. Al leer el
+código para su plan apareció un choque del diseño aprobado: el CLI solo usa claves y ninguna clave era operador
+(d-7985ee-4c05dc), así que `debug` y `modpack error` nunca habrían llegado al CLI. El dueño respondió en texto libre
+«Quiero darle más poder a las apikeys, que puedan ser operadores si el usuario lo es» (d-7985ee-8c565a, reemplaza
+d-7985ee-4c05dc), y la revisión de decisiones K1 a K5 dejó: se marca al crearla (d-7985ee-1488b6); grupos del último
+login en cada uso (d-7985ee-8333a3); todo lo de operador, también escribir en Pterodactyl (d-7985ee-734fba);
+confirma acciones peligrosas con su confirm explícito, contra la recomendada (d-7985ee-ac53bb, enmienda
+d-7985ee-a6964a); caduca como toda clave, contra la recomendada (d-7985ee-42c2d7). Lo menor lo decidió el agente
+(d-7985ee-207f52). La versión: sale como parche, sin subir el minor, contra la recomendada (d-7985ee-8ff9cd). Después el
+dueño pidió «resolvamos todas las dudas y pausa antes de iniciar el desarrollo»: hecho, la sesión queda en pausa.
+
+**Áreas.** `docs/decisions.md`, `docs/roadmap.md` (i-7985ee-fbe0d3 nuevo, i-7985ee-5ccf45, «Dónde estamos»),
+`docs/superpowers/specs/2026-12-17-errores-design.md` (la nota sobre quién es operador con clave).
+
+**Por qué.** El pedido de depuración (d-7985ee-4a7337) quería el detalle también en el CLI; sin claves de operador no
+había camino.
+
+**Arquitectura.** ✅ Cumple: nada de código. Las decisiones mantienen el chequeo en los servicios (`operator_only`) y el
+`Actor` como única fuente del rol.
+
+**Qué salió mal en el camino.** `git fetch` por SSH falla en el sandbox (oculta la llave): se resolvió leyendo el repo
+público por HTTPS con `git ls-remote`. El diseño de errores aprobado el 2026-12-17 no contrastó su parte del CLI con
+d-7985ee-4c05dc: lo detectó la lectura de `Actor` al planear. Un primer intento de editar con heredoc lo rechazó el
+hook `no_stdin` (la regla es propia: se reescribió como script).
+
+**Qué quedó sin hacer.** Todo el código: el plan de i-7985ee-fbe0d3 e i-7985ee-5ccf45 y su implementación, en pausa
+por pedido del dueño. d-7985ee-8b8143 sigue diciendo que ninguna clave escribe en Pterodactyl; la fila d-7985ee-734fba
+lo abre y el plan la enmienda junto con el código.
+
+**Desvío del plan.** Ninguno: no había plan aún.
+
+**No verificado.** Nada que verificar: solo documentos.
+
+**Medido.** Nada.
+
+**Tarjetas y chequeos.** `a-default-scope-is-the-widest-one` para K1 (la marca apagada por defecto). `bundle.py
+decisions` en 0 errores tras cada fila.
+
+**Revisión.** Sin revisión de código: no hay código. Las decisiones las tomó el dueño una por turno.
+
+| Hallazgo | Gravedad | Destino |
+|---|---|---|
+| el diseño de errores daba `debug` al CLI, pero ninguna clave era operador | important | roadmap i-7985ee-fbe0d3 |
+
+**Aprendido.** Local: un diseño que nombra el CLI se contrasta con el rol de las claves, porque el CLI solo usa claves
+(quedó en la nota del diseño). Captured: nada general.
+
 ## 2026-12-17 · s-7985ee-83b7ec — The patch release: datapacks into world/datapacks and the omitted-dependency notice; the debugging request
 
 **Qué.** La rama `fix/0.4.2` (desde `main` 812a250), un release de parche decidido por el dueño con «1»

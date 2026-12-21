@@ -38,7 +38,7 @@ descargar nada.
 
 - **La redacción ya existe:** `redact`, `clip` y `clip_tail` en `src/library/diagnostics.py`. Todo texto nuevo pasa por
   ellas; no se escribe una segunda.
-- **Quién es operador** lo dice el `Actor` (`actor.is_operator`), tanto en sesión como con clave de API. El manejador de
+- **Quién es operador** lo dice el `Actor` (`actor.is_operator`), tanto en sesión como con clave de API. Una clave solo lo es si se marcó «De operador» y su dueño sigue en el grupo (d-7985ee-8c565a, d-7985ee-1488b6, d-7985ee-8333a3, agregado el 2026-12-21): hasta entonces ninguna clave lo era, y el CLI, que solo usa claves, no habría recibido `debug` ni podido usar `modpack error`. El manejador de
   errores tiene que obtenerlo de la petición sin volver a autenticar ni fallar de nuevo si la autenticación fue la que
   falló.
 - **Los eventos** `DiagnosticEvent` (`src/model/diagnostics.py`) ya guardan `request_id`, `error_type`, `message` y
