@@ -195,3 +195,84 @@ def test_a_queued_job_s_answer_never_carries_a_traceback() -> None:
 
     job = accepted(failed("Traceback (most recent call last): boom"), Response())
     assert job.traceback is None and job.error_type == "RuntimeError"
+
+
+class Resolving:
+    """The modpack service at `modpack_resolve`: a catalog job waiting to retry, or a bug."""
+
+    def __init__(self, raised: Exception) -> None:
+        self.raised = raised
+
+    async def resolve(self, bundle_id: str, actor: Actor) -> Any:
+        raise self.raised
+
+
+def v1_client(service: Any) -> Any:
+    """/v1 as the lifespan mounts it, with its error handlers and the request id's 500, signed in as an editor."""
+    import main
+    from dependency_injector import providers
+    from src.dependences import get_current_actor
+    from src.exceptions import add_error_handlers
+    from src.routers.v1 import include_routers_v1
+
+    main.container.modpackService.override(providers.Object(service))
+    app = FastAPI()
+    add_error_handlers(app)
+    include_routers_v1(app)
+    app.dependency_overrides[get_current_actor] = lambda: EDITOR
+    app.add_middleware(RequestIdMiddleware, error_response=main.error_response)
+    return TestClient(app, base_url="https://testserver", follow_redirects=False, raise_server_exceptions=False)
+
+
+PACK = "a" * 24
+
+
+def test_resolve_s_202_never_carries_the_catalog_job_s_traceback() -> None:
+    """Second review of M2: the route encoded the job before `accepted` stripped it."""
+    import main
+    from src.exceptions import CatalogPending
+
+    job = failed("Traceback (most recent call last): boom").model_copy(update={"status": "queued", "active": True})
+    try:
+        response = v1_client(Resolving(CatalogPending(job=job))).post(f"/v1/modpack/{PACK}/resolve")
+    finally:
+        main.container.modpackService.reset_override()
+    assert response.status_code == 202, response.text
+    assert response.json()["traceback"] is None and response.headers["Location"] == f"/v1/job/{job.id}"
+
+
+def test_a_v1_500_through_the_real_app_carries_the_csp() -> None:
+    import main
+    from src.library.web_security import CSP
+
+    try:
+        response = v1_client(Resolving(RuntimeError(f"token={SECRET}"))).post(f"/v1/modpack/{PACK}/resolve")
+    finally:
+        main.container.modpackService.reset_override()
+    assert response.status_code == 500 and response.json()["error_type"] == "RuntimeError"
+    assert response.headers["Content-Security-Policy"] == CSP and SECRET not in response.text
+
+
+def test_the_plain_500_without_an_actor_carries_the_csp_too() -> None:
+    from src.library.web_security import CSP
+
+    response = crashing(None).get("/packs/boom")
+    assert response.text == "Internal Server Error" and response.headers["Content-Security-Policy"] == CSP
+
+
+def test_the_middleware_s_own_fallback_carries_the_csp() -> None:
+    """When building the answer fails too, `RequestIdMiddleware` answers plain text: with the headers all the same."""
+    from src.library.web_security import CSP
+
+    app = FastAPI()
+
+    @app.get("/boom")
+    async def boom() -> None:
+        raise RuntimeError("boom")
+
+    def broken(scope: Any, error: BaseException) -> Any:
+        raise ValueError("the answer failed too")
+
+    app.add_middleware(RequestIdMiddleware, error_response=broken)
+    response = TestClient(app, raise_server_exceptions=False).get("/boom")
+    assert response.status_code == 500 and response.headers["Content-Security-Policy"] == CSP

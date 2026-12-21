@@ -56,10 +56,9 @@ class SecurityHeadersMiddleware:
         async def send_with_headers(message: Message) -> None:
             if message["type"] == "http.response.start":
                 headers = MutableHeaders(scope=message)
-                if not exempt:
-                    headers["Content-Security-Policy"] = CSP
-                headers["X-Content-Type-Options"] = "nosniff"
-                headers["Referrer-Policy"] = "same-origin"
+                for name, value in SECURITY_HEADERS.items():
+                    if name != "Content-Security-Policy" or not exempt:
+                        headers[name] = value
             await send(message)
 
         await self.app(scope, receive, send_with_headers)

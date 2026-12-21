@@ -613,9 +613,11 @@ async def modpack_resolve(
     try:
         return await modpack.resolve(bundle_id=id, actor=actor)
     except CatalogPending as pending:
-        answer = JSONResponse(status_code=202, content=jsonable_encoder(pending.job))
-        accepted(pending.job, answer)
-        return answer
+        # The body is what `accepted` answers: an active catalog job may hold an operator's traceback (review of M2).
+        located = Response()
+        job = accepted(pending.job, located)
+        return JSONResponse(status_code=202, content=jsonable_encoder(job),
+                            headers={"Location": located.headers["Location"]})
 
 @router.get("/replacement", response_model=list[ModpackReplacement], responses=errors(403))
 @inject

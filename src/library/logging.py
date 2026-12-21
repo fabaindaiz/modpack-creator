@@ -102,8 +102,11 @@ class RequestIdMiddleware:
             # Answer the 500 here, with the id, so the panel can show it; Starlette's error
             # middleware, outside this one, sees the response started and only re-raises.
             if not started:
+                # Sent from here, outside `SecurityHeadersMiddleware`: it carries the headers itself.
+                from src.library.web_security import SECURITY_HEADERS
+
                 answer: Response = PlainTextResponse("Internal Server Error", status_code=500,
-                                                     headers={"X-Content-Type-Options": "nosniff"})
+                                                     headers=dict(SECURITY_HEADERS))
                 if self.error_response is not None:
                     try:
                         answer = self.error_response(scope, raised)
