@@ -10,15 +10,15 @@ está al final del archivo, para que nada entre este párrafo y la primera entra
 **Qué.** El dueño dijo «continua» sobre el plan `docs/superpowers/plans/2026-12-21-claves-operador-y-errores.md`, y
 se corrió solo hasta el final (d-7985ee-681709), en la rama `feat/claves-y-errores` desde `main` 0ad683e.
 - **M1 (i-7985ee-fbe0d3):** una API key marcada «De operador» hace lo del operador si su dueño sigue en
-  `OIDC_OPERATOR_GROUPS` según su último login (K1 a K3: a5af43f, d3be7db, 706568c; documentos e3165f3). Un trabajo
-  que encoló una clave de operador vuelve a revisarla al correr (a0ead2d, 1c84587).
+  `OIDC_OPERATOR_GROUPS` según su último login (K1 a K3: a5af43f, d3be7db, c1c586a; documentos ae38951). Un trabajo
+  que encoló una clave de operador vuelve a revisarla al correr (9c2d665, 4151610).
 - **M2 (i-7985ee-5ccf45):**
-  - `/v1` responde un error inesperado con `error_type` y `request_id`, y `debug` solo al operador (d39bb62).
-  - Un trabajo fallido guarda su error redactado, su tipo, la traza y la petición que lo encoló (19cc4b1).
-  - `GET /v1/diagnostics/errors/{request_id}` busca un error por su id (6cd4be1).
-  - El panel muestra el tipo y el id con «Copiar id», y la traza al operador, y busca en `/audit/error` (9d846b1).
+  - `/v1` responde un error inesperado con `error_type` y `request_id`, y `debug` solo al operador (9c85faf).
+  - Un trabajo fallido guarda su error redactado, su tipo, la traza y la petición que lo encoló (b8227f2).
+  - `GET /v1/diagnostics/errors/{request_id}` busca un error por su id (b355452).
+  - El panel muestra el tipo y el id con «Copiar id», y la traza al operador, y busca en `/audit/error` (281fdd6).
   - El CLI dice `request id:` y la traza, y `modpack error <id>`; `x-access: operator` reemplaza a `panel-only`
-    (d-7985ee-368a0b, 178641b).
+    (d-7985ee-368a0b, 955a942).
 
 **Áreas.** `src/model/users`, `src/library/auth/scopes.py`, `src/services/api_keys.py`, `src/services/jobs.py`,
 `src/services/diagnostics.py`, `src/library/diagnostics.py`, `src/library/logging.py`, `src/library/web_security.py`,
@@ -40,6 +40,11 @@ salen de `actor.is_operator`; ninguna ruta pide una base ni un cliente.
   `error_find.html`, y «Sin marcar…» en `_api_keys.html` leído como estado vacío): el gate completo no corrió entre K3 y
   el final de M2.
 - Un test del barrido de roles falló una vez en el gate completo y pasa solo: es de la familia de i-7985ee-ae87ec.
+- `scripts/test-mongo.sh` dio 18 rojos en tests de escaneo e importación, iguales en `main` 0ad683e: el `FakePanel`
+  de `tests/test_server_scan.py` respondía los archivos de `/mods` también en `world/datapacks`, que el escaneo lista
+  desde el parche 1a9e4c0, cuando `test-mongo` no corrió (VM apagada). Arreglado en el test (332088b); 3969 en verde.
+- `bundle.py privacy` dio un FAIL `version-pin` en un docstring que K3 solo reacomodó; se reescribió con un fixup y
+  un rebase de la rama sin subir, y los hashes citados se actualizaron.
 - Un heredoc y un `cat >> ... < /dev/null` (este último inofensivo) en vez de scripts escritos con Write.
 
 **Qué quedó sin hacer.** Lo menor que va al roadmap (tabla). Los valores reales de las tareas del plan quedan como
@@ -49,8 +54,7 @@ salen de `actor.is_operator`; ninguna ruta pide una base ni un cliente.
 `x-access: operator` (d-7985ee-368a0b), que el plan no preveía: sin él `modpack error` nunca se enviaba.
 
 **No verificado.** El login OIDC real, Pterodactyl, una clave de operador contra el servidor desplegado, el aspecto del
-aviso y de `/audit/error` en el navegador (la revisión visual es manual), y MongoDB real si `test-mongo` no corrió (ver
-abajo).
+aviso y de `/audit/error` en el navegador (la revisión visual es manual).
 
 **Medido.** Pendiente: `bundle.py usage measure` no corrió; el plan guarda los rangos de commits de cada tarea.
 
@@ -61,25 +65,26 @@ abajo).
 
 | Hallazgo | Gravedad | Destino |
 |---|---|---|
-| M1: un trabajo de operador encolado por clave no la revisaba al correr | important | fixed in a0ead2d |
-| M1: una clave no veía el trabajo que encoló | minor | fixed in a0ead2d |
-| M1: los tests de acciones peligrosas no probaban la escritura | nit | fixed in a0ead2d |
+| M1: un trabajo de operador encolado por clave no la revisaba al correr | important | fixed in 9c2d665 |
+| M1: una clave no veía el trabajo que encoló | minor | fixed in 9c2d665 |
+| M1: los tests de acciones peligrosas no probaban la escritura | nit | fixed in 9c2d665 |
 | M1 r2: `job_get` exige el área de lectura antes de ver si el trabajo es de la clave | minor | roadmap i-7985ee-fbe0d3 |
-| M1 r2: el test de cableado no leía los argumentos por nombre | minor | fixed in 1c84587 |
-| M1 r2: el escaneo encolado por clave no la revisaba | minor | fixed in 1c84587 |
-| M1 r2: faltaba el test de actualizar con sesión | minor | fixed in 1c84587 |
-| M2: la traza de un trabajo llegaba a quien no es operador (panel y 202) | important | fixed in 7ae54d4 |
-| M2: el 500 del panel salía sin la CSP | important | fixed in 7ae54d4 |
-| M2: los tests no probaban la traza existente ni la pila real | minor | fixed in 7ae54d4 |
-| M2: `app.js` metía en el aviso cualquier 5xx HTML | minor | fixed in 7ae54d4 |
+| M1 r2: el test de cableado no leía los argumentos por nombre | minor | fixed in 4151610 |
+| M1 r2: el escaneo encolado por clave no la revisaba | minor | fixed in 4151610 |
+| M1 r2: faltaba el test de actualizar con sesión | minor | fixed in 4151610 |
+| M2: la traza de un trabajo llegaba a quien no es operador (panel y 202) | important | fixed in 0147032 |
+| M2: el 500 del panel salía sin la CSP | important | fixed in 0147032 |
+| M2: los tests no probaban la traza existente ni la pila real | minor | fixed in 0147032 |
+| M2: `app.js` metía en el aviso cualquier 5xx HTML | minor | fixed in 0147032 |
 | M2: el cliente elige su id de petición | nit | roadmap i-7985ee-7e0de9 |
-| M2 r2: el 202 de `resolve` llevaba la traza | important | fixed in 4d5df7d |
-| M2 r2: el 500 de reserva salía sin la CSP | minor | fixed in 4d5df7d |
+| M2 r2: el 202 de `resolve` llevaba la traza | important | fixed in 092f867 |
+| M2 r2: el 500 de reserva salía sin la CSP | minor | fixed in 092f867 |
 | M2 r2: 502 a 504 de un proxy entran como aviso | minor | roadmap i-7985ee-ee5592 |
-| M2 r2: faltaban tests de la CSP en `/v1` y del 500 sin actor | minor | fixed in 4d5df7d |
-| M2 r2: el middleware y `SECURITY_HEADERS` podían divergir | nit | fixed in 4d5df7d |
-| gate: enum crudo en `error_find.html` y un texto leído como estado vacío | minor | fixed in 7ae54d4 |
+| M2 r2: faltaban tests de la CSP en `/v1` y del 500 sin actor | minor | fixed in 092f867 |
+| M2 r2: el middleware y `SECURITY_HEADERS` podían divergir | nit | fixed in 092f867 |
+| gate: enum crudo en `error_find.html` y un texto leído como estado vacío | minor | fixed in 0147032 |
 | gate: el barrido de roles falla según el orden | minor | roadmap i-7985ee-ae87ec |
+| test-mongo: 18 tests de base rojos desde el parche de datapacks | important | fixed in 332088b |
 | M2 r3: el 500 de error lleva la CSP también en `/docs` | minor | declined: más estricta, y ese cuerpo no carga nada de un CDN |
 | M2 r3: `accepted()` quita la traza también al operador | nit | declined: el operador la lee con `job_get` |
 

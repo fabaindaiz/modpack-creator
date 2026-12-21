@@ -1062,10 +1062,10 @@ concurrente puede pisar el cuerpo de otro (por lectura, sin reproducir).
   escribir en Pterodactyl (d-7985ee-734fba); confirma una acción peligrosa con su confirm explícito (d-7985ee-ac53bb,
   enmienda d-7985ee-a6964a); caduca como toda clave (d-7985ee-42c2d7); lo menor, d-7985ee-207f52. Sale como parche, sin subir el minor
   (d-7985ee-8ff9cd).
-- **En qué quedó:** K1 a K4 del plan (a5af43f..1c84587), revisado en dos rondas en contexto limpio. Un trabajo que
+- **En qué quedó:** K1 a K4 del plan (a5af43f..4151610), revisado en dos rondas en contexto limpio. Un trabajo que
   una clave de operador encoló (importar, actualizar, rollback, escanear) vuelve a revisar al correr que la clave siga
-  siendo de operador (a0ead2d, 1c84587). En el esquema, `x-access: operator` reemplaza a `panel-only`: una clave marcada
-  llega, y el CLI ya no las rechaza sin enviar (178641b); con un servidor viejo que dice `panel-only`, sigue rechazándolas.
+  siendo de operador (9c2d665, 4151610). En el esquema, `x-access: operator` reemplaza a `panel-only`: una clave marcada
+  llega, y el CLI ya no las rechaza sin enviar (955a942); con un servidor viejo que dice `panel-only`, sigue rechazándolas.
 - **Pendiente (menor, de la segunda ronda):** una clave sin el área de lectura de su trabajo no lo puede leer con
   `job_get` aunque lo haya encolado ella: `@key_area(AREAS, "read")` corre antes que `_key_sees`. No se arregla ahora
   porque toda clave que encola un trabajo tiene, en la práctica, lectura en el área de ese trabajo; si aparece una
@@ -1090,10 +1090,10 @@ concurrente puede pisar el cuerpo de otro (por lectura, sin reproducir).
   el detalle completo (traceback, causas, la respuesta del servicio externo), también en los trabajos fallidos y
   buscable por id (d-7985ee-4a7337). Diseño: `docs/superpowers/specs/2026-12-17-errores-design.md`.
 - **En qué quedó:** E1 a E5 del plan. `/v1` responde un error inesperado en JSON con `error_type` y `request_id`, y
-  `debug` solo al operador (d39bb62). Un trabajo fallido guarda su error redactado, su tipo, la traza y la petición
-  que lo encoló (19cc4b1). `GET /v1/diagnostics/errors/{request_id}` lo busca (6cd4be1). El panel muestra el tipo y el
-  id con «Copiar id», y la traza al operador; Auditoría busca un error por su id en `/audit/error` (9d846b1). El CLI
-  dice `request id:` y la traza, y `modpack error <id>` (178641b). Sale como parche, sin subir el minor
+  `debug` solo al operador (9c85faf). Un trabajo fallido guarda su error redactado, su tipo, la traza y la petición
+  que lo encoló (b8227f2). `GET /v1/diagnostics/errors/{request_id}` lo busca (b355452). El panel muestra el tipo y el
+  id con «Copiar id», y la traza al operador; Auditoría busca un error por su id en `/audit/error` (281fdd6). El CLI
+  dice `request id:` y la traza, y `modpack error <id>` (955a942). Sale como parche, sin subir el minor
   (d-7985ee-8ff9cd).
 - **Choca con:** la forma `{detail, code}` de `/v1` (se agregan campos, no se cambia ninguno) y el barrido de roles
   (una ruta nueva de operador).
