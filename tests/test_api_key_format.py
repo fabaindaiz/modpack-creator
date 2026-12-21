@@ -104,7 +104,7 @@ def test_the_model_has_no_field_for_the_secret() -> None:
     never kept (`extra` left at pydantic's "ignore"; tests/test_api_key_db.py checks the stored document)."""
     assert set(ApiKey.model_fields) == {
         "id", "revision_id", "iss", "sub", "name", "hash", "prefix", "permissions", "all_packs", "bundle_ids",
-        "created_at", "expires_at", "last_used_at", "revoked_at"}
+        "created_at", "expires_at", "last_used_at", "revoked_at", "operator"}
     assert ApiKey.model_config.get("extra", "ignore") == "ignore"
     secret = generate_key()
     stored = _key(secret=secret).model_dump(mode="json")

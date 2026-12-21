@@ -30,13 +30,16 @@ class ActorKey:
     permissions: ApiKeyPermissions = field(hash=False)
     all_packs: bool
     bundle_ids: frozenset[str]
+    # Marked «De operador» when it was created (d-7985ee-1488b6): only such a key may carry the operator role.
+    operator: bool = False
 
 
 @dataclass(frozen=True)
 class Actor:
     """The caller of a request, derived on every request (never stored): from the session, or from an API key and
-    its owner. A request with a key is never an operator, whatever the owner's groups say (d-7985ee-4c05dc):
-    `is_operator` is forced false when `key` is set, so no check downstream can forget it."""
+    its owner. A request with a key is an operator only when the key was marked so (d-7985ee-8c565a, 1488b6):
+    `is_operator` is forced false for an unmarked key, so no check downstream can forget it. Whether the owner of a
+    marked key still is one is the key service's to say (d-7985ee-8333a3)."""
     iss: str
     sub: str
     name: str
@@ -45,7 +48,7 @@ class Actor:
     key: Optional[ActorKey] = None
 
     def __post_init__(self) -> None:
-        if self.key is not None and self.is_operator:
+        if self.key is not None and not self.key.operator and self.is_operator:
             object.__setattr__(self, "is_operator", False)
 
     def ref(self) -> ActorRef:

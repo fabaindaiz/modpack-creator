@@ -46,6 +46,9 @@ class ApiKey(Document):
     expires_at: datetime
     last_used_at: Optional[datetime] = None
     revoked_at: Optional[datetime] = None
+    # Marked «De operador» by an operator when created (d-7985ee-1488b6); a key stored before the mark reads as
+    # unmarked. It never changes afterwards (d-7985ee-207f52).
+    operator: bool = False
 
     # Without use_cache (i-7985ee-c7b593): a revoked key must stop working on the next request, on every worker.
     class Settings:

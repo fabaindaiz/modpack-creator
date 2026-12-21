@@ -40,6 +40,12 @@ class UsersService():
             login_at=datetime.now(timezone.utc),
         )
 
+    def operator_now(self, user: UsersInternal) -> bool:
+        """Whether a user would still be an operator, from the groups their last login stored, against
+        `OIDC_OPERATOR_GROUPS` as configured now (d-7985ee-8333a3): a marked API key asks this on every use. Fails
+        closed: no login stored is not an operator."""
+        return user.last_login_at is not None and bool(OIDC_OPERATOR_GROUPS & frozenset(user.groups))
+
     def authorized_now(self, user: UsersInternal) -> bool:
         """
         Whether a user would still be let in, from what their last login stored (the groups and

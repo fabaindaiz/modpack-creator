@@ -3,7 +3,7 @@
 A key is created after a recent login (d-7985ee-42a7b3, d-7985ee-33ba13), always expires within a year
 (d-7985ee-4f1e3f), and each user holds at most 10, revoked and expired ones included (d-7985ee-170188). Its owner
 revokes it, or an operator does (d-7985ee-195bf5); a spent key can then be deleted to make room. A key never manages
-keys, and a request with a key is never an operator (d-7985ee-4c05dc).
+keys, and a request with a key is an operator only when the key is marked so (d-7985ee-8c565a).
 
 `key_resolve` turns a key into the `Actor` of a request, checking on every use that the owner would still be let in
 (d-7985ee-84f6d6). Every refusal is the same generic 401, so nobody learns whether a key exists.
@@ -125,13 +125,17 @@ class ApiKeyService:
 
     async def key_create(self, actor: Actor, *, name: str, permissions: ApiKeyPermissions,
                          login_at: Optional[datetime], all_packs: bool = False, bundle_ids: Sequence[str] = (),
-                         expires_in_days: Optional[int] = None, expires_on: Optional[date] = None) -> NewApiKey:
+                         expires_in_days: Optional[int] = None, expires_on: Optional[date] = None,
+                         operator: bool = False) -> NewApiKey:
         """Create a key for the actor and give its secret back, once; only its hash is stored. `login_at` is when the
-        actor's session logged in: none, or older than 10 minutes, is refused (d-7985ee-33ba13)."""
+        actor's session logged in: none, or older than 10 minutes, is refused (d-7985ee-33ba13). `operator` marks it
+        «De operador», which only an operator may do (d-7985ee-1488b6)."""
         if not api_keys_enabled():
             raise HTTP_403_FORBIDDEN("API keys are turned off here: set API_KEYS to enabled to use them",
                                      code="api_keys_disabled")
         _refuse_a_key(actor)
+        if operator and not actor.is_operator:
+            raise HTTP_403_FORBIDDEN("Only an operator can create an operator API key")
         now = self.clock()
         if not self.login_is_recent(login_at):
             raise HTTP_403_FORBIDDEN("Creating an API key needs a login from the last 10 minutes: log in again",
@@ -149,10 +153,11 @@ class ApiKeyService:
             iss=actor.iss, sub=actor.sub, name=name, hash=key_hash(secret), prefix=visible_prefix(secret),
             permissions=permissions, all_packs=all_packs,
             bundle_ids=[] if all_packs else list(dict.fromkeys(bundle_ids)),
-            created_at=now, expires_at=expires_at))
+            created_at=now, expires_at=expires_at, operator=operator))
         await self.audit.record(actor, "api_key.create", _target(key), {
             "prefix": key.prefix, "expires_at": expires_at.isoformat(),
-            "permissions": key.permissions.model_dump(), "all_packs": key.all_packs, "bundle_ids": key.bundle_ids})
+            "permissions": key.permissions.model_dump(), "all_packs": key.all_packs, "bundle_ids": key.bundle_ids,
+            "operator": key.operator})
         return NewApiKey(key=key, secret=secret)
 
     async def key_list(self, actor: Actor) -> list[ApiKey]:
@@ -208,8 +213,8 @@ class ApiKeyService:
         await self.audit.record(actor, "api_key.delete", _target(key), {"prefix": key.prefix})
 
     async def key_resolve(self, secret: str) -> Actor:
-        """The Actor of a request that came with `secret`: its owner, with the key's permissions and packs, never an
-        operator. A malformed, unknown, revoked or expired key, an owner gone or no longer authorized, and any key
+        """The Actor of a request that came with `secret`: its owner, with the key's permissions and packs, an operator
+        only when the key is marked and its owner still is one (d-7985ee-8333a3). A malformed, unknown, revoked or expired key, an owner gone or no longer authorized, and any key
         while API_KEYS is off are the same `InvalidToken`. A key that resolves counts one request against its
         minute (`KeyRate`: past it, a 429) and is stamped as used, at most once every `LAST_USED_EVERY`."""
         if not api_keys_enabled():
@@ -235,16 +240,20 @@ class ApiKeyService:
         return await self._actor_of(key)
 
     async def _actor_of(self, key: ApiKey) -> Actor:
-        """The Actor of a stored key that still holds: not revoked, not expired, its owner still let in."""
+        """The Actor of a stored key that still holds: not revoked, not expired, its owner still let in. A marked
+        key is an operator while its owner's last login still puts them in `OIDC_OPERATOR_GROUPS`; otherwise it serves
+        as an editor (d-7985ee-8333a3)."""
         if key.revoked_at is not None or as_utc(key.expires_at) <= self.clock():
             raise InvalidToken()
         owner = await self.users.user_find(key.iss, key.sub)
         if owner is None or not self.users.authorized_now(owner):
             raise InvalidToken()
         name = next((v for v in (owner.name, owner.email) if v), key.sub)
-        return Actor(iss=key.iss, sub=key.sub, name=name, groups=frozenset(owner.groups), is_operator=False,
+        operator = key.operator and self.users.operator_now(owner)
+        return Actor(iss=key.iss, sub=key.sub, name=name, groups=frozenset(owner.groups), is_operator=operator,
                      key=ActorKey(id=str(key.id), name=key.name, permissions=key.permissions,
-                                  all_packs=key.all_packs, bundle_ids=frozenset(key.bundle_ids)))
+                                  all_packs=key.all_packs, bundle_ids=frozenset(key.bundle_ids),
+                                  operator=key.operator))
 
     async def _stamp_used(self, key: ApiKey) -> None:
         """`last_used_at`, written only when the stored one is `LAST_USED_EVERY` old: the request has just read the
