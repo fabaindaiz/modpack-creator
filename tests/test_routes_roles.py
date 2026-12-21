@@ -74,6 +74,8 @@ SERVICES = Path(__file__).resolve().parent.parent / "src" / "services"
 # el método). Un método que escribe algo que importa audita; estos solo tocan el catálogo local o
 # una copia derivada que se recalcula (la última resolución).
 NOT_AUDITED: dict[str, str] = {
+    "DiagnosticsService.error_find": ("solo lee: lo guardado bajo un id de petición, para que el operador "
+                                      "encuentre la causa de un error (d-7985ee-4a7337)"),
     "PterodactylService.link_change": ("solo lee: cuenta lo que un servidor quita al pack que deja, para el "
                                        "diálogo que pregunta antes (O9 D10); el cambio lo audita server_link_bundle"),
     "PterodactylService.linkable_servers": ("solo lee: los servidores sin pack que ofrece «Vincular servidor» de un "

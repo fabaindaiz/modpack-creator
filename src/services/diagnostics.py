@@ -2,9 +2,11 @@ import logging
 import time
 from datetime import datetime, timedelta
 from typing import Any, AsyncIterator, Callable, Optional, Protocol, runtime_checkable
-from src.exceptions import HTTP_422_UNPROCESSABLE_ENTITY
+from src.exceptions import HTTP_404_NOT_FOUND, HTTP_422_UNPROCESSABLE_ENTITY
 from src.library.auth.roles import operator_only
-from src.library.diagnostics import EXPORT_DAYS, DiagnosticsRecorder, header, jsonl
+from src.library.diagnostics import EXPORT_DAYS, RETENTION_DAYS, DiagnosticsRecorder, header, jsonl
+from src.library.logging import SAFE_ID
+from src.model.diagnostics import ErrorTrail
 from src.library.utils import utcnow
 from src.model.audit import AuditTarget
 from src.model.jobs import Job
@@ -17,6 +19,7 @@ logger = logging.getLogger("modpack.diagnostics")
 class DiagnosticsSource(Protocol):
     """What the export reads: DiagnosticsDatabase, or a test double."""
     def since(self, at: datetime) -> AsyncIterator[dict[str, Any]]: ...
+    async def by_request(self, request_id: str) -> list[dict[str, Any]]: ...
 
 class DiagnosticsService():
     """The diagnostics file (O7): the operator downloads the last days of events as JSON Lines."""
@@ -33,6 +36,21 @@ class DiagnosticsService():
         self.recorder = recorder
         # Who takes the file out, and of how many days (owner, 2026-10-30, d-7985ee-c0cbfb).
         self.audit = audit
+
+    @operator_only
+    async def error_find(self, request_id: str, actor: Actor) -> ErrorTrail:
+        """What was recorded under the request id a user quotes (d-7985ee-4a7337): the request, its error and the jobs
+        it queued, oldest first, those not yet written included. A read: nothing is audited. 422 for something that is
+        not a request id; 404 when nothing is kept under it, saying how long events are kept."""
+        if not SAFE_ID.match(request_id):
+            raise HTTP_422_UNPROCESSABLE_ENTITY("That is not a request id: copy it from the error or its X-Request-ID")
+        stored = await self.diagnosticsDB.by_request(request_id)
+        pending = self.recorder.pending(request_id) if self.recorder is not None else []
+        events = sorted(stored + pending, key=lambda event: event["at"])
+        if not events:
+            raise HTTP_404_NOT_FOUND(f"Nothing is recorded under request id {request_id}: events are kept "
+                                     f"{RETENTION_DAYS} days, and a request the app did not see has none")
+        return ErrorTrail(request_id=request_id, events=events)
 
     @operator_only
     async def export(self, days: int, actor: Actor) -> AsyncIterator[str]:

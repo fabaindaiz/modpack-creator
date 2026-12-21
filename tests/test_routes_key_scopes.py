@@ -220,7 +220,7 @@ def test_every_route_reaches_only_marked_methods_or_is_listed() -> None:
 def test_a_key_without_permissions_gets_403_on_every_route_before_the_base() -> None:
     chosen = swept(app())
     result = answers(key_actor(NOTHING), chosen)
-    assert len(result) == len(chosen) == 65
+    assert len(result) == len(chosen) == 66
     wrong = {k: v for k, v in result.items() if v != (403, "insufficient_scope") and v[0] != 403}
     assert wrong == {}
     # A key's 403 says why; an operator's method says the role.

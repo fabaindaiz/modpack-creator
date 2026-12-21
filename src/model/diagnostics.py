@@ -1,7 +1,8 @@
 from beanie import Document
 from datetime import datetime
 from pymongo import ASCENDING, IndexModel
-from typing import Literal, Optional
+from typing import Any, Literal, Optional
+from pydantic import BaseModel, Field
 from src.library.diagnostics import RETENTION_DAYS
 
 class DiagnosticEvent(Document):
@@ -34,4 +35,15 @@ class DiagnosticEvent(Document):
         # export's range and order. Changing the days later is a `collMod`, not a new createIndex.
         indexes = [
             IndexModel([("at", ASCENDING)], name="at_ttl", expireAfterSeconds=RETENTION_DAYS * 24 * 3600),
+            # Finding an error by the id a user quotes (d-7985ee-4a7337); sparse: most events of the scheduler
+            # have none.
+            IndexModel([("request_id", ASCENDING)], name="request_id", sparse=True),
         ]
+
+
+class ErrorTrail(BaseModel):
+    """What was recorded under one request id: the request, its error and the jobs it queued (d-7985ee-4a7337)."""
+    request_id: str = Field(description="The id asked for, as the `X-Request-ID` of the request and the `request_id` "
+                            "of its error.")
+    events: list[dict[str, Any]] = Field(description="Its events, oldest first, in the diagnostics file's schema: "
+                                         "`kind` is `request`, `error` or `job`; an error's `traceback` is redacted.")

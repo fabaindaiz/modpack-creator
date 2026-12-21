@@ -150,6 +150,7 @@ los dos, o una fila mal formada, hace fallar el test. El nombre del método no s
 |---|---|---|
 | `UpdateService.enqueue_update` | operador | Encola una actualización (o su simulación) de un servidor a un build. |
 | `UpdateService.enqueue_rollback` | operador | Encola el rollback de una actualización, en modo A o B. |
+| `DiagnosticsService.error_find` | operador | Solo lee: lo que se guardó bajo el id de petición que un error contestó (la petición, su error con el traceback redactado y los trabajos que encoló), para encontrar su causa (d-7985ee-4a7337). |
 | `PterodactylService.link_change` | operador | Solo lee: lo que un servidor quita al pack que deja (sus orígenes «servidor»), para el diálogo que pregunta antes de cambiar o quitar su pack (O9 D10). |
 | `PterodactylService.linkable_servers` | operador | Solo lee: los servidores sin pack que ofrece «Vincular servidor» de un pack (O9 D8); la ruta pregunta el rol con esta lectura, nunca con una escritura (revisión B de F2, N-6). |
 | `PterodactylService.server_link_bundle` | operador | Asocia un servidor a un bundle, o lo desasocia. Desde la página de un pack (O9 D8) solo asocia un servidor sin pack: uno con otro pack es un 409. |

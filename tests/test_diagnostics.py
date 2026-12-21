@@ -312,6 +312,9 @@ class FakeDiagnosticsDB:
     async def insert_many(self, events: list[dict[str, Any]]) -> None:
         self.events.extend(events)
 
+    async def by_request(self, request_id: str) -> list[dict[str, Any]]:
+        return [e for e in self.events if e.get("request_id") == request_id]
+
     async def since(self, at: datetime) -> AsyncIterator[dict[str, Any]]:
         self.asked.append(at)
         for n, event in enumerate(self.events):

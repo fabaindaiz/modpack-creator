@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from src.exceptions import add_error_handlers
 import src.routers.v1.auth as auth
+import src.routers.v1.diagnostics as diagnostics
 import src.routers.v1.jobs as jobs
 import src.routers.v1.knowledge as knowledge
 import src.routers.v1.modpack as modpack
@@ -11,6 +12,7 @@ import src.routers.v1.users as users
 
 MODULES_V1 = [
     auth,
+    diagnostics,
     jobs,
     knowledge,
     modpack,
@@ -25,6 +27,7 @@ def include_routers_v1(app: FastAPI) -> None:
     # Every /v1 error answers {detail, code} (d-7985ee-ca8f3c), also on an app a test builds.
     add_error_handlers(app)
     app.include_router(auth.router, prefix=ROUTE_PREFIX, include_in_schema=False)
+    app.include_router(diagnostics.router, prefix=ROUTE_PREFIX)
     app.include_router(jobs.router, prefix=ROUTE_PREFIX)
     app.include_router(knowledge.router, prefix=ROUTE_PREFIX)
     app.include_router(modpack.router, prefix=ROUTE_PREFIX)
@@ -79,5 +82,9 @@ tags_metadata = [
     {
         "name": "users",
         "description": "The caller's own user. Any session or API key reads it, whatever its permissions.",
+    },    {
+        "name": "diagnostics",
+        "description": "What was recorded under the request id an error answered, for an operator to find its cause. "
+                       "Only the operator role reads it: a session's, or an API key marked as operator.",
     },
 ]

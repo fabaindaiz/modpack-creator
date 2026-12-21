@@ -23,7 +23,9 @@ from tests.test_openapi import answers, client, operations, schema, with_session
 # properties' descriptions and its examples. One operation alone shares with nothing, so `mod_list` stays as it was.
 LIMIT = 80_000
 # Raised by 1.5 KB and 1 KB for the lock's notice of an omitted dependency (d-7985ee-960cf1).
-LIMITS = {"modpack": 124_500}
+# Raised by 1 KB for what every error says of itself (request_id, error_type, debug: d-7985ee-4a7337), in the shared
+# error answer, kept to one line each.
+LIMITS = {"modpack": 125_500}
 OPERATION_LIMIT = 27_500
 REF = re.compile(r'"\$ref":\s*"#/components/schemas/([^"]+)"')
 RESPONSE_REF = re.compile(r'"\$ref":\s*"#/components/responses/([^"]+)"')

@@ -214,6 +214,10 @@ class DiagnosticsRecorder:
             self.dropped += 1
         self._buffer.append(event)
 
+    def pending(self, request_id: str) -> list[Event]:
+        """Copies of the events of this request not yet written, without taking them from the buffer."""
+        return [dict(event) for event in list(self._buffer) if event.get("request_id") == request_id]
+
     def drain(self, limit: int) -> list[Event]:
         """Take up to `limit` events, oldest first."""
         return [self._buffer.popleft() for _ in range(min(limit, len(self._buffer)))]
