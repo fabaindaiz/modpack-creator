@@ -45,6 +45,8 @@ salen de `actor.is_operator`; ninguna ruta pide una base ni un cliente.
   desde el parche 1a9e4c0, cuando `test-mongo` no corrió (VM apagada). Arreglado en el test (332088b); 3969 en verde.
 - `bundle.py privacy` dio un FAIL `version-pin` en un docstring que K3 solo reacomodó; se reescribió con un fixup y
   un rebase de la rama sin subir, y los hashes citados se actualizaron.
+- `bundle.py close` falla en `delegates`: en algún momento de la sesión corrieron 4 agentes a la vez, sobre los 3 de
+  `carrier.toml`; en esta corrida, uno por vez. No se puede deshacer; queda dicho.
 - Un heredoc y un `cat >> ... < /dev/null` (este último inofensivo) en vez de scripts escritos con Write.
 
 **Qué quedó sin hacer.** Lo menor que va al roadmap (tabla). Los valores reales de las tareas del plan quedan como
