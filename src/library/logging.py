@@ -9,7 +9,7 @@ from contextvars import ContextVar
 from datetime import datetime, timezone
 from typing import Any, Callable, Optional
 from uuid import uuid4
-from starlette.responses import PlainTextResponse
+from starlette.responses import PlainTextResponse, Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 _request_id: ContextVar[Optional[str]] = ContextVar("request_id", default=None)
@@ -61,9 +61,13 @@ class RequestIdMiddleware:
     request as it ends (scope, status, duration in ms, the exception the app raised or None): the
     diagnostics (O7) record it. It must not block; if it raises, the request is not affected."""
     def __init__(self, app: ASGIApp,
-                 on_finish: Optional[Callable[[Scope, int, float, Optional[BaseException]], None]] = None) -> None:
+                 on_finish: Optional[Callable[[Scope, int, float, Optional[BaseException]], None]] = None,
+                 error_response: Optional[Callable[[Scope, BaseException], Response]] = None) -> None:
         self.app = app
         self.on_finish = on_finish
+        # The answer to an exception no handler answered (`src.exceptions.unexpected_error_response`: JSON with its
+        # type on /v1, d-7985ee-4a7337); plain text without it.
+        self.error_response = error_response
         self.logger = logging.getLogger("modpack.request")
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
@@ -98,8 +102,14 @@ class RequestIdMiddleware:
             # Answer the 500 here, with the id, so the panel can show it; Starlette's error
             # middleware, outside this one, sees the response started and only re-raises.
             if not started:
-                await PlainTextResponse("Internal Server Error", status_code=500,
-                                        headers={"X-Content-Type-Options": "nosniff"})(scope, receive, send_with_id)
+                answer: Response = PlainTextResponse("Internal Server Error", status_code=500,
+                                                     headers={"X-Content-Type-Options": "nosniff"})
+                if self.error_response is not None:
+                    try:
+                        answer = self.error_response(scope, raised)
+                    except Exception:
+                        self.logger.warning("building the error's answer failed", exc_info=True)
+                await answer(scope, receive, send_with_id)
             raise
         finally:
             duration_ms = (time.perf_counter() - start) * 1000

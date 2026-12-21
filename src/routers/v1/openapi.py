@@ -46,6 +46,17 @@ class ErrorResponse(BaseModel):
         None, description="`catalog_pending`: the job bringing what is missing; follow it with `job_get`.")
     retry_after: Optional[int] = Field(
         None, description="Every 429: the seconds to wait, as the `Retry-After` header says.", ge=1)
+    # What every error says of itself (d-7985ee-4a7337).
+    request_id: Optional[str] = Field(
+        None, description="The request's id, as its `X-Request-ID` header: quote it to an operator, who finds the "
+                          "error by it.")
+    error_type: Optional[str] = Field(
+        None, description="`internal_error` that nothing expected: the exception's class, as `KeyError`.")
+    debug: Optional[dict[str, Any]] = Field(
+        None, description="Only for an operator (a session's, or an API key marked as operator), on an unexpected "
+                          "error or an external service's: `traceback`, `causes` (each `type` and `message`), "
+                          "`route` and `method`; for an external service also `service`, `upstream_status` and "
+                          "`raw`. Secrets are redacted.")
 
 
 # Each status: what it means anywhere in /v1, and an example body.

@@ -12,7 +12,9 @@ from fastapi.encoders import jsonable_encoder as _jsonable_encoder
 from fastapi.exceptions import RequestValidationError as _RequestValidationError
 from fastapi.utils import is_body_allowed_for_status_code as _is_body_allowed_for_status_code
 from starlette.exceptions import HTTPException as _StarletteHTTPException
-from starlette.responses import JSONResponse as _JSONResponse, Response as _Response
+from starlette.responses import JSONResponse as _JSONResponse, PlainTextResponse as _PlainTextResponse, Response as _Response
+from src.library.diagnostics import error_debug as _error_debug
+from src.library.logging import request_id as _request_id
 from src.library.resolution import Lock
 
 logger = logging.getLogger("ExceptionsLogger")
@@ -77,6 +79,35 @@ def error_code(error: _StarletteHTTPException) -> str:
     return STATUS_CODES.get(error.status_code, "error")
 
 
+def _is_operator(scope: Any) -> bool:
+    """Whether the request's caller, as its dependency left it on `request.state.actor`, is an operator: a session's,
+    or a key marked as operator (d-7985ee-734fba). Read, never derived again: an error of the authentication itself
+    has no actor, and gets no `debug`."""
+    state = scope.get("state") if isinstance(scope, dict) else None
+    actor = state.get("actor") if isinstance(state, dict) else None
+    return getattr(actor, "is_operator", False) is True
+
+
+def _with_id(body: dict[str, Any]) -> dict[str, Any]:
+    """The body with the request's id (d-7985ee-4a7337), the one of its `X-Request-ID`, when there is one."""
+    rid = _request_id()
+    return {**body, "request_id": rid} if rid else body
+
+
+def unexpected_error_response(scope: Any, error: BaseException) -> _Response:
+    """The answer to an exception no handler answered, for `RequestIdMiddleware`: on `/v1`, JSON that says its type
+    (`detail` «Unexpected error: <type>», `code` `internal_error`, `error_type`) and, for an operator, the `debug`
+    (d-7985ee-4a7337); elsewhere (the panel) the plain text it always was."""
+    headers = {"X-Content-Type-Options": "nosniff"}
+    if not str(scope.get("path", "")).startswith("/v1"):
+        return _PlainTextResponse("Internal Server Error", status_code=500, headers=headers)
+    kind = type(error).__name__
+    body = _with_id({"detail": f"Unexpected error: {kind}", "code": "internal_error", "error_type": kind})
+    if _is_operator(scope):
+        body["debug"] = _error_debug(error, scope)
+    return _JSONResponse(body, status_code=500, headers=headers)
+
+
 async def http_error_handler(request: _Request, exc: Exception) -> _Response:
     """FastAPI's handler for an HTTPException, with the `code` next to the `detail`."""
     if not isinstance(exc, _StarletteHTTPException):
@@ -95,15 +126,17 @@ async def http_error_handler(request: _Request, exc: Exception) -> _Response:
         # The same wait in the body, for a client that reads only the body (T8); a date stays only in the header.
         extra = {**extra, "retry_after": int(headers["Retry-After"])}
     # The data never replaces the detail or the code.
-    return _JSONResponse({**_jsonable_encoder(extra), "detail": exc.detail, "code": error_code(exc)},
-                        status_code=exc.status_code, headers=headers)
+    body = _with_id({**_jsonable_encoder(extra), "detail": exc.detail, "code": error_code(exc)})
+    if isinstance(exc, UpstreamError) and _is_operator(request.scope):
+        body["debug"] = _error_debug(exc, request.scope)
+    return _JSONResponse(body, status_code=exc.status_code, headers=headers)
 
 
 async def validation_error_handler(request: _Request, exc: Exception) -> _Response:
     """FastAPI's handler for a request that fails validation, with `code: invalid_request`."""
     if not isinstance(exc, _RequestValidationError):
         raise exc
-    return _JSONResponse({"detail": _jsonable_encoder(exc.errors()), "code": INVALID_REQUEST}, status_code=422)
+    return _JSONResponse(_with_id({"detail": _jsonable_encoder(exc.errors()), "code": INVALID_REQUEST}), status_code=422)
 
 
 def add_error_handlers(app: _FastAPI) -> None:

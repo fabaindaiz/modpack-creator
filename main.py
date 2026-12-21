@@ -103,7 +103,7 @@ app = FastAPI(title="Modpack Creator API",
               lifespan=lifespan)
 # Every error answers {detail, code} (d-7985ee-ca8f3c). At import: the handlers are fixed when the app first
 # starts, before the lifespan mounts /v1.
-from src.exceptions import add_error_handlers
+from src.exceptions import add_error_handlers, unexpected_error_response
 add_error_handlers(app)
 # Mounted at import: it needs nothing the lifespan sets up, and has no session (i-7985ee-90f944).
 app.include_router(health.router)
@@ -148,4 +148,4 @@ app.add_middleware(SameOriginMiddleware)
 app.add_middleware(SecurityHeadersMiddleware, exempt_prefixes=csp_exempt_paths(DOCS_PATH, REDOCS_PATH))
 
 # Added last, so it runs first: every request, including the session's 401s, gets an id and a line.
-app.add_middleware(RequestIdMiddleware, on_finish=RECORDER.observe_request)
+app.add_middleware(RequestIdMiddleware, on_finish=RECORDER.observe_request, error_response=unexpected_error_response)

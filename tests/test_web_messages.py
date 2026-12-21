@@ -246,4 +246,6 @@ def test_v1_still_answers_in_english() -> None:
         app.router.routes[:] = routes
         app.dependency_overrides.pop(get_current_actor, None)
     assert response.status_code == 409
-    assert response.json() == {"detail": "Bundle 'b1' has no build", "code": "conflict"}
+    # The request's id rides along (d-7985ee-4a7337); the detail and the code are as they were.
+    assert response.json() == {"detail": "Bundle 'b1' has no build", "code": "conflict",
+                               "request_id": response.headers["X-Request-ID"]}

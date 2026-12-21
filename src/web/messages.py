@@ -39,6 +39,8 @@ MESSAGES: list[tuple[re.Pattern[str], str]] = [
      "Aquí las claves de API están apagadas: pon API_KEYS en «enabled» para usarlas."),
     (re.compile(r"An API key cannot create, revoke or delete API keys: use the panel"),
      "Una clave de API no crea, revoca ni borra claves: hazlo desde el panel."),
+    (re.compile(r"Only an operator can create an operator API key"),
+     "Solo un operador puede crear una clave de operador."),
     (re.compile(r"Creating an API key needs a login from the last 10 minutes: log in again"),
      "Para crear una clave de API hay que haber iniciado sesión hace menos de 10 minutos: vuelve a iniciar sesión."),
     (re.compile(r"You have 10 API keys, revoked and expired ones included: delete one to create another"),

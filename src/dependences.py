@@ -191,11 +191,14 @@ async def get_current_actor(
         keys: ApiKeyService = Depends(Provide[Dependences.apiKeyService]),
         ) -> Actor:
     """The caller of a /v1 request: its API key when it brings `Authorization`, otherwise its session. The panel uses
-    `get_web_actor`, which reads only the session."""
+    `get_web_actor`, which reads only the session. Left on `request.state.actor`, where the error handlers read
+    whether the caller may see an error's `debug` (d-7985ee-4a7337)."""
     keyed = await _key_actor(request, credentials, keys)
     if keyed is not None:
+        request.state.actor = keyed
         return keyed
     actor = _session_actor(request)
     # The requests to Modrinth this request makes count against this user's quota (E4).
     CURRENT_USER.set(f"{actor.iss}|{actor.sub}")
+    request.state.actor = actor
     return actor

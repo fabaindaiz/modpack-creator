@@ -104,7 +104,10 @@ def test_main_serves_the_docs_only_to_a_credential() -> None:
     assert page.status_code == 303 and page.headers["location"] == f"/v1/login?redirect={main.DOCS_PATH}"
     for path in TEXTS:
         answer = c.get(path)
-        assert (answer.status_code, answer.json()) == (401, NOT_AUTHENTICATED), path
+        # With main's middleware the body also carries the request id (d-7985ee-4a7337).
+        body = answer.json()
+        assert (answer.status_code, body.pop("request_id", None)) == (401, answer.headers["X-Request-ID"]), path
+        assert body == NOT_AUTHENTICATED, path
     # REDOCS_PATH is not set in the tests: there is no ReDoc at all, not even FastAPI's.
     assert c.get(REDOCS).status_code == 404
     with_session(c)

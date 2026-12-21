@@ -160,6 +160,39 @@ def _error_text(error: BaseException) -> tuple[str, str]:
     return message, clip_tail(redact(trace), MAX_TRACEBACK)
 
 
+# How many links of an error's chain of causes (`__cause__`, else `__context__`) an operator's `debug` shows.
+MAX_CAUSES = 5
+
+
+def error_causes(error: BaseException, limit: int = MAX_CAUSES) -> list[dict[str, str]]:
+    """The error and what caused it, outermost first: `raise … from` (`__cause__`), else the error being handled
+    when it was raised (`__context__`, unless `from None` suppressed it). Each message redacted and bounded; a cycle
+    stops the walk."""
+    chain: list[dict[str, str]] = []
+    seen: set[int] = set()
+    current: Optional[BaseException] = error
+    while current is not None and id(current) not in seen and len(chain) < limit:
+        seen.add(id(current))
+        chain.append({"type": type(current).__name__, "message": clip(redact(str(current)), MAX_MESSAGE)})
+        current = current.__cause__ if current.__cause__ is not None else \
+            (None if current.__suppress_context__ else current.__context__)
+    return chain
+
+
+def error_debug(error: BaseException, scope: Scope) -> dict[str, Any]:
+    """The full detail of an error, for an operator only (d-7985ee-4a7337): the traceback, redacted and bounded as
+    in the diagnostics; the chain of causes; the route template and method; and, for an external service's error
+    (`UpstreamError`), its name, status and raw answer, redacted and bounded."""
+    _, trace = _error_text(error)
+    debug: dict[str, Any] = {"traceback": trace, "causes": error_causes(error), "route": route_of(scope),
+                             "method": str(scope.get("method", ""))}
+    service, status, raw = (getattr(error, name, None) for name in ("service", "upstream_status", "raw"))
+    if isinstance(service, str) and isinstance(status, int):
+        debug |= {"service": service, "upstream_status": status,
+                  "raw": clip(redact(raw if isinstance(raw, str) else ""), MAX_MESSAGE)}
+    return debug
+
+
 class DiagnosticsRecorder:
     """The events not yet written, in a bounded buffer, and the task that writes them."""
     def __init__(self, key: Optional[bytes] = None, clock: Callable[[], datetime] = utcnow,
