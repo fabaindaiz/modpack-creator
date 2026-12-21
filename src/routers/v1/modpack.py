@@ -126,7 +126,7 @@ async def bundle_update(
     `replacements` a null leaves that dependency out of the resolution; a replacement acts on dependencies only, so a
     mod the pack asked for is taken out with `project_remove`. Needs a session, or an API key with edit in Modpacks that reaches this
     modpack. A pin older than the mod's floor (the build in force, a linked server) is a 409 `downgrade_refused` unless
-    `confirm_downgrade=true`. No API key changes the loader, the Minecraft version, a loader version already set or the
+    `confirm_downgrade=true`. Unless marked as operator, no API key changes the loader, the Minecraft version, a loader version already set or the
     bridges, confirms a step back, or makes client-only a mod that runs: each is a 403 `dangerous_action`."""
     response = await modpack.bundle_update(bundle_id=id, patch=bundle, actor=actor, confirm_downgrade=confirm_downgrade)
     return response
@@ -153,7 +153,7 @@ async def bundle_via(
         ):
     """Move a mod between its native versions and those it runs through its bridge (batch C, d-7985ee-7e602f). Needs
     a session, or an API key with edit in Modpacks that reaches this modpack. Without `confirm_via=true` it is a 409
-    `via_change_refused` that describes the change, and nothing is written. No API key confirms it (403
+    `via_change_refused` that describes the change, and nothing is written. Unless marked as operator, no API key confirms it (403
     `dangerous_action`): a mod's config or the world's data may not carry over. Safe to repeat: it sets the mod's
     way, and setting the same way again changes nothing."""
     return await modpack.via_set(id, change.project_id, change.native, actor, confirm=confirm_via)
@@ -210,7 +210,7 @@ async def pack_replace(
         actor: Actor = Depends(get_current_actor)
         ):
     """Replace what the modpack brings (origin `pack`) with these projects, by slug or id; what the admin added by
-    hand stays. Needs a session, or an API key with edit in Modpacks that reaches this modpack. No API key removes this
+    hand stays. Needs a session, or an API key with edit in Modpacks that reaches this modpack. Unless marked as operator, no API key removes this
     way a mod the build in force or a linked server runs, or one of an active bridge (403 `dangerous_action`)."""
     return await modpack.pack_replace(bundle_id=id, refs=refs, actor=actor)
 
@@ -224,7 +224,7 @@ async def project_remove(
         actor: Actor = Depends(get_current_actor)
         ):
     """Remove one mod from the modpack and answer the mods that remain. Needs a session, or an API key with edit in
-    Modpacks that reaches this modpack. No API key removes a mod the build in force or a linked server runs, or one of
+    Modpacks that reaches this modpack. Unless marked as operator, no API key removes a mod the build in force or a linked server runs, or one of
     an active bridge (403 `dangerous_action`); a mod never built is open to a key."""
     return (await modpack.project_remove(bundle_id=id, project_id=project_id, actor=actor)).projects
 
@@ -445,7 +445,7 @@ async def build_approve(
         ):
     """Approve a test build (O8 B1): latest moves to it if it is the newest, and with `recommend=true` the recommended
     too; `recommended` says whether it is the recommended after the call. Needs a session, or an API key with edit in
-    Publish builds that reaches this modpack. No API key recommends a build older than the one in force (403
+    Publish builds that reaches this modpack. Unless marked as operator, no API key recommends a build older than the one in force (403
     `dangerous_action`). Safe to repeat: a second approval changes nothing and answers `approved` false."""
     return await modpack.build_approve(bundle_id=id, number=number, actor=actor, recommend=recommend)
 
@@ -496,7 +496,7 @@ async def build_recommend(
         actor: Actor = Depends(get_current_actor)
         ):
     """Point the modpack's recommended build at this one; going back is pointing at an older one. Needs a session, or
-    an API key with edit in Publish builds that reaches this modpack. No API key points it at a build older than the
+    an API key with edit in Publish builds that reaches this modpack. Unless marked as operator, no API key points it at a build older than the
     one in force (403 `dangerous_action`), and nothing is installed on a server."""
     return await modpack.build_recommend(bundle_id=id, number=number, actor=actor)
 

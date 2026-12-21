@@ -57,7 +57,7 @@ tags_metadata = [
         "name": "knowledge",
         "description": "The knowledge base: mods that fail together, or one version alone, seen in some modpacks. "
                        "Reading needs the **Knowledge** area at read and marking or editing at edit. Confirming or "
-                       "rejecting an entry is the operator's, so no API key does it.",
+                       "rejecting an entry is the operator's: only an API key marked as operator does it.",
     },
     {
         "name": "modrinth",
@@ -67,9 +67,9 @@ tags_metadata = [
     {
         "name": "pterodactyl",
         "description": "Servers: the Pterodactyl servers of the panel, their scans and how they compare with a build "
-                       "(the **Servers** area, read only). No API key writes to a server, lists its files, or queues "
-                       "a scan, an import, an update or a rollback, whatever its permissions: those are the "
-                       "panel's, and updating or rolling back is the operator's.",
+                       "(the **Servers** area, read only). Unless marked as operator, no API key writes to a "
+                       "server, lists its files, or queues a scan, an import, an update or a rollback, whatever its "
+                       "permissions: those are the panel's, and updating or rolling back is the operator's.",
     },
     {
         "name": "jobs",

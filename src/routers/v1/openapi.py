@@ -75,16 +75,16 @@ DEFAULTS: dict[int, tuple[str, dict[str, str]]] = {
           {"detail": "Request has failed with timeout error: Modrinth", "code": "upstream_error"}),
 }
 
-# The 403 of an action only the operator role does: a key is never an operator (d-7985ee-4c05dc).
-OPERATOR_403 = ("The operator role is missing (`forbidden`): an API key never has it, whatever its permissions; or a "
-                "write sent from another origin (`cross_origin`).")
-# The 403 of an action no key does (d-7985ee-8b8143, d-7985ee-658aa9).
-CLOSED_403 = ("Any API key, whatever its permissions (`insufficient_scope`); or a write sent from another origin "
-              "(`cross_origin`).")
-# The 403 of a route that may be dangerous for a key (d-7985ee-a6964a, d-7985ee-058658).
+# The 403 of an action only the operator role does: a key has it only when marked as operator (d-7985ee-8c565a).
+OPERATOR_403 = ("The operator role is missing (`forbidden`): an API key has it only when it was marked as operator and "
+                "its owner still is one; or a write sent from another origin (`cross_origin`).")
+# The 403 of an action no key does but an operator key (d-7985ee-8b8143, d-7985ee-658aa9, d-7985ee-734fba).
+CLOSED_403 = ("An API key not marked as operator, whatever its permissions (`insufficient_scope`); or a write sent "
+              "from another origin (`cross_origin`).")
+# The 403 of a route that may be dangerous for a key (d-7985ee-a6964a, d-7985ee-058658, d-7985ee-ac53bb).
 DANGEROUS_403 = ("An API key without the area or level it needs (`insufficient_scope`); a dangerous change, which no "
-                 "key makes whatever its permissions and the panel keeps (`dangerous_action`); or a write sent from "
-                 "another origin (`cross_origin`).")
+                 "key makes unless it is marked as operator, and then only with the action's confirm "
+                 "(`dangerous_action`); or a write sent from another origin (`cross_origin`).")
 
 
 # The limit of an API key holds on every operation (`src/library/auth/rate.py`), so every one documents its 429: this

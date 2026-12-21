@@ -53,8 +53,8 @@ async def server_create(
         actor: Actor = Depends(get_current_actor)
         ):
     """
-    Register a server of the Pterodactyl panel here, by its uuid, as the panel describes it now. Needs a session: no
-    API key does it, whatever its permissions (403 `insufficient_scope`). It reads the panel and writes nothing to the
+    Register a server of the Pterodactyl panel here, by its uuid, as the panel describes it now. Needs a session or
+    an API key marked as operator: no other API key does it, whatever its permissions (403 `insufficient_scope`). It reads the panel and writes nothing to the
     server; linking it to a modpack is `server_link_bundle`. Not safe to repeat: each request registers the server
     again, so after a lost answer look for it with `server_find` first.
     """
@@ -73,7 +73,8 @@ async def server_update(
         ):
     """
     Refresh a registered server with what the Pterodactyl panel says of it now, keeping the modpack it is linked to.
-    Needs a session: no API key does it, whatever its permissions (403 `insufficient_scope`). It reads the panel and
+    Needs a session or an API key marked as operator: no other API key does it, whatever its permissions (403
+    `insufficient_scope`). It reads the panel and
     writes nothing to the server.
     """
     response = await pterodactylService.server_update(server_id=server_id, actor=actor)
@@ -101,8 +102,8 @@ async def server_files_get_id(
         pterodactylService: PterodactylService = Depends(Provide[Dependences.pterodactylService]),
         actor: Actor = Depends(get_current_actor)
         ):
-    """The files of a directory of the server, asked of the Pterodactyl panel now. Needs a session: no API key lists a
-    server's files, whatever its permissions (403 `insufficient_scope`, d-7985ee-658aa9). It lists only: it reads no
+    """The files of a directory of the server, asked of the Pterodactyl panel now. Needs a session or an API key
+    marked as operator: no other API key lists a server's files, whatever its permissions (403 `insufficient_scope`, d-7985ee-658aa9). It lists only: it reads no
     file's content and changes none."""
     response = await pterodactylService.server_files(id, directory, actor=actor)
     return response
@@ -118,8 +119,8 @@ async def server_link_bundle(
         actor: Actor = Depends(get_current_actor)
         ):
     """Link the server to the modpack it runs, or unlink it with an empty `bundle_id`: scans are compared with it by
-    default, and its versions become floors of that modpack. Needs a session with the operator role; no API key
-    reaches it, since a key is never an operator. Nothing is installed on the server."""
+    default, and its versions become floors of that modpack. Needs the operator role: a session's, or an API key marked as operator
+    (d-7985ee-734fba). Nothing is installed on the server."""
     return await pterodactylService.server_link_bundle(id, bundle_id, actor=actor)
 
 @router.post("/server/{id}/import", response_model=Job, status_code=202, responses={**accepted_202(), **errors(
@@ -136,8 +137,8 @@ async def server_import(
         ):
     """
     Queue the server's import (T1, U5/S7): it scans, then brings into its modpack the jars the modpack does not
-    explain, by hash as the admin's, by metadata as candidates to confirm, the rest as local files. Needs a session
-    with the operator role; no API key reaches it, since a key is never an operator. Nothing is written to the
+    explain, by hash as the admin's, by metadata as candidates to confirm, the rest as local files. Needs the operator role: a session's, or an API key marked as operator
+    (d-7985ee-734fba). Nothing is written to the
     server. Not safe to repeat: while its job is active, asking again answers that job, but once it ended asking again
     queues another import; read the job first.
     """
@@ -155,7 +156,7 @@ async def server_import_confirm(
         actor: Actor = Depends(get_current_actor)
         ):
     """Confirm that a jar of the server, found by an import, is this Modrinth project, and answer the modpack's mods.
-    Needs a session with the operator role; no API key reaches it, since a key is never an operator. It changes the
+    Needs the operator role: a session's, or an API key marked as operator (d-7985ee-734fba). It changes the
     modpack, never the server. Safe to repeat: a project or jar the modpack already has is not added twice."""
     return await pterodactylService.import_confirm(id, path, project_id, actor=actor)
 
@@ -169,8 +170,8 @@ async def server_import_local(
         actor: Actor = Depends(get_current_actor)
         ):
     """Keep a jar of the server as a local file of its modpack (a jar not on Modrinth, known by its hash), and answer
-    the modpack's local files. Needs a session with the operator role; no API key reaches it, since a key is never an
-    operator. A local file stays on the server and never goes into a .mrpack. Safe to repeat: a jar the modpack
+    the modpack's local files. Needs the operator role: a session's, or an API key marked as operator
+    (d-7985ee-734fba). A local file stays on the server and never goes into a .mrpack. Safe to repeat: a jar the modpack
     already keeps, by its hash, is not added twice."""
     return await pterodactylService.import_local(id, path, actor=actor)
 
@@ -189,8 +190,8 @@ async def server_update_build(
         actor: Actor = Depends(get_current_actor)
         ):
     """
-    Queue an update of the server to a build of its modpack; follow it with `job_get`. Needs a session with the
-    operator role; no API key reaches it, since a key is never an operator. It is a dry run unless `dry_run=false`,
+    Queue an update of the server to a build of its modpack; follow it with `job_get`. Needs the operator role: a session's, or an API key marked as operator
+    (d-7985ee-734fba). It is a dry run unless `dry_run=false`,
     and even then nothing is written unless the installation enables Pterodactyl writes (`PTERODACTYL_WRITES`). Not
     safe to repeat: while the server has an active job asking again is a 409, but once it ended each request runs
     another update, so follow the first with `job_get`.
@@ -213,8 +214,8 @@ async def server_rollback(
         actor: Actor = Depends(get_current_actor)
         ):
     """Queue undoing a failed update: `A` brings the old jars back, `B` restores the backup taken before it (losing
-    what was played since). Needs a session with the operator role; no API key reaches it, since a key is never an
-    operator. It is never automatic, and it writes only if Pterodactyl writes are enabled. Not safe to repeat: while
+    what was played since). Needs the operator role: a session's, or an API key marked as operator
+    (d-7985ee-734fba). It is never automatic, and it writes only if Pterodactyl writes are enabled. Not safe to repeat: while
     the server has an active job asking again is a 409, but once it ended each request rolls back again, so follow
     the first with `job_get`."""
     return accepted(await updates.enqueue_rollback(id, update, mode, actor=actor), response)
@@ -236,8 +237,8 @@ async def server_scan(
     """
     Queue a scan of a directory of the server (which jars it has, and which Modrinth version each is), as
     `server_scan_job` does: 202 with the `server_scan` job; poll `job_get`, then `server_scan_latest` for the result.
-    Needs a session: no API key queues a scan, whatever its permissions (403 `insufficient_scope`). It only reads the
-    server; until 0.3.2 this answered the scan itself, made inside the request (O6). Safe to repeat: while the
+    Needs a session or an API key marked as operator: no other API key queues a scan, whatever its permissions (403
+    `insufficient_scope`). It only reads the server; it once answered the scan itself, made inside the request (O6). Safe to repeat: while the
     server has an active job asking again is a 409, and a later scan reads the server again and is kept as the
     newest of its scans.
     """
@@ -258,7 +259,8 @@ async def server_scan_job(
         ):
     """
     Queue a scan of the server's mods, run by the job worker: 202 with the `server_scan` job; poll `job_get`. Needs a
-    session: no API key queues a scan, whatever its permissions (403 `insufficient_scope`). It only reads the server.
+    session or an API key marked as operator: no other API key queues a scan, whatever its permissions (403
+    `insufficient_scope`). It only reads the server.
     Safe to repeat: while the server has an active job asking again is a 409, and a later scan reads the server
     again and is kept as the newest of its scans.
     """

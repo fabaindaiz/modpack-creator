@@ -4,8 +4,8 @@ plan; d-7985ee-949803, 167102, 8b8143, 658aa9, ea4bd5).
 The routes are discovered, not listed: the real routes of `/v1`, and for each one the service methods its body
 calls, resolved by type (the receiver is a parameter of the endpoint annotated with a service class), so
 `notes.get` is `NoteService.get` and never another class's `get`. Every one of those methods is marked with
-`key_area` or `key_closed` (`KEY_METHODS`) or is an operator's (`OPERATOR_METHODS`: a key is never an operator,
-d-7985ee-4c05dc), or the route is in `UNMARKED_ROUTES` with its reason.
+`key_area` or `key_closed` (`KEY_METHODS`) or is an operator's (`OPERATOR_METHODS`: only a key marked as operator
+is one, d-7985ee-8c565a), or the route is in `UNMARKED_ROUTES` with its reason.
 
 Then each route is sent, with a key's `Actor` in place of the session's:
 - a key with no permission at all gets 403 on every route, before the base is touched: the tests open no
@@ -263,8 +263,8 @@ def test_a_key_limited_to_pack_a_gets_404_on_every_route_of_pack_b() -> None:
     assert {k: v for k, v in created.items() if v != (403, "insufficient_scope")} == {}
 
 
-def test_no_key_reaches_a_pterodactyl_write(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Risk 1 of the plan (d-7985ee-4c05dc as qualified by 8b8143): with every area at its highest, every write
+def test_no_unmarked_key_reaches_a_pterodactyl_write(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Risk 1 of the plan (d-7985ee-8b8143; since d-7985ee-734fba, for a key not marked as operator): with every area at its highest, every write
     of /v1/server… is a 403 and nothing calls `PterodactylAPI._write`; the files of a server too (658aa9)."""
     from src.library.api.client.pterodactyl import PterodactylAPI
 
@@ -285,6 +285,30 @@ def test_no_key_reaches_a_pterodactyl_write(monkeypatch: pytest.MonkeyPatch) -> 
     assert len(result) == 11
     assert {k: v for k, v in result.items() if v[0] != 403} == {}
     assert writes == []
+
+
+def test_a_key_marked_as_operator_passes_every_operator_and_closed_route(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The other side of the sweep (d-7985ee-734fba): a key marked as operator, whose owner still is one, gets past
+    the role and the closed check of every route an unmarked key is refused; nothing writes to Pterodactyl, since the
+    gate stays off (`PTERODACTYL_WRITES`), and the routes answer whatever their doubles make them answer, never the
+    403 of the role or of a closed action."""
+    from src.library.auth.roles import OPERATOR_METHODS
+    from src.library.auth.scopes import KEY_METHODS
+
+    monkeypatch.delenv("PTERODACTYL_WRITES", raising=False)
+    closed = {name for name, rule in KEY_METHODS.items() if rule.level is None}
+    chosen = [r for r in swept(app()) if r.calls & (OPERATOR_METHODS | closed)]
+    assert len(chosen) >= 12, "the sweep found fewer operator or closed routes than exist: discovery broke"
+    operator = Actor(iss="https://idp.test", sub="op-1", name="Olga Operator",
+                     groups=frozenset({"modpack-admins", "modpack-operators"}), is_operator=True,
+                     key=ActorKey(id="k1", name="op", permissions=NOTHING, all_packs=True, bundle_ids=frozenset(),
+                                  operator=True))
+    result = answers(operator, chosen)
+    refused = {k: v for k, v in result.items() if v in ((403, "forbidden"), (403, "insufficient_scope"))}
+    assert refused == {}
+    # The same key unmarked is refused on each of them, as before.
+    unmarked = answers(key_actor(NOTHING), chosen)
+    assert {k: v for k, v in unmarked.items() if v[0] != 403} == {}
 
 
 def test_the_sweep_resolves_a_call_by_the_receivers_class() -> None:

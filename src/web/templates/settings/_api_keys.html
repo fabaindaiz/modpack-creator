@@ -84,7 +84,15 @@
         <input id="api-key-expires-on" name="expires_on" type="date" min="{{ today }}" class="{{ FIELD }}">
       </div>
     </div>
-    <p class="text-xs text-muted">Una clave nunca es de operador ni escribe en un servidor. Puedes tener hasta {{ cap }}, contando las revocadas y las caducadas.</p>
+    {% if actor.is_operator %}
+    <div>
+      <label class="touch-target flex w-fit cursor-pointer items-center gap-2 text-sm font-medium"><input type="checkbox" name="operator" value="true" aria-describedby="api-key-operator-hint"> De operador</label>
+      <p id="api-key-operator-hint" class="mt-1 text-xs text-muted">Hace lo mismo que tú como operador: instalar y deshacer en los servidores, importarlos y confirmar acciones peligrosas. Márcala solo si la clave lo necesita.</p>
+    </div>
+    <p class="text-xs text-muted">Sin marcar, una clave no es de operador ni escribe en un servidor. Puedes tener hasta {{ cap }}, contando las revocadas y las caducadas.</p>
+    {% else %}
+    <p class="text-xs text-muted">Una clave no es de operador ni escribe en un servidor. Puedes tener hasta {{ cap }}, contando las revocadas y las caducadas.</p>
+    {% endif %}
     {{ ui.button("Crear la clave", type="submit") }}
   </form>
   {% endif %}
@@ -100,6 +108,7 @@
     <td data-label="Nombre" class="font-medium">{{ key.name }}</td>
     <td data-label="Comienza con" class="font-mono text-xs">{{ key.prefix }}…</td>
     <td data-label="Permisos">
+      {% if key.operator %}<p class="mb-1">{{ ui.badge("Operador", "warning") }}</p>{% endif %}
       {% if row.permissions %}
       <ul class="space-y-0.5 text-xs">{% for label, level in row.permissions %}<li>{{ label }}: {{ level }}</li>{% endfor %}</ul>
       {% else %}<span class="text-xs text-muted">Ninguno</span>{% endif %}

@@ -139,6 +139,7 @@ async def api_key_create(
         bundle_ids: Annotated[Optional[list[str]], Form()] = None,
         expires: Annotated[Literal["7", "30", "90", "365", "date"], Form()] = "30",
         expires_on: Annotated[Optional[date], Form()] = None,
+        operator: Annotated[bool, Form()] = False,
         actor: Actor = Depends(get_web_actor),
         apiKeyService: ApiKeyService = Depends(Provide[Dependences.apiKeyService]),
         modpackService: ModpackService = Depends(Provide[Dependences.modpackService])):
@@ -151,7 +152,7 @@ async def api_key_create(
             actor, name=name, permissions=permissions, login_at=auth_time_of(request.session),
             all_packs=scope == "all", bundle_ids=bundle_ids or (),
             expires_in_days=None if expires == "date" else int(expires),
-            expires_on=expires_on if expires == "date" else None)
+            expires_on=expires_on if expires == "date" else None, operator=operator)
     except HTTPException as error:
         if error_code(error) == "recent_login_required":
             return _relogin(request)

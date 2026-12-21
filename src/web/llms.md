@@ -10,11 +10,13 @@ Every error answers JSON with two fields: `{"detail": "...", "code": "..."}`. `d
 `code` is stable and is what code should branch on: see [Errors](#errors). Every document answers its id as `_id`.
 
 A key can do only what its owner gave it, area by area (none, read, or read and edit), and may be limited to some
-modpacks: a modpack outside its reach answers 404 and does not appear in lists. A key is never an operator, and it
+modpacks: a modpack outside its reach answers 404 and does not appear in lists. A key is not an operator and
 never does anything dangerous: confirming a downgrade (`confirm_downgrade`), changing a mod's route between native
 and bridged (`confirm_via`), changing a modpack's loader or Minecraft version, adding or removing a bridge
 (`secondary_loaders`), or moving the recommended build back. Those answer 403 `dangerous_action` and change
-nothing; a person does them in the panel.
+nothing; a person does them in the panel. The exception is a key an operator marked as operator when creating it,
+while its owner still is one: it does what an operator does in the panel (updating, rolling back, importing and
+linking servers), and a dangerous action with its explicit confirm, as the panel asks.
 
 Long work runs as a job: the request answers 202 with the job, and you poll the job until its `status` is final
 (see [Jobs](#jobs)).

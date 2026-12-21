@@ -181,8 +181,8 @@ async def knowledge_status(
         knowledge: KnowledgeService = Depends(Provide[Dependences.knowledgeService]),
         actor: Actor = Depends(get_current_actor)
         ):
-    """Confirm or reject an entry, or send it back to suspicion, from the revision read (`rev`). Needs a session with
-    the operator role; no API key reaches it, since a key is never an operator. It only changes how the entry warns:
+    """Confirm or reject an entry, or send it back to suspicion, from the revision read (`rev`). Needs the operator role: a session's, or an API key marked as operator
+    (d-7985ee-734fba). It only changes how the entry warns:
     no modpack or resolution changes. Safe to repeat: the first request changes the revision, so a second with the
     same `rev` is a 409 that writes nothing."""
     return await knowledge.issue_status(issue_id, rev, status, actor)

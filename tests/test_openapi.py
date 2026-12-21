@@ -413,7 +413,8 @@ def test_every_tag_in_use_is_described_and_none_is_stale() -> None:
 
 def test_each_description_names_the_area_and_level_a_key_needs() -> None:
     """The «Needs …» sentence names exactly the areas `KEY_METHODS` gives the methods the endpoint calls, with the
-    level; an operator's or a closed action says that no key reaches it; a route no method marks takes any key."""
+    level; an operator's or a closed action says that only a key marked as operator reaches it (d-7985ee-734fba); a
+    route no method marks takes any key."""
     from src.library.auth.roles import OPERATOR_METHODS
     from src.library.auth.scopes import AREA_NAMES, KEY_METHODS
 
@@ -429,10 +430,10 @@ def test_each_description_names_the_area_and_level_a_key_needs() -> None:
         calls = service_calls(context.endpoint)
         rules = [KEY_METHODS[c] for c in calls if c in KEY_METHODS]
         if any(c in OPERATOR_METHODS for c in calls):
-            if "operator role" not in needs or "no API key" not in needs or named:
+            if "operator role" not in needs or "marked as operator" not in needs or named:
                 wrong[op_id] = needs
         elif any(rule.level is None for rule in rules):
-            if "no API key" not in needs or named:
+            if "marked as operator" not in needs or "no other API key" not in needs or named:
                 wrong[op_id] = needs
         elif rules:
             areas = {AREA_NAMES[a] for rule in rules for a in rule.areas}
