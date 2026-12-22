@@ -13,7 +13,7 @@ from starlette.responses import PlainTextResponse, Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 _request_id: ContextVar[Optional[str]] = ContextVar("request_id", default=None)
-# An incoming id is kept only if it cannot break a log line or a header.
+# An incoming id (the proxy's) is logged beside ours only if it cannot break a log line (i-7985ee-7e0de9).
 SAFE_ID = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 # LogRecord's own attributes; anything else on a record is an `extra` field, logged as is.
 _RECORD_FIELDS = set(vars(logging.LogRecord("", 0, "", 0, "", None, None))) | {"message", "asctime", "color_message"}

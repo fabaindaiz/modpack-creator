@@ -1089,6 +1089,14 @@ concurrente puede pisar el cuerpo de otro (por lectura, sin reproducir).
 - **Sigue:** marcar también los avisos de `_notice_response` y exigir la marca en esa rama.
 - **Origen:** la segunda ronda de revisión de M2 (s-7985ee-0f3db3).
 
+### La página HTML 403 o 429 de un proxy en el aviso — Planeada, menor (2026-12-22) · i-7985ee-9166b6
+- **Qué:** desde i-7985ee-ee5592, `app.js` exige la marca `X-Panel-Notice` para insertar un 502, 503 o 504; un 403 o
+  un 429 en HTML entra sin ella, así que la página propia de un proxy con esos códigos todavía se inserta como aviso.
+  La CSP limita el daño.
+- **Sigue:** confirmar que toda respuesta 4xx en HTML del panel pasa por `_notice_response` (o se marca), y exigir la
+  marca para todo `NOTICE_STATUSES`.
+- **Origen:** la revisión en contexto limpio de s-7985ee-f53645.
+
 ### Errores que dicen qué pasó — Hecha (2026-12-21) · i-7985ee-5ccf45
 - **Qué:** todo error trae a cualquier usuario una versión reducida (frase, `code`, tipo, `request_id`), y al operador
   el detalle completo (traceback, causas, la respuesta del servicio externo), también en los trabajos fallidos y

@@ -5,6 +5,55 @@ introducción. Los commits de este repositorio fueron `wip` sin cuerpo: el *por 
 no quedaba en ninguna parte, y una sesión no ve lo que otra aprendió. La referencia del formato
 está al final del archivo, para que nada entre este párrafo y la primera entrada capture texto.
 
+## 2026-12-22 · s-7985ee-f53645 — Textos aprobados y tres pendientes menores de la revisión de errores
+
+**Qué.** El dueño aprobó sin cambios los textos nuevos de las claves de operador y de los errores (d-7985ee-89b150). Después,
+tres pendientes menores que dejó la revisión de M2:
+- un 502, 503 o 504 en HTML entra a los avisos solo con la marca del panel, `X-Panel-Notice` (i-7985ee-ee5592);
+- el servidor acuña siempre el id de petición, y el que trae la petición va al log como `upstream_request_id`
+  (i-7985ee-7e0de9, d-7985ee-cb1382);
+- los tests que dependían del orden (i-7985ee-ae87ec).
+
+**Áreas.** `src/web/__init__.py`, `src/web/static/app.js`, `src/library/logging.py`, `tests/conftest.py`,
+`tests/test_web_base.py`, `tests/test_logging.py`, `docs/`.
+
+**Por qué.** El dueño: «Apruebo los textos, continua».
+
+**Arquitectura.** ✅ Cumple.
+
+**Qué salió mal en el camino.**
+- Un comando empezó con `cat > /dev/null;`, que espera stdin, y quedó colgado hasta que lo detuve. El hook contra stdin
+  solo mira heredocs.
+- Un heredoc lo rechazó el hook, como debe ser.
+
+**Qué quedó sin hacer.**
+- `job_get` con una clave sin el área de lectura de su propio trabajo (i-7985ee-fbe0d3): sigue diferido, con el
+  motivo que ya tenía el roadmap.
+- La página 403 o 429 de un proxy en el aviso (i-7985ee-9166b6).
+
+**Desvío del plan.** i-7985ee-7e0de9 pedía confiar en el encabezado solo si venía de `FORWARDED_ALLOW_IPS`. No se puede:
+uvicorn reescribe el cliente antes de que la app lo vea. Se acuña siempre y el entrante va al log (d-7985ee-cb1382).
+
+**No verificado.** Un proxy real que responda 502 con su propia página, y el log del proxy cruzado con
+`upstream_request_id`.
+
+**Medido.** —
+
+**Tarjetas y chequeos.** El gate completo pasó (3391 tests, exit 0). TESTMONGO
+
+**Revisión.** Un agente en contexto limpio revisó afafc85..f0dee8f. No hubo hallazgos importantes y sí dos menores.
+
+| Finding | Severity | Destination |
+|---|---|---|
+| a proxy's HTML 403 or 429 page still lands in the notices | minor | roadmap i-7985ee-9166b6 |
+| the comment over `SAFE_ID` still says the incoming id is kept | minor | fixed in the commit after f0dee8f |
+
+**Aprendido.**
+- Local: un `setup()` que otro archivo de tests importa no trae su fixture de limpieza. Ahora la limpieza vive en
+  `tests/conftest.py`.
+- General: un comando que lee stdin sin heredoc (`cat > archivo` sin entrada) cuelga igual, y el hook no lo ve.
+  Captured: este registro.
+
 ## 2026-12-21 · s-7985ee-0f3db3 — Claves de operador y errores que dicen qué pasó: el plan corrido solo
 
 **Qué.** El dueño dijo «continua» sobre el plan `docs/superpowers/plans/2026-12-21-claves-operador-y-errores.md`, y
