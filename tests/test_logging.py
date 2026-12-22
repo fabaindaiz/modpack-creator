@@ -1,6 +1,6 @@
 """Logs en JSON con el request_id de cada request (i-7985ee-90f944).
 
-Cada request lleva un id: el que manda el proxy en `X-Request-ID` si es seguro, o uno nuevo. Se
+Cada request lleva un id que acuña el servidor; el `X-Request-ID` seguro del proxy va a su línea de log. Se
 devuelve en la respuesta y aparece en toda línea de log escrita mientras se atiende, para seguir
 un request de punta a punta. La línea del request no incluye la query: puede llevar datos del
 login.
@@ -55,11 +55,20 @@ def test_every_line_of_a_request_carries_its_id_and_the_response_returns_it() ->
     assert "secret-login-code" not in json.dumps(collect.lines)
 
 
-def test_a_safe_incoming_id_is_kept_and_an_unsafe_one_is_replaced() -> None:
-    client, _ = app_with_logs()
-    assert client.get("/work", headers={"X-Request-ID": "proxy-abc_123"}).headers["X-Request-ID"] == "proxy-abc_123"
+def test_the_server_always_mints_the_id_and_logs_a_safe_incoming_one_beside_it() -> None:
+    """i-7985ee-7e0de9: an operator finds an error by its id, so a client never chooses it (it could add its events to
+    another request's trail). A safe incoming `X-Request-ID` (the proxy's) goes to the request's log line as
+    `upstream_request_id`, to match the proxy's log; an unsafe one is dropped."""
+    client, collect = app_with_logs()
+    response = client.get("/work", headers={"X-Request-ID": "proxy-abc_123"})
+    rid = response.headers["X-Request-ID"]
+    assert rid != "proxy-abc_123" and len(rid) == 32 and response.json() == {"request_id": rid}
+    done = collect.lines[-1]
+    assert (done["request_id"], done["upstream_request_id"]) == (rid, "proxy-abc_123")
     for unsafe in ("x" * 200, "evil\nINJECTED", "a b"):
+        collect.lines.clear()
         assert client.get("/work", headers={"X-Request-ID": unsafe}).headers["X-Request-ID"] != unsafe
+        assert "upstream_request_id" not in collect.lines[-1]
 
 
 def test_two_requests_get_different_ids() -> None:
@@ -120,5 +129,5 @@ def test_an_unhandled_error_answers_500_with_the_request_id() -> None:
 
     response = TestClient(app, raise_server_exceptions=False).get("/boom", headers={"X-Request-ID": "abc-123"})
     assert response.status_code == 500
-    assert response.headers["x-request-id"] == "abc-123"
+    assert len(response.headers["x-request-id"]) == 32
     assert response.headers["x-content-type-options"] == "nosniff"

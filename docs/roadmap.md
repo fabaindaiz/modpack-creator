@@ -1070,7 +1070,10 @@ concurrente puede pisar el cuerpo de otro (por lectura, sin reproducir).
   porque toda clave que encola un trabajo tiene, en la práctica, lectura en el área de ese trabajo; si aparece una
   que no, `job_get` mira primero si el trabajo es suyo.
 
-### El id de petición que manda el cliente — Planeada, menor (2026-12-21) · i-7985ee-7e0de9
+### El id de petición que manda el cliente — Hecha (2026-12-22) · i-7985ee-7e0de9
+- **Hecho:** el servidor acuña siempre el id; un `X-Request-ID` seguro que trae la petición va a la línea de log como
+  `upstream_request_id`, para cruzarla con el log del proxy (d-7985ee-cb1382). No se filtró por `FORWARDED_ALLOW_IPS`:
+  uvicorn reescribe el cliente antes de llegar a la app, así que la app no sabe si la petición pasó por el proxy.
 - **Qué:** `RequestIdMiddleware` (`src/library/logging.py`) conserva el `X-Request-ID` que trae una petición si
   cumple `SAFE_ID`. Desde que un operador busca un error por su id (i-7985ee-5ccf45), cualquiera puede sumar sus
   propios eventos al rastro de otra petición. Es ruido, no una fuga: solo un operador lee el rastro.

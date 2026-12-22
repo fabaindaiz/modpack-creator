@@ -55,7 +55,7 @@ def configure_logging(level: str = "INFO") -> None:
     access.propagate = False
 
 class RequestIdMiddleware:
-    """Gives every HTTP request an id (the proxy's X-Request-ID if safe, else a new one), returns
+    """Gives every HTTP request an id (always a new one; a safe incoming X-Request-ID is logged beside it), returns
     it in the response, and logs one line per request: method, path, status and duration. The
     query string is left out: it can carry login data. `on_finish`, when given, is told of every
     request as it ends (scope, status, duration in ms, the exception the app raised or None): the
@@ -74,8 +74,11 @@ class RequestIdMiddleware:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
+        # Always minted here: an operator finds an error by this id, so a client never chooses it (i-7985ee-7e0de9).
+        # A safe incoming one (the proxy's) goes beside it in the request's log line, to match the proxy's log.
         incoming = dict(scope["headers"]).get(b"x-request-id", b"").decode("latin-1")
-        rid = incoming if SAFE_ID.match(incoming) else uuid4().hex
+        upstream = {"upstream_request_id": incoming} if SAFE_ID.match(incoming) else {}
+        rid = uuid4().hex
         token = _request_id.set(rid)
         status = 500
         start = time.perf_counter()
@@ -118,7 +121,7 @@ class RequestIdMiddleware:
             duration_ms = (time.perf_counter() - start) * 1000
             self.logger.info("request", extra={
                 "method": scope["method"], "path": scope["path"], "status": status,
-                "duration_ms": round(duration_ms, 2)})
+                "duration_ms": round(duration_ms, 2), **upstream})
             if self.on_finish is not None:
                 try:
                     self.on_finish(scope, status, duration_ms, error)
