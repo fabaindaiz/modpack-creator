@@ -43,9 +43,7 @@ Note: los dos salen en el próximo parche (d-7985ee-8ff9cd). El corte y el despl
 
 ## The owner's
 
-- [when you like] **Textos nuevos «sin ver»**: la casilla «De operador», la etiqueta «Operador», el aviso de error con
-  tipo e id, «Copiar id», «Ver detalle», «Buscar un error por su id». No detienen nada: entran «sin ver»
-  (d-7985ee-70ee61).
+- [when you like] **Textos nuevos**: aprobados el 2026-12-22 sin cambios (d-7985ee-89b150).
 - [before the release] **Cortar el parche y desplegarlo**: el número y la etiqueta; ninguna tarea espera.
 
 ## Needs, risks and the fresh read

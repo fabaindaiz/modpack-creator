@@ -13,8 +13,7 @@ y tokens, con en qué se apoya (bundle 0.0.30); `close` la compara después con 
 **El 2026-12-21, el plan `docs/superpowers/plans/2026-12-21-claves-operador-y-errores.md` corrido solo** (el dueño:
 «continua»): claves de operador (i-7985ee-fbe0d3) y errores que dicen qué pasó (i-7985ee-5ccf45), en la rama
 `feat/claves-y-errores`. Salen en el próximo parche, sin subir el minor (d-7985ee-8ff9cd); el corte y el despliegue son
-del dueño. *Sin ver:* la casilla «De operador» y su ayuda, la etiqueta «Operador», el aviso de error con su tipo, el
-identificador y «Copiar id», «Ver la traza» de un trabajo y la página «Buscar un error por su id».
+del dueño. Sus textos nuevos, aprobados el 2026-12-22 (d-7985ee-89b150). Está en `main`.
 
 **El release del 2026-12-17: etiquetado, sin desplegar.** Lo que encontró el primer pack armado con el CLI
 (s-7985ee-617751). El despliegue es del dueño, con su sección en `docs/runbooks/desplegar-panel.md`;
