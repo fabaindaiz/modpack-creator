@@ -25,6 +25,8 @@ tres pendientes menores que dejó la revisión de M2:
 - Un comando empezó con `cat > /dev/null;`, que espera stdin, y quedó colgado hasta que lo detuve. El hook contra stdin
   solo mira heredocs.
 - Un heredoc lo rechazó el hook, como debe ser.
+- `bundle.py close` sigue contando los cuatro agentes a la vez de la sesión anterior (s-7985ee-0f3db3), que ya quedó
+  anotado allí; esta corrida lanzó uno solo.
 
 **Qué quedó sin hacer.**
 - `job_get` con una clave sin el área de lectura de su propio trabajo (i-7985ee-fbe0d3): sigue diferido, con el
@@ -46,7 +48,7 @@ uvicorn reescribe el cliente antes de que la app lo vea. Se acuña siempre y el 
 | Finding | Severity | Destination |
 |---|---|---|
 | a proxy's HTML 403 or 429 page still lands in the notices | minor | roadmap i-7985ee-9166b6 |
-| the comment over `SAFE_ID` still says the incoming id is kept | minor | fixed in the commit after f0dee8f |
+| the comment over `SAFE_ID` still says the incoming id is kept | minor | fixed in d0b95b1 |
 
 **Aprendido.**
 - Local: un `setup()` que otro archivo de tests importa no trae su fixture de limpieza. Ahora la limpieza vive en
