@@ -39,7 +39,7 @@ uvicorn reescribe el cliente antes de que la app lo vea. Se acuña siempre y el 
 
 **Medido.** —
 
-**Tarjetas y chequeos.** El gate completo pasó (3391 tests, exit 0). TESTMONGO
+**Tarjetas y chequeos.** El gate completo pasó (3391 tests, exit 0), y `scripts/test-mongo.sh` también (3975 tests, exit 0).
 
 **Revisión.** Un agente en contexto limpio revisó afafc85..f0dee8f. No hubo hallazgos importantes y sí dos menores.
 
