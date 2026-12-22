@@ -1077,7 +1077,9 @@ concurrente puede pisar el cuerpo de otro (por lectura, sin reproducir).
 - **Sigue:** confiar en ese encabezado solo si viene de `FORWARDED_ALLOW_IPS` (el proxy), y si no, acuñar uno.
 - **Origen:** la revisión de M2 en contexto limpio (s-7985ee-0f3db3).
 
-### Una página de error HTML del proxy en el aviso — Planeada, menor (2026-12-21) · i-7985ee-ee5592
+### Una página de error HTML del proxy en el aviso — Hecha (2026-12-22) · i-7985ee-ee5592
+- **Hecho:** `_notice_response` marca sus avisos con `X-Panel-Notice: notice`, y `app.js` inserta un 502, 503 o 504
+  solo con la marca; sin ella muestra el aviso fijo de error del servidor. Un 4xx sigue como estaba.
 - **Qué:** `app.js` mete en los avisos toda respuesta `text/html` con 502, 503 o 504 (`NOTICE_STATUSES`), sin mirar si
   es un aviso del panel. Un proxy (Bad Gateway, Gateway Timeout) responde con su propia página HTML, que entonces se
   inserta como aviso. Ya pasaba antes; la CSP limita el daño. El 500 del panel ya va marcado con `X-Panel-Notice`.

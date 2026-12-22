@@ -5,6 +5,8 @@ se arma sin `with`: el lifespan abriría MongoDB y el proveedor OIDC.
 """
 import json
 import re
+import shutil
+import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated, Any, Optional, cast
@@ -384,6 +386,53 @@ def test_an_upstream_error_is_a_notice_not_a_500(status: int) -> None:
     assert "Modrinth &lt;b&gt;caído&lt;/b&gt;" in response.text
     page = client(EDITOR, fakes).get("/")
     assert page.status_code == status and "<html" in page.text and "Un servicio externo no respondió" in page.text
+
+
+@pytest.mark.parametrize("status", [404, 409, 502, 503, 504])
+def test_every_notice_the_panel_answers_is_marked(status: int) -> None:
+    """i-7985ee-ee5592: app.js swaps a 502, 503 or 504 in HTML only when the panel marked it, so a proxy's own error
+    page (Bad Gateway, Gateway Timeout) never lands in the notices."""
+    from fastapi import HTTPException
+
+    _, modpack, jobs = default_fakes()
+    fakes = (FailingPterodactyl(HTTPException(status, "x")), modpack, jobs)
+    response = client(EDITOR, fakes).get("/", headers={"HX-Request": "true"})
+    assert response.status_code == status and response.headers["X-Panel-Notice"] == "notice"
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node to run app.js's swap rules")
+def test_a_proxy_s_html_error_page_is_never_swapped_into_the_notices(tmp_path: Path) -> None:
+    """i-7985ee-ee5592, app.js's own `htmx:beforeSwap` rules run in node: a 502, 503 or 504 in HTML swaps into the
+    notices only with the panel's mark; without it the fixed server-error notice is shown. A 4xx keeps swapping as it
+    did (every panel route answers it through `_notice_response`)."""
+    js = (Path(__file__).resolve().parent.parent / "src/web/static/app.js").read_text()
+    start = js.index("  function isHtml")
+    rules = js[start:js.index("\n  }\n", start) + 4]
+    start = js.index("  document.addEventListener('htmx:beforeSwap', function (evt) {\n    var status")
+    rules += js[start:js.index("\n  });\n", start) + 6]
+    prelude = next(l for l in js.splitlines() if "var NOTICE_STATUSES =" in l)
+    harness = tmp_path / "swap.js"
+    harness.write_text(prelude + "\n" + """
+var shown = [];
+function noticeTarget(elt) { return 'slot'; }
+function showTemplate(id, extra, elt) { shown.push(id); }
+var handlers = {};
+var document = {addEventListener: function (name, fn) { handlers[name] = fn; }};
+""" + rules + """
+function swap(status, mark) {
+  var headers = {'Content-Type': 'text/html; charset=utf-8', 'X-Panel-Notice': mark};
+  var detail = {xhr: {status: status, getResponseHeader: function (n) { return headers[n] || null; }},
+    requestConfig: {elt: 'button'}, target: 'button', shouldSwap: false};
+  shown = [];
+  handlers['htmx:beforeSwap']({detail: detail});
+  return [detail.shouldSwap, shown];
+}
+console.log(JSON.stringify([swap(502, null), swap(504, null), swap(503, 'notice'), swap(404, null)]));
+""")
+    run = subprocess.run(["node", str(harness)], capture_output=True, text=True, timeout=30, check=True)
+    proxy_502, proxy_504, ours, not_found = json.loads(run.stdout)
+    assert proxy_502 == [False, ["notice-server-error"]] and proxy_504 == [False, ["notice-server-error"]]
+    assert ours == [True, []] and not_found == [True, []]
 
 
 def test_app_js_swaps_the_upstream_notices_too() -> None:

@@ -342,18 +342,20 @@ def sanitize_detail(text: str) -> str:
 
 def _notice_response(request: Request, message: str, status: int, detail: Optional[str] = None,
                      request_id: Optional[str] = None) -> Optional[Response]:
+    # Marked, so app.js swaps a 502, 503 or 504 only when it is the panel's own notice, never a proxy's error page.
+    headers = {"X-Panel-Notice": "notice"}
     if request.headers.get("HX-Request"):
         return templates.TemplateResponse(
             request, "_notice.html",
             {"message": message, "tone": "error", "detail": detail, "request_id": request_id},
-            status_code=status)
+            status_code=status, headers=headers)
     actor = getattr(request.state, "actor", None)
     if not isinstance(actor, Actor):
         return None
     return templates.TemplateResponse(request, "error.html",
                                       {"actor": actor, "message": message, "status": status,
                                        "detail": detail, "request_id": request_id},
-                                      status_code=status)
+                                      status_code=status, headers=headers)
 
 
 # What an unexpected error says in the panel (d-7985ee-4a7337; text «sin ver»): its type, and the id to quote.

@@ -75,7 +75,10 @@
       // A form that comes back whole, with its error under the field (D5, F2): it replaces itself
       // where the response says (HX-Retarget), not in the notices' slot.
       evt.detail.shouldSwap = true;
-    } else if (NOTICE_STATUSES.indexOf(status) !== -1 && noticeTarget(elt)) {
+    } else if (NOTICE_STATUSES.indexOf(status) !== -1 && (status < 500 || evt.detail.xhr.getResponseHeader('X-Panel-Notice'))
+        && noticeTarget(elt)) {
+      // A 502, 503 or 504 swaps only when the panel marked it: a proxy answers those with its own HTML error page,
+      // which falls to the fixed notice below (i-7985ee-ee5592).
       evt.detail.shouldSwap = true;
       evt.detail.target = noticeTarget(elt);
       // The notice replaces the previous one, whatever the triggering element asked for.
