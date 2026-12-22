@@ -50,6 +50,22 @@ LOCAL_HOSTS = (None, "localhost", "127.0.0.1", "::1")
 
 
 @pytest.fixture(autouse=True)
+def reset_container_overrides() -> Any:
+    """Every service a test put in place of the app's (`main.container.<x>.override`) is put back after it: a test
+    that borrows another file's setup does not borrow its reset fixture, and the next test then ran against its fakes
+    (i-7985ee-ae87ec: an editor got 200 on operator routes, the worker's double had no `handlers`)."""
+    yield
+    import sys
+
+    main = sys.modules.get("main")
+    if main is None:
+        return
+    for provider in main.container.providers.values():
+        while provider.overridden:
+            provider.reset_last_overriding()
+
+
+@pytest.fixture(autouse=True)
 def no_network(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
     """Un test que abre una conexión falla, en vez de pasar contra lo que haya del otro lado.
 

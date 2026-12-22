@@ -1848,7 +1848,10 @@ sesión. Cualquier cuenta del proveedor opera los servidores de Pterodactyl.
 
 ## Proceso y herramientas
 
-### Tests que dependen del orden — Planeada (2026-12-21) · i-7985ee-ae87ec
+### Tests que dependen del orden — Hecha (2026-12-22) · i-7985ee-ae87ec
+- **Hecho:** la causa era `tests/test_api_key_audit.py`, que usa el `setup()` de `tests/test_web_activity.py` (sustituye
+  servicios de `main.container`) sin el fixture que los repone. Un fixture de `tests/conftest.py` repone ahora toda
+  sustitución después de cada test; la combinación del chequeo pasa y el gate completo también (3391).
 - **Qué:** dos tests fallan según con qué otros archivos se corren, y pasan solos y en el gate completo (que los
   ordena distinto):
   - `tests/test_routes_roles.py::test_no_operator_route_lets_an_editor_through`, después de
