@@ -5,6 +5,32 @@ introducción. Los commits de este repositorio fueron `wip` sin cuerpo: el *por 
 no quedaba en ninguna parte, y una sesión no ve lo que otra aprendió. La referencia del formato
 está al final del archivo, para que nada entre este párrafo y la primera entrada capture texto.
 
+## 2026-12-23 · s-7985ee-ecb570 — agent-guides 0.0.46 taken in: the release spliced and the proposals it received pruned
+
+**Qué.** <!-- Qué cambió, concreto. -->
+
+**Áreas.** <!-- Archivos o carpetas. -->
+
+**Por qué.** <!-- La razón, incluido el pedido que la originó. -->
+
+**Arquitectura.** <!-- ✅ Cumple · ⚠️ Desvío · REVISAR — y por qué. -->
+
+**Qué salió mal en el camino.** <!-- Qué hizo mal el primer intento y qué lo detectó. -->
+
+**Qué quedó sin hacer.** <!-- La deuda que este cambio creó o dejó pasar, con nombre. -->
+
+**Desvío del plan.** <!-- Dónde lo construido se aparta de lo aprobado, y la medición que lo decidió. -->
+
+**No verificado.** <!-- Lo que no se pudo comprobar en este entorno, y dónde espera la pregunta. -->
+
+**Medido.** <!-- El número, si se afirmó algo. -->
+
+**Tarjetas y chequeos.** <!-- Las tarjetas de `.agents/knowledge/` en que se apoyó, y los chequeos que corrieron. -->
+
+**Revisión.** <!-- Quién revisó, en contexto limpio o no, hallazgos por gravedad y qué quedó diferido. -->
+
+**Aprendido.** <!-- General (para la cosecha) y local (con dónde quedó), cerrando con `Captured: …`. -->
+
 ## 2026-10-30 · s-7985ee-520ea2 — O8 tanda 3: la base de conocimiento
 
 **Qué.** En `feat/ronda-3`, con «continúa». El user-walk de la tanda 3 (`docs/research/2026-10-27-user-walk-o8-conocimiento.md`, 27 casos con un recorrido limpio; las cinco del dueño, K-Q1–K-Q5, en d-7985ee-57d185, todas la recomendada), el plan de 9 tareas y su ejecución en la sesión (645ad24..cff3ba4): el modelo y el rango por fecha y rama (`side_state`), la base con sus roles también por `/v1`, los avisos desde una lectura de la base (`warnings_for`), la comparación con «Marcar como sospechoso», las tarjetas, la página de un build y el tablero, «Actualizaciones», la vista previa de un servidor y el aviso diario, la página «Conocimiento» con su entrada y su diálogo de edición («Arreglado en» desde el catálogo), el menú y la ayuda con el texto aceptado. La revisión en contexto limpio encontró cuatro importantes: un «Arreglado en» de otra rama apagaba el aviso donde se rompió; guardar el diálogo borraba un arreglo que el catálogo no ofrecía; el tope de 500 entradas se aplicaba antes de filtrar y podía tapar un par confirmado; y el tablero caía con un 500 si la base fallaba. Los cuatro arreglados con su test visto fallar (cff3ba4); el costo del tablero queda como menor.
